@@ -325,7 +325,7 @@ describe('a Private Event is listed nowhere', () => {
 
 		const { load } = await import('../../src/routes/(public)/spotlight/+page.server');
 		// No Spotlight: the page stays (no redirect to an Event page).
-		expect(await load({ locals: ANONYMOUS_LOCALS } as any).then(() => null, (e: any) => e?.location ?? Promise.reject(e))).toBeNull();
+		expect(await Promise.resolve(load({ locals: ANONYMOUS_LOCALS } as any)).then(() => null, (e: any) => e?.location ?? Promise.reject(e))).toBeNull();
 	});
 
 	it('the listing query agrees with Event access for every Visibility', async () => {

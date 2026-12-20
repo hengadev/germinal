@@ -6,7 +6,9 @@
 // (admin refund action / refund-after-cancellation, or the Stripe webhook).
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { disputeStatusEnum, disputes, events, eventSessions, reservations, payments } from '../../src/lib/server/db/schema';
+import { disputeStatusEnum, disputes, events, eventSessions, reservations, reservationStatusEnum, payments } from '../../src/lib/server/db/schema';
+
+type ReservationStatus = (typeof reservationStatusEnum.enumValues)[number];
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -116,7 +118,7 @@ async function seedReservation(options: {
 	lastError?: string | null;
 	refunded?: number;
 	deposit?: number;
-	reservationStatus?: string;
+	reservationStatus?: ReservationStatus;
 } = {}) {
 	const deposit = options.deposit ?? 5000;
 	const startTime = new Date(NOW.getTime() + 48 * HOUR);
@@ -300,7 +302,7 @@ async function seedParty(options: {
 	timeZone?: string;
 	hoursAgo?: number;
 	checkInsGuests?: number[];
-	status?: string;
+	status?: ReservationStatus;
 	isComp?: boolean;
 	balanceAmount?: number;
 	settled?: boolean;

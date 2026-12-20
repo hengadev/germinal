@@ -262,7 +262,7 @@ describe('Internal Notes never leave the admin', () => {
 
 		const { load } = await import('../../src/routes/(public)/spotlight/+page.server');
 		// It returns no Event, only a redirect to the Event's page.
-		expect(await load({ locals: ANONYMOUS_LOCALS } as any).then(() => null, (e: any) => e?.location ?? Promise.reject(e))).toBe(`/events/${event.id}`);
+		expect(await Promise.resolve(load({ locals: ANONYMOUS_LOCALS } as any)).then(() => null, (e: any) => e?.location ?? Promise.reject(e))).toBe(`/events/${event.id}`);
 
 		const { load: home } = await import('../../src/routes/(public)/+page.server');
 		const homeData: any = await home({ locals: ANONYMOUS_LOCALS } as any);
