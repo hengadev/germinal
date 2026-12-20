@@ -285,7 +285,8 @@ def svg_files():
 
 
 def final_files():
-    """The chosen logo (02b, tightest spacing) and icons (GER MI NAL; the G alone at 16-32 px)."""
+    """The chosen logo (02b, tightest spacing) and icons (GER MI NAL; the G alone at 16-32 px),
+    plus the admin and staff icons: the same two turned over."""
     lg = gen.logo()[0]
     return {
         'germinal-ink.svg': lg.replace('currentColor', INK),
@@ -295,7 +296,20 @@ def final_files():
         'icon.svg': gen.icone(gen.syllabes()[0], 0.58)[0],
         # tab and bookmark sizes: a larger G with slightly thickened strokes, so it holds up at 16 px
         'icon-small.svg': gen.icone(gen.initiale()[0], 0.72, bold=3)[0],
+        # the admin and staff sites: the same icons turned over, ink on paper, so their
+        # tabs and home-screen icons stand apart from the public site's
+        'icon-admin.svg': gen.icone(gen.syllabes()[0], 0.58, fg=gen.INK, bg=gen.PAPER)[0],
+        'icon-admin-small.svg': keyline(gen.icone(gen.initiale()[0], 0.64, fg=gen.INK, bg=gen.PAPER, bold=3)[0]),
     }
+
+
+def keyline(icon, width=34):
+    """An ink frame around a paper icon (about 1 px at 16 px), so it holds on a light tab bar.
+    The G is set smaller (0.64, not 0.72) to keep clear of it."""
+    h = width / 2
+    frame = (f'<rect x="{gen.r(h)}" y="{gen.r(h)}" width="{gen.r(512 - width)}" height="{gen.r(512 - width)}" '
+             f'fill="none" stroke="{gen.INK}" stroke-width="{gen.r(width)}"/>')
+    return icon.replace('</svg>', frame + '</svg>')
 
 
 if __name__ == '__main__':

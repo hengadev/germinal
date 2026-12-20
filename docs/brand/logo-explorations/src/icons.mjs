@@ -2,7 +2,8 @@
 //   node docs/brand/logo-explorations/src/icons.mjs     (after export.py has written docs/brand/logo/)
 // icon.svg (GER MI NAL)  -> static/pwa-192x192.png, static/pwa-512x512.png
 // icon-small.svg (the G) -> static/favicon-16x16.png, static/favicon-32x32.png, static/favicon.ico (16, 32, 48)
-// The admin and staff PWA icons (static/pwa-admin-*) are not touched.
+// icon-admin.svg         -> static/pwa-admin-192x192.png, static/pwa-admin-512x512.png
+// icon-admin-small.svg   -> static/favicon-admin.ico (16, 32, 48)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,5 +45,11 @@ for (const px of [16, 32, 48]) small.push({ px, data: await png('icon-small.svg'
 writeFileSync(join(out, 'favicon-16x16.png'), small[0].data);
 writeFileSync(join(out, 'favicon-32x32.png'), small[1].data);
 writeFileSync(join(out, 'favicon.ico'), ico(small));
+// the admin and staff sites (hooks.server.ts swaps them in by domain)
+for (const px of [192, 512]) writeFileSync(join(out, `pwa-admin-${px}x${px}.png`), await png('icon-admin.svg', px));
+const adminSmall = [];
+for (const px of [16, 32, 48]) adminSmall.push({ px, data: await png('icon-admin-small.svg', px) });
+writeFileSync(join(out, 'favicon-admin.ico'), ico(adminSmall));
 await browser.close();
-console.log('wrote static/pwa-192x192.png, pwa-512x512.png, favicon-16x16.png, favicon-32x32.png, favicon.ico');
+console.log('wrote static/pwa-192x192.png, pwa-512x512.png, favicon-16x16.png, favicon-32x32.png, favicon.ico,');
+console.log('      pwa-admin-192x192.png, pwa-admin-512x512.png, favicon-admin.ico');
