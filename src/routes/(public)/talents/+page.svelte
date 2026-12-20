@@ -2,7 +2,7 @@
     import TalentCard from "$lib/components/TalentCard.svelte";
     import type { PageData } from "./$types";
     import type { TalentWithMedia } from "$lib/types/talents";
-    import { Grid2x2, LayoutList, ArrowDown, ArrowRight, Loader2 } from "lucide-svelte";
+    import { Grid2x2, LayoutList, ArrowDown, ArrowRight, Loader2 } from "@lucide/svelte";
     import { t, locale } from 'svelte-i18n';
     import { mediaAlt } from '$lib/utils/media-alt';
     import { reveal } from '$lib/actions/reveal';

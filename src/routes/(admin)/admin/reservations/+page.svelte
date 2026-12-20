@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, Download, Gift, Footprints, BadgeCheck } from 'lucide-svelte';
+	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, Download, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '$lib/utils/currency';
 	import DietaryRequirementsBadge from '$lib/components/admin/DietaryRequirementsBadge.svelte';

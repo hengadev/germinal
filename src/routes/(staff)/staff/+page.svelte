@@ -7,7 +7,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CalendarDays } from 'lucide-svelte';
+	import { CalendarDays } from '@lucide/svelte';
 	import { REVEAL, stagger } from '$lib/components/staff/motion';
 	import type { PageData } from './$types';
 

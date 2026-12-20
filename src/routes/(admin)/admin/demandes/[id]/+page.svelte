@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, CheckCircle, CalendarPlus } from 'lucide-svelte';
+	import { ArrowLeft, CheckCircle, CalendarPlus } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
 

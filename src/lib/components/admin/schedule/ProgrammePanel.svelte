@@ -5,7 +5,7 @@
 	// « Exception » band naming the Days. One meal shows at a time behind
 	// tabs, each tab keeping its meal's summary line in view.
 	import { untrack, type Snippet } from 'svelte';
-	import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-svelte';
+	import { ArrowLeft, RotateCcw, Trash2 } from '@lucide/svelte';
 	import MealFields from './MealFields.svelte';
 	import {
 		FACET_FIELDS,

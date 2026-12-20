@@ -10,7 +10,7 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { fade, fly } from 'svelte/transition';
-	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from 'lucide-svelte';
+	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import { formatCurrency } from '$lib/utils/currency';
 	import { giftCardForm, closeGiftCard } from './gift-card-form.svelte';

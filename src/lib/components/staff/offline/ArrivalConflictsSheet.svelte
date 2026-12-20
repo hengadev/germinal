@@ -6,7 +6,7 @@
 	 * ligne du téléphone. Le motif de la feuille vient de PartySizeSheet.
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { AlertTriangle, Check, UserCheck } from 'lucide-svelte';
+	import { AlertTriangle, Check, UserCheck } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import { queueState, dismissConflict } from '$lib/staff/offline/arrival-queue.svelte';
 

@@ -19,7 +19,7 @@
 	// French and the English is generated on save (event-translation.ts).
 	// Without translation it is typed by hand, so it starts open.
 	import type { Snippet } from 'svelte';
-	import { Languages } from 'lucide-svelte';
+	import { Languages } from '@lucide/svelte';
 
 	let { children }: { children: Snippet } = $props();
 

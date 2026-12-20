@@ -12,7 +12,7 @@
 		X,
 		Utensils,
 		Gift
-	} from 'lucide-svelte';
+	} from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { formatCurrency } from '$lib/utils/currency';
 	import { formatSeatingDate, formatSeatingTime } from '$lib/utils/event-time';

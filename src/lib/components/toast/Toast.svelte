@@ -3,7 +3,7 @@
 	import { quintOut } from "svelte/easing";
 	import type { Toast } from "./types";
 	import { getToastContext } from "./state.svelte";
-	import { CircleCheck as Check, CircleX as XCircle, TriangleAlert as AlertTriangle, Info as InfoIcon } from "lucide-svelte";
+	import { CircleCheck as Check, CircleX as XCircle, TriangleAlert as AlertTriangle, Info as InfoIcon } from "@lucide/svelte";
 
 	type Props = { toast: Toast };
 

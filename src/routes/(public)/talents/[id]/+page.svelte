@@ -1,5 +1,6 @@
 <script lang="ts">
-import {Instagram, Globe} from "lucide-svelte"
+import { Globe } from "@lucide/svelte"
+import Instagram from "$lib/components/icons/Instagram.svelte"
     import EventGallery from "$lib/components/EventGallery.svelte";
 import type {Component} from "svelte"
     import type { PageData } from "./$types";

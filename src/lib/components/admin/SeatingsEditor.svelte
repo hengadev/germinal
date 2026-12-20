@@ -127,7 +127,7 @@
 </script>
 
 <script lang="ts">
-	import { AlertTriangle, CalendarDays, ChevronDown, Plus, RotateCcw, Trash2, Users } from 'lucide-svelte';
+	import { AlertTriangle, CalendarDays, ChevronDown, Plus, RotateCcw, Trash2, Users } from '@lucide/svelte';
 	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
 	import {
 		endAfterDuration,

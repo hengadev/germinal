@@ -10,7 +10,7 @@
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
-	import { Sparkles, LayoutGrid } from 'lucide-svelte';
+	import { Sparkles, LayoutGrid } from '@lucide/svelte';
 	import {
 		VISIBILITIES,
 		VISIBILITY_LABELS,

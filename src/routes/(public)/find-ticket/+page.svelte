@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Ticket, CheckCircle, AlertCircle, ArrowRight } from "lucide-svelte";
+    import { Ticket, CheckCircle, AlertCircle, ArrowRight } from "@lucide/svelte";
     import { t } from "svelte-i18n";
     import { reveal } from "$lib/actions/reveal";
     import { page } from "$app/state";

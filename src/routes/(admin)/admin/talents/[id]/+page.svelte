@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from 'lucide-svelte';
+	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
 	import MediaUpload from '$lib/components/MediaUpload.svelte';
 	import type { ActionData, PageData } from './$types';
 	import type { Media } from '$lib/types/media';

@@ -14,15 +14,16 @@ import {
 	AlertTriangle,
 	Contact,
 	Gift,
-	Inbox
-} from 'lucide-svelte';
+	Inbox,
+	type LucideIcon
+} from '@lucide/svelte';
 
 export interface AdminNavItem {
 	href: string;
 	label: string;
 	/** Shorter label for the mobile bottom bar. */
 	shortLabel?: string;
-	icon: typeof import('lucide-svelte').Icon;
+	icon: LucideIcon;
 	/** Which count from the layout data shows as a badge. */
 	badge?: 'moneyAlertsTotal' | 'newDemandesCount';
 }

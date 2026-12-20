@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import { enhance } from "$app/forms";
-    import { Loader2, CheckCircle2 } from "lucide-svelte";
+    import { Loader2, CheckCircle2 } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
     import { getToastContext } from "$lib/components/toast/state.svelte";
     import type { StaffPermission } from "$lib/staff/permissions";

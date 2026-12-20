@@ -2,7 +2,7 @@
 	// Time Zone of the Event's venue (ADR 0006), picked in the Lieu section.
 	// Seating times are typed and shown on its clock everywhere. Posted as
 	// `timeZone`; a disabled (locked) select posts nothing, so the zone stays.
-	import { Globe } from 'lucide-svelte';
+	import { Globe } from '@lucide/svelte';
 	import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
 
 	let {

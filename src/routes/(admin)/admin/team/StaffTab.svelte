@@ -13,7 +13,7 @@
         Eye,
         EyeOff,
         MessageSquare,
-    } from "lucide-svelte";
+    } from "@lucide/svelte";
     import type { ActionData } from "../+page.server";
     import { getToastContext } from "$lib/components/toast/state.svelte";
     import Modal from "$lib/components/ui/Modal.svelte";

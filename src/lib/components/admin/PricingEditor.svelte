@@ -243,7 +243,7 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { AlertTriangle, CalendarDays, ChevronDown, GlassWater, Lock, Plus, Trash2, UtensilsCrossed } from 'lucide-svelte';
+	import { AlertTriangle, CalendarDays, ChevronDown, GlassWater, Lock, Plus, Trash2, UtensilsCrossed } from '@lucide/svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import EnglishVersion, { getEnglishAuto } from '$lib/components/admin/EnglishVersion.svelte';
 	import MenuCardEditor from '$lib/components/admin/MenuCardEditor.svelte';

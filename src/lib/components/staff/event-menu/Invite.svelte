@@ -8,7 +8,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { invalidateAll } from '$app/navigation';
 	import { deserialize } from '$app/forms';
-	import { CalendarPlus, LoaderCircle, Minus, Plus, X } from 'lucide-svelte';
+	import { CalendarPlus, LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import type { StaffInviteSeating } from '$lib/server/services/staff-portal';

@@ -3,7 +3,7 @@
 	// Days (`base` is the programme's meal: a field that differs from it is
 	// marked « personnalisé » and can go back to it in one tap).
 	// A Seating's title, description and badge open from its time.
-	import { Plus, RotateCcw, SlidersHorizontal, X } from 'lucide-svelte';
+	import { Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/svelte';
 	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '$lib/utils/event-time';
 	import {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AlertTriangle, CircleAlert } from 'lucide-svelte';
+	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '$lib/utils/currency';
 

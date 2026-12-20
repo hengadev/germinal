@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { localizedText } from '$lib/utils/event-text';
 	import { localizedPracticalInfo } from '$lib/utils/practical-info';
-	import { Download, Printer, CheckCircle2, Clock, MapPin, Calendar, User, Mail, Ticket, CreditCard, AlertCircle, X, XCircle, Loader2, Gift } from 'lucide-svelte';
+	import { Download, Printer, CheckCircle2, Clock, MapPin, Calendar, User, Mail, Ticket, CreditCard, AlertCircle, X, XCircle, Loader2, Gift } from '@lucide/svelte';
 	import { locale, t } from 'svelte-i18n';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '$lib/utils/currency';

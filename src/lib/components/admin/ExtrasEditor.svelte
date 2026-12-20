@@ -48,7 +48,7 @@
 </script>
 
 <script lang="ts">
-	import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-svelte';
+	import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
 
 	let {

@@ -12,7 +12,7 @@
 	import { handleTabResult, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '$lib/utils/editor-refresh';
 	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
-	import { Type, FileText, Lock } from 'lucide-svelte';
+	import { Type, FileText, Lock } from '@lucide/svelte';
 	import type { EssentielValues } from '$lib/utils/event-warnings-live';
 
 	let { event, portfolioOnly = false }: { event: EditorEvent; portfolioOnly?: boolean } = $props();

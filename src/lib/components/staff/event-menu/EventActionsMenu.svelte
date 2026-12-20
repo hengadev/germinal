@@ -7,7 +7,7 @@
 	 * suivantes (039–041) ajoutent leurs entrées ici.
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { EllipsisVertical, CalendarPlus, Gift, LoaderCircle, Lock, Plus, RefreshCw } from 'lucide-svelte';
+	import { EllipsisVertical, CalendarPlus, Gift, LoaderCircle, Lock, Plus, RefreshCw } from '@lucide/svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { openSpotForm } from './spot-form.svelte';
 	import { openCloseBookingsForm } from './close-bookings-form.svelte';

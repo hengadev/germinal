@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowLeft, Gift, User, Mail, Phone, Ticket } from 'lucide-svelte';
+	import { ArrowLeft, Gift, User, Mail, Phone, Ticket } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';

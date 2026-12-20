@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AlertCircle, Users } from 'lucide-svelte';
+	import { AlertCircle, Users } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import { formatCurrency } from '$lib/utils/currency';
 	import { quotePartySize } from '$lib/utils/party-size';

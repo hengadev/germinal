@@ -7,7 +7,7 @@
         CheckCircle2,
         X,
         SlidersHorizontal,
-    } from "lucide-svelte";
+    } from "@lucide/svelte";
     import type { PageData, ActionData } from "../+page.server";
     import { getToastContext } from "$lib/components/toast/state.svelte";
     import {

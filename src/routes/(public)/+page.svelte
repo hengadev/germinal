@@ -5,7 +5,7 @@
 	// the manifesto's title. Then the studio, always; the past projects as
 	// panels that open; the Talents as a frieze; the disciplines as three
 	// lines into the Manifesto; and the letter that closes the Manifesto.
-	import { ArrowRight } from 'lucide-svelte';
+	import { ArrowRight } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { mediaAlt } from '$lib/utils/media-alt';
 	import ClosingLetter from '$lib/components/ClosingLetter.svelte';

@@ -11,7 +11,7 @@
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
-	import { Ban, LoaderCircle, X } from 'lucide-svelte';
+	import { Ban, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import { formatCurrency } from '$lib/utils/currency';
 	import { getToastContext } from '$lib/components/toast/state.svelte';

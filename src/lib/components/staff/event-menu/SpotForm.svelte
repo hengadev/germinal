@@ -10,7 +10,7 @@
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
 	import { untrack } from 'svelte';
-	import { LoaderCircle, Minus, Plus, X } from 'lucide-svelte';
+	import { LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import type { DayGuestList } from '$lib/server/services/day-guest-list';
 	import { currentSeatingId, seatingTime } from '$lib/components/staff/arrivees/helpers';

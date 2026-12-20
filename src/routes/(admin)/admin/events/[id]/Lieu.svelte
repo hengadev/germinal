@@ -6,7 +6,7 @@
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '$lib/utils/editor-refresh';
-	import { MapPin } from 'lucide-svelte';
+	import { MapPin } from '@lucide/svelte';
 	import TimeZoneField from '$lib/components/admin/TimeZoneField.svelte';
 	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
 	import type { LieuValues } from '$lib/utils/event-warnings-live';

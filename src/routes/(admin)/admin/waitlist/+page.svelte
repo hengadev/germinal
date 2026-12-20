@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from 'lucide-svelte';
+	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '$lib/components/toast/state.svelte';

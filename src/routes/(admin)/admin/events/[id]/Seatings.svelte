@@ -30,7 +30,7 @@
 		type SeatingInfo,
 		type Wording,
 	} from '$lib/components/admin/schedule/programme.svelte';
-	import { Users } from 'lucide-svelte';
+	import { Users } from '@lucide/svelte';
 	import SeatingsEditor, {
 		newDraftSeating,
 		type DraftSeating,

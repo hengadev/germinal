@@ -4,7 +4,7 @@
 	 * aucun évènement, on explique « Partager → Sur l'écran d'accueil ».
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { Share, SquarePlus, X } from 'lucide-svelte';
+	import { Share, SquarePlus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import { installOffer } from './install-prompt.svelte';
 

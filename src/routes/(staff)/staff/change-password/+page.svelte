@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Eye, EyeOff } from 'lucide-svelte';
+	import { Eye, EyeOff } from '@lucide/svelte';
 	import type { ActionData } from './$types';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { ChevronLeft, Tag, Trash2 } from 'lucide-svelte';
+	import { ChevronLeft, Tag, Trash2 } from '@lucide/svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '$lib/utils/currency';

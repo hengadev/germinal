@@ -5,7 +5,7 @@
 	// video players put them (bottom right), let anyone pause it or hear it;
 	// their names are spoken, not shown. A key visual already carries the
 	// name: its alt text is the title.
-	import { Pause, Play, Volume2, VolumeX } from 'lucide-svelte';
+	import { Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import type { HeroMedium } from '$lib/utils/event-page';
 

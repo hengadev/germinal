@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { AlertCircle, Eye, EyeOff } from 'lucide-svelte';
+	import { AlertCircle, Eye, EyeOff } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
 	import InstallCard from '$lib/components/install/InstallCard.svelte';

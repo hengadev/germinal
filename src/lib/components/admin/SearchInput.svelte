@@ -13,7 +13,7 @@
 	// keeps it: start `value` from `searchFromUrl()`. « / » anywhere on the
 	// page focuses the box, Escape clears it.
 	import { replaceState } from '$app/navigation';
-	import { Search, X } from 'lucide-svelte';
+	import { Search, X } from '@lucide/svelte';
 
 	let {
 		value = $bindable(''),

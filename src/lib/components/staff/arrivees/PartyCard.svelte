@@ -11,7 +11,7 @@
 	import { page } from '$app/state';
 	import { fly, slide } from 'svelte/transition';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { ArrowRightLeft, Check, ChefHat, Footprints, Gift, LoaderCircle, Phone, UserCheck, UserX } from 'lucide-svelte';
+	import { ArrowRightLeft, Check, ChefHat, Footprints, Gift, LoaderCircle, Phone, UserCheck, UserX } from '@lucide/svelte';
 	import type { DayGuestParty, DayGuestSeating } from '$lib/server/services/day-guest-list';
 	import type { RefundPolicy } from '$lib/utils/refund-policy';
 	import PartyActionsMenu from './PartyActionsMenu.svelte';

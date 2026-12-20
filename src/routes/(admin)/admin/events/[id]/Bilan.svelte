@@ -5,7 +5,7 @@
 	 * no form, nothing for the editor to save. Provisional before the
 	 * Event is over, final after.
 	 */
-	import { Clock, BadgeCheck, Undo2, Wallet } from 'lucide-svelte';
+	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
 	import { formatCurrency } from '$lib/utils/currency';
 
 	interface AttendanceCategory {

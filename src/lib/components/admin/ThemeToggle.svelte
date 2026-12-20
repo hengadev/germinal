@@ -1,6 +1,6 @@
 <script lang="ts">
     import { adminDarkMode } from "$lib/stores/adminDarkMode.svelte";
-    import { Moon, Sun } from "lucide-svelte";
+    import { Moon, Sun } from "@lucide/svelte";
 
     const isDark = $derived(adminDarkMode.get());
 </script>

@@ -13,7 +13,7 @@
 	// All panels stay mounted (just hidden) so what is typed survives
 	// switching tabs, and the open tab lives in the address hash (issue
 	// 011), so reloading or following a link lands where the Admin left off.
-	import { ArrowLeft, ChevronRight, Copy, Eye, X } from 'lucide-svelte';
+	import { ArrowLeft, ChevronRight, Copy, Eye, X } from '@lucide/svelte';
 	import { cn } from '$lib/utils/design-system';
 	import { clearFieldErrors } from '$lib/utils/editor-field-errors';
 	import { eventCompleteness, EVENT_EDITOR_TABS, portfolioOnlyWarnings, type EventWarning } from '$lib/utils/event-warnings';

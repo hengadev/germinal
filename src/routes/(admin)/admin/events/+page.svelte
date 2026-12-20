@@ -13,7 +13,7 @@
         Tag,
         Lock,
         Copy,
-    } from "lucide-svelte";
+    } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
     import { browser } from "$app/environment";
     import Drawer from "$lib/components/ui/Drawer.svelte";

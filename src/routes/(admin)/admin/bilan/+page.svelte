@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Download } from 'lucide-svelte';
+	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import type { AveragesCell, EventBilanSummary } from '$lib/utils/bilan';
 	import { formatCurrency } from '$lib/utils/currency';

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
-    import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift } from 'lucide-svelte';
+    import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift } from '@lucide/svelte';
     import { getToastContext } from '$lib/components/toast/state.svelte';
     import type { PageData } from './$types';
 

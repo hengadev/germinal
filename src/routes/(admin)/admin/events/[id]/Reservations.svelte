@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, ArrowRight, Gift, Footprints, BadgeCheck } from 'lucide-svelte';
+	import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import { formatCurrency } from '$lib/utils/currency';
 	import DietaryRequirementsBadge from '$lib/components/admin/DietaryRequirementsBadge.svelte';
 	import {

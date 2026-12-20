@@ -18,7 +18,7 @@
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { Check, ChevronDown, Search, Users } from 'lucide-svelte';
+	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
 	import type { DayGuestList } from '$lib/server/services/day-guest-list';
 	import PartyCard from './PartyCard.svelte';
 	import {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from 'lucide-svelte';
+	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import type { PromoCodeForAdmin } from '$lib/server/services/promo-codes';

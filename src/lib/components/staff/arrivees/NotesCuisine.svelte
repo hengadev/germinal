@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import { ChefHat } from 'lucide-svelte';
+	import { ChefHat } from '@lucide/svelte';
 	import type { DayGuestList } from '$lib/server/services/day-guest-list';
 	import {
 		covers,

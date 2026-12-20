@@ -11,7 +11,7 @@
 	 * l'événement, issues 038–040).
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from 'lucide-svelte';
+	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { adminDarkMode } from '$lib/stores/adminDarkMode.svelte';

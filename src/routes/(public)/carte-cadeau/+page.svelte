@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowRight, AlertCircle } from "lucide-svelte";
+	import { ArrowRight, AlertCircle } from "@lucide/svelte";
 	import { enhance } from "$app/forms";
 	import { page } from "$app/state";
 	import { t, locale } from "svelte-i18n";

@@ -5,7 +5,7 @@ import Aujourdhui from '$lib/components/staff/aujourdhui/Aujourdhui.svelte';
 import NotesCuisine from '$lib/components/staff/arrivees/NotesCuisine.svelte';
 import { noteCount as countNotes } from '$lib/components/staff/arrivees/helpers';
 import { page } from '$app/state';
-import { ArrowLeft } from 'lucide-svelte';
+import { ArrowLeft } from '@lucide/svelte';
 import EventActionsMenu from '$lib/components/staff/event-menu/EventActionsMenu.svelte';
 import CloseBookings from '$lib/components/staff/event-menu/CloseBookings.svelte';
 import Invite from '$lib/components/staff/event-menu/Invite.svelte';

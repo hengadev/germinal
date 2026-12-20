@@ -2,7 +2,7 @@
 	// Reservations list indicator (issue 041): the Guest declared Dietary
 	// Requirements. Admins only; the answer itself is on the Reservation's
 	// page and in the CSV export, and in the tooltip here.
-	import { Utensils } from 'lucide-svelte';
+	import { Utensils } from '@lucide/svelte';
 
 	let { dietaryRequirements, compact = false }: { dietaryRequirements: string | null; compact?: boolean } = $props();
 </script>

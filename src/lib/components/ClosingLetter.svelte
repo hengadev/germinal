@@ -3,7 +3,7 @@
 	// the old « Un lieu, une idée, une date ? », spelled out. It says what
 	// we need to begin — three things, none of them certain — and then how
 	// to send them.
-	import { ArrowRight } from 'lucide-svelte';
+	import { ArrowRight } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 
 	const ITEMS = ['place', 'date', 'idea'] as const;

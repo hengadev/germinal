@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { invalidateAll, goto } from '$app/navigation';
-	import { Search, Gift, Plus } from 'lucide-svelte';
+	import { Search, Gift, Plus } from '@lucide/svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import type { ActionData, PageData } from './$types';

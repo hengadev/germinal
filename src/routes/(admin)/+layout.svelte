@@ -11,7 +11,7 @@
     import { adminDarkMode } from "$lib/stores/adminDarkMode.svelte";
     import ThemeToggle from "$lib/components/admin/ThemeToggle.svelte";
     import type { LayoutData } from "./$types";
-    import { ExternalLink, KeyRound, LogOut } from "lucide-svelte";
+    import { ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import InstallCard from "$lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "$lib/components/install/IOSInstallSheet.svelte";

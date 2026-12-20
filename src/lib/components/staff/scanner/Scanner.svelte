@@ -7,7 +7,7 @@
 	import { tick } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { Ban, Check, Search } from 'lucide-svelte';
+	import { Ban, Check, Search } from '@lucide/svelte';
 	import QrScanner from '$lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '$lib/staff/ticket-qr';
 	import ScanResult from './ScanResult.svelte';

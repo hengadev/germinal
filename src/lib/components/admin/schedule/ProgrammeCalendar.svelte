@@ -9,7 +9,7 @@
 	//   removes them).
 	// Without `editable` (« Menus & tarifs »), Days are only selected.
 	import { untrack } from 'svelte';
-	import { CalendarRange, ChevronLeft, ChevronRight, X } from 'lucide-svelte';
+	import { CalendarRange, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
 	import { WEEKDAYS, datesBetween, frDay, frMonth, weekdayOf, type Programme } from './programme.svelte';
 
 	let {

@@ -8,7 +8,7 @@
         FileText,
         Link as LinkIcon,
         Tag,
-    } from "lucide-svelte";
+    } from "@lucide/svelte";
     import MediaUpload from "$lib/components/MediaUpload.svelte";
     import type { ActionData } from "./$types";
     import type { PageData } from "./$types";

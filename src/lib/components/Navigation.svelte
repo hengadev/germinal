@@ -3,7 +3,7 @@
     import { onMount, onDestroy } from "svelte";
     import { browser } from "$app/environment";
     import { t } from 'svelte-i18n';
-    import { Menu, X } from "lucide-svelte";
+    import { Menu, X } from "@lucide/svelte";
     import LanguageSwitcher from './LanguageSwitcher.svelte';
     import Logo from './Logo.svelte';
     import SideDrawer from './SideDrawer.svelte';

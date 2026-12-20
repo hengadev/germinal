@@ -2,7 +2,7 @@
 	// « À venir » on the homepage (issue 071), as a typographic programme:
 	// one row per upcoming Public Event, hairline rules between them, the
 	// date set large on the left, soonest first (the loader's order).
-	import { ArrowRight } from 'lucide-svelte';
+	import { ArrowRight } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { formatSeatingDate } from '$lib/utils/event-time';
 	import { placeOf, subtitleOf, titleOf } from './home';

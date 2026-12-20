@@ -5,7 +5,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
-	import { ChefHat, Gift, LoaderCircle, Smartphone, UserCheck, X } from 'lucide-svelte';
+	import { ChefHat, Gift, LoaderCircle, Smartphone, UserCheck, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import type { ScanParty } from './types';
 	import { applyArrivalToSnapshot } from '$lib/staff/offline/snapshot-store';

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
-    import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2, Loader2 } from "lucide-svelte";
+    import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2, Loader2 } from "@lucide/svelte";
     import type { SubmitFunction } from "@sveltejs/kit";
     import type { ActionData } from "./$types";
     import {

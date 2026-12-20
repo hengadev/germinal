@@ -1,11 +1,12 @@
 <script lang="ts">
     import {
         ArrowRight,
-        Instagram,
         Globe,
         CheckCircle,
         AlertCircle,
-    } from "lucide-svelte";
+        type LucideIcon,
+    } from "@lucide/svelte";
+    import Instagram from "$lib/components/icons/Instagram.svelte";
     import { enhance } from "$app/forms";
     import type { ActionData } from "./$types";
     import { t } from "svelte-i18n";
@@ -32,7 +33,7 @@
 
     interface Link {
         href: string;
-        Icon: typeof import("lucide-svelte").Icon;
+        Icon: LucideIcon;
     }
 
     let links: Link[] = [

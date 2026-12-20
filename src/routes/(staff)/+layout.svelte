@@ -4,7 +4,7 @@
     import Toaster from "$lib/components/toast/Toaster.svelte";
     import { setToastContext } from "$lib/components/toast/state.svelte";
     import { adminDarkMode } from "$lib/stores/adminDarkMode.svelte";
-    import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "lucide-svelte";
+    import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
     import BottomBar from "$lib/components/staff/nav/BottomBar.svelte";
     import HeaderActions from "$lib/components/staff/nav/HeaderActions.svelte";
     import EventPicker from "$lib/components/staff/nav/EventPicker.svelte";

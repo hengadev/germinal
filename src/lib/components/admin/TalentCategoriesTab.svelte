@@ -1,6 +1,6 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
-    import { Tag, Eye, EyeOff, Edit, Trash2, X, Hash } from "lucide-svelte";
+    import { Tag, Eye, EyeOff, Edit, Trash2, X, Hash } from "@lucide/svelte";
     import type { Snippet } from "svelte";
     import Drawer from "$lib/components/ui/Drawer.svelte";
     import Modal from "$lib/components/ui/Modal.svelte";

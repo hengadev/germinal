@@ -6,7 +6,7 @@
 	// description under it — then the note. FR/EN shows the card in either
 	// language; with translation on, the English is generated from the
 	// French on save and a correction typed here is kept.
-	import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-svelte';
+	import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/svelte';
 	import {
 		MAX_DRINK_CARD_NOTE,
 		MAX_DRINK_DESCRIPTION,

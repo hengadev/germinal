@@ -8,7 +8,7 @@
 	 * portallé hors du layout : la classe `back-office` y suit les styles.
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { Ban, EllipsisVertical, Undo2, Users } from 'lucide-svelte';
+	import { Ban, EllipsisVertical, Undo2, Users } from '@lucide/svelte';
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openPartySize } from './party-size.svelte';
 	import type { DayGuestParty, DayGuestSeating } from '$lib/server/services/day-guest-list';

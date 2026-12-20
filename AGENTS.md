@@ -27,7 +27,7 @@ Every tool call resends the whole conversation, so calls and big outputs cost mo
   - `src/routes/(staff)/staff`: Staff portal, **French only**;
   - `src/routes/api/…`: JSON endpoints.
 - Admin and Staff live on their own subdomains (`locals.isAdminDomain`, `locals.isStaffDomain`). The layouts' `+layout.server.ts` enforce it.
-- UI kit: `src/lib/components/ui/bits-components` (Tabs, …), `Modal.svelte`, `Drawer.svelte`, `src/lib/components/toast`, icons from `lucide-svelte`. Copy the patterns of a neighbouring admin page.
+- UI kit: `src/lib/components/ui/bits-components` (Tabs, …), `Modal.svelte`, `Drawer.svelte`, `src/lib/components/toast`, icons from `@lucide/svelte` (Instagram, which Lucide dropped, from `src/lib/components/icons/Instagram.svelte`). Copy the patterns of a neighbouring admin page.
 - `env.USE_MOCK_DATA`: some loaders have a mock branch. Keep existing ones compiling. New code doesn't need one unless its route already has one.
 - PWA: already set up on every subdomain. It has a per-hostname manifest at `src/routes/manifest.webmanifest/+server.ts` and a Workbox service worker configured in `vite.config.ts`.
 - `PRODUCT.md` / `DESIGN.md` govern the **public** site only. Admin and Staff follow the existing back office.

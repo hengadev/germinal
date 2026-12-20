@@ -11,7 +11,7 @@
 	// and picks lunch and/or dinner per Day, or once for all Days. The
 	// Event's start/end dates are derived from the first and last Day.
 	import { Popover } from 'bits-ui';
-	import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-svelte';
+	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { DEFAULT_EVENT_TIME_ZONE, dayOf, formatDayKey } from '$lib/utils/event-time';
 
 	let {

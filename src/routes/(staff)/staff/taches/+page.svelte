@@ -9,7 +9,7 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { fade } from 'svelte/transition';
-	import { CheckCircle2, Circle, Clock } from 'lucide-svelte';
+	import { CheckCircle2, Circle, Clock } from '@lucide/svelte';
 	import type { ActionData, PageData } from './$types';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 	import { motion, REVEAL, stagger } from '$lib/components/staff/motion';

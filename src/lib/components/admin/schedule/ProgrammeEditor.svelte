@@ -7,7 +7,7 @@
 	// Used by « Dates & séances » (Days, times, capacity) and « Menus &
 	// tarifs » (Menu and price, on the Days picked in the other tab).
 	import type { Snippet } from 'svelte';
-	import { ArrowDown, X } from 'lucide-svelte';
+	import { ArrowDown, X } from '@lucide/svelte';
 	import ProgrammeCalendar from './ProgrammeCalendar.svelte';
 	import ProgrammePanel from './ProgrammePanel.svelte';
 	import { daysSummary, describeException, frDay, type Kind, type Programme, type Wording } from './programme.svelte';

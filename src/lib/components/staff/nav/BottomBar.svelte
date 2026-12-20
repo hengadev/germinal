@@ -7,7 +7,7 @@
 	 * the current page (issue 034).
 	 */
 	import { page } from "$app/state";
-	import { CalendarDays, KeyRound, ListChecks, ScanLine } from "lucide-svelte";
+	import { CalendarDays, KeyRound, ListChecks, ScanLine } from "@lucide/svelte";
 	import { openScanOverlay } from "$lib/components/staff/scanner/scan-overlay.svelte";
 
 	let { scanTargets }: { scanTargets: { eventId: string; title: string }[] } = $props();

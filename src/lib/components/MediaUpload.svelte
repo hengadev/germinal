@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Upload, X, Image as ImageIcon, AlertCircle, RefreshCw, GripVertical } from 'lucide-svelte';
+	import { Upload, X, Image as ImageIcon, AlertCircle, RefreshCw, GripVertical } from '@lucide/svelte';
 	import type { Media } from '$lib/types/media';
 	import { getToastContext } from '$lib/components/toast/state.svelte';
 

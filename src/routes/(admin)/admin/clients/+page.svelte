@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Search, ChevronLeft, ChevronRight, Users, Download } from 'lucide-svelte';
+	import { Search, ChevronLeft, ChevronRight, Users, Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { guestKeyFromEmail } from '$lib/utils/guest-email';
 	import { formatCurrency } from '$lib/utils/currency';

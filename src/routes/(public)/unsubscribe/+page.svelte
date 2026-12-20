@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { MailX } from "lucide-svelte";
+    import { MailX } from "@lucide/svelte";
     import { t } from "svelte-i18n";
     import { reveal } from "$lib/actions/reveal";
     import type { ActionData } from "./$types";

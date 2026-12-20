@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2 } from 'lucide-svelte';
+	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

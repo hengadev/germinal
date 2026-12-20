@@ -6,7 +6,7 @@
 	 * directement ; avec plusieurs, un court choix d'abord.
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { X } from 'lucide-svelte';
+	import { X } from '@lucide/svelte';
 	import { motion, cubicOut } from '$lib/components/staff/motion';
 	import Scanner from './Scanner.svelte';
 	import { scanOverlay, closeScanOverlay } from './scan-overlay.svelte';

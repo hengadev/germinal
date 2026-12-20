@@ -6,7 +6,7 @@
 	// with the consent health data needs), a code, the newsletter. Then, on
 	// a phone, the summary of the booking (beside the form from lg), and
 	// the one button.
-	import { ChevronDown, Loader2, Minus, Plus, X } from 'lucide-svelte';
+	import { ChevronDown, Loader2, Minus, Plus, X } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { siteLocale } from '$lib/i18n/index';

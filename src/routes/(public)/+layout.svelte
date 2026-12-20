@@ -2,7 +2,7 @@
     import Navigation from "$lib/components/Navigation.svelte";
     import CookieConsentBanner from "$lib/components/CookieConsentBanner.svelte";
     import type { LayoutData } from "./$types";
-    import { Instagram } from "lucide-svelte";
+    import Instagram from "$lib/components/icons/Instagram.svelte";
     import { t } from 'svelte-i18n';
     import { onMount } from 'svelte';
     import { browser } from '$app/environment';
