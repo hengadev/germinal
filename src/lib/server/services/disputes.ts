@@ -136,8 +136,13 @@ async function upsertDispute(dispute: Stripe.Dispute, eventType: string): Promis
 			paymentId: payment.id,
 			reservationId: payment.reservationId,
 			guestName: payment.reservation.guestName,
-			guestEmail: payment.reservation.guestEmail,
-			eventTitle: payment.reservation.eventSession.event.titleEn,
+			// Both can be missing (an Event published unfinished, ADR 0008);
+			// the alert would read « null » otherwise.
+			guestEmail: payment.reservation.guestEmail ?? 'no email',
+			eventTitle:
+				payment.reservation.eventSession.event.titleEn ??
+				payment.reservation.eventSession.event.titleFr ??
+				'Untitled event',
 			amount: dispute.amount,
 			currency: created.currency,
 			reason: dispute.reason ?? null,
