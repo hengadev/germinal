@@ -218,7 +218,12 @@ export async function exportPaymentsToCSV(options: {
 } = {}) {
 	const { limit = 1000, status } = options;
 
-	let query = db.query.payments.findMany({
+	// A relational query takes its limit as an option: findMany() has no
+	// .limit() to chain.
+	const payments_data = await db.query.payments.findMany({
+		where: status
+			? eq(payments.status, status as typeof payments.status.enumValues[number])
+			: undefined,
 		with: {
 			reservation: {
 				with: {
@@ -231,28 +236,8 @@ export async function exportPaymentsToCSV(options: {
 			},
 		},
 		orderBy: [desc(payments.createdAt)],
-	}).limit(limit);
-
-	// Apply status filter
-	if (status) {
-		query = db.query.payments.findMany({
-			where: eq(payments.status, status as typeof payments.status.enumValues[number]),
-			with: {
-				reservation: {
-					with: {
-						eventSession: {
-							with: {
-								event: true,
-							},
-						},
-					},
-				},
-			},
-			orderBy: [desc(payments.createdAt)],
-		}).limit(limit);
-	}
-
-	const payments_data = await query;
+		limit,
+	});
 
 	const csvData = payments_data.map((p: typeof payments_data[number]) => ({
 		'Payment ID': p.id,
@@ -304,7 +289,8 @@ export async function exportWaitlistToCSV(options: { limit?: number } = {}) {
 			},
 		},
 		orderBy: [desc(waitlist.createdAt)],
-	}).limit(limit);
+		limit,
+	});
 
 	const csvData = waitlist_data.map((w: typeof waitlist_data[number]) => ({
 		'Entry ID': w.id,
