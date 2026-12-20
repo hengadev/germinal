@@ -128,7 +128,7 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 **Body Font:** Newsreader (serif)
 **Label/Mono Font:** Source Code Pro (monospace) — reserved for data: prices, codes, timers, IDs
 
-**Character:** A serif-on-serif pairing, deliberately not serif+sans. Gilda Display is a high-contrast, decorative display face used exclusively for headlines and the wordmark; Newsreader is a low-contrast, highly readable text serif carrying body copy and UI labels. The contrast is in weight and register — display vs. text — not in typeface family, which keeps the voice singular and literary rather than "corporate-serif-plus-utility-sans."
+**Character:** A serif-on-serif pairing, deliberately not serif+sans. Gilda Display is a high-contrast, decorative display face used exclusively for headlines and the logo; Newsreader is a low-contrast, highly readable text serif carrying body copy and UI labels. The contrast is in weight and register — display vs. text — not in typeface family, which keeps the voice singular and literary rather than "corporate-serif-plus-utility-sans."
 
 ### Hierarchy
 - **Display** (400, `clamp(2.25rem, 6vw, 6rem)`, line-height 1.1, Gilda Display): hero headlines and top-of-page h1/h2s. Never exceeds a 6rem ceiling — the system is confident, not shouting.
@@ -204,9 +204,14 @@ An inverted block (ink background, paper text, flat) around one item behind a th
 - **Focus:** border shifts to `border-input-hover` (ink at 40% opacity) plus a 2px offset ring in Ink — no glow, no color shift to an accent hue.
 - **Height:** matches the `--spacing-input` (3rem) / `--spacing-input-sm` (2.5rem) tokens already defined in the theme scale.
 
+### Logo
+- **The logo:** « Germinal » in Gilda Display, set tight (−0.04 em), the dot of the i drawn as an upright seed (« La graine sur le i »). Always the outlined drawing (`src/lib/components/Logo.svelte`, sources in `docs/brand/logo/`), never the name retyped in a font. It takes the colour of the text around it: ink on paper, paper on ink or over photography.
+- **The seed stays on the i.** Never as a full stop after the name: that version was set aside because it reads as a point and sits too close to another brand.
+- **Icon:** GER / MI / NAL stacked in paper on an ink square, for the app, phone home screens and profile pictures. In browser tabs and bookmarks (16–32 px), where three lines can't be read, the capital G alone in the same lettering. `docs/brand/logo-explorations/src/icons.mjs` writes them to `static/`; the admin and staff apps keep their own icons.
+
 ### Navigation
 - **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included.
-- **Typography:** wordmark in Gilda Display, uppercase; nav links in medium-weight body text; active link gets full ink weight (bold) rather than an underline or color accent.
+- **Typography:** the logo, 24px tall (`h-6`); nav links in medium-weight body text; active link gets full ink weight (bold) rather than an underline or color accent.
 - **Mobile:** slide-in drawer; active item gets a filled `surface-hover` background block with rounded corners (`rounded-lg`) — the one place rounded corners are standard, scoped to the mobile drawer's list-item affordance.
 
 ## 6. Do's and Don'ts
