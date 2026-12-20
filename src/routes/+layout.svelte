@@ -4,6 +4,7 @@
     import { isLoading, locale, t } from 'svelte-i18n';
     import { browser } from '$app/environment';
     import { onMount } from 'svelte';
+    import Logo from '$lib/components/Logo.svelte';
 
     let { children } = $props();
 
@@ -46,7 +47,7 @@
 
 {#if $isLoading}
     <div class="flex items-center justify-center min-h-screen">
-        <span class="text-xl font-medium font-serif uppercase animate-fade-pulse">Germinal</span>
+        <Logo class="block h-6 w-auto animate-fade-pulse" />
     </div>
 {:else}
     {@render children()}

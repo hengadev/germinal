@@ -5,6 +5,7 @@
     import { t } from 'svelte-i18n';
     import { Menu, X } from "lucide-svelte";
     import LanguageSwitcher from './LanguageSwitcher.svelte';
+    import Logo from './Logo.svelte';
     import SideDrawer from './SideDrawer.svelte';
 
     type Props = {
@@ -121,11 +122,11 @@
 
     <a
         href="/"
-        class="text-xl font-medium font-serif uppercase {showScrolledState
+        class="flex items-center transition-colors duration-300 {showScrolledState
             ? `text-foreground`
-            : `text-white`} xl:justify-start"
+            : `text-white`} xl:justify-self-start"
     >
-        Germinal
+        <Logo class="block h-6 w-auto" />
     </a>
 
     <nav class="hidden xl:block">

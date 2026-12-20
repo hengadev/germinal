@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageData } from "./$types";
+	import Logo from "$lib/components/Logo.svelte";
 
 	let { data }: { data: PageData } = $props();
 
@@ -46,7 +47,7 @@
 <div class="container mx-auto px-4 py-24 max-w-2xl">
 	{#if data.card}
 		<div class="print-card border border-border p-8 md:p-12 grid gap-6 font-serif">
-			<p class="uppercase text-xs tracking-widest text-muted-foreground">Germinal</p>
+			<Logo class="block h-5 w-auto" />
 			<h1 class="text-2xl md:text-3xl">Carte cadeau</h1>
 			{#if data.card.recipientName}
 				<p>Pour {data.card.recipientName}</p>

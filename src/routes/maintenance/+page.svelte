@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Logo from '$lib/components/Logo.svelte';
+
     // The upcoming season, so the teaser never shows a season that has already passed.
     // Meteorological seasons: Winter starts in December, Spring in March, Summer in June, Autumn in September.
     // A season is labelled with the year it starts in (Winter starting December 2026 = "Winter 2026").
@@ -25,7 +27,7 @@
 
 <div class="min-h-screen bg-foreground flex items-center justify-center px-4">
     <div class="text-center text-background">
-        <h1 class="text-5xl md:text-6xl font-bold tracking-widest uppercase mb-6">Germinal</h1>
+        <h1 class="mb-6"><Logo class="block h-12 md:h-16 w-auto mx-auto" /></h1>
         <p class="text-background/60 text-sm tracking-widest uppercase">An experience is being prepared &mdash; {season}</p>
     </div>
 </div>
