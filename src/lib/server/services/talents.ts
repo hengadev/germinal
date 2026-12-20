@@ -95,9 +95,6 @@ export async function updateTalent(id: string, input: UpdateTalentInput) {
   const [updated] = await db.update(talents)
     .set({
       ...input,
-      // Handle both old field names (for backward compatibility) and new ones
-      role: (input as any).role || input.roleEn,
-      bio: (input as any).bio || input.bioEn,
       updatedAt: new Date(),
     })
     .where(eq(talents.id, id))
