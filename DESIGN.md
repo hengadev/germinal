@@ -207,7 +207,7 @@ An inverted block (ink background, paper text, flat) around one item behind a th
 ### Logo
 - **The logo:** « Germinal » in Gilda Display, set tight (−0.04 em), the dot of the i drawn as an upright seed (« La graine sur le i »). Always the outlined drawing (`src/lib/components/Logo.svelte`, sources in `docs/brand/logo/`), never the name retyped in a font. It takes the colour of the text around it: ink on paper, paper on ink or over photography.
 - **The seed stays on the i.** Never as a full stop after the name: that version was set aside because it reads as a point and sits too close to another brand.
-- **Icon:** GER / MI / NAL stacked in paper on an ink square, for the app, phone home screens and profile pictures. In browser tabs and bookmarks (16–32 px), where three lines can't be read, the capital G alone in the same lettering. `docs/brand/logo-explorations/src/icons.mjs` writes them to `static/`; the admin and staff apps keep their own icons.
+- **Icon:** GER / MI / NAL stacked in paper on an ink square, for the app, phone home screens and profile pictures. In browser tabs and bookmarks (16–32 px), where three lines can't be read, the capital G alone in the same lettering. The admin and staff sites use both turned over, ink on paper (the small G inside an ink keyline), so their tabs stand apart from the public site's. `docs/brand/logo-explorations/src/icons.mjs` writes them all to `static/`.
 
 ### Navigation
 - **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included.

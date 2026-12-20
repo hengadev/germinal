@@ -57,6 +57,9 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	// Determine the correct PWA icon for iOS based on domain
 	const isAdminOrStaff = event.locals.isAdminDomain || event.locals.isStaffDomain;
 	const appleTouchIcon = isAdminOrStaff ? '/pwa-admin-192x192.png' : '/pwa-192x192.png';
+	// The back office's tabs get the G turned over (ink on paper), so they
+	// stand apart from the public site's.
+	const favicon = isAdminOrStaff ? '/favicon-admin.ico' : '/favicon.ico';
 	const appleTouchTitle = event.locals.isAdminDomain ? 'Germinal Admin' : (event.locals.isStaffDomain ? 'Germinal Staff' : 'Germinal');
 	const themeColor = isAdminOrStaff ? '#1a1a1a' : '#ffffff';
 
@@ -129,8 +132,12 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => {
-			// Replace apple-touch-icon href with domain-specific icon
+			// The domain's own icons, theme colour and home-screen title
 			return html
+				.replace(
+					/<link rel="icon" href="\/favicon\.ico" \/>/,
+					`<link rel="icon" href="${favicon}" />`
+				)
 				.replace(
 					/<link rel="apple-touch-icon" href="\/pwa-192x192\.png" \/>/,
 					`<link rel="apple-touch-icon" href="${appleTouchIcon}" />`
