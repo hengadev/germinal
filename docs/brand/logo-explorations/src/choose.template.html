@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Germinal logo: letter spacing</title>
+<meta name="claude:search" content="A page for settling the letter spacing of the Germinal logo, a black-and-white serif wordmark whose i is dotted with a seed, for a studio that curates dinners, performances and workshops. The viewer compares three spacing levels, from as drawn to tightest, and a live preview shows the pick in the website's navigation, a browser tab, a phone home screen and an email signature. Also called a logo spacing or kerning comparison.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gilda+Display&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
+<style>
+:root{color-scheme:light;--ink:#171717;--soft:#525252;--hair:rgba(23,23,23,.14);--mute:#f4f4f5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Newsreader,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:'Gilda Display',Georgia,serif;font-weight:400;margin:0;line-height:1.05}
+p{margin:0}
+main{max-width:1240px;margin:0 auto;padding:clamp(16px,4vw,48px) clamp(16px,4vw,48px) 96px}
+svg{display:block;flex:none}
+.top{max-width:680px;display:flex;flex-direction:column;gap:14px;margin-bottom:40px}
+h1{font-size:clamp(36px,5vw,52px)}
+.top p{color:var(--soft)}
+.wrap{display:grid;gap:56px;grid-template-columns:minmax(0,1fr)}
+.pv{order:-1}
+@media(min-width:1060px){.wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.pv{order:0;position:sticky;top:24px;align-self:start}}
+.choices{display:flex;flex-direction:column;gap:64px}
+.step{display:flex;flex-direction:column;gap:20px}
+.step h2{font-size:clamp(28px,3.4vw,38px)}
+.step>p{color:var(--soft);max-width:600px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.cards.one{grid-template-columns:minmax(0,1fr)}
+.one .stage{min-height:190px}
+.one .stage{justify-content:flex-start;padding-left:clamp(16px,4vw,40px)}
+.one .stage svg{max-width:100%;height:auto}
+.card{position:relative;display:flex;flex-direction:column;border:1px solid var(--hair);cursor:pointer;background:#fff}
+.card:hover{border-color:rgba(23,23,23,.4)}
+.card input{position:absolute;opacity:0;pointer-events:none}
+.card:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.card:has(:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+.mark{position:absolute;top:12px;right:12px;font-size:14px;font-weight:600;padding:2px 10px;border:1px solid var(--hair);color:var(--soft)}
+.mark::after{content:"Choose"}
+.card:has(:checked) .mark{background:var(--ink);border-color:var(--ink);color:#fff}
+.card:has(:checked) .mark::after{content:"Chosen"}
+.stage{min-height:150px;display:flex;align-items:center;justify-content:center;gap:20px;padding:44px 20px 20px;border-bottom:1px solid var(--hair)}
+.txt{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px}
+.txt h3{font-size:24px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.rec{font-family:Newsreader,serif;font-size:14px;font-style:italic;color:var(--soft)}
+.txt p{font-size:16px;line-height:1.5}
+.txt .pro,.txt .con{color:var(--soft)}
+.txt b{color:var(--ink);font-weight:600}
+.ic{display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.sizes{display:flex;align-items:flex-end;gap:16px}
+.sizes .n{display:block;text-align:center;font-size:13px;color:var(--soft);margin-top:6px}
+.chosen{display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px;border:1px solid var(--hair);padding:20px}
+.chosen p{color:var(--soft);font-size:16px;flex:1 1 220px}
+.chosen b{color:var(--ink);font-weight:600}
+.pv{display:flex;flex-direction:column;gap:12px}
+.cap{font-size:14px;color:var(--soft)}
+.win{border:1px solid var(--hair);container-type:inline-size;background:#e8e8e8}
+.tabs{display:flex;padding:8px 8px 0}
+.tab{display:flex;align-items:center;gap:8px;background:#fff;padding:7px 14px;font-size:14px;width:200px}
+.hero{position:relative;aspect-ratio:16/10;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.3) 45%,rgba(0,0,0,.82)),url(__HERO__) center/cover;color:#fff}
+.nav{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px}
+.links{display:flex;gap:24px;font-size:16px;font-weight:500}
+.hero .links{color:rgba(255,255,255,.82)}
+.ht{position:absolute;left:24px;right:24px;bottom:22px;display:flex;flex-direction:column;gap:4px}
+.ht i{font-size:17px}
+.ht span{font-family:'Gilda Display',serif;font-size:clamp(26px,6cqi,40px);line-height:1.1}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px;border:1px solid var(--hair);container-type:inline-size}
+.bar .links{color:var(--soft)}
+@container (max-width:420px){.links{display:none}}
+.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.tile{background:var(--mute);padding:20px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;min-height:130px}
+.tile.sig{background:#fff;border:1px solid var(--hair);align-items:flex-start}
+.phone .ic{border-radius:22%}
+.avatar .ic{border-radius:50%}
+.sum{border:1px solid var(--ink);padding:16px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.sum p{font-size:16px}
+.sum b{font-weight:600}
+button{font:600 16px Newsreader,serif;min-height:44px;padding:0 18px;background:var(--ink);color:#fff;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.note{font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+<h1>Germinal logo: letter spacing</h1>
+<p>The logo is La graine sur le i, and the icon is GER MI NAL, with the G alone in browser tabs. One question remains: how tightly the letters of the logo are set. The preview shows the choice on the site; the recommendation is selected to start.</p>
+</div>
+<div class="wrap">
+<div class="choices">
+<section class="step">
+<h2>Letter spacing</h2>
+<p>The same logo at three spacings. They are aligned on the left, so the tighter ones end sooner.</p>
+<div class="cards one" id="logos" role="radiogroup" aria-label="Letter spacing"></div>
+</section>
+<section class="step">
+<h2>Already chosen</h2>
+<div class="chosen"><span id="iconbig"></span><span id="tabbig"></span><p><b>The icon is GER MI NAL</b> for phones, the app and profile pictures, <b>and the G alone</b> in browser tabs and bookmarks, where three lines can’t be read.</p></div>
+</section>
+</div>
+<aside class="pv" aria-live="polite">
+<p class="cap">Preview: the home page, with its browser tab</p>
+<div class="win">
+<div class="tabs"><span class="tab"><span id="tabic"></span>Germinal</span></div>
+<div class="hero">
+<div class="nav"><span id="navlogo"></span><span class="links"><span>Projets</span><span>Talents</span><span>Manifeste</span></span></div>
+<div class="ht"><i>Prochainement</i><span>Une table d’hiver</span></div>
+</div>
+</div>
+<p class="cap">After scrolling down</p>
+<div class="bar"><span id="barlogo"></span><span class="links"><span>Projets</span><span>Talents</span><span>Manifeste</span></span></div>
+<div class="trio">
+<div><p class="cap">Phone home screen</p><div class="tile phone"><span id="phic"></span><span>Germinal</span></div></div>
+<div><p class="cap">Profile picture</p><div class="tile avatar"><span id="avic"></span></div></div>
+<div><p class="cap">Email signature</p><div class="tile sig"><span style="font-size:15px">Prénom Nom</span><span id="siglogo"></span></div></div>
+</div>
+<div class="sum"><p>Chosen: <b id="sum"></b></p><button id="copy" type="button">Copy the choice</button></div>
+<p class="note">The photo is the site’s own home image. The event title and the name in the signature are sample text.</p>
+</aside>
+</div>
+</main>
+<script>
+{
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+
+// size an outlined SVG by width or height, keeping its viewBox ratio
+function sz(svg, o) {
+  const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number), r = vb[2] / vb[3];
+  const w = o.w ?? o.h * r, h = o.h ?? o.w / r;
+  return svg.replace('<svg ', `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" `);
+}
+// an icon as a square of px pixels: its mark takes k of the square's height
+const icon = (i, px) => `<span class="ic" style="width:${px}px;height:${px}px;background:${i.bg};color:${i.fg}">${sz(i.svg, { h: px * i.k })}</span>`;
+const txt = x => `<p>${x.idea}</p><p class="pro"><b>Strength.</b> ${x.good}</p><p class="con"><b>Watch out.</b> ${x.watch}</p>`;
+const card = (group, x, stage) => `<label class="card"><input type="radio" name="${group}" id="${group}-${x.id}" value="${x.id}">
+<span class="mark"></span><div class="stage">${stage}</div>
+<div class="txt"><h3>${x.name}${x.rec ? '<span class="rec">Recommended</span>' : ''}</h3>${txt(x)}</div></label>`;
+const sizes = (list) => `<span class="sizes">${list.map(([html, n]) => `<span>${html}<span class="n">${n}</span></span>`).join('')}</span>`;
+
+// every variant shares one viewBox height, so sizing by height keeps the letters at the same size
+$('logos').innerHTML = D.logos.map(l => card('logo', l, sz(l.svg, { h: 84 }))).join('');
+$('iconbig').innerHTML = icon(D.icon, 72);
+$('tabbig').innerHTML = sizes([[icon(D.tab, 32), '32 px'], [icon(D.tab, 16), '16 px']]);
+
+const pick = (g, list) => list.find(x => x.id === document.querySelector(`input[name=${g}]:checked`)?.value) ?? list.find(x => x.rec);
+const KEY = 'germinal-logo-spacing';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
+for (const [g, list] of [['logo', D.logos]]) {
+  const id = list.some(x => x.id === saved[g]) ? saved[g] : list.find(x => x.rec).id;
+  $(`${g}-${id}`).checked = true;
+}
+
+let line = '';
+function render() {
+  const l = pick('logo', D.logos), t = D.tab;
+  $('navlogo').innerHTML = sz(l.svg, { h: 28 });
+  $('barlogo').innerHTML = sz(l.svg, { h: 28 });
+  $('siglogo').innerHTML = sz(l.svg, { h: 21 });
+  $('tabic').innerHTML = icon(t, 16);
+  $('phic').innerHTML = icon(D.icon, 60);
+  $('avic').innerHTML = icon(D.icon, 72);
+  $('sum').textContent = `La graine sur le i, ${l.label}`;
+  line = `Logo: La graine sur le i, ${l.label}.`;
+  try { localStorage.setItem(KEY, JSON.stringify({ logo: l.id })); } catch {}
+}
+document.addEventListener('change', render);
+render();
+
+$('copy').addEventListener('click', () => {
+  const b = $('copy');
+  navigator.clipboard.writeText(line)
+    .then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy the choice', 1800); })
+    .catch(() => { b.textContent = 'Copy blocked'; });
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
