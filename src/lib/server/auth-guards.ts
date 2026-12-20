@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
-import type { Locals } from '$lib/types';
 import { logger } from '$lib/server/logger';
+
+type Locals = App.Locals;
 
 /**
  * Check if the current user has admin or staff role

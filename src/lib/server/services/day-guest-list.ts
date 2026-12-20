@@ -5,6 +5,7 @@
  * database. Internal Notes are never part of any query here.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import type { SelectedFields } from 'drizzle-orm/pg-core';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, payments, reservationExtras, reservations, users } from '../db/schema';
 import type { StaffAccess } from '$lib/staff/access';
@@ -119,7 +120,7 @@ export function dayGuestFields(access: StaffAccess): {
 	};
 }
 
-type PartyColumns = Record<string, unknown>;
+type PartyColumns = SelectedFields;
 
 /**
  * The select columns for a party row: the Seating id (grouping is always

@@ -711,7 +711,7 @@ export async function createStaffReservation(
 		accessToken,
 		expiresAt: now,
 		confirmedAt: now,
-		origin: isComp ? 'staff' : input.kind,
+		origin: input.kind === 'comp' ? 'staff' : input.kind,
 		isComp,
 		madeBy: input.actorId,
 	}).returning();

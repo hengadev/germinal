@@ -205,6 +205,9 @@ export async function getTasksForEvent(eventId: string): Promise<TaskWithUser[]>
 				id: task.assignedTo.id,
 				email: task.assignedTo.email,
 				role: task.assignedTo.role,
+				firstName: task.assignedTo.firstName,
+				lastName: task.assignedTo.lastName,
+				phone: task.assignedTo.phone,
 			} : null,
 		}));
 	} catch (error) {

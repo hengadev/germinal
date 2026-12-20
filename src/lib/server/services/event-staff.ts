@@ -136,7 +136,13 @@ export async function assignStaff(
 
 		return {
 			...fullStaff,
-			staffRole: { id: fullStaff.staffRole.id, name: fullStaff.staffRole.name },
+			staffRole: {
+				id: fullStaff.staffRole.id,
+				name: fullStaff.staffRole.name,
+				permissions: fullStaff.staffRole.permissions as StaffPermission[],
+			},
+			grantedPermissions: fullStaff.grantedPermissions as StaffPermission[],
+			withdrawnPermissions: fullStaff.withdrawnPermissions as StaffPermission[],
 			user: {
 				id: fullStaff.user.id,
 				email: fullStaff.user.email,

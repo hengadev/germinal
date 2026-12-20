@@ -1,10 +1,19 @@
-import type { Event, EventSession } from '$lib/server/db/schema';
-import { seatingTitle } from '$lib/utils/seating-title';
+import type { events, eventSessions } from '$lib/server/db/schema';
+import { seatingTitle, type TitledSeating } from '$lib/utils/seating-title';
+
+/** What a calendar entry reads of the Event (the Ticket email's has no
+ * description). */
+type CalendarEvent = Pick<typeof events.$inferSelect, 'titleEn' | 'locationEn' | 'timeZone'> & {
+	descriptionEn?: string | null;
+};
+/** What it reads of the Seating. */
+type CalendarSeating = TitledSeating &
+	Pick<typeof eventSessions.$inferSelect, 'id' | 'startTime' | 'endTime'>;
 
 /**
  * Generate Google Calendar URL for an event session
  */
-export function generateGoogleCalendarUrl(event: Event, session: EventSession): string {
+export function generateGoogleCalendarUrl(event: CalendarEvent, session: CalendarSeating): string {
 	const startDate = new Date(session.startTime);
 	const endDate = new Date(session.endTime);
 
@@ -29,7 +38,7 @@ export function generateGoogleCalendarUrl(event: Event, session: EventSession): 
  * Generate ICS file content for an event session. Times stay UTC instants
  * (ADR 0006): calendar apps show them in the reader's own zone.
  */
-export function generateICS(event: Event, session: EventSession): string {
+export function generateICS(event: CalendarEvent, session: CalendarSeating): string {
 	const startDate = new Date(session.startTime);
 	const endDate = new Date(session.endTime);
 
