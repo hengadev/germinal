@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		events: pastEvents.map((event) => ({
 			id: event.id,
 			titleFr: event.titleFr,
+			titleEn: event.titleEn,
 			lastSeatingEnd: event.lastSeatingEnd,
 			summary: summarizeEvent(event.seatings),
 			money: event.money

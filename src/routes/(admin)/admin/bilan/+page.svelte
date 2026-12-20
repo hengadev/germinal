@@ -127,7 +127,7 @@
 						<tr class="hover:bg-muted transition-colors">
 							<td class="px-4 py-3">
 								<a href="/admin/events/{event.id}#bilan" class="font-medium text-foreground hover:underline">
-									{event.titleFr}
+									{event.titleFr ?? event.titleEn ?? 'Sans titre'}
 								</a>
 								<div class="text-xs text-muted-foreground">Terminé le {formatDate(event.lastSeatingEnd)}</div>
 							</td>

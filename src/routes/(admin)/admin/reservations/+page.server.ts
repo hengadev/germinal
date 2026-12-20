@@ -111,7 +111,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			status: r.status,
 			createdAt: r.createdAt.toISOString(),
 			confirmedAt: r.confirmedAt?.toISOString(),
-			eventTitle: r.eventSession.event.titleEn,
+			// Missing on an Event published unfinished (ADR 0008).
+			eventTitle: r.eventSession.event.titleEn ?? 'Sans titre',
 			seatingId: r.eventSessionId,
 			sessionTitle: seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }),
 			sessionStartTime: r.eventSession.startTime.toISOString(),

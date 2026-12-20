@@ -281,7 +281,8 @@ async function getDbAnalyticsData(range: DateRange): Promise<AnalyticsData> {
 		const event = p.reservation?.eventSession?.event;
 		if (event) {
 			const current = eventMap.get(event.id) || {
-				eventTitle: event.titleEn,
+				// Missing on an Event published unfinished (ADR 0008).
+				eventTitle: event.titleEn ?? 'Sans titre',
 				revenue: 0,
 				ticketsSold: 0,
 				payments: 0
