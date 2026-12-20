@@ -3,7 +3,8 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<script>
+		<!-- The nonce lets the CSP (nonce mode, svelte.config.js) run it. -->
+		<script nonce="%sveltekit.nonce%">
 			if (localStorage.getItem('admin-dark-mode') === 'true') {
 				document.documentElement.classList.add('dark');
 			}
