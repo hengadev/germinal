@@ -92,6 +92,10 @@ function createMockMedia(url: string, type: 'image' | 'video' = 'image') {
         eventId: null as string | null,
         talentId: null as string | null,
         isCover: false,
+        role: null,
+        siteRole: null as string | null,
+        altEn: null as string | null,
+        altFr: null as string | null,
         createdAt: new Date()
     };
 }
@@ -121,6 +125,9 @@ export const MOCK_EVENTS = [
         countryEn: 'USA',
         countryFr: 'États-Unis',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Electric Dreams Productions', role: 'Event Production' },
             { name: 'Sarah Martinez', role: 'Musical Director' }
@@ -171,6 +178,9 @@ export const MOCK_EVENTS = [
         countryEn: 'USA',
         countryFr: 'États-Unis',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'TechCorp', role: 'Sponsor' },
             { name: 'Dr. Emily Watson', role: 'Keynote Speaker' }
@@ -222,6 +232,9 @@ export const MOCK_EVENTS = [
         countryEn: 'UK',
         countryFr: 'Royaume-Uni',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Emma Rodriguez', role: 'Featured Artist' },
             { name: 'Design Collective UK', role: 'Co-Curator' }
@@ -273,6 +286,9 @@ export const MOCK_EVENTS = [
         countryEn: 'USA',
         countryFr: 'États-Unis',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Chef David Thompson', role: 'Culinary Director' },
             { name: 'Sommelier Lisa Chang', role: 'Wine Selection' }
@@ -322,6 +338,9 @@ export const MOCK_EVENTS = [
         countryEn: 'USA',
         countryFr: 'États-Unis',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Global Education Fund', role: 'Beneficiary' },
             { name: 'Boston Athletic Club', role: 'Organizer' }
@@ -372,6 +391,9 @@ export const MOCK_EVENTS = [
         countryEn: 'UK',
         countryFr: 'Royaume-Uni',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Prof. Alan Waters', role: 'Speaker' },
             { name: 'Philosophy Now', role: 'Media Partner' }
@@ -421,6 +443,9 @@ export const MOCK_EVENTS = [
         countryEn: 'USA',
         countryFr: 'États-Unis',
         timeZone: 'Europe/Paris',
+        // Booking Window (issue 035): open once published, until each start.
+        bookingOpensAt: null,
+        bookingClosesHoursBefore: null,
         collaborators: JSON.stringify([
             { name: 'Green Earth Initiative', role: 'Organizer' },
             { name: 'City of Portland Sustainability Office', role: 'Partner' }
