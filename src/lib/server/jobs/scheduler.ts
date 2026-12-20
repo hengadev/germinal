@@ -29,13 +29,13 @@ export async function initJobScheduler() {
 		return null;
 	}
 
+	// Retries, expiry and retention are queue options since pg-boss 10, and
+	// concurrency is localConcurrency: the queues run on pg-boss's defaults
+	// (2 retries, no delay, a job expires after 15 minutes, completed jobs
+	// kept 7 days, one job at a time).
 	boss = new PgBoss({
 		connectionString: env.DATABASE_URL,
 		schema: 'pgboss', // Separate schema for job tables
-		retryLimit: 3,
-		retryDelay: 60, // 1 minute
-		expireInHours: 24,
-		archiveCompletedAfterSeconds: 60 * 60 * 24 * 7, // 7 days
 	});
 
 	boss.on('error', (error: Error) => {
@@ -62,31 +62,31 @@ export async function initJobScheduler() {
 	}
 
 	// Register job handlers
-	await boss.work('cleanup-expired-reservations', { teamSize: 1 }, async () => {
+	await boss.work('cleanup-expired-reservations', async () => {
 		logger.info('[Job] Running cleanup-expired-reservations');
 		const result = await cleanupExpiredReservations();
 		return { cleaned: result.cleaned };
 	});
 
-	await boss.work('cleanup-expired-sessions', { teamSize: 1 }, async () => {
+	await boss.work('cleanup-expired-sessions', async () => {
 		logger.info('[Job] Running cleanup-expired-sessions');
 		const deleted = await deleteExpiredSessions();
 		return { deleted };
 	});
 
-	await boss.work('process-email-queue', { teamSize: 2 }, async () => {
+	await boss.work('process-email-queue', async () => {
 		logger.info('[Job] Running process-email-queue');
 		const result = await processEmailQueue();
 		return { processed: result.processed, sent: result.sent, failed: result.failed };
 	});
 
-	await boss.work('send-event-reminders', { teamSize: 1 }, async () => {
+	await boss.work('send-event-reminders', async () => {
 		logger.info('[Job] Running send-event-reminders');
 		const result = await sendEventReminders();
 		return { processed: result.processed, sent1Week: result.sent1Week, sent1Day: result.sent1Day, failed: result.failed };
 	});
 
-	await boss.work('cleanup-orphaned-media', { teamSize: 1 }, async () => {
+	await boss.work('cleanup-orphaned-media', async () => {
 		logger.info('[Job] Running cleanup-orphaned-media');
 		const result = await cleanupOrphanedMedia();
 		return { deleted: result.deleted, failed: result.failed };
@@ -153,7 +153,7 @@ export async function stopJobScheduler() {
 /**
  * Schedule a one-off job to run immediately
  */
-export async function scheduleJob<T>(name: string, data?: T) {
+export async function scheduleJob<T extends object>(name: string, data?: T) {
 	if (!boss) {
 		throw new Error('Job scheduler not initialized. Call initJobScheduler() first.');
 	}
