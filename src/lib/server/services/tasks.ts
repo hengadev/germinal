@@ -50,10 +50,11 @@ export interface TaskWithEvent {
 	priority: TaskPriority;
 	createdAt: Date;
 	updatedAt: Date;
+	// Missing on an Event published unfinished (ADR 0008).
 	event: {
 		id: string;
-		titleEn: string;
-		titleFr: string;
+		titleEn: string | null;
+		titleFr: string | null;
 	};
 }
 

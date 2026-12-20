@@ -47,12 +47,14 @@ export interface EventStaffWithEvent {
 	userId: string;
 	staffRole: { id: string; name: string };
 	createdAt: Date;
+	// Titles and dates are missing on an Event published unfinished
+	// (ADR 0008).
 	event: {
 		id: string;
-		titleEn: string;
-		titleFr: string;
-		startDate: Date;
-		endDate: Date;
+		titleEn: string | null;
+		titleFr: string | null;
+		startDate: Date | null;
+		endDate: Date | null;
 	};
 }
 

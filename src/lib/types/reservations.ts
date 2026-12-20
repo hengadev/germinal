@@ -59,10 +59,11 @@ export type ReservationWithDetails = Reservation & {
 	eventSession: typeof eventSessions.$inferSelect & {
 		event: {
 			id: string;
-			titleEn: string;
-			titleFr: string;
-			locationEn: string;
-			locationFr: string;
+			// Missing on an Event published unfinished (ADR 0008).
+			titleEn: string | null;
+			titleFr: string | null;
+			locationEn: string | null;
+			locationFr: string | null;
 			venueNameEn: string | null;
 			venueNameFr: string | null;
 			streetAddressEn: string | null;
@@ -71,9 +72,16 @@ export type ReservationWithDetails = Reservation & {
 			cityFr: string | null;
 			countryEn: string | null;
 			countryFr: string | null;
+			// Selected only by the lookups that need them: the re-sent
+			// confirmation email (postal code, Practical Info) and the Ticket
+			// page (Practical Info, issue 040).
+			postalCode?: string | null;
+			practicalInfoEn?: string | null;
+			practicalInfoFr?: string | null;
 			/** The Event's Time Zone (ADR 0006). */
 			timeZone: string;
-			coverMedia: Media | null;
+			// Selected by the Ticket lookup only.
+			coverMedia?: Media | null;
 		};
 	};
 	payment: Payment | null;

@@ -151,9 +151,10 @@ export async function getEventById(id: string, options: { withInternalNotes?: bo
 }
 
 /** The Spotlight as any public page sees it: its Event row with its
- * published Seatings, without its Practical Info (issue 040). */
+ * published Seatings, without its Practical Info (issue 040) or its
+ * Internal Notes (PUBLIC_EVENT_COLUMNS, issue 039). */
 export type SpotlightEvent = WithoutPracticalInfo<
-	EventWithMedia & { eventSessions: (typeof eventSessions.$inferSelect)[] }
+	Omit<EventWithMedia, 'internalNotes'> & { eventSessions: (typeof eventSessions.$inferSelect)[] }
 >;
 
 /** The Spotlight, or null when there is none or Event access does not let

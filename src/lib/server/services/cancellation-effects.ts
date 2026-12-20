@@ -25,7 +25,8 @@ export interface ReservationForNotification {
 	locale: string | null;
 	eventSession: {
 		startTime: Date;
-		event: { titleEn: string; titleFr?: string | null; timeZone: string };
+		// Titles are missing on an Event published unfinished (ADR 0008).
+		event: { titleEn: string | null; titleFr?: string | null; timeZone: string };
 	} & Parameters<typeof seatingTitle>[0];
 }
 

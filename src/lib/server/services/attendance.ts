@@ -362,8 +362,9 @@ export type BilanPeriod = '3m' | '12m' | 'tout';
 /** A past Event with its per-Seating rows and its money per currency. */
 export interface PastEventBilan {
 	id: string;
-	titleFr: string;
-	titleEn: string;
+	// Missing on an Event published unfinished (ADR 0008).
+	titleFr: string | null;
+	titleEn: string | null;
 	/** The Event's last Seating end: when it became « over ». */
 	lastSeatingEnd: Date;
 	seatings: BilanSeatingRow[];
