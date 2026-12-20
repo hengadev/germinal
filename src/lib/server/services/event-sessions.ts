@@ -60,7 +60,10 @@ export async function createEventSession(input: CreateEventSessionInput) {
 		throw new Error('Event not found');
 	}
 
+	// No window to check until the Event has both dates: compared with
+	// null, any end time counts as « after » and the Seating was refused.
 	if (
+		event.startDate && event.endDate &&
 		!await eventHasDays(input.eventId) &&
 		(input.startTime < event.startDate || input.endTime > event.endDate)
 	) {
@@ -222,9 +225,11 @@ export async function updateEventSession(id: string, input: UpdateEventSessionIn
 	if (input.startTime !== undefined || input.endTime !== undefined) {
 		const effectiveStartTime = input.startTime ?? session.startTime;
 		const effectiveEndTime = input.endTime ?? session.endTime;
+		const { startDate, endDate } = session.event;
 		if (
+			startDate && endDate &&
 			!await eventHasDays(session.eventId) &&
-			(effectiveStartTime < session.event.startDate || effectiveEndTime > session.event.endDate)
+			(effectiveStartTime < startDate || effectiveEndTime > endDate)
 		) {
 			throw new Error('Session times must fall within the event dates');
 		}
