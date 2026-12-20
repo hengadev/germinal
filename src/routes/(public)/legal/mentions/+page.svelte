@@ -8,7 +8,7 @@
 
 <div>
     <h1 class="text-3xl md:text-4xl font-serif mb-4">{$t("legal.mentions.title")}</h1>
-    <p class="text-muted-foreground text-sm mb-12">{$t("legal.lastUpdated", { date: "2026-05-27" })}</p>
+    <p class="text-muted-foreground text-sm mb-12">{$t("legal.lastUpdated", { values: { date: "2026-05-27" } })}</p>
 
     <div class="grid gap-10 text-foreground-alt leading-relaxed">
         <!-- 1. Publisher -->
