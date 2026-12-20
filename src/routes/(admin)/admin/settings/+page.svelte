@@ -3,6 +3,7 @@
     import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift } from '@lucide/svelte';
     import { getToastContext } from '$lib/components/toast/state.svelte';
     import type { PageData } from './$types';
+    import type { SubmitFunction } from '@sveltejs/kit';
 
     let { data }: { data: PageData } = $props();
 
@@ -28,8 +29,11 @@
             };
     }
 
-    function makeClearEnhance(label: string) {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: () => Promise<void> }) => {
+    // use:enhance takes the submit function, which returns the callback
+    // that receives the result (it was handed the callback itself, so
+    // `result` was undefined and the delete buttons threw).
+    function makeClearEnhance(label: string): SubmitFunction {
+        return () => async ({ result, update }) => {
             if (result.type === 'success') {
                 toast.success('Supprimé', `${label} supprimé`);
                 await update();
