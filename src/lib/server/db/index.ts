@@ -1,4 +1,4 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { resolve } from 'path';
 import postgres from 'postgres';
@@ -122,7 +122,7 @@ function initDb() {
 }
 
 // Export db as a getter that lazily initializes
-export const db = new Proxy({} as any, {
+export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
 	get(_target, prop) {
 		if (env.USE_MOCK_DATA) {
 			throw new Error('Database access attempted in mock mode');

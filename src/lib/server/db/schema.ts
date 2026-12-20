@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, text, timestamp, boolean, integer, pgEnum, index, check, jsonb, unique, uniqueIndex, date, primaryKey } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, text, timestamp, boolean, integer, pgEnum, index, check, jsonb, unique, uniqueIndex, date, primaryKey, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
 // ============================================
@@ -997,7 +997,9 @@ export const reservations = pgTable('reservations', {
     // seated on the spot (and 021 Comps on the spot, 022 Moves reuse this).
     origin: reservationOriginEnum('origin').notNull().default('online'),
     madeBy: uuid('made_by').references(() => users.id, { onDelete: 'set null' }),
-    paymentId: uuid('payment_id').references(() => payments.id, { onDelete: 'set null' }),
+    // reservations and payments point at each other; the annotation breaks
+    // the loop TypeScript cannot infer, which left both tables typed any.
+    paymentId: uuid('payment_id').references((): AnyPgColumn => payments.id, { onDelete: 'set null' }),
     promotionCodeId: uuid('promotion_code_id').references(() => promotionCodes.id, { onDelete: 'set null' }),
     discountAmount: integer('discount_amount').default(0).notNull(),
     // Issue 065: how much of the total was paid with a gift card.
