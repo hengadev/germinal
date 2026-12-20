@@ -59,7 +59,7 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 		reservationId: string;
 		guestName: string;
 		eventTitle: string | null;
-		eventTitleEn: string;
+		eventTitleEn: string | null;
 		seatingStart: Date;
 		status: string;
 		depositAmount: number;
@@ -107,7 +107,7 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 			reservationId: row.reservationId,
 			guestName: row.guestName,
 			// The back office is French (CONTEXT.md); fall back to English.
-			eventTitle: row.eventTitle || row.eventTitleEn,
+			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			amount:
 				row.amount - row.refundedAmount - (row.status === 'confirmed' ? row.depositAmount : 0),
@@ -130,7 +130,7 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 		reservationId: string;
 		guestName: string;
 		eventTitle: string | null;
-		eventTitleEn: string;
+		eventTitleEn: string | null;
 		timeZone: string;
 		seatingStart: Date;
 		amount: number;
@@ -177,7 +177,7 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 			kind: 'paid_without_seat' as const,
 			reservationId: row.reservationId,
 			guestName: row.guestName,
-			eventTitle: row.eventTitle || row.eventTitleEn,
+			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			amount: row.amount - row.refundedAmount,
 			currency: row.currency,
@@ -198,7 +198,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 		reservationId: string;
 		guestName: string;
 		eventTitle: string | null;
-		eventTitleEn: string;
+		eventTitleEn: string | null;
 		seatingStart: Date;
 		refundedAmount: number;
 		currency: string;
@@ -229,7 +229,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 			kind: 'refunded_but_active' as const,
 			reservationId: row.reservationId,
 			guestName: row.guestName,
-			eventTitle: row.eventTitle || row.eventTitleEn,
+			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			amount: row.refundedAmount,
 			currency: row.currency,
@@ -267,7 +267,7 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 		reservationId: string;
 		guestName: string;
 		eventTitle: string | null;
-		eventTitleEn: string;
+		eventTitleEn: string | null;
 		timeZone: string;
 		seatingStart: Date;
 		amount: number;
@@ -306,7 +306,7 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 			kind: 'dispute_open' as const,
 			reservationId: row.reservationId,
 			guestName: row.guestName,
-			eventTitle: row.eventTitle || row.eventTitleEn,
+			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			amount: row.amount,
 			currency: row.currency,
@@ -330,7 +330,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 		reservationId: string;
 		guestName: string;
 		eventTitle: string | null;
-		eventTitleEn: string;
+		eventTitleEn: string | null;
 		seatingStart: Date;
 		balanceAmount: number;
 		quantity: number;
@@ -402,7 +402,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			kind: 'balance_unsettled' as const,
 			reservationId: row.reservationId,
 			guestName: row.guestName,
-			eventTitle: row.eventTitle || row.eventTitleEn,
+			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			amount: row.balanceAmount,
 			currency: row.currency,
