@@ -2,12 +2,10 @@ allowBuilds:
   argon2: true
   es5-ext: true
   esbuild: true
-  sharp: true
 onlyBuiltDependencies:
   - argon2
   - es5-ext
   - esbuild
-  - sharp
 # Security pins for transitive dependencies whose parents still ask for a
 # vulnerable range. Drop each one once its parent's own range allows the fix
 # (`pnpm why <package>`, then `pnpm audit` without the line).
