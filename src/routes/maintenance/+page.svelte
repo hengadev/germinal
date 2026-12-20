@@ -21,8 +21,6 @@
 <svelte:head>
     <title>Germinal</title>
     <meta name="robots" content="noindex" />
-    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
 </svelte:head>
 
 <div class="min-h-screen bg-foreground flex items-center justify-center px-4">
