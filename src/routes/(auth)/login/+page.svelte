@@ -7,6 +7,8 @@
 	import IOSInstallSheet from '$lib/components/install/IOSInstallSheet.svelte';
 
 	let { data, form }: { data: PageData; form: import('./$types').ActionData } = $props();
+	// Only the 429 failure carries rateLimited.
+	const rateLimited = $derived(form != null && 'rateLimited' in form && form.rateLimited === true);
 
 	let showPassword = $state(false);
 </script>
@@ -84,10 +86,10 @@
 
 			<button
 				type="submit"
-				disabled={form?.rateLimited}
+				disabled={rateLimited}
 				class="w-full bg-foreground text-background py-3 px-4 rounded-lg hover:bg-foreground/80 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-foreground"
 			>
-				{form?.rateLimited ? $t('admin.login.rateLimited') : $t('admin.login.signIn')}
+				{rateLimited ? $t('admin.login.rateLimited') : $t('admin.login.signIn')}
 			</button>
 		</form>
 

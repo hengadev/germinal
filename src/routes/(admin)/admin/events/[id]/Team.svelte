@@ -8,7 +8,7 @@
         X,
         SlidersHorizontal,
     } from "@lucide/svelte";
-    import type { PageData, ActionData } from "../+page.server";
+    import type { PageData, ActionData } from "./$types";
     import { getToastContext } from "$lib/components/toast/state.svelte";
     import {
         STAFF_PERMISSIONS,

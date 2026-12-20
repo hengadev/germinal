@@ -61,11 +61,9 @@
     // Helper to get field error safely
     function getFieldError(key: string): string | undefined {
         if (form && "fieldErrors" in form && form.fieldErrors) {
-            const errors =
-                form.fieldErrors[key as keyof typeof form.fieldErrors];
-            return Array.isArray(errors) && errors.length > 0
-                ? errors[0]
-                : undefined;
+            // zod's flatten(): each field's messages, or undefined.
+            const fieldErrors = form.fieldErrors as Record<string, string[] | undefined>;
+            return fieldErrors[key]?.[0];
         }
         return undefined;
     }
@@ -180,7 +178,7 @@
             <section class="grid gap-4">
                 <p class="text-sm lg:text-base">{$t("contact.regarding")}</p>
                 <div class="flex flex-wrap items-center gap-3" on:click={(e) => {
-                    const button = e.target.closest('button[data-filter-index]');
+                    const button = (e.target as Element | null)?.closest('button[data-filter-index]');
                     if (button) {
                         const index = parseInt(button.getAttribute('data-filter-index')!);
                         selectedIndex = index;

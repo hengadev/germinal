@@ -75,7 +75,7 @@
 	});
 
 	// Format date and time
-	function formatDateTime(dateString: string): string {
+	function formatDateTime(dateString: string | undefined): string {
 		if (!dateString) return '-';
 		return new Date(dateString).toLocaleString('en-US', {
 			month: 'short',

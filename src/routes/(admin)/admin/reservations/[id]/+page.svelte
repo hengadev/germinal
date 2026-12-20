@@ -38,9 +38,10 @@
 	let qrCodeUrl = $state<string | null>(null);
 
 	// Generate QR code on mount
-	$effect(async () => {
+	// An effect cannot be async (it may only return a cleanup function).
+	$effect(() => {
 		const PUBLIC_URL = env.PUBLIC_URL || 'http://localhost:5173';
-		qrCodeUrl = await QRCode.toDataURL(
+		QRCode.toDataURL(
 			`${PUBLIC_URL}/tickets/${data.reservation.accessToken}`,
 			{
 				width: 200,
@@ -50,7 +51,7 @@
 					light: '#ffffff'
 				}
 			}
-		);
+		).then((url) => (qrCodeUrl = url));
 	});
 
 	// Get status badge
@@ -422,7 +423,7 @@ END:VCALENDAR`;
 								{formatCurrency(data.reservation.payment.amount, data.reservation.currency)}
 							</span>
 						</div>
-						{#if data.reservation.payment.refundedAmount > 0}
+						{#if data.reservation.payment.refundedAmount}
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Montant Remboursé</span>
 								<span class="font-medium text-red-600">

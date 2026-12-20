@@ -51,7 +51,7 @@
 
 				<div class="mb-6 p-4 bg-muted rounded-lg">
 					<p class="text-sm text-foreground-alt">
-						<strong>Email :</strong> {data.user.email}
+						<strong>Email :</strong> {data.user?.email}
 					</p>
 				</div>
 

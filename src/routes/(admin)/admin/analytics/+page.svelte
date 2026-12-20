@@ -154,7 +154,7 @@
 			</div>
 			<div class="flex items-center gap-3">
 				<div class="flex items-center gap-1 bg-background rounded-lg border border-border-card p-1">
-					{#each ['7d', '30d', '90d', 'all'] as range}
+					{#each ['7d', '30d', '90d', 'all'] as const as range}
 						<button
 							onclick={() => updateRange(range)}
 							class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {selectedRange === range
