@@ -187,7 +187,7 @@ export async function notifyWaitlist(sessionId: string, availableCapacity: numbe
 				notifiedCount++;
 			}
 		} catch (error) {
-			logger.error('Failed to notify waitlist entry:', entry.id, error);
+			logger.error({ err: error, waitlistEntryId: entry.id }, 'Failed to notify waitlist entry');
 		}
 	}
 
