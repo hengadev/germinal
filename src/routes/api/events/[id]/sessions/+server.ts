@@ -26,7 +26,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 				// Price per seat from the Seating's Service (issue 022); null
 				// while it is not set yet (the Seating cannot be booked).
 				priceAmount: session.price?.amount ?? null,
-				currency: session.price?.currency ?? session.service.currency,
+				// Without a price, the Event's currency (issue 042).
+				currency: session.price?.currency ?? session.event.currency,
 				totalCapacity: session.totalCapacity,
 				availableCapacity: session.availableCapacity,
 				soldOut: session.availableCapacity === 0,
