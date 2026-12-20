@@ -804,6 +804,8 @@ export async function resendTicketsForEmail(email: string): Promise<void> {
 								cityFr: true,
 								countryEn: true,
 								countryFr: true,
+								// The email's address line starts with it.
+								postalCode: true,
 								// Practical Info (issue 040): the re-sent confirmation
 								// email carries it, like the Ticket.
 								practicalInfoEn: true,
