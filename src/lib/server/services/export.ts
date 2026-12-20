@@ -105,8 +105,9 @@ export async function exportReservationsToCSV(options: {
 		filtered = reservations_data.filter((r: typeof reservations_data[number]) =>
 			r.guestName.toLowerCase().includes(query) ||
 			r.guestEmail?.toLowerCase().includes(query) ||
-			r.eventSession.event.titleEn.toLowerCase().includes(query) ||
-			r.eventSession.event.titleFr.toLowerCase().includes(query) ||
+			// Titles are missing on an Event published unfinished (ADR 0008).
+			r.eventSession.event.titleEn?.toLowerCase().includes(query) ||
+			r.eventSession.event.titleFr?.toLowerCase().includes(query) ||
 			seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query) ||
 			seatingTitle(r.eventSession, 'fr', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query)
 		);
