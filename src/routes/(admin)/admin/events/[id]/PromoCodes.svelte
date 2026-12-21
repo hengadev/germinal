@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -43,7 +43,7 @@
 				createDialogOpen = false;
 				resetCreateForm();
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code promo créé');
-				await invalidateAll();
+				await refreshAll();
 			} else if (result.type === 'failure') {
 				toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
 			}
@@ -54,7 +54,7 @@
 		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			if (result.type === 'success') {
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code désactivé');
-				await invalidateAll();
+				await refreshAll();
 			} else if (result.type === 'failure') {
 				toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
 			}

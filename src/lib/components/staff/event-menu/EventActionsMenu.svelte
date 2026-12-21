@@ -8,7 +8,7 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import { EllipsisVertical, CalendarPlus, Gift, LoaderCircle, Lock, Plus, RefreshCw } from '@lucide/svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { openSpotForm } from './spot-form.svelte';
 	import { openCloseBookingsForm } from './close-bookings-form.svelte';
 	import { openInviteForm } from './invite-form.svelte';
@@ -30,7 +30,7 @@
 	async function reload() {
 		reloading = true;
 		try {
-			await invalidateAll();
+			await refreshAll();
 		} finally {
 			reloading = false;
 		}

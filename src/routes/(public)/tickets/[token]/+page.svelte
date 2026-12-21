@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { reveal } from '#lib/actions/reveal.ts';
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import RefundPolicyNote from '#lib/components/booking/RefundPolicyNote.svelte';
 	import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
@@ -104,7 +104,7 @@
 			cancelSuccess = true;
 			cancellationState = 'idle';
 
-			await invalidateAll();
+			await refreshAll();
 		} catch (err) {
 			cancelError = err instanceof Error ? err.message : $t('tickets.cancellation.errorGeneric');
 		} finally {

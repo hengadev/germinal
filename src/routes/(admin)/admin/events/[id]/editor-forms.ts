@@ -1,4 +1,4 @@
-import { invalidateAll } from '$app/navigation';
+import { refreshAll } from '$app/navigation';
 import { tick } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import { clearFieldErrors, showFieldErrors } from '#lib/utils/editor-field-errors.ts';
@@ -66,7 +66,7 @@ export async function finishSaveBatch(root: Element, anySaved: boolean): Promise
 	const refreshes = batches.get(root) ?? [];
 	batches.delete(root);
 	if (!anySaved) return;
-	await invalidateAll();
+	await refreshAll();
 	for (const refresh of refreshes) refresh();
 	await tick();
 }
@@ -82,7 +82,7 @@ export async function refreshAfterSave(form: HTMLFormElement | undefined, refres
 		if (refresh) pending.push(refresh);
 		return;
 	}
-	await invalidateAll();
+	await refreshAll();
 	if (refresh) {
 		refresh();
 		// The form posts what the DOM holds: let the refresh reach it.

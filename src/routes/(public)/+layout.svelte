@@ -6,7 +6,7 @@
     import { t } from 'svelte-i18n';
     import { onMount } from 'svelte';
     import { browser } from '$app/env';
-    import { invalidateAll, onNavigate } from '$app/navigation';
+    import { refreshAll, onNavigate } from '$app/navigation';
 
     let { data, children }: { data: LayoutData; children: any } = $props();
 
@@ -41,7 +41,7 @@
         const handlePageShow = (event: PageTransitionEvent) => {
             // If page is being restored from bfcache, invalidate all data to ensure fresh state
             if (event.persisted) {
-                invalidateAll();
+                refreshAll();
             }
         };
 

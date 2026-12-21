@@ -8,7 +8,7 @@
 	 * « Régler un solde » et le jour en cours.
 	 */
 	import { deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { fade, fly } from 'svelte/transition';
 	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -101,7 +101,7 @@
 		if (result.type === 'success' && result.data.giftCardSettlement) {
 			outcome = result.data.giftCardSettlement as NonNullable<typeof outcome>;
 			balance = outcome!.cardBalanceLeft;
-			await invalidateAll();
+			await refreshAll();
 		} else {
 			error = result.type === 'failure' ? result.error : 'Une erreur est survenue.';
 		}

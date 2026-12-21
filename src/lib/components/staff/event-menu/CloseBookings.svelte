@@ -7,7 +7,7 @@
 	 * d'écran que le formulaire walk-in (issue 038).
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { LoaderCircle, Lock, LockOpen, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -121,7 +121,7 @@
 				error = payload?.error ?? 'Une erreur est survenue.';
 				return false;
 			}
-			await invalidateAll();
+			await refreshAll();
 			return true;
 		} catch {
 			error = 'Une erreur est survenue.';

@@ -25,7 +25,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { finishSaveBatch, startSaveBatch, type EditorEvent } from './editor-forms';
 	import { openTab, readOpenTabFromAddress } from './editor-tab.svelte';
-	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+	import { beforeNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { Popover } from 'bits-ui';
@@ -446,7 +446,7 @@
 		try {
 			// Uploads and photo deletions are stored at once: what is saved
 			// is what the server has now.
-			await invalidateAll();
+			await refreshAll();
 			saves.discardAll();
 			unsavedAfterSave = [];
 			// The messages of a refused save (issue 017) go with the edits

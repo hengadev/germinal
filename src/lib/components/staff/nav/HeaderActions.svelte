@@ -12,7 +12,7 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { adminDarkMode } from '#lib/stores/adminDarkMode.svelte.ts';
 	import { openSpotForm } from '#lib/components/staff/event-menu/spot-form.svelte.ts';
@@ -50,7 +50,7 @@
 	async function reload() {
 		reloading = true;
 		try {
-			await invalidateAll();
+			await refreshAll();
 		} finally {
 			reloading = false;
 		}

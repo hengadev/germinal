@@ -6,7 +6,7 @@
 	 * bas d'écran que « Fermer aux réservations » (issue 039).
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { CalendarPlus, LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -120,7 +120,7 @@
 				error = payload?.error ?? 'Une erreur est survenue.';
 				return;
 			}
-			await invalidateAll();
+			await refreshAll();
 			const message =
 				result.data && typeof result.data === 'object' && 'message' in result.data
 					? String(result.data.message)

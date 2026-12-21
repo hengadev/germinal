@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll, goto } from '$app/navigation';
+	import { refreshAll, goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -60,7 +60,7 @@
 				const code = (result.data as { issuedCode?: string } | undefined)?.issuedCode;
 				issueOpen = false;
 				toast.success('Carte émise', code ? `Carte ${code} : l'email de la carte a été mis en file d'attente.` : "L'email de la carte a été mis en file d'attente.");
-				await invalidateAll();
+				await refreshAll();
 			} else if (result.type === 'failure') {
 				issueError = (result.data as { issueError?: string } | undefined)?.issueError ?? 'Une erreur est survenue.';
 			} else {

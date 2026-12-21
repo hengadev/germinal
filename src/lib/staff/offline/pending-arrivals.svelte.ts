@@ -1,7 +1,7 @@
 /**
  * Issue 061 — the arrivals queued offline, by Reservation: the party
  * cards show them on top of the page's arrived counts until the replay
- * succeeds and invalidateAll() reloads the truth.
+ * succeeds and refreshAll() reloads the truth.
  */
 export const pendingArrivals = $state({ byReservation: {} as Record<string, number> });
 

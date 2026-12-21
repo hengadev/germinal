@@ -14,7 +14,7 @@ import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, goto } from '$app/navigation';
-import { invalidateAll } from '$app/navigation';
+import { refreshAll } from '$app/navigation';
 import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
 import OfflineBanner from '#lib/components/staff/offline/OfflineBanner.svelte';
@@ -213,7 +213,7 @@ import {
 			if (done.length > 0) {
 				// La page dit maintenant la vérité : on la recharge, puis les
 				// compteurs locaux des entrées envoyées s'effacent.
-				await invalidateAll();
+				await refreshAll();
 				settlePendingArrivals(done);
 			}
 		} finally {
