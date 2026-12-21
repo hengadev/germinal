@@ -19,3 +19,10 @@ overrides:
   # @opentelemetry/api < 1.10; a second, newer API copy would leave Sentry's
   # tracing disconnected from them.
   "@opentelemetry/api": ~1.9.1
+# runed (under bits-ui) declares an optional peer on SvelteKit ^2 for its
+# separate runed/kit entry, which nothing here imports (that entry still reads
+# $app/environment, gone in Kit 3: don't start using it). runed 0.38 accepts
+# Kit 3, but bits-ui still asks for runed ^0.35. Drop the rule once it moves.
+peerDependencyRules:
+  allowedVersions:
+    runed>@sveltejs/kit: "3"
