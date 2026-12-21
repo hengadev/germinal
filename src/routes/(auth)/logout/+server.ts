@@ -21,5 +21,7 @@ export const POST: RequestHandler = async ({ cookies, url }) => {
 
 	// Redirect to admin login for the current domain environment
 	const adminUrl = getAdminUrl(url.hostname);
-	throw redirect(302, `${adminUrl}/login`);
+	// From the staff site that login is on another origin: SvelteKit 3
+	// redirects across origins only to the ones it is given.
+	throw redirect(302, `${adminUrl}/login`, adminUrl ? { external: [adminUrl] } : undefined);
 };
