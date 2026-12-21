@@ -15,6 +15,14 @@
   }
 }
 
+# The service worker keeps the same file name in every release, and the app
+# sends it without a Cache-Control. Cloudflare then kept the previous copy for
+# up to 4 hours after a deploy: its file list named assets the new release no
+# longer has, so the service worker (the offline page) could not install.
+(fresh_service_worker) {
+  header /sw.js Cache-Control "no-cache"
+}
+
 {% if staging_enabled | default(false) %}
 # ─── Staging environment ─────────────────────────────────────────────────────
 
@@ -25,6 +33,8 @@ admin-staging.{{ app_domain }} {
 
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
+
+  import fresh_service_worker
 
   reverse_proxy germinal_staging_app:3001 {
     # Hold requests while the app container is recreated (deploy or config
@@ -68,6 +78,8 @@ staff-staging.{{ app_domain }} {
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
 
+  import fresh_service_worker
+
   reverse_proxy germinal_staging_app:3001 {
     # Hold requests while the app container is recreated (deploy or config
     # change) instead of returning 502s (issue 008)
@@ -109,6 +121,8 @@ staging.{{ app_domain }} {
 
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
+
+  import fresh_service_worker
 
   reverse_proxy germinal_staging_app:3001 {
     # Hold requests while the app container is recreated (deploy or config
@@ -156,6 +170,8 @@ admin.{{ app_domain }} {
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
 
+  import fresh_service_worker
+
   reverse_proxy germinal_app:3001 {
     # Hold requests while the app container is recreated (deploy or config
     # change) instead of returning 502s (issue 008)
@@ -199,6 +215,8 @@ staff.{{ app_domain }} {
 
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
+
+  import fresh_service_worker
 
   reverse_proxy germinal_app:3001 {
     # Hold requests while the app container is recreated (deploy or config
@@ -256,6 +274,8 @@ www.{{ app_domain }} {
 
   # Prometheus metrics are for the container network only (issue 027)
   respond /metrics* 404
+
+  import fresh_service_worker
 
   # Reverse proxy to application container
   reverse_proxy germinal_app:3001 {
