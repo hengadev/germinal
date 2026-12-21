@@ -1,6 +1,14 @@
 import type { Visibility } from '#lib/utils/event-access.ts';
 // Mock data for local development - no database required!
 
+// The Spotlight (event 1) stays upcoming: its evening is counted from today,
+// 30 days ahead at 18:00 UTC, so mock mode and the e2e spec can always book
+// it. A fixed date lapsed, and the page then showed it as past, unbookable.
+const mockToday = new Date();
+const SPOTLIGHT_START = new Date(Date.UTC(mockToday.getUTCFullYear(), mockToday.getUTCMonth(), mockToday.getUTCDate() + 30, 18));
+/** The Spotlight's start, moved by this many hours. */
+const spotlightAt = (hours: number) => new Date(SPOTLIGHT_START.getTime() + hours * 3_600_000);
+
 // Mock categories for talents
 export const MOCK_TALENT_CATEGORIES = [
     {
@@ -109,8 +117,8 @@ export const MOCK_EVENTS = [
         descriptionFr: 'Rejoignez-nous pour une soirée inoubliable de musique live avec des artistes locaux et internationaux. Vivez une soirée magique sous les étoiles avec des food trucks, des bières artisanales et une ambiance incroyable. Le programme de cette année comprend des artistes nominés aux Grammy, des artistes indie émergents et des invités surprise. Le festival présente des genres variés allant du rock à l\'indie en passant par l\'electronic et la musique du monde. Avec plusieurs scènes, des installations artistiques interactives et une ambiance vibrante, c\'est l\'événement incontournable de l\'été. Apportez vos amis, votre famille et vos chaussures de danse pour une célébration de la musique, de la communauté et de moments inoubliables.',
         subtitleEn: 'A celebration of sound under the stars with world-class performers and local talent',
         subtitleFr: 'Une célébration du son sous les étoiles avec des artistes de classe mondiale et des talents locaux',
-        startDate: new Date('2026-07-15T18:00:00Z'),
-        endDate: new Date('2026-07-15T23:00:00Z'),
+        startDate: spotlightAt(0),
+        endDate: spotlightAt(5),
         locationEn: 'Central Park, New York',
         locationFr: 'Central Park, New York',
         venueNameEn: 'Central Park Great Lawn',
@@ -664,8 +672,8 @@ export const MOCK_SESSIONS = [
         description: 'Standard entry to the Summer Music Festival',
         descriptionEn: 'Standard entry to the Summer Music Festival',
         descriptionFr: 'Entrée standard au Summer Music Festival',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 5000,
         availableCapacity: 4997,
         priceAmount: 4500,
@@ -684,8 +692,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Accès VIP',
         descriptionEn: 'Premium experience with backstage access and exclusive amenities',
         descriptionFr: 'Expérience premium avec accès backstage et équipements exclusifs',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 500,
         availableCapacity: 498,
         priceAmount: 9000,
@@ -704,8 +712,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Tarif early bird',
         descriptionEn: 'Discounted rate for early bookers - limited time offer',
         descriptionFr: 'Tarif réduit pour les early adopters - offre à durée limitée',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 1000,
         availableCapacity: 856,
         priceAmount: 3500,
@@ -724,8 +732,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Tarif étudiant',
         descriptionEn: 'Special pricing for students with valid ID',
         descriptionFr: 'Tarif spécial pour les étudiants avec pièce d\'identité valide',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 500,
         availableCapacity: 423,
         priceAmount: 3000,
@@ -744,8 +752,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Pass festival 2 jours',
         descriptionEn: 'Access to both festival days with exclusive merchandise',
         descriptionFr: 'Accès aux deux jours du festival avec marchandises exclusives',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-16T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(29),
         totalCapacity: 2000,
         availableCapacity: 1876,
         priceAmount: 7500,
@@ -764,8 +772,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Forfait groupe (5+)',
         descriptionEn: 'Special group rate for parties of 5 or more',
         descriptionFr: 'Tarif de groupe spécial pour les groupes de 5 personnes ou plus',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 1500,
         availableCapacity: 1324,
         priceAmount: 3800,
@@ -784,8 +792,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Expérience backstage premium',
         descriptionEn: 'All-access backstage pass with meet & greet opportunities',
         descriptionFr: 'Pass backstage tout accès avec opportunités de meet & greet',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 50,
         availableCapacity: 42,
         priceAmount: 15000,
@@ -804,8 +812,8 @@ export const MOCK_SESSIONS = [
         titleFr: 'Forfait famille',
         descriptionEn: 'Discounted rate for families (2 adults + 2 children under 12)',
         descriptionFr: 'Tarif réduit pour les familles (2 adultes + 2 enfants de moins de 12 ans)',
-        startTime: new Date('2026-07-15T18:00:00Z'),
-        endTime: new Date('2026-07-15T23:00:00Z'),
+        startTime: spotlightAt(0),
+        endTime: spotlightAt(5),
         totalCapacity: 300,
         availableCapacity: 267,
         priceAmount: 12000,
