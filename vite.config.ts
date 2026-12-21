@@ -113,6 +113,12 @@ export default defineConfig({
 			}
 		)
 	],
+	build: {
+		// Vite inlines files under 4 KiB as data: URIs, which caught the smallest
+		// @fontsource subsets, and the CSP's font-src 'self' blocks those. Fonts
+		// stay files; other assets keep Vite's default.
+		assetsInlineLimit: (filePath) => (/\.(?:woff2?|ttf|otf|eot)$/i.test(filePath) ? false : undefined)
+	},
 	ssr: {
 		noExternal: ['pg-boss']
 	}
