@@ -95,6 +95,8 @@ export const actions: Actions = {
 				error: 'Une erreur est survenue. Merci de réessayer plus tard.'
 			});
 		}
-		redirect(303, checkoutUrl);
+		// Stripe's hosted page: SvelteKit 3 redirects across origins only to
+		// the ones it is given (a Stripe custom checkout domain would go here).
+		redirect(303, checkoutUrl, { external: ['https://checkout.stripe.com'] });
 	}
 };
