@@ -279,7 +279,7 @@ def svg_files():
         s = fn()[0]
         out[f'{key}-ink.svg'] = s.replace('currentColor', INK)
         out[f'{key}-paper.svg'] = s.replace('currentColor', PAPER)
-    out['05-seuil-icon.svg'] = gen.seuil()[0]
+    out['05-seuil-icon.svg'] = gen.seuil(bg=INK)[0]
     out['05-seuil-icon-reversed.svg'] = gen.seuil(fg=INK, bg=PAPER)[0]
     return out
 
@@ -288,18 +288,19 @@ def final_files():
     """The chosen logo (02b, tightest spacing) and icons (GER MI NAL; the G alone at 16-32 px),
     plus the admin and staff icons: the same two turned over."""
     lg = gen.logo()[0]
+    # the icons take INK, not gen.INK (currentColor): a standalone file has no colour to inherit, so it renders black
     return {
         'germinal-ink.svg': lg.replace('currentColor', INK),
         'germinal-paper.svg': lg.replace('currentColor', PAPER),
         'germinal-currentcolor.svg': lg,
         # 0.58, not 0.6: keeps the block inside the maskable safe circle (radius 0.4) on Android
-        'icon.svg': gen.icone(gen.syllabes()[0], 0.58)[0],
+        'icon.svg': gen.icone(gen.syllabes()[0], 0.58, bg=INK)[0],
         # tab and bookmark sizes: a larger G with slightly thickened strokes, so it holds up at 16 px
-        'icon-small.svg': gen.icone(gen.initiale()[0], 0.72, bold=3)[0],
+        'icon-small.svg': gen.icone(gen.initiale()[0], 0.72, bg=INK, bold=3)[0],
         # the admin and staff sites: the same icons turned over, ink on paper, so their
         # tabs and home-screen icons stand apart from the public site's
-        'icon-admin.svg': gen.icone(gen.syllabes()[0], 0.58, fg=gen.INK, bg=gen.PAPER)[0],
-        'icon-admin-small.svg': keyline(gen.icone(gen.initiale()[0], 0.64, fg=gen.INK, bg=gen.PAPER, bold=3)[0]),
+        'icon-admin.svg': gen.icone(gen.syllabes()[0], 0.58, fg=INK, bg=PAPER)[0],
+        'icon-admin-small.svg': keyline(gen.icone(gen.initiale()[0], 0.64, fg=INK, bg=PAPER, bold=3)[0]),
     }
 
 
@@ -308,7 +309,7 @@ def keyline(icon, width=34):
     The G is set smaller (0.64, not 0.72) to keep clear of it."""
     h = width / 2
     frame = (f'<rect x="{gen.r(h)}" y="{gen.r(h)}" width="{gen.r(512 - width)}" height="{gen.r(512 - width)}" '
-             f'fill="none" stroke="{gen.INK}" stroke-width="{gen.r(width)}"/>')
+             f'fill="none" stroke="{INK}" stroke-width="{gen.r(width)}"/>')
     return icon.replace('</svg>', frame + '</svg>')
 
 
