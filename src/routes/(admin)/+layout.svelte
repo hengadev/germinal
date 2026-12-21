@@ -46,7 +46,10 @@
     // After each client-side navigation, scroll main to top and force iOS Safari
     // to repaint the scroll-jail container. Without this, iOS can freeze the
     // compositing layer and show stale content until a hard refresh.
-    afterNavigate(() => {
+    // Shallow routing (a search box or a tab writing the address) runs
+    // this too since SvelteKit 3: it is not a page change, so no scroll.
+    afterNavigate(({ shallow }) => {
+        if (shallow) return;
         if (browser && mainEl) {
             mainEl.scrollTop = 0;
             void mainEl.getBoundingClientRect();

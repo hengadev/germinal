@@ -13,7 +13,7 @@
 	 * Parties fully arrived fold into one line under their Seating, last in
 	 * first, so the list shrinks as the Day goes (issue 017).
 	 */
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
@@ -82,7 +82,7 @@
 		const chosen = services.find((s) => s.id === id);
 		if (chosen) url.searchParams.set(SERVICE_PARAM, serviceKey(chosen.kind));
 		url.searchParams.delete(HOUR_PARAM);
-		replaceState(url, page.state);
+		goto(url, { shallow: true, replace: true, state: page.state });
 	}
 
 	let query = $state('');
@@ -109,7 +109,7 @@
 		const seating = list.seatings.find((s) => s.id === id);
 		if (seating) url.searchParams.set(HOUR_PARAM, hourKey(seatingTime(seating, timeZone)));
 		else url.searchParams.delete(HOUR_PARAM);
-		replaceState(url, page.state);
+		goto(url, { shallow: true, replace: true, state: page.state });
 	}
 
 	// A party is still expected until every one of its Guests has arrived.

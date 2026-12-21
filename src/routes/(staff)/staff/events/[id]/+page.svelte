@@ -13,7 +13,7 @@ import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
 import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
-import { afterNavigate, replaceState } from '$app/navigation';
+import { afterNavigate, goto } from '$app/navigation';
 import { invalidateAll } from '$app/navigation';
 import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
@@ -64,7 +64,7 @@ import {
 			const url = new URL(page.url.href);
 			if (url.searchParams.get('onglet') !== tab) {
 				url.searchParams.set('onglet', tab);
-				replaceState(url, page.state);
+				goto(url, { shallow: true, replace: true, state: page.state });
 			}
 		});
 	});
@@ -91,8 +91,8 @@ import {
 
 	// A link to another tab of this page (the bar's Scan button) navigates
 	// without remounting it: follow ?onglet=.
-	afterNavigate(({ type }) => {
-		if (type === 'enter') return;
+	afterNavigate(({ type, shallow }) => {
+		if (type === 'enter' || shallow) return;
 		const tab = page.url.searchParams.get('onglet');
 		if (tab && visibleTabs({ ...data.access }).includes(tab as StaffEventTab)) {
 			goToTab(tab as StaffEventTab);

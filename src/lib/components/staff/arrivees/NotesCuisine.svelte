@@ -4,7 +4,7 @@
 	(Déjeuner, Dîner), opening on the Service under way.
 -->
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ChefHat } from '@lucide/svelte';
 	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
@@ -39,7 +39,7 @@
 		const url = new URL(page.url.href);
 		const chosen = services.find((s) => s.id === id);
 		if (chosen) url.searchParams.set(SERVICE_PARAM, serviceKey(chosen.kind));
-		replaceState(url, page.state);
+		goto(url, { shallow: true, replace: true, state: page.state });
 	}
 </script>
 

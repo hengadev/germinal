@@ -25,7 +25,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { finishSaveBatch, startSaveBatch, type EditorEvent } from './editor-forms';
 	import { openTab, readOpenTabFromAddress } from './editor-tab.svelte';
-	import { beforeNavigate, goto, invalidateAll, replaceState } from '$app/navigation';
+	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { Popover } from 'bits-ui';
@@ -174,7 +174,7 @@
 	function selectTab(id: string) {
 		if (panelIndex(id) === -1) return; // not one of this editor's tabs
 		openTab.hash = `#${id}`;
-		replaceState(`#${id}`, {});
+		goto(`#${id}`, { shallow: true, replace: true });
 	}
 
 	// The Time Zone picked in Lieu; the Seatings follow the saved zone.

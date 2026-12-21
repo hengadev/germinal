@@ -12,7 +12,8 @@
 	// What is typed stays in the address (`?q=`), so a reload or « back »
 	// keeps it: start `value` from `searchFromUrl()`. « / » anywhere on the
 	// page focuses the box, Escape clears it.
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { Search, X } from '@lucide/svelte';
 
 	let {
@@ -29,13 +30,18 @@
 	let input: HTMLInputElement | undefined = $state();
 
 	$effect(() => {
-		// page.url is read-only (SvelteKit 3): edit a copy.
-		const url = new URL(page.url.href);
 		const q = value.trim();
-		if ((url.searchParams.get('q') ?? '') === q) return;
-		if (q) url.searchParams.set('q', q);
-		else url.searchParams.delete('q');
-		replaceState(url, page.state);
+		// The address is read untracked: a shallow goto updates page.state and
+		// page.url asynchronously (SvelteKit 3), so tracking them re-ran this
+		// effect before the URL caught up, and it looped.
+		untrack(() => {
+			// page.url is read-only (SvelteKit 3): edit a copy.
+			const url = new URL(page.url.href);
+			if ((url.searchParams.get('q') ?? '') === q) return;
+			if (q) url.searchParams.set('q', q);
+			else url.searchParams.delete('q');
+			goto(url, { shallow: true, replace: true, state: page.state });
+		});
 	});
 
 	function onWindowKeydown(event: KeyboardEvent) {
