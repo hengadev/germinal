@@ -105,8 +105,11 @@ committed migrations.
 
 ### Maintenance mode
 
-`MAINTENANCE_MODE=true` in Infisical `prod/app` sends all public traffic to
-`/maintenance`. `/api/health` and the admin and staff areas stay reachable.
+`MAINTENANCE_MODE=true` in Infisical `prod/app` answers all public traffic
+with the maintenance page, as a 503 so search engines keep the site's listing
+and come back. Left on for more than a few days, they start dropping pages.
+`/api/health` and the admin and staff areas stay reachable. These 503s are not
+counted in `http_requests_total`, so they don't set off the 5xx alert.
 Change the value and the Agent recreates the app within about a minute. To
 open the site, set it to `false`. Admins can also switch maintenance on from
 site settings, but the environment variable always wins when it is `true`.

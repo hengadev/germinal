@@ -1,5 +1,9 @@
 import type { PageServerLoad } from './$types';
 
+// Plain HTML: hooks.server.ts serves this page at whatever address was asked
+// for, where the client router would look for that address's own route.
+export const csr = false;
+
 // Never cache the maintenance page: once maintenance ends, the next visit
 // must reach the site. Browsers ignore cache-control meta tags, so the
 // header is the only way to say it.

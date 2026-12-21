@@ -11,7 +11,7 @@ import { logger } from '#lib/server/logger.ts';
 import { redactUrl } from '#lib/utils/redaction.ts';
 import { trackHttpRequest } from '#lib/server/metrics.ts';
 import { generateToken } from '#lib/server/csrf.ts';
-import { getMaintenanceState, isMaintenanceBypassPath } from '#lib/server/maintenance.ts';
+import { getMaintenanceState, isMaintenanceBypassPath, maintenanceResponse } from '#lib/server/maintenance.ts';
 import { isCrossOriginUnsafeRequest } from '#lib/server/request-origin.ts';
 
 // Initialize monitoring
@@ -84,24 +84,6 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 		throw redirect(302, '/staff');
 	}
 
-	// Maintenance mode: redirect all public (non-admin, non-staff) traffic to the maintenance
-	// page and block new Guest bookings (API routes are covered by this same catch-all redirect).
-	// Effective state = MAINTENANCE_MODE env force OR the DB-backed site settings toggle (admin
-	// settings page). The env force is checked before any database read, so it holds with an
-	// empty, fresh or unreachable database and in mock-data mode; database reads go through a
-	// short-lived cache since this runs on every request, and if the read fails the site fails
-	// open (doesn't go down over a settings-read hiccup) unless the env forces maintenance.
-	// /maintenance itself, /api/health, /metrics (internal only) and the Stripe webhook stay reachable on every domain.
-	const { effective: maintenanceMode } = await getMaintenanceState();
-	if (
-		maintenanceMode &&
-		!event.locals.isAdminDomain &&
-		!event.locals.isStaffDomain &&
-		!isMaintenanceBypassPath(event.url.pathname)
-	) {
-		throw redirect(302, '/maintenance');
-	}
-
 	// Reuse the existing CSRF token from the cookie if present; otherwise generate a new one.
 	// Regenerating on every request breaks validation because API calls arrive with the token
 	// from the page load, not the newly-generated one for that request.
@@ -166,10 +148,29 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
+// Maintenance mode: answer all public (non-admin, non-staff) traffic with the maintenance
+// page and block new Guest bookings (API routes included).
+// Effective state = MAINTENANCE_MODE env force OR the DB-backed site settings toggle (admin
+// settings page). The env force is checked before any database read, so it holds with an
+// empty, fresh or unreachable database and in mock-data mode; database reads go through a
+// short-lived cache since this runs on every request, and if the read fails the site fails
+// open (doesn't go down over a settings-read hiccup) unless the env forces maintenance.
+// /maintenance itself, /api/health, /metrics (internal only) and the Stripe webhook stay reachable on every domain.
+async function isClosedForMaintenance(url: URL): Promise<boolean> {
+	if (isMaintenanceBypassPath(url.pathname) || isAdminDomain(url.hostname) || isStaffDomain(url.hostname)) {
+		return false;
+	}
+	return (await getMaintenanceState()).effective;
+}
+
 // Every request is counted and timed for the monitoring agent (/metrics),
-// redirects and errors included, under its route id.
-export const handle: Handle = (input) =>
-	trackHttpRequest(input.event.request.method, input.event.route.id, async () => handleRequest(input));
+// redirects and errors included, under its route id. Maintenance answers are
+// left out: their 503s are wanted, and would set off the alert on server errors.
+export const handle: Handle = async (input) => {
+	if (await isClosedForMaintenance(input.event.url)) return maintenanceResponse(input.event);
+
+	return trackHttpRequest(input.event.request.method, input.event.route.id, async () => handleRequest(input));
+};
 
 export const handleError: HandleServerError = (({ kind, error, event }) => {
 	// SvelteKit 3 passes every error through here: those thrown with error(),

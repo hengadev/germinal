@@ -1,3 +1,5 @@
+import { redirect } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 import { env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
 import { getCachedSiteSettings } from '#lib/server/services/site-settings.ts';
@@ -49,10 +51,48 @@ export async function getMaintenanceState(): Promise<MaintenanceState> {
  * is scraped by the monitoring agent over the container network; Caddy
  * refuses it from outside (issue 027). The Stripe webhook stays reachable so
  * refunds and disputes handled in the Stripe dashboard still reach the app;
- * Stripe counts a redirect as a failed delivery.
+ * Stripe counts any answer but a 2xx as a failed delivery.
  */
 const MAINTENANCE_BYPASS_PATHS = new Set(['/maintenance', '/api/health', '/metrics', '/api/webhooks/stripe']);
 
 export function isMaintenanceBypassPath(pathname: string): boolean {
 	return MAINTENANCE_BYPASS_PATHS.has(pathname);
+}
+
+/** When crawlers may try again, in seconds. */
+const RETRY_AFTER = '3600';
+
+/**
+ * The answer to a public request while maintenance is on: the maintenance
+ * page at the address asked for, as a 503. That tells search engines to keep
+ * the page they know and come back later; a redirect to a `noindex` page, as
+ * before, tells them to drop it.
+ */
+export async function maintenanceResponse(event: RequestEvent): Promise<Response> {
+	// A tab already open navigates by data request: send it to the page.
+	if (event.isDataRequest) redirect(302, '/maintenance');
+
+	if (event.url.pathname.startsWith('/api/')) {
+		return Response.json(
+			{ message: 'Site under maintenance' },
+			{ status: 503, headers: { 'retry-after': RETRY_AFTER, 'cache-control': 'no-store' } }
+		);
+	}
+
+	const page = await event.fetch('/maintenance');
+	const headers = new Headers(page.headers);
+	headers.set('retry-after', RETRY_AFTER);
+	headers.set('cache-control', 'no-store');
+	// The body changes length below.
+	headers.delete('content-length');
+	headers.delete('etag');
+
+	const html = (await page.text())
+		// SvelteKit links the assets relative to /maintenance; from a deeper
+		// address (/events/…) they would not be found.
+		.replaceAll('"./_app/', '"/_app/')
+		// app.html's dark-mode script is for the back office, and the CSP
+		// refuses it here: SvelteKit sends no nonce for a page without its own.
+		.replace(/<script[\s\S]*?<\/script>/g, '');
+	return new Response(html, { status: 503, headers });
 }

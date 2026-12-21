@@ -72,7 +72,7 @@ export default defineConfig({
 					navigateFallback: null,
 					runtimeCaching: [
 						{
-							// Always fetch HTML pages from the network so server-side redirects
+							// Always fetch HTML pages from the network so server-side answers
 							// (e.g. maintenance mode) are never bypassed by the service worker cache.
 							// Only when the network fails, show the precached offline page.
 							urlPattern: ({ request }) => request.mode === 'navigate',

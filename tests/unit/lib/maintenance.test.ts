@@ -28,7 +28,7 @@ vi.mock('#lib/server/logger.ts', () => ({
 	logger: { error: vi.fn() },
 }));
 
-import { getMaintenanceState, isMaintenanceBypassPath } from '../../../src/lib/server/maintenance';
+import { getMaintenanceState, isMaintenanceBypassPath, maintenanceResponse } from '../../../src/lib/server/maintenance';
 
 function settingsWith(maintenanceMode: boolean) {
 	return { maintenanceMode };
@@ -138,7 +138,7 @@ describe('isMaintenanceBypassPath — paths reachable during maintenance', () =>
 		expect(isMaintenanceBypassPath('/metrics')).toBe(true);
 	});
 
-	it('keeps the Stripe webhook reachable (Stripe treats a redirect as a failed delivery)', () => {
+	it('keeps the Stripe webhook reachable (Stripe treats anything but a 2xx as a failed delivery)', () => {
 		expect(isMaintenanceBypassPath('/api/webhooks/stripe')).toBe(true);
 	});
 
@@ -146,5 +146,55 @@ describe('isMaintenanceBypassPath — paths reachable during maintenance', () =>
 		expect(isMaintenanceBypassPath('/')).toBe(false);
 		expect(isMaintenanceBypassPath('/events')).toBe(false);
 		expect(isMaintenanceBypassPath('/api/reservations')).toBe(false);
+	});
+});
+
+describe('maintenanceResponse — what the public gets during maintenance', () => {
+	const page = () =>
+		new Response('<script nonce="abc">dark()</script><link href="./_app/immutable/assets/0.css" rel="stylesheet">', {
+			headers: { 'content-type': 'text/html', 'content-security-policy': "default-src 'self'", etag: '"x"' },
+		});
+
+	function request(pathname: string, isDataRequest = false) {
+		const fetch = vi.fn(async () => page());
+		const event = { url: new URL(pathname, 'https://germinalstudio.co'), isDataRequest, fetch };
+		return { fetch, response: () => maintenanceResponse(event as never) };
+	}
+
+	it('serves the maintenance page as a 503 to retry, never cached', async () => {
+		const { fetch, response } = request('/events/123');
+		const res = await response();
+
+		expect(fetch).toHaveBeenCalledWith('/maintenance');
+		expect(res.status).toBe(503);
+		expect(res.headers.get('retry-after')).toBe('3600');
+		expect(res.headers.get('cache-control')).toBe('no-store');
+		expect(res.headers.get('etag')).toBeNull();
+	});
+
+	it('keeps the page’s CSP', async () => {
+		const res = await request('/').response();
+		expect(res.headers.get('content-security-policy')).toBe("default-src 'self'");
+	});
+
+	it('links the assets from the root, so they load at any depth, and sends no script', async () => {
+		const res = await request('/events/123').response();
+		expect(await res.text()).toBe('<link href="/_app/immutable/assets/0.css" rel="stylesheet">');
+	});
+
+	it('answers the API in JSON, without rendering the page', async () => {
+		const { fetch, response } = request('/api/reservations');
+		const res = await response();
+
+		expect(res.status).toBe(503);
+		expect(await res.json()).toEqual({ message: 'Site under maintenance' });
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('sends a tab already open (data request) to the maintenance page', async () => {
+		await expect(request('/events', true).response()).rejects.toMatchObject({
+			status: 302,
+			location: '/maintenance',
+		});
 	});
 });
