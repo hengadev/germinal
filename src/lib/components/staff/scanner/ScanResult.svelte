@@ -184,7 +184,9 @@
 					if (result.type === 'success') {
 						// Arrivées shows the new count too.
 						const guests = Number(formData.get('guests'));
-						await update({ reset: false });
+						// The overlay scans from any staff page: refresh it in place
+						// rather than move to the Event's page (SvelteKit 3 would).
+						await update({ reset: false, navigate: false });
 						onDone(guests);
 						// A fresh attempt gets a fresh id.
 						clientId = crypto.randomUUID();
