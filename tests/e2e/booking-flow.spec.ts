@@ -59,7 +59,7 @@ test.describe('Event detail page', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Spotlight — leads to its Event's page: Seatings + booking modal
+// Spotlight — leads to its Event's page, which books inline (no modal)
 // ---------------------------------------------------------------------------
 
 test.describe('Spotlight page', () => {
@@ -73,26 +73,44 @@ test.describe('Spotlight page', () => {
 		await expect(page.getByRole('heading', { name: 'Book', level: 2 })).toBeVisible();
 	});
 
-	test('shows Seatings with Book buttons', async ({ page }) => {
-		// Summer Music Festival 2026 has multiple published sessions, all with capacity > 0
+	test('the first screen\'s Book link jumps to the booking', async ({ page }) => {
+		await page.getByRole('link', { name: /^Book/ }).first().click();
+		await expect(page).toHaveURL(`/events/${SPOTLIGHT_ID}#reserver`);
+	});
+
+	test('the booking asks for the party, the day and the time', async ({ page }) => {
+		await expect(page.getByRole('group', { name: 'How many of you?' })).toBeVisible();
+		// The mock Spotlight has a single day: it comes already picked,
+		// with its first time.
+		const day = page.getByRole('group', { name: 'Which day?' }).getByRole('radio');
+		await expect(day).toHaveCount(1);
+		await expect(day).toBeChecked();
 		await expect(
-			page.getByRole('button', { name: 'Book', exact: true }).first()
-		).toBeVisible();
+			page.getByRole('group', { name: 'What time?' }).getByRole('radio').first()
+		).toBeChecked();
 	});
 
-	test('Book opens booking modal with form fields', async ({ page }) => {
-		await page.getByRole('button', { name: 'Book', exact: true }).first().click();
-		// Modal renders — heading and core inputs should appear
-		await expect(page.getByLabel('Full Name')).toBeVisible();
-		await expect(page.getByLabel('Email')).toBeVisible();
-		await expect(page.getByLabel('Number of Tickets')).toBeVisible();
+	test('a chosen time opens the guest details', async ({ page }) => {
+		await expect(page.getByRole('group', { name: 'Your details' })).toBeVisible();
+		await expect(page.getByLabel('First name')).toBeVisible();
+		await expect(page.getByLabel('Last name')).toBeVisible();
+		await expect(page.getByRole('textbox', { name: /^Email/ })).toBeVisible();
 	});
 
-	test('booking modal Cancel button closes the modal', async ({ page }) => {
-		await page.getByRole('button', { name: 'Book', exact: true }).first().click();
-		await expect(page.getByLabel('Full Name')).toBeVisible();
-		await page.getByRole('button', { name: 'Cancel' }).click();
-		await expect(page.getByLabel('Full Name')).not.toBeVisible();
+	test('the booking button waits for the names and a valid email', async ({ page }) => {
+		// Not clicked: it would create a Reservation and go to Stripe.
+		const submit = page.locator('#reserver button[type="submit"]');
+		await expect(submit).toBeDisabled();
+
+		await page.getByLabel('First name').fill('Test');
+		await page.getByLabel('Last name').fill('User');
+		await expect(submit).toBeDisabled(); // email still missing
+
+		await page.getByRole('textbox', { name: /^Email/ }).fill('not-an-email');
+		await expect(submit).toBeDisabled();
+
+		await page.getByRole('textbox', { name: /^Email/ }).fill('test@playwright.dev');
+		await expect(submit).toBeEnabled();
 	});
 });
 
@@ -109,25 +127,28 @@ test.describe('Booking page (mock mode)', () => {
 		await expect(page.getByRole('heading', { name: 'Book Tickets', level: 1 })).toBeVisible();
 		// Demo mode banner is always visible on the standalone booking page
 		await expect(page.getByText(/demo mode/i)).toBeVisible();
-		await expect(page.getByLabel('Full Name')).toBeVisible();
-		await expect(page.getByLabel('Email')).toBeVisible();
+		await expect(page.getByLabel('First name')).toBeVisible();
+		await expect(page.getByLabel('Last name')).toBeVisible();
+		await expect(page.getByRole('textbox', { name: /^Email/ })).toBeVisible();
 		await expect(page.getByLabel('Number of Tickets')).toBeVisible();
 	});
 
-	test('submit button is disabled until name and email are filled', async ({ page }) => {
+	test('submit button is disabled until the names and email are filled', async ({ page }) => {
 		const submit = page.getByRole('button', { name: 'Book (Demo)' });
 		await expect(submit).toBeDisabled();
 
-		await page.getByLabel('Full Name').fill('Test User');
+		await page.getByLabel('First name').fill('Test');
+		await page.getByLabel('Last name').fill('User');
 		await expect(submit).toBeDisabled(); // email still missing
 
-		await page.getByLabel('Email').fill('test@playwright.dev');
+		await page.getByRole('textbox', { name: /^Email/ }).fill('test@playwright.dev');
 		await expect(submit).toBeEnabled();
 	});
 
 	test('submitting valid form shows mock-mode success screen', async ({ page }) => {
-		await page.getByLabel('Full Name').fill('Playwright Tester');
-		await page.getByLabel('Email').fill('pw@playwright.dev');
+		await page.getByLabel('First name').fill('Playwright');
+		await page.getByLabel('Last name').fill('Tester');
+		await page.getByRole('textbox', { name: /^Email/ }).fill('pw@playwright.dev');
 		await page.getByRole('button', { name: 'Book (Demo)' }).click();
 
 		// Success screen shows demo-mode copy and a "Back to event" link
@@ -138,8 +159,10 @@ test.describe('Booking page (mock mode)', () => {
 	});
 
 	test('promo code input is visible', async ({ page }) => {
-		await expect(page.getByPlaceholder(/ex.*SUMMER20/i)).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Appliquer' })).toBeVisible();
+		await expect(page.getByPlaceholder(/SUMMER20/)).toBeVisible();
+		// The server renders French, then the page switches to the browser's
+		// English: wait for English rather than catch the French before it.
+		await expect(page.getByRole('button', { name: 'Apply' })).toBeVisible();
 	});
 });
 
