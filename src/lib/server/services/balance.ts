@@ -9,7 +9,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import { recordAuditLog } from './audit-log';
 import { creditGiftCard, findUsableGiftCard, redeemGiftCard } from './gift-cards';
 

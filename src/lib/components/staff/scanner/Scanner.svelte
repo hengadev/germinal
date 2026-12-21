@@ -8,12 +8,12 @@
 	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { Ban, Check, Search } from '@lucide/svelte';
-	import QrScanner from '$lib/components/staff/QrScanner.svelte';
-	import { parseTicketToken } from '$lib/staff/ticket-qr';
+	import QrScanner from '#lib/components/staff/QrScanner.svelte';
+	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
-	import { findPartyByHash, sha256Hex } from '$lib/staff/offline/snapshot-store';
-	import { onlineState, markOffline, markOnline } from '$lib/staff/offline/online-state.svelte';
+	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
+	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
 	import type { ScanParty } from './types';
 
 	let { eventId }: { eventId: string } = $props();

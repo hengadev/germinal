@@ -7,10 +7,10 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { checkIns, eventDays, eventServices, eventSessions } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import { createStaffReservation } from './reservations';
 import { recordAuditLog } from './audit-log';
-import { NAME_PART_MAX_LENGTH, nameFromInput } from '$lib/utils/person-name';
+import { NAME_PART_MAX_LENGTH, nameFromInput } from '#lib/utils/person-name.ts';
 
 export type WalkInResult = { ok: true; reservationId: string } | { ok: false; error: string };
 

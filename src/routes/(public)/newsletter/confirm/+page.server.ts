@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { confirmByToken } from '$lib/server/services/subscribers';
+import { confirmByToken } from '#lib/server/services/subscribers.ts';
 
 /**
  * Newsletter confirmation (issue 053): the link holds the confirmation

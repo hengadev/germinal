@@ -1,11 +1,11 @@
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { fail } from '@sveltejs/kit';
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS } from '$lib/mock-data';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS } from '#lib/mock-data.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { NAME_PART_MAX_LENGTH, joinName, nameFromInput } from '$lib/utils/person-name';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { NAME_PART_MAX_LENGTH, joinName, nameFromInput } from '#lib/utils/person-name.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
@@ -31,8 +31,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		return { sessions };
 	}
 
-	const { db } = await import('$lib/server/db');
-	const { eventSessions } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { eventSessions } = await import('#lib/server/db/schema.ts');
 	const { and, eq, gt, asc } = await import('drizzle-orm');
 
 	const upcomingSessions = await db.query.eventSessions.findMany({
@@ -50,7 +50,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		},
 	});
 	// Normal price per seat: the Seating's Service price (issue 022).
-	const { getSeatingPrices } = await import('$lib/server/services/service-pricing');
+	const { getSeatingPrices } = await import('#lib/server/services/service-pricing.ts');
 	const prices = await getSeatingPrices(upcomingSessions.map((s: typeof upcomingSessions[number]) => s.id));
 
 	return {
@@ -114,7 +114,7 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { createCompReservation } = await import('$lib/server/services/reservations');
+			const { createCompReservation } = await import('#lib/server/services/reservations.ts');
 			const result = await createCompReservation({
 				sessionId,
 				email,

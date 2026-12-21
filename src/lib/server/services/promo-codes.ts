@@ -1,9 +1,9 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { coupons, promotionCodes, eventSessions, events } from '../db/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { isStripeEnabled } from '../env';
-import { discountAmount } from '$lib/utils/pricing';
+import { discountAmount } from '#lib/utils/pricing.ts';
 
 export type PromoCodeForAdmin = {
 	id: string;

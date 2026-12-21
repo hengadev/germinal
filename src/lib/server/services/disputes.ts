@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { disputes, payments } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import type Stripe from 'stripe';

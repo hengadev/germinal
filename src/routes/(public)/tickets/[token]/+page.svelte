@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { localizedText } from '$lib/utils/event-text';
-	import { localizedPracticalInfo } from '$lib/utils/practical-info';
+	import { localizedText } from '#lib/utils/event-text.ts';
+	import { localizedPracticalInfo } from '#lib/utils/practical-info.ts';
 	import { Download, Printer, CheckCircle2, Clock, MapPin, Calendar, User, Mail, Ticket, CreditCard, AlertCircle, X, XCircle, Loader2, Gift } from '@lucide/svelte';
 	import { locale, t } from 'svelte-i18n';
 	import type { PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { page } from '$app/state';
-	import { reveal } from '$lib/actions/reveal';
+	import { reveal } from '#lib/actions/reveal.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import RefundPolicyNote from '$lib/components/booking/RefundPolicyNote.svelte';
-	import { formatSeatingDate, formatSeatingTime } from '$lib/utils/event-time';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import RefundPolicyNote from '#lib/components/booking/RefundPolicyNote.svelte';
+	import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 
 	let { data }: { data: PageData } = $props();
 

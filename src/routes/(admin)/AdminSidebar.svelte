@@ -3,7 +3,7 @@
 
     import { ExternalLink, KeyRound, LogOut, EllipsisVertical } from "@lucide/svelte";
     import { ADMIN_NAV_GROUPS, isAdminNavActive } from "./admin-nav";
-    import ThemeToggle from "$lib/components/admin/ThemeToggle.svelte";
+    import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
 
     interface SidebarProps {
         data: {

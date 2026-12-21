@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Ticket, CheckCircle, AlertCircle, ArrowRight } from "@lucide/svelte";
     import { t } from "svelte-i18n";
-    import { reveal } from "$lib/actions/reveal";
+    import { reveal } from "#lib/actions/reveal.ts";
     import { page } from "$app/state";
 
     let email = $state("");

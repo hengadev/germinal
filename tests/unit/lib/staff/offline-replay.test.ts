@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replayQueue, type ArrivalEntry } from '$lib/staff/offline/replay';
+import { replayQueue, type ArrivalEntry } from '#lib/staff/offline/replay.ts';
 
 function entry(clientId: string, overrides: Partial<ArrivalEntry> = {}): ArrivalEntry {
 	return {

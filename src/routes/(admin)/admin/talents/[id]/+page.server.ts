@@ -1,11 +1,11 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { logger } from '$lib/server/logger';
-import { env } from '$lib/server/env';
-import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '$lib/mock-data';
-import { parseTalentForm, talentFormIdsSchema, type TalentFormFields } from '$lib/server/validators/talents';
-import { translateTalent, type TalentText } from '$lib/server/services/talent-translation';
-import { getTranslator, isTranslationEnabled } from '$lib/server/services/translator';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { logger } from '#lib/server/logger.ts';
+import { env } from '#lib/server/env.ts';
+import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '#lib/mock-data.ts';
+import { parseTalentForm, talentFormIdsSchema, type TalentFormFields } from '#lib/server/validators/talents.ts';
+import { translateTalent, type TalentText } from '#lib/server/services/talent-translation.ts';
+import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
 import type { PageServerLoad } from './$types';
 
 /** The form's fields with their English generated from the French (DeepL). */
@@ -45,8 +45,8 @@ export const load: PageServerLoad = async ({ params }) => {
 		categories = MOCK_TALENT_CATEGORIES;
 	} else {
 		// Database mode - fetch from database
-		const { getTalentById } = await import('$lib/server/services/talents');
-		const { getAllTalentCategories } = await import('$lib/server/services/talent-categories');
+		const { getTalentById } = await import('#lib/server/services/talents.ts');
+		const { getAllTalentCategories } = await import('#lib/server/services/talent-categories.ts');
 
 		try {
 			const talentData = await getTalentById(id);
@@ -95,7 +95,7 @@ export const actions: Actions = {
 		if (env.USE_MOCK_DATA) {
 			stored = MOCK_TALENTS.find((t) => t.id === id) ?? null;
 		} else {
-			const { getTalentById } = await import('$lib/server/services/talents');
+			const { getTalentById } = await import('#lib/server/services/talents.ts');
 			stored = await getTalentById(id).catch(() => null);
 		}
 		const english = await withEnglish(form.data, stored);
@@ -124,11 +124,11 @@ export const actions: Actions = {
 		}
 
 		// Database mode - use actual database functions
-		const { updateTalent } = await import('$lib/server/services/talents');
-		const { db } = await import('$lib/server/db');
-		const { media } = await import('$lib/server/db/schema');
+		const { updateTalent } = await import('#lib/server/services/talents.ts');
+		const { db } = await import('#lib/server/db/index.ts');
+		const { media } = await import('#lib/server/db/schema.ts');
 		const { eq } = await import('drizzle-orm');
-		const { deleteMedia } = await import('$lib/server/services/media');
+		const { deleteMedia } = await import('#lib/server/services/media.ts');
 
 		// The category id is validated like the API's (mock data has non-UUID ids, so only here)
 		const ids = talentFormIdsSchema.safeParse({ categoryId: categoryId ?? undefined });

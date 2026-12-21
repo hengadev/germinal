@@ -4,9 +4,9 @@
 	// the day. Beside the form from lg (sticky), above the button on a
 	// phone.
 	import { t } from 'svelte-i18n';
-	import type { EventPage } from '$lib/utils/event-page';
+	import type { EventPage } from '#lib/utils/event-page.ts';
 	import type { Choice } from './choice.svelte';
-	import { bill, guestsWord, type BookingExtra } from '$lib/utils/inline-booking';
+	import { bill, guestsWord, type BookingExtra } from '#lib/utils/inline-booking.ts';
 
 	let {
 		view,

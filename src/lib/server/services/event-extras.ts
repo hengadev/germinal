@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { eventExtras, reservationExtras, reservations } from '../db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { EditorEventExtra, EventExtraPayload, ExtrasPayload } from '$lib/types/pricing-editor';
+import type { EditorEventExtra, EventExtraPayload, ExtrasPayload } from '#lib/types/pricing-editor.ts';
 import { ScheduleSaveRefusedError } from './event-schedule';
 
 /**

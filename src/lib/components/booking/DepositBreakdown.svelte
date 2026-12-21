@@ -4,8 +4,8 @@
 	// before the Guest pays. Nothing extra is shown when the whole total is
 	// paid online (a 100 % Deposit): the total already says it.
 	import { t, locale } from 'svelte-i18n';
-	import { formatCurrency } from '$lib/utils/currency';
-	import type { PriceBreakdown } from '$lib/utils/pricing';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import type { PriceBreakdown } from '#lib/utils/pricing.ts';
 
 	// paidByCard: the gift card's share of the Deposit (issue 065), already
 	// taken out of price.deposit, which is then what is left to pay online.

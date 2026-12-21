@@ -1,5 +1,5 @@
 import { redirect, error } from '@sveltejs/kit';
-import { headerActionTargetsFor, scanTargetsFor } from '$lib/server/services/staff-portal';
+import { headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals }) => {

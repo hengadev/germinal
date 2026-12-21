@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('env: empty values count as unset', () => {
 	it('drops only empty strings', async () => {
-		const { withoutEmptyValues } = await import('$lib/server/env');
+		const { withoutEmptyValues } = await import('#lib/server/env.ts');
 		expect(withoutEmptyValues({ A: '', B: 'x', C: ' ' })).toEqual({ B: 'x', C: ' ' });
 	});
 
@@ -26,7 +26,7 @@ describe('env: empty values count as unset', () => {
 		process.env.DATABASE_URL = 'postgresql://u:p@localhost:5432/custom_db';
 		vi.resetModules();
 
-		const { env } = await import('$lib/server/env');
+		const { env } = await import('#lib/server/env.ts');
 
 		expect(env.MEDIA_URL).toBeUndefined();
 		expect(env.SMTP_FROM_EMAIL).toBe('noreply@germinalstudio.co');

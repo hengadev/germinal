@@ -1,11 +1,11 @@
 <script lang="ts">
-    import Navigation from "$lib/components/Navigation.svelte";
-    import CookieConsentBanner from "$lib/components/CookieConsentBanner.svelte";
+    import Navigation from "#lib/components/Navigation.svelte";
+    import CookieConsentBanner from "#lib/components/CookieConsentBanner.svelte";
     import type { LayoutData } from "./$types";
-    import Instagram from "$lib/components/icons/Instagram.svelte";
+    import Instagram from "#lib/components/icons/Instagram.svelte";
     import { t } from 'svelte-i18n';
     import { onMount } from 'svelte';
-    import { browser } from '$app/environment';
+    import { browser } from '$app/env';
     import { invalidateAll, onNavigate } from '$app/navigation';
 
     let { data, children }: { data: LayoutData; children: any } = $props();

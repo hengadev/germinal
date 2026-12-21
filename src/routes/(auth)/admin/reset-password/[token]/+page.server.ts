@@ -1,10 +1,10 @@
 import type { PageServerLoad, Actions } from './$types';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq, and, gt } from 'drizzle-orm';
-import { hashPassword } from '$lib/server/auth';
-import { hashResetToken } from '$lib/server/utils/password';
-import { revokeUserSessions } from '$lib/server/session';
+import { hashPassword } from '#lib/server/auth.ts';
+import { hashResetToken } from '#lib/server/utils/password.ts';
+import { revokeUserSessions } from '#lib/server/session.ts';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
     const { token } = params;

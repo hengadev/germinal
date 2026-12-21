@@ -1,7 +1,7 @@
 <script lang="ts">
     import { MailCheck } from "@lucide/svelte";
     import { t } from "svelte-i18n";
-    import { reveal } from "$lib/actions/reveal";
+    import { reveal } from "#lib/actions/reveal.ts";
     import type { ActionData, PageData } from "./$types";
 
     let { data, form }: { data: PageData; form: ActionData } = $props();

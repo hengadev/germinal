@@ -1,5 +1,5 @@
 import ics from 'ics';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 export type CalendarEvent = {
 	title: string;

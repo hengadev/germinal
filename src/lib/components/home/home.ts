@@ -1,9 +1,9 @@
 // What the home page says about an Event and a Talent: its dates, place
 // and year, a Talent's name, craft and words.
-import { dayOf, formatSeatingDate } from '$lib/utils/event-time';
-import { localizedText } from '$lib/utils/event-text';
-import type { EventWithMedia } from '$lib/types/events';
-import type { TalentWithMedia } from '$lib/types/talents';
+import { dayOf, formatSeatingDate } from '#lib/utils/event-time.ts';
+import { localizedText } from '#lib/utils/event-text.ts';
+import type { EventWithMedia } from '#lib/types/events.ts';
+import type { TalentWithMedia } from '#lib/types/talents.ts';
 
 type Lang = 'fr' | 'en';
 const langOf = (locale: string | null | undefined): Lang => (locale === 'en' ? 'en' : 'fr');

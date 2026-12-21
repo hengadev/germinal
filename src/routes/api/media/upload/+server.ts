@@ -1,10 +1,10 @@
 import { json, error } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { uploadStreamToS3, deleteFromS3 } from '$lib/server/services/s3';
-import { createMedia } from '$lib/server/services/media';
+import { logger } from '#lib/server/logger.ts';
+import { uploadStreamToS3, deleteFromS3 } from '#lib/server/services/s3.ts';
+import { createMedia } from '#lib/server/services/media.ts';
 import { randomUUID } from 'node:crypto';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { env } from '$lib/server/env';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { env } from '#lib/server/env.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async (event) => {

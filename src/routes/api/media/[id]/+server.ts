@@ -1,11 +1,11 @@
 import { json, error } from '@sveltejs/kit';
-import { getMediaById, deleteMedia, updateMediaAlt, canViewMedia } from '$lib/server/services/media';
-import { viewerOf } from '$lib/utils/event-access';
-import { MAX_ALT_TEXT_LENGTH, parseAltText } from '$lib/utils/media-alt';
-import { followFrench } from '$lib/server/services/event-translation';
-import { getTranslator } from '$lib/server/services/translator';
-import { logger } from '$lib/server/logger';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { getMediaById, deleteMedia, updateMediaAlt, canViewMedia } from '#lib/server/services/media.ts';
+import { viewerOf } from '#lib/utils/event-access.ts';
+import { MAX_ALT_TEXT_LENGTH, parseAltText } from '#lib/utils/media-alt.ts';
+import { followFrench } from '#lib/server/services/event-translation.ts';
+import { getTranslator } from '#lib/server/services/translator.ts';
+import { logger } from '#lib/server/logger.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals }) => {

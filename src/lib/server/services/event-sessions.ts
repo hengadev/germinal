@@ -1,13 +1,13 @@
 import { db } from '../db';
 import { eventSessions, eventServices, eventDays, reservations, events } from '../db/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
-import type { CreateEventSessionInput, UpdateEventSessionInput } from '$lib/types/event-sessions';
-import { resolveSeatingPrice } from '$lib/utils/seating-price';
+import type { CreateEventSessionInput, UpdateEventSessionInput } from '#lib/types/event-sessions.ts';
+import { resolveSeatingPrice } from '#lib/utils/seating-price.ts';
 import {
 	findOrAttachService,
 	recomputeEventDatesFromDays,
 } from './event-schedule';
-import { dayOf, serviceKindOf } from '$lib/utils/event-time';
+import { dayOf, serviceKindOf } from '#lib/utils/event-time.ts';
 
 /**
  * Define result type for raw SQL query

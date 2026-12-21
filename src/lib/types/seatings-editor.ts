@@ -1,4 +1,4 @@
-import type { ServiceKind } from '$lib/utils/seating-times';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
 
 /**
  * Shapes of the admin Seatings editor (issue 020): the Event's Days →

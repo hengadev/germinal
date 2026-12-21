@@ -6,8 +6,8 @@
 	// photographs stay in black and white until hovered, so that the name
 	// reads across them.
 	import { t, locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { ManifestoPhoto } from '$lib/types/manifesto';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 	import { DISCIPLINES, POINTS, THESES, photoAt, photoTitle } from './manifesto';
 
 	let { photos }: { photos: ManifestoPhoto[] } = $props();

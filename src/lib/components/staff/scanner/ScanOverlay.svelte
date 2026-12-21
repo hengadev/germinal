@@ -7,7 +7,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import Scanner from './Scanner.svelte';
 	import { scanOverlay, closeScanOverlay } from './scan-overlay.svelte';
 

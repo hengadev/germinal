@@ -9,9 +9,9 @@
 	import { ChevronDown, Loader2, Minus, Plus, X } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
-	import { siteLocale } from '$lib/i18n/index';
-	import type { EventPage } from '$lib/utils/event-page';
-	import { describeRefundPolicy } from '$lib/utils/refund-policy';
+	import { siteLocale } from '#lib/i18n/index.ts';
+	import type { EventPage } from '#lib/utils/event-page.ts';
+	import { describeRefundPolicy } from '#lib/utils/refund-policy.ts';
 	import type { Choice } from './choice.svelte';
 	import {
 		bill,
@@ -21,7 +21,7 @@
 		type AppliedGiftCard,
 		type AppliedPromo,
 		type BookingExtra,
-	} from '$lib/utils/inline-booking';
+	} from '#lib/utils/inline-booking.ts';
 	import BookingSummary from './BookingSummary.svelte';
 
 	let {

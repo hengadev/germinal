@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import {
 	getStaffForEvent,
 	assignStaff,
@@ -8,9 +8,9 @@ import {
 	adjustAssignmentPermissions,
 	getAllStaff,
 	StaffAssignmentError,
-} from '$lib/server/services/event-staff';
-import { isAppError } from '$lib/server/errors';
-import { isStaffPermission } from '$lib/staff/permissions';
+} from '#lib/server/services/event-staff.ts';
+import { isAppError } from '#lib/server/errors.ts';
+import { isStaffPermission } from '#lib/staff/permissions.ts';
 
 // GET /api/admin/events/[id]/staff - Get all staff assigned to an event
 export const GET: RequestHandler = async ({ locals, params }) => {

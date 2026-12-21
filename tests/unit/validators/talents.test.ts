@@ -60,11 +60,11 @@ describe('public Talent page: safeSocialLinks', () => {
 const createTalent = vi.hoisted(() => vi.fn(async (data: unknown) => ({ id: 'new-id', ...(data as object) })));
 const updateTalent = vi.hoisted(() => vi.fn(async () => undefined));
 
-vi.mock('$lib/server/env', () => ({ env: { USE_MOCK_DATA: false } }));
+vi.mock('#lib/server/env.ts', () => ({ env: { USE_MOCK_DATA: false } }));
 // No saved Talent to compare with: the form's English is kept as posted.
-vi.mock('$lib/server/services/talents', () => ({ createTalent, updateTalent, getTalentById: vi.fn(async () => null) }));
-vi.mock('$lib/server/services/media', () => ({ deleteMedia: vi.fn() }));
-vi.mock('$lib/server/db', () => ({ db: { update: vi.fn() } }));
+vi.mock('#lib/server/services/talents.ts', () => ({ createTalent, updateTalent, getTalentById: vi.fn(async () => null) }));
+vi.mock('#lib/server/services/media.ts', () => ({ deleteMedia: vi.fn() }));
+vi.mock('#lib/server/db/index.ts', () => ({ db: { update: vi.fn() } }));
 
 const admin = { user: { id: 'a', email: 'a@example.com', role: 'admin' } };
 

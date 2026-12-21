@@ -1,8 +1,8 @@
 import { redirect, error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
-import { getStaffUrl } from '$lib/server/hostname';
-import { moneyAlertCounts } from '$lib/server/services/money-alerts';
-import { countNewDemandes } from '$lib/server/services/contact';
+import { getStaffUrl } from '#lib/server/hostname.ts';
+import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
+import { countNewDemandes } from '#lib/server/services/contact.ts';
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	// SECURITY: Admin routes only accessible from admin subdomain

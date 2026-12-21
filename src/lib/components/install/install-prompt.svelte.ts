@@ -6,7 +6,7 @@
  * le module l'attrape dès son import pour que la carte flottante et l'entrée
  * « Installer l'app » du menu ⋮ puissent toutes deux l'utiliser.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { detectInstallPlatform, type InstallPlatform } from './detect';
 
 const DISMISSED_KEY = 'staff-install-dismissed';

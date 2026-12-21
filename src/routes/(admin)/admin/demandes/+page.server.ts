@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { listDemandes } from '$lib/server/services/contact';
-import { resolveDemandePeriod } from '$lib/utils/demande-period';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { listDemandes } from '#lib/server/services/contact.ts';
+import { resolveDemandePeriod } from '#lib/utils/demande-period.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);

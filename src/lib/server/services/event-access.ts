@@ -1,12 +1,12 @@
 import { db } from '../db';
 import { events, eventDays, eventServices, eventSessions } from '../db/schema';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
-import { resolveSeatingPrice, type SeatingPrice } from '$lib/utils/seating-price';
-import type { AccessEvent, AccessSeating, Visibility } from '$lib/utils/event-access';
+import { resolveSeatingPrice, type SeatingPrice } from '#lib/utils/seating-price.ts';
+import type { AccessEvent, AccessSeating, Visibility } from '#lib/utils/event-access.ts';
 
 /**
  * The database side of Event access (issue 030): turns rows into the
- * snapshots the pure module `$lib/utils/event-access` decides on, and holds
+ * snapshots the pure module `#lib/utils/event-access.ts` decides on, and holds
  * the one SQL condition that mirrors it for paginated listings. No public
  * entry point reads an Event's publication anywhere else.
  */

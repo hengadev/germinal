@@ -1,6 +1,6 @@
-import { env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
-import { getCachedSiteSettings } from '$lib/server/services/site-settings';
+import { env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getCachedSiteSettings } from '#lib/server/services/site-settings.ts';
 
 /**
  * Maintenance mode resolution.

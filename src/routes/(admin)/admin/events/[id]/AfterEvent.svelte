@@ -5,9 +5,9 @@
 	// preview and the test send read the same fields straight from the
 	// form, saved or not.
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
-	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
+	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
 	let { event }: { event: EditorEvent } = $props();
 
@@ -19,7 +19,7 @@
 
 	function saveEnhance() {
 		saving = true;
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			saving = false;
 			await handleTabResult(result, toast, 'Modifications enregistrées', formElement);
 		};
@@ -28,7 +28,7 @@
 	// The preview and the test post the same fields; only their answer
 	// differs, so they never reload the page data.
 	function previewEnhance() {
-		return async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			if (result.type === 'success') {
 				const data = result.data as { previewFr?: string; previewEn?: string };
 				previewFr = data.previewFr ?? null;
@@ -41,7 +41,7 @@
 
 	function testEnhance() {
 		testing = true;
-		return async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			testing = false;
 			if (result.type === 'success') {
 				toast.success('Test envoyé', (result.data as { success?: string } | undefined)?.success ?? 'E-mail de test mis en file d’attente.');

@@ -6,7 +6,7 @@
 	 * Event is over, final after.
 	 */
 	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
-	import { formatCurrency } from '$lib/utils/currency';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	interface AttendanceCategory {
 		parties: number;

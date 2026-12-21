@@ -14,8 +14,8 @@ import { wallClockToInstant } from './event-time';
 import { parseTimeOfDay, type ServiceKind } from './seating-times';
 import { eventPhotosOf, visualsOf } from './event-photos';
 import { lacksAltText, type MediaAltText } from './media-alt';
-import type { EditorService } from '$lib/types/seatings-editor';
-import type { PricingEditorData } from '$lib/types/pricing-editor';
+import type { EditorService } from '#lib/types/seatings-editor.ts';
+import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
 
 /**
  * « À vérifier » as you type (issue 021, ADR 0010) — pure, no database.

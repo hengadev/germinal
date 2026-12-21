@@ -1,9 +1,9 @@
-import { getAllTalents } from '$lib/server/services/talents';
-import { logger } from '$lib/server/logger';
-import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES, USE_MOCK_DATA } from '$lib/mock-data';
-import { calculatePagination } from '$lib/utils/pagination';
+import { getAllTalents } from '#lib/server/services/talents.ts';
+import { logger } from '#lib/server/logger.ts';
+import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { calculatePagination } from '#lib/utils/pagination.ts';
 import type { PageServerLoad } from './$types';
-import type { TalentWithMedia } from '$lib/types/talents';
+import type { TalentWithMedia } from '#lib/types/talents.ts';
 
 const INITIAL_PAGE_SIZE = 6;
 
@@ -13,7 +13,7 @@ export const load: PageServerLoad = async () => {
     if (USE_MOCK_DATA) {
         categories = MOCK_TALENT_CATEGORIES.filter(c => c.published);
     } else {
-        const { getAllTalentCategories } = await import('$lib/server/services/talent-categories');
+        const { getAllTalentCategories } = await import('#lib/server/services/talent-categories.ts');
         categories = await getAllTalentCategories({ publishedOnly: true });
     }
 

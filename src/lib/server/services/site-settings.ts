@@ -5,7 +5,7 @@ import { uploadStreamToS3, deleteFromS3 } from './s3';
 import { createMedia, deleteMedia } from './media';
 import { randomUUID } from 'node:crypto';
 import { env } from '../env';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { getCached, invalidateCacheTags, CACHE_TAGS } from '../cache';
 
 const SETTINGS_CACHE_KEY = 'site-settings';

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { CreditCard, AlertTriangle, CheckCircle2, Clock, XCircle, ExternalLink, RotateCcw, User, Mail, Ticket, Calendar, RefreshCw } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 

@@ -1,9 +1,9 @@
 import { json, error } from '@sveltejs/kit';
-import { env } from '$lib/server/env';
-import { verifyWebhookSignature } from '$lib/server/services/stripe';
-import { handlePaymentSuccess, handlePaymentFailure, handleRefund, handleCheckoutSuccess, handleAsyncPaymentFailed } from '$lib/server/services/payments';
-import { handleDisputeCreated, handleDisputeUpdated, handleDisputeClosed } from '$lib/server/services/disputes';
-import { logger } from '$lib/server/logger';
+import { env } from '#lib/server/env.ts';
+import { verifyWebhookSignature } from '#lib/server/services/stripe.ts';
+import { handlePaymentSuccess, handlePaymentFailure, handleRefund, handleCheckoutSuccess, handleAsyncPaymentFailed } from '#lib/server/services/payments.ts';
+import { handleDisputeCreated, handleDisputeUpdated, handleDisputeClosed } from '#lib/server/services/disputes.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { RequestHandler } from './$types';
 import type Stripe from 'stripe';
 

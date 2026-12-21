@@ -12,9 +12,9 @@
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
 	import { Ban, LoaderCircle, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { cancelRefundForm, closeCancelRefund } from './cancel-refund.svelte';
 
 	const toast = getToastContext();

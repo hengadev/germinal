@@ -1,12 +1,12 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { generateICS } from '$lib/server/utils/calendar';
-import { getEventById } from '$lib/server/services/events';
-import { db } from '$lib/server/db';
-import { eventSessions } from '$lib/server/db/schema';
+import { generateICS } from '#lib/server/utils/calendar.ts';
+import { getEventById } from '#lib/server/services/events.ts';
+import { db } from '#lib/server/db/index.ts';
+import { eventSessions } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { toAccessEvent } from '$lib/server/services/event-access';
-import { eventAccess, viewerOf } from '$lib/utils/event-access';
+import { toAccessEvent } from '#lib/server/services/event-access.ts';
+import { eventAccess, viewerOf } from '#lib/utils/event-access.ts';
 
 // GET /api/events/[id]/sessions/[sessionId]/calendar.ics - Get ICS calendar file for a session
 export const GET: RequestHandler = async ({ params, locals }) => {

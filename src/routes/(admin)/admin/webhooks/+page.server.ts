@@ -1,8 +1,8 @@
-import { env } from '$lib/server/env';
+import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 
 export const load: PageServerLoad = async () => {
 	if (env.USE_MOCK_DATA) {
@@ -13,8 +13,8 @@ export const load: PageServerLoad = async () => {
 	}
 
 	// Database mode - use actual database
-	const { db } = await import('$lib/server/db');
-	const { payments } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { payments } = await import('#lib/server/db/schema.ts');
 	const { desc, isNull } = await import('drizzle-orm');
 
 	// Find payments where webhookProcessedAt is NULL (webhook not processed)
@@ -94,8 +94,8 @@ export const actions: Actions = {
 
 		try {
 			// Get payment details
-			const { db } = await import('$lib/server/db');
-			const { payments } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { payments } = await import('#lib/server/db/schema.ts');
 			const { eq } = await import('drizzle-orm');
 
 			const payment = await db.query.payments.findFirst({
@@ -107,7 +107,7 @@ export const actions: Actions = {
 			}
 
 			// Trigger manual webhook processing via Stripe
-			const { getStripeClient } = await import('$lib/server/services/stripe');
+			const { getStripeClient } = await import('#lib/server/services/stripe.ts');
 			const stripe = getStripeClient();
 
 			// Get the Stripe Payment Intent to trigger webhook
@@ -125,7 +125,7 @@ export const actions: Actions = {
 
 				// Confirm reservation if needed
 				if (payment.reservationId) {
-					const { reservations } = await import('$lib/server/db/schema');
+					const { reservations } = await import('#lib/server/db/schema.ts');
 					await db.update(reservations)
 						.set({
 							status: 'confirmed',

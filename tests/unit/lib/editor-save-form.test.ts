@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { formTab, reportChange, reportSave, serializeForm, EDITOR_SAVE_EVENT } from '$lib/utils/editor-save-form';
+import { formTab, reportChange, reportSave, serializeForm, EDITOR_SAVE_EVENT } from '#lib/utils/editor-save-form.ts';
 
 function makeForm(html: string): HTMLFormElement {
 	const form = document.createElement('form');

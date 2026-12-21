@@ -8,13 +8,13 @@ vi.mock('ioredis', async () => ({
 	default: (await import('../helpers/fake-redis')).FakeRedis,
 }));
 
-vi.mock('$lib/server/csrf', () => ({
+vi.mock('#lib/server/csrf.ts', () => ({
 	validateCsrfTokenFromForm: vi.fn(() => true),
 }));
 
 const createContactSubmission = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-vi.mock('$lib/server/services/contact', () => ({
+vi.mock('#lib/server/services/contact.ts', () => ({
 	createContactSubmission,
 }));
 

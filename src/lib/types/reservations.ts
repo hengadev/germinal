@@ -1,4 +1,4 @@
-import type { reservations, eventSessions, payments, media } from '$lib/server/db/schema';
+import type { reservations, eventSessions, payments, media } from '#lib/server/db/schema.ts';
 
 export type Reservation = typeof reservations.$inferSelect;
 export type Payment = typeof payments.$inferSelect;

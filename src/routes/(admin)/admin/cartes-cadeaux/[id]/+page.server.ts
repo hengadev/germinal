@@ -1,9 +1,9 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { cancelGiftCard, extendGiftCard, getGiftCard } from '$lib/server/services/gift-cards';
-import { recordAuditLog } from '$lib/server/services/audit-log';
-import { maskGiftCardCode } from '$lib/utils/gift-card';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { cancelGiftCard, extendGiftCard, getGiftCard } from '#lib/server/services/gift-cards.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
+import { maskGiftCardCode } from '#lib/utils/gift-card.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);

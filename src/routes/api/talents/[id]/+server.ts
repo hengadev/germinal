@@ -1,8 +1,8 @@
 import { json, error } from '@sveltejs/kit';
-import { getTalentById, updateTalent, deleteTalent } from '$lib/server/services/talents';
-import { updateTalentSchema } from '$lib/server/validators/talents';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { viewerOf } from '$lib/utils/event-access';
+import { getTalentById, updateTalent, deleteTalent } from '#lib/server/services/talents.ts';
+import { updateTalentSchema } from '#lib/server/validators/talents.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { viewerOf } from '#lib/utils/event-access.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals }) => {

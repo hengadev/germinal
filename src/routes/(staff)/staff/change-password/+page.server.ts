@@ -1,11 +1,11 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { verifyPassword, hashPassword, verifyPasswordMock } from '$lib/server/auth';
-import { env } from '$lib/server/env';
-import { revokeUserSessions } from '$lib/server/session';
-import { getSessionCookieName } from '$lib/server/hostname';
+import { verifyPassword, hashPassword, verifyPasswordMock } from '#lib/server/auth.ts';
+import { env } from '#lib/server/env.ts';
+import { revokeUserSessions } from '#lib/server/session.ts';
+import { getSessionCookieName } from '#lib/server/hostname.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

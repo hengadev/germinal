@@ -1,7 +1,7 @@
 import { fail, error, isActionFailure } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_TALENTS } from '$lib/mock-data';
+import { logger } from '#lib/server/logger.ts';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_TALENTS } from '#lib/mock-data.ts';
 import {
 	DEFAULT_SERVICE_DURATION_MINUTES,
 	formatSeatingOverlapWarning,
@@ -22,10 +22,10 @@ import {
 	VENUE_CAPACITY_ERROR_MESSAGE,
 	type ParsedServiceSeatings,
 	type PickedServiceDay,
-} from '$lib/server/services/event-schedule';
-import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, isValidTimeZone, listTimeZones, serviceKindOf, wallClockToInstant } from '$lib/utils/event-time';
-import { BOOKING_WINDOW_ERROR_FIELDS, BOOKING_WINDOW_ERROR_MESSAGES, parseBookingWindow } from '$lib/utils/booking-window';
-import { parseServiceRefs, resolveServiceRefs, serviceKey } from '$lib/server/services/new-event-schedule';
+} from '#lib/server/services/event-schedule.ts';
+import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, isValidTimeZone, listTimeZones, serviceKindOf, wallClockToInstant } from '#lib/utils/event-time.ts';
+import { BOOKING_WINDOW_ERROR_FIELDS, BOOKING_WINDOW_ERROR_MESSAGES, parseBookingWindow } from '#lib/utils/booking-window.ts';
+import { parseServiceRefs, resolveServiceRefs, serviceKey } from '#lib/server/services/new-event-schedule.ts';
 import {
 	EVENT_TEXT_FIELDS,
 	readAskDietaryRequirements,
@@ -33,20 +33,20 @@ import {
 	readThankYouFields,
 	thankYouRefusals,
 	type EventTextFields,
-} from '$lib/server/services/event-draft';
-import { fillEnglish } from '$lib/server/services/event-translation';
-import { isPortfolioOnly } from '$lib/utils/event-access';
-import { translatePricing, type StoredPricingText } from '$lib/server/services/pricing-translation';
-import { translateSeatings } from '$lib/server/services/seating-translation';
-import { getTranslator, isTranslationEnabled } from '$lib/server/services/translator';
-import type { PricingPayload } from '$lib/types/pricing-editor';
-import type { EditorService } from '$lib/types/seatings-editor';
-import type { PricingEditorData } from '$lib/types/pricing-editor';
-import { depositRuleOf } from '$lib/utils/pricing';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
+} from '#lib/server/services/event-draft.ts';
+import { fillEnglish } from '#lib/server/services/event-translation.ts';
+import { isPortfolioOnly } from '#lib/utils/event-access.ts';
+import { translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
+import { translateSeatings } from '#lib/server/services/seating-translation.ts';
+import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
+import type { PricingPayload } from '#lib/types/pricing-editor.ts';
+import type { EditorService } from '#lib/types/seatings-editor.ts';
+import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
+import { depositRuleOf } from '#lib/utils/pricing.ts';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import type { Actions, PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { canBeSpotlight, canJoinPortfolio, parseVisibility } from '$lib/utils/event-access';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { canBeSpotlight, canJoinPortfolio, parseVisibility } from '#lib/utils/event-access.ts';
 
 const SPOTLIGHT_REQUIRES_PUBLIC_MESSAGE = 'Seul un événement Public peut être mis en avant (Spotlight).';
 const PORTFOLIO_REQUIRES_OVER_MESSAGE =
@@ -59,7 +59,7 @@ const TRANSLATION_FAILED_MESSAGE =
 async function storedEventText(eventId: string): Promise<EventTextFields> {
 	const event = env.USE_MOCK_DATA
 		? MOCK_EVENTS.find((e) => e.id === eventId)
-		: await (await import('$lib/server/services/events')).getEventById(eventId, { withInternalNotes: true }).catch(() => undefined);
+		: await (await import('#lib/server/services/events.ts')).getEventById(eventId, { withInternalNotes: true }).catch(() => undefined);
 	if (!event) return {};
 	const record = event as unknown as Record<string, string | null | undefined>;
 	return Object.fromEntries(EVENT_TEXT_FIELDS.map((field) => [field, record[field] ?? null]));
@@ -75,8 +75,8 @@ async function lastSeatingStart(eventId: string): Promise<Date | null> {
 		const starts = MOCK_SESSIONS.filter((s) => s.eventId === eventId).map((s) => s.startTime.getTime());
 		return starts.length > 0 ? new Date(Math.max(...starts)) : null;
 	}
-	const { db } = await import('$lib/server/db');
-	const { lastSeatingStartOf } = await import('$lib/server/services/event-access');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { lastSeatingStartOf } = await import('#lib/server/services/event-access.ts');
 	return lastSeatingStartOf(db, eventId);
 }
 
@@ -84,7 +84,7 @@ async function lastSeatingStart(eventId: string): Promise<Date | null> {
 async function isDraft(eventId: string): Promise<boolean> {
 	const event = env.USE_MOCK_DATA
 		? MOCK_EVENTS.find((e) => e.id === eventId)
-		: await (await import('$lib/server/services/events')).getEventById(eventId).catch(() => undefined);
+		: await (await import('#lib/server/services/events.ts')).getEventById(eventId).catch(() => undefined);
 	return event?.visibility === 'draft';
 }
 
@@ -93,8 +93,8 @@ async function isDraft(eventId: string): Promise<boolean> {
  * meal — the shape the admin Days picker is seeded with.
  */
 async function loadScheduleDays(eventId: string): Promise<PickedServiceDay[]> {
-	const { db } = await import('$lib/server/db');
-	const { eventDays, eventServices } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { eventDays, eventServices } = await import('#lib/server/db/schema.ts');
 	const { eq } = await import('drizzle-orm');
 
 	const rows = await db
@@ -310,11 +310,11 @@ export const load: PageServerLoad = async ({ params }) => {
 	}
 
 	// Database mode - fetch from database
-	const { getEventById } = await import('$lib/server/services/events');
-	const { getAllSessionsByEventId } = await import('$lib/server/services/event-sessions');
-	const { getPromoCodesForEvent } = await import('$lib/server/services/promo-codes');
-	const { db } = await import('$lib/server/db');
-	const { reservations } = await import('$lib/server/db/schema');
+	const { getEventById } = await import('#lib/server/services/events.ts');
+	const { getAllSessionsByEventId } = await import('#lib/server/services/event-sessions.ts');
+	const { getPromoCodesForEvent } = await import('#lib/server/services/promo-codes.ts');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { reservations } = await import('#lib/server/db/schema.ts');
 	const { desc, eq, inArray } = await import('drizzle-orm');
 
 	try {
@@ -351,16 +351,16 @@ export const load: PageServerLoad = async ({ params }) => {
 			: [];
 
 		// Load talents for collaborator selector
-		const { getAllTalents } = await import('$lib/server/services/talents');
+		const { getAllTalents } = await import('#lib/server/services/talents.ts');
 		const talentsData = await getAllTalents({ publishedOnly: false, limit: 1000 });
 		const talents = talentsData.data.map((t: typeof talentsData.data[number]) => ({ id: t.id, firstName: t.firstName, lastName: t.lastName }));
 
 		const days = await loadScheduleDays(id);
 		const schedule = await loadSeatingsEditor(id);
-		const { loadPricingEditor } = await import('$lib/server/services/service-pricing');
+		const { loadPricingEditor } = await import('#lib/server/services/service-pricing.ts');
 		const pricing = await loadPricingEditor(id);
 		// The Event's extras (issue 067) live in the same « Menus & tarifs » tab.
-		const { loadExtrasEditor } = await import('$lib/server/services/event-extras');
+		const { loadExtrasEditor } = await import('#lib/server/services/event-extras.ts');
 		pricing.extras = await loadExtrasEditor(id);
 
 		// When the Event's last Seating starts (issue 044): what decides
@@ -369,7 +369,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		const lastSeatingStart = seatingStarts.length > 0 ? new Date(Math.max(...seatingStarts)) : null;
 
 		// Arrivals (issue 023): guests already in, for the Réservations tab.
-		const { arrivedByReservation } = await import('$lib/server/services/check-ins');
+		const { arrivedByReservation } = await import('#lib/server/services/check-ins.ts');
 		const arrived = await arrivedByReservation(reservationsData.map((r: typeof reservationsData[number]) => r.id));
 
 		// Attendance (issue 024, now the « Bilan » tab of issue 057): each
@@ -377,7 +377,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		// last Seating's end time has passed, final after.
 		const seatingEnds = sessionsData.map((s: typeof sessionsData[number]) => s.endTime.getTime());
 		const lastSeatingEnd = seatingEnds.length > 0 ? new Date(Math.max(...seatingEnds)) : null;
-		const { getEventAttendance, getEventMoney, isEventOver } = await import('$lib/server/services/attendance');
+		const { getEventAttendance, getEventMoney, isEventOver } = await import('#lib/server/services/attendance.ts');
 		const over = isEventOver(lastSeatingEnd, new Date());
 		// Before the Event is over, a Seating still to come has no No-shows yet.
 		const now = new Date();
@@ -465,7 +465,7 @@ export const load: PageServerLoad = async ({ params }) => {
 			// The English is generated from the French on save (DeepL).
 			englishAuto: isTranslationEnabled(),
 			// Staff Brief (issue 032), written in the Équipe tab.
-			staffBrief: await (await import('$lib/server/services/staff-brief')).getEventBrief(id),
+			staffBrief: await (await import('#lib/server/services/staff-brief.ts')).getEventBrief(id),
 		};
 	} catch (err) {
 		if (err instanceof Error && err.message === 'Event not found') {
@@ -491,7 +491,7 @@ const editorActions: Actions = {
 		}
 
 		const { saveEventBrief, UnassignedRoleError } = await import(
-			'$lib/server/services/staff-brief'
+			'#lib/server/services/staff-brief.ts'
 		);
 		try {
 			await saveEventBrief(params.id, {
@@ -577,13 +577,13 @@ const editorActions: Actions = {
 		}
 
 		// Database mode - use actual database functions
-		const { updateEvent } = await import('$lib/server/services/events');
+		const { updateEvent } = await import('#lib/server/services/events.ts');
 
 		try {
 			await updateEvent(id, fields);
 			return { success: savedMessage, ...translationWarning };
 		} catch (error) {
-			const { SpotlightRequiresPublicError, PortfolioRequiresOverEventError } = await import('$lib/server/services/events');
+			const { SpotlightRequiresPublicError, PortfolioRequiresOverEventError } = await import('#lib/server/services/events.ts');
 			if (error instanceof SpotlightRequiresPublicError) {
 				return fail(400, { error: SPOTLIGHT_REQUIRES_PUBLIC_MESSAGE });
 			}
@@ -611,8 +611,8 @@ const editorActions: Actions = {
 		}
 		const event = env.USE_MOCK_DATA
 			? MOCK_EVENTS.find((e) => e.id === params.id)
-			: await (await import('$lib/server/services/events')).getEventById(params.id).catch(() => undefined);
-		const { generateThankYouTextTemplate } = await import('$lib/server/services/email');
+			: await (await import('#lib/server/services/events.ts')).getEventById(params.id).catch(() => undefined);
+		const { generateThankYouTextTemplate } = await import('#lib/server/services/email.ts');
 		const base = {
 			guestEmail: 'invite@example.com',
 			guestName: 'Camille',
@@ -656,8 +656,8 @@ const editorActions: Actions = {
 		}
 		const event = env.USE_MOCK_DATA
 			? MOCK_EVENTS.find((e) => e.id === params.id)
-			: await (await import('$lib/server/services/events')).getEventById(params.id).catch(() => undefined);
-		const { sendThankYouEmail } = await import('$lib/server/services/email');
+			: await (await import('#lib/server/services/events.ts')).getEventById(params.id).catch(() => undefined);
+		const { sendThankYouEmail } = await import('#lib/server/services/email.ts');
 		await sendThankYouEmail({
 			guestEmail: admin.email,
 			guestName: admin.email,
@@ -724,13 +724,13 @@ const editorActions: Actions = {
 			return { success: 'Publication enregistrée (mode démo — non persistée)' };
 		}
 
-		const { updateEvent } = await import('$lib/server/services/events');
+		const { updateEvent } = await import('#lib/server/services/events.ts');
 
 		try {
 			await updateEvent(id, { visibility, isSpotlight, isPortfolio });
 			return { success: 'Publication enregistrée.' };
 		} catch (error) {
-			const { SpotlightRequiresPublicError, PortfolioRequiresOverEventError } = await import('$lib/server/services/events');
+			const { SpotlightRequiresPublicError, PortfolioRequiresOverEventError } = await import('#lib/server/services/events.ts');
 			if (error instanceof SpotlightRequiresPublicError) {
 				return fail(400, { error: SPOTLIGHT_REQUIRES_PUBLIC_MESSAGE, fields: ['isSpotlight'] });
 			}
@@ -771,8 +771,8 @@ const editorActions: Actions = {
 		}
 
 		try {
-			const { updateEvent } = await import('$lib/server/services/events');
-			const { saveEventVisuals } = await import('$lib/server/services/media');
+			const { updateEvent } = await import('#lib/server/services/events.ts');
+			const { saveEventVisuals } = await import('#lib/server/services/media.ts');
 
 			// Link the Visuals to the Event, cover first; Event Photos are
 			// never touched here (issue 045), nor made the Visual cover.
@@ -781,8 +781,8 @@ const editorActions: Actions = {
 			// Media of another Event or of another type is refused (null).
 			let coverVideoId: string | null = null;
 			if (coverVideoIdRaw) {
-				const { db } = await import('$lib/server/db');
-				const { media: mediaTable } = await import('$lib/server/db/schema');
+				const { db } = await import('#lib/server/db/index.ts');
+				const { media: mediaTable } = await import('#lib/server/db/schema.ts');
 				const { and, eq } = await import('drizzle-orm');
 				const [video] = await db
 					.select({ id: mediaTable.id })
@@ -825,7 +825,7 @@ const editorActions: Actions = {
 		}
 
 		try {
-			const { saveEventPhotos } = await import('$lib/server/services/media');
+			const { saveEventPhotos } = await import('#lib/server/services/media.ts');
 			await saveEventPhotos(id, photoIds, coverId);
 		} catch (error) {
 			logger.error({ err: error }, 'Error saving Event Photos');
@@ -849,10 +849,10 @@ const editorActions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { media } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { media } = await import('#lib/server/db/schema.ts');
 			const { eq, and } = await import('drizzle-orm');
-			const { deleteMedia } = await import('$lib/server/services/media');
+			const { deleteMedia } = await import('#lib/server/services/media.ts');
 
 			// Security: verify media belongs to this event
 			const [item] = await db.select().from(media)
@@ -967,7 +967,7 @@ const editorActions: Actions = {
 			await saveBookingWindow(id, bookingWindow.window);
 
 			if (result.removedSeatingIds.length > 0) {
-				const { recordAuditLog } = await import('$lib/server/services/audit-log');
+				const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
 				for (const seatingId of result.removedSeatingIds) {
 					await recordAuditLog({
 						adminId: locals.user!.id,
@@ -1018,7 +1018,7 @@ const editorActions: Actions = {
 			eventHasReservations,
 			loadPricingEditor,
 		} = await import(
-			'$lib/server/services/service-pricing'
+			'#lib/server/services/service-pricing.ts'
 		);
 		const raw = formData.get('pricing');
 		const parsed = parsePricingPayload(typeof raw === 'string' ? raw : null);
@@ -1030,7 +1030,7 @@ const editorActions: Actions = {
 		// Menus and each Service's Menu are saved — its hidden prices,
 		// currency, Deposit, refund and extras stay exactly as stored,
 		// whatever the form posts.
-		const { db } = await import('$lib/server/db');
+		const { db } = await import('#lib/server/db/index.ts');
 		const stored = await loadPricingEditor(id);
 		const portfolioOnly = isPortfolioOnly(
 			{ lastSeatingStart: await lastSeatingStart(id), hasReservations: await eventHasReservations(db, id) },
@@ -1054,7 +1054,7 @@ const editorActions: Actions = {
 		// absent (the new-event form), the extras are left as they are —
 		// and skipped entirely for a Portfolio-only Event (issue 082).
 		const { parseExtrasPayload, extrasPayloadErrorMessage, saveExtras } = await import(
-			'$lib/server/services/event-extras'
+			'#lib/server/services/event-extras.ts'
 		);
 		const extrasRaw = formData.get('extras');
 		let extrasParsed: ReturnType<typeof parseExtrasPayload> | null = null;
@@ -1130,7 +1130,7 @@ const editorActions: Actions = {
 		if (expiresAtRaw && isNaN(expiresAt!.getTime())) return fail(400, { error: 'Invalid expiry date' });
 
 		try {
-			const { createPromoCode } = await import('$lib/server/services/promo-codes');
+			const { createPromoCode } = await import('#lib/server/services/promo-codes.ts');
 			await createPromoCode({
 				eventId,
 				name,
@@ -1159,7 +1159,7 @@ const editorActions: Actions = {
 		if (!promoCodeId) return fail(400, { error: 'Promotion code ID is required' });
 
 		try {
-			const { deactivatePromoCode } = await import('$lib/server/services/promo-codes');
+			const { deactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
 			await deactivatePromoCode(promoCodeId);
 			return { success: 'Code promo désactivé' };
 		} catch (err) {
@@ -1186,7 +1186,7 @@ function touching(action: Actions[string]): Actions[string] {
 		const result = await action(event);
 		if (!isActionFailure(result) && !env.USE_MOCK_DATA) {
 			try {
-				const { touchEvent } = await import('$lib/server/services/events');
+				const { touchEvent } = await import('#lib/server/services/events.ts');
 				await touchEvent(event.params.id);
 			} catch (err) {
 				logger.warn({ err }, 'Could not mark the Event modified');

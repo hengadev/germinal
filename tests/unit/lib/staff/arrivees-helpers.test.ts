@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { noteCount, currentSeatingId, servicesOf, covers, seatingGuestTotal, partiesWithNotes } from '$lib/components/staff/arrivees/helpers';
-import type { DayGuestList, DayGuestSeating } from '$lib/server/services/day-guest-list';
+import { noteCount, currentSeatingId, servicesOf, covers, seatingGuestTotal, partiesWithNotes } from '#lib/components/staff/arrivees/helpers.ts';
+import type { DayGuestList, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 
 function seating(id: string, overrides: Partial<DayGuestSeating> = {}): DayGuestSeating {
 	return {

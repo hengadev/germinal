@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
-import { db, getQueryStats } from '$lib/server/db';
-import { isSMTPEnabled, isS3Enabled, env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
+import { db, getQueryStats } from '#lib/server/db/index.ts';
+import { isSMTPEnabled, isS3Enabled, env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
 import type { RequestHandler } from './$types';
 
 /**

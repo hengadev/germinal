@@ -1,16 +1,16 @@
 import { redirect } from '@sveltejs/kit';
-import type { Handle, HandleServerError } from '@sveltejs/kit';
-import { validateSession, deleteExpiredSessions } from '$lib/server/session';
-import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '$lib/server/hostname';
-import { initJobScheduler, stopJobScheduler } from '$lib/server/jobs/scheduler';
-import { runMigrations } from '$lib/server/db';
-import { initMonitoring, captureException } from '$lib/server/monitoring';
-import { logger } from '$lib/server/logger';
-import { redactUrl } from '$lib/utils/redaction';
-import { trackHttpRequest } from '$lib/server/metrics';
-import { generateToken } from '$lib/server/csrf';
-import { getMaintenanceState, isMaintenanceBypassPath } from '$lib/server/maintenance';
-import { isCrossOriginUnsafeRequest } from '$lib/server/request-origin';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { validateSession, deleteExpiredSessions } from '#lib/server/session.ts';
+import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '#lib/server/hostname.ts';
+import { initJobScheduler, stopJobScheduler } from '#lib/server/jobs/scheduler.ts';
+import { runMigrations } from '#lib/server/db/index.ts';
+import { initMonitoring, captureException } from '#lib/server/monitoring.ts';
+import { logger } from '#lib/server/logger.ts';
+import { redactUrl } from '#lib/utils/redaction.ts';
+import { trackHttpRequest } from '#lib/server/metrics.ts';
+import { generateToken } from '#lib/server/csrf.ts';
+import { getMaintenanceState, isMaintenanceBypassPath } from '#lib/server/maintenance.ts';
+import { isCrossOriginUnsafeRequest } from '#lib/server/request-origin.ts';
 
 // Initialize monitoring
 initMonitoring();

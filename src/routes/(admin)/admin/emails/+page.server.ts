@@ -1,6 +1,6 @@
-import { env } from '$lib/server/env';
+import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
@@ -16,8 +16,8 @@ export const load: PageServerLoad = async ({ url }) => {
 	}
 
 	// Database mode - use actual database
-	const { db } = await import('$lib/server/db');
-	const { emailQueue } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { emailQueue } = await import('#lib/server/db/schema.ts');
 	const { desc, eq, and, isNull } = await import('drizzle-orm');
 
 	// Get filter parameters
@@ -82,8 +82,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { emailQueue } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { emailQueue } = await import('#lib/server/db/schema.ts');
 			const { eq } = await import('drizzle-orm');
 
 			// Reset email to pending status
@@ -116,8 +116,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { emailQueue } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { emailQueue } = await import('#lib/server/db/schema.ts');
 			const { eq } = await import('drizzle-orm');
 
 			await db.delete(emailQueue)
@@ -136,8 +136,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { emailQueue } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { emailQueue } = await import('#lib/server/db/schema.ts');
 			const { and, eq, lt } = await import('drizzle-orm');
 
 			// Delete emails older than 30 days that were successfully sent

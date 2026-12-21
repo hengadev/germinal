@@ -1,20 +1,20 @@
-import { getAllEvents, getEventById } from '$lib/server/services/events';
-import { getPublishedScheduleByEventId, groupScheduleByDayAndService } from '$lib/server/services/event-schedule';
-import { dayOf, serviceKindOf } from '$lib/utils/event-time';
-import { MOCK_EVENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '$lib/mock-data';
-import { getServiceOffersByEventId } from '$lib/server/services/service-pricing';
+import { getAllEvents, getEventById } from '#lib/server/services/events.ts';
+import { getPublishedScheduleByEventId, groupScheduleByDayAndService } from '#lib/server/services/event-schedule.ts';
+import { dayOf, serviceKindOf } from '#lib/utils/event-time.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { getServiceOffersByEventId } from '#lib/server/services/service-pricing.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import type { EventWithMedia } from '$lib/types/events';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
-import type { ServiceKind } from '$lib/utils/seating-times';
-import type { DrinkSection, MenuCourse } from '$lib/types/pricing-editor';
-import { toAccessEvent, toAccessSeating } from '$lib/server/services/event-access';
-import { eventAccess, isIndexed, seatingAvailability, viewerOf, type AccessEvent } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
-import { projectCover, projectStream, visualsOf } from '$lib/utils/event-photos';
-import { loadBookableExtras } from '$lib/server/services/event-extras';
-import { loadEventDrinkCards } from '$lib/server/services/service-pricing';
+import type { EventWithMedia } from '#lib/types/events.ts';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
+import type { DrinkSection, MenuCourse } from '#lib/types/pricing-editor.ts';
+import { toAccessEvent, toAccessSeating } from '#lib/server/services/event-access.ts';
+import { eventAccess, isIndexed, seatingAvailability, viewerOf, type AccessEvent } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
+import { projectCover, projectStream, visualsOf } from '#lib/utils/event-photos.ts';
+import { loadBookableExtras } from '#lib/server/services/event-extras.ts';
+import { loadEventDrinkCards } from '#lib/server/services/service-pricing.ts';
 
 /**
  * A Portfolio Event's page is its project (issue 045, ADR 0007): the
@@ -60,8 +60,8 @@ function projectPage<E extends {
  * project page shows its Menus (issue 083), and its Drinks cards with the
  * Services that offered them (issue 087). No prices. */
 async function menusOfEvent(eventId: string) {
-  const { db } = await import('$lib/server/db');
-  const { eventDays, eventServices, eventMenus } = await import('$lib/server/db/schema');
+  const { db } = await import('#lib/server/db/index.ts');
+  const { eventDays, eventServices, eventMenus } = await import('#lib/server/db/schema.ts');
   const { eq } = await import('drizzle-orm');
   const menuServices = await db
     .select({ date: eventDays.date, kind: eventServices.kind, menuId: eventServices.menuId, drinkCardId: eventServices.drinkCardId })
@@ -91,8 +91,8 @@ function onlyVisuals<E extends { media?: { id: string; role?: 'visual' | 'event_
 
 /** The Event's Days (`YYYY-MM-DD`), first to last. */
 async function eventDaysOf(eventId: string): Promise<string[]> {
-  const { db } = await import('$lib/server/db');
-  const { eventDays } = await import('$lib/server/db/schema');
+  const { db } = await import('#lib/server/db/index.ts');
+  const { eventDays } = await import('#lib/server/db/schema.ts');
   const { asc, eq, sql } = await import('drizzle-orm');
   const rows: { date: string }[] = await db
     .select({ date: sql<string>`${eventDays.date}::text` })
@@ -104,8 +104,8 @@ async function eventDaysOf(eventId: string): Promise<string[]> {
 
 /** Whether the Event has ever taken a Reservation, any status (078). */
 async function eventHasReservations(eventId: string): Promise<boolean> {
-	const { db } = await import('$lib/server/db');
-	const { reservations, eventSessions } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { reservations, eventSessions } = await import('#lib/server/db/schema.ts');
 	const { eq } = await import('drizzle-orm');
 	const [row] = await db
 		.select({ id: reservations.id })
@@ -287,8 +287,8 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   // load fetch what the Portfolio-only predicate needs — the last Seating
   // start and whether any Reservation exists.
   if (accessEvent.visibility === 'draft' && viewer.role === 'admin') {
-    const { db } = await import('$lib/server/db');
-    const { lastSeatingStartOf } = await import('$lib/server/services/event-access');
+    const { db } = await import('#lib/server/db/index.ts');
+    const { lastSeatingStartOf } = await import('#lib/server/services/event-access.ts');
     accessEvent = {
       ...accessEvent,
       lastSeatingStart: await lastSeatingStartOf(db, event.id),

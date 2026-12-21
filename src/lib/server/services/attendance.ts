@@ -7,7 +7,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, payments, reservations } from '../db/schema';
-import type { BilanSeatingRow } from '$lib/utils/bilan';
+import type { BilanSeatingRow } from '#lib/utils/bilan.ts';
 
 /** Party and guest counts for Walk-ins and Comps. */
 export interface AttendanceCategory {

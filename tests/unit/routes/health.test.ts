@@ -4,18 +4,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const dbExecute = vi.fn();
 const getQueryStats = vi.fn();
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db/index.ts', () => ({
 	db: { execute: dbExecute },
 	getQueryStats,
 }));
 
-vi.mock('$lib/server/env', () => ({
+vi.mock('#lib/server/env.ts', () => ({
 	isSMTPEnabled: () => false,
 	isS3Enabled: () => false,
 	env: { USE_SCHEDULER: false },
 }));
 
-vi.mock('$lib/server/logger', () => ({
+vi.mock('#lib/server/logger.ts', () => ({
 	logger: { info: vi.fn(), error: vi.fn() },
 }));
 

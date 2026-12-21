@@ -5,7 +5,7 @@
 	// it has one, its description under it — then the note apart, in small
 	// print.
 	import { t } from 'svelte-i18n';
-	import type { DrinksView } from '$lib/utils/event-page';
+	import type { DrinksView } from '#lib/utils/event-page.ts';
 
 	let {
 		drinks,

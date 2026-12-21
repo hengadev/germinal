@@ -1,4 +1,4 @@
-import { getMetricsContentType, getMetricsText } from '$lib/server/metrics';
+import { getMetricsContentType, getMetricsText } from '#lib/server/metrics.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async () => {

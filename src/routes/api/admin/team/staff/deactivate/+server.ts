@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { isAppError } from '$lib/server/errors';
-import { revokeUserSessions } from '$lib/server/session';
+import { isAppError } from '#lib/server/errors.ts';
+import { revokeUserSessions } from '#lib/server/session.ts';
 
 // POST /api/admin/team/staff/deactivate - Deactivate a staff member
 export const POST: RequestHandler = async ({ locals, request }) => {

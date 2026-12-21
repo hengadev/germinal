@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { talentCategories, talents } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import type { talentCategories as TalentCategory } from '$lib/server/db/schema';
+import type { talentCategories as TalentCategory } from '#lib/server/db/schema.ts';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 
 export type TalentCategory = InferSelectModel<typeof TalentCategory>;

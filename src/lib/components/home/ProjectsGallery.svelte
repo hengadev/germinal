@@ -4,8 +4,8 @@
 	// their edge. One is always open, the latest first, and it stays open
 	// when the pointer leaves. On phones, a strip of photographs to swipe.
 	import { locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { EventWithMedia } from '$lib/types/events';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { EventWithMedia } from '#lib/types/events.ts';
 	import { placeOf, subtitleOf, titleOf, yearOf } from './home';
 
 	let { projects }: { projects: EventWithMedia[] } = $props();

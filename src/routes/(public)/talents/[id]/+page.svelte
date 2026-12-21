@@ -1,14 +1,14 @@
 <script lang="ts">
 import { Globe } from "@lucide/svelte"
-import Instagram from "$lib/components/icons/Instagram.svelte"
-    import EventGallery from "$lib/components/EventGallery.svelte";
+import Instagram from "#lib/components/icons/Instagram.svelte"
+    import EventGallery from "#lib/components/EventGallery.svelte";
 import type {Component} from "svelte"
     import type { PageData } from "./$types";
     import { t, locale } from 'svelte-i18n';
-    import { mediaAlt } from '$lib/utils/media-alt';
-    import { reveal } from '$lib/actions/reveal';
+    import { mediaAlt } from '#lib/utils/media-alt.ts';
+    import { reveal } from '#lib/actions/reveal.ts';
     import { page } from '$app/state';
-    import { safeSocialLinks } from '$lib/utils/social-links';
+    import { safeSocialLinks } from '#lib/utils/social-links.ts';
 
     let { data }: { data: PageData } = $props();
 

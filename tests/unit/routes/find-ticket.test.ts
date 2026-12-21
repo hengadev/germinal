@@ -5,15 +5,15 @@ const validateCsrfToken = vi.fn();
 const rateLimiterCheck = vi.fn();
 const resendTicketsForEmail = vi.fn();
 
-vi.mock('$lib/server/csrf', () => ({
+vi.mock('#lib/server/csrf.ts', () => ({
 	validateCsrfToken,
 }));
 
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: rateLimiterCheck,
 }));
 
-vi.mock('$lib/server/services/reservations', () => ({
+vi.mock('#lib/server/services/reservations.ts', () => ({
 	resendTicketsForEmail,
 }));
 

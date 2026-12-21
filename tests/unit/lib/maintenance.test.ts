@@ -16,15 +16,15 @@ const envMock = vi.hoisted(() => ({
 
 const getCachedSiteSettingsMock = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/server/env', () => ({
+vi.mock('#lib/server/env.ts', () => ({
 	env: envMock,
 }));
 
-vi.mock('$lib/server/services/site-settings', () => ({
+vi.mock('#lib/server/services/site-settings.ts', () => ({
 	getCachedSiteSettings: getCachedSiteSettingsMock,
 }));
 
-vi.mock('$lib/server/logger', () => ({
+vi.mock('#lib/server/logger.ts', () => ({
 	logger: { error: vi.fn() },
 }));
 

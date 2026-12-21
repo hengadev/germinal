@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { logger } from '$lib/server/logger';
-import { subscribeFromForm } from '$lib/server/services/subscribers';
-import { sendNewsletterConfirmationEmail } from '$lib/server/services/email';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfToken } from '$lib/server/csrf';
+import { logger } from '#lib/server/logger.ts';
+import { subscribeFromForm } from '#lib/server/services/subscribers.ts';
+import { sendNewsletterConfirmationEmail } from '#lib/server/services/email.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfToken } from '#lib/server/csrf.ts';
 import type { RequestHandler } from './$types';
 
 const signupSchema = z.object({

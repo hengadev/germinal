@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import path from 'path';
 
 export default defineConfig({
 	plugins: [svelte({ hot: !process.env.VITEST })],
@@ -38,10 +37,5 @@ export default defineConfig({
 			],
 		},
 	},
-	resolve: {
-		alias: {
-			$lib: path.resolve('./src/lib'),
-			$server: path.resolve('./src/lib/server'),
-		},
-	},
+	// #lib resolves through package.json "imports" (SvelteKit 3).
 });

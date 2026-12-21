@@ -1,11 +1,11 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
     import type { ActionData, PageData } from "./$types";
-    import Tabs from "$lib/components/ui/bits-components/Tabs.svelte";
-    import TabsList from "$lib/components/ui/bits-components/TabsList.svelte";
-    import TabsTrigger from "$lib/components/ui/bits-components/TabsTrigger.svelte";
-    import TabsContent from "$lib/components/ui/bits-components/TabsContent.svelte";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
+    import Tabs from "#lib/components/ui/bits-components/Tabs.svelte";
+    import TabsList from "#lib/components/ui/bits-components/TabsList.svelte";
+    import TabsTrigger from "#lib/components/ui/bits-components/TabsTrigger.svelte";
+    import TabsContent from "#lib/components/ui/bits-components/TabsContent.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
 
     let { data, form }: { data: PageData; form: ActionData } = $props();
 

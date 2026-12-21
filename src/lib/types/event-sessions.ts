@@ -1,4 +1,4 @@
-import type { eventSessions } from '$lib/server/db/schema';
+import type { eventSessions } from '#lib/server/db/schema.ts';
 
 export type EventSession = typeof eventSessions.$inferSelect;
 

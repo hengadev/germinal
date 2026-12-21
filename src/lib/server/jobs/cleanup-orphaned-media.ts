@@ -2,7 +2,7 @@ import { db } from '../db';
 import { media } from '../db/schema';
 import { deleteFromS3 } from '../services/s3';
 import { isNull, and, lt, eq } from 'drizzle-orm';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 const ORPHAN_THRESHOLD_HOURS = 24;
 

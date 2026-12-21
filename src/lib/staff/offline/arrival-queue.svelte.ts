@@ -10,7 +10,7 @@ import {
 	withStore
 } from './snapshot-store';
 import type { ArrivalConflict, ArrivalEntry } from './replay';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 /** What the banner reads: how many entries wait, how many to verify. */
 export const queueState = $state({

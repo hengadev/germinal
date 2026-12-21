@@ -14,15 +14,15 @@
 	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { adminDarkMode } from '$lib/stores/adminDarkMode.svelte';
-	import { openSpotForm } from '$lib/components/staff/event-menu/spot-form.svelte';
-	import { canOfferInstall, openInstall } from '$lib/components/install/install-prompt.svelte';
-	import { openCloseBookingsForm } from '$lib/components/staff/event-menu/close-bookings-form.svelte';
-	import { openInviteForm } from '$lib/components/staff/event-menu/invite-form.svelte';
+	import { adminDarkMode } from '#lib/stores/adminDarkMode.svelte.ts';
+	import { openSpotForm } from '#lib/components/staff/event-menu/spot-form.svelte.ts';
+	import { canOfferInstall, openInstall } from '#lib/components/install/install-prompt.svelte.ts';
+	import { openCloseBookingsForm } from '#lib/components/staff/event-menu/close-bookings-form.svelte.ts';
+	import { openInviteForm } from '#lib/components/staff/event-menu/invite-form.svelte.ts';
 	import { pickEvent, type PickableEvent } from './event-picker.svelte';
-	import { clearSnapshots } from '$lib/staff/offline/snapshot-store';
-	import { clearArrivalData } from '$lib/staff/offline/arrival-queue.svelte';
-	import type { HeaderActionTargets } from '$lib/server/services/staff-portal';
+	import { clearSnapshots } from '#lib/staff/offline/snapshot-store.ts';
+	import { clearArrivalData } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import type { HeaderActionTargets } from '#lib/server/services/staff-portal.ts';
 
 	let { targets }: { targets: HeaderActionTargets } = $props();
 

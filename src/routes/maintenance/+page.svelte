@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Logo from '$lib/components/Logo.svelte';
+    import Logo from '#lib/components/Logo.svelte';
 
     // The upcoming season, so the teaser never shows a season that has already passed.
     // Meteorological seasons: Winter starts in December, Spring in March, Summer in June, Autumn in September.

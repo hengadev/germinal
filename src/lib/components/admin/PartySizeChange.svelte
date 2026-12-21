@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { AlertCircle, Users } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { quotePartySize } from '$lib/utils/party-size';
-	import type { RefundPolicy } from '$lib/utils/refund-policy';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { quotePartySize } from '#lib/utils/party-size.ts';
+	import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 	/**
 	 * « Modifier le nombre » (issue 046): the trigger and the panel that

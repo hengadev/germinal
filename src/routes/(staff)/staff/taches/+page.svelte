@@ -11,8 +11,8 @@
 	import { fade } from 'svelte/transition';
 	import { CheckCircle2, Circle, Clock } from '@lucide/svelte';
 	import type { ActionData, PageData } from './$types';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import { motion, REVEAL, stagger } from '$lib/components/staff/motion';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { motion, REVEAL, stagger } from '#lib/components/staff/motion.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -55,7 +55,7 @@
 
 	function updateStatusEnhance() {
 		return ({ formElement }: { formElement: HTMLFormElement }) =>
-			async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: () => Promise<void> }) => {
+			async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
 				// Refresh the list so the badge shows the new status.
 				await update();
 				if (result.type === 'success') {

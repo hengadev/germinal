@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { config } from '../env';
 import { MAX_EXTRA_QUANTITY } from '../services/event-extras';
-import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '$lib/utils/dietary-requirements';
-import { NAME_PART_MAX_LENGTH } from '$lib/utils/person-name';
+import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '#lib/utils/dietary-requirements.ts';
+import { NAME_PART_MAX_LENGTH } from '#lib/utils/person-name.ts';
 
 /** Letters of any alphabet (with their accents), spaces, apostrophes (' and
  * the typographic ’ phones type), hyphens and dots (« J.-P. »). */

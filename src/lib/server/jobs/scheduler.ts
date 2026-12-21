@@ -1,5 +1,5 @@
 import { PgBoss } from 'pg-boss';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { env } from '../env';
 import { cleanupExpiredReservations } from './cleanup-expired-reservations';
 import { processEmailQueue } from './process-email-queue';

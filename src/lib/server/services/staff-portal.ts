@@ -8,8 +8,8 @@ import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, eventStaff, events, staffRoles } from '../db/schema';
-import { staffAccess, activeDay, hasDayAhead, type StaffAccess, type StaffWho } from '$lib/staff/access';
-import type { StaffPermission } from '$lib/staff/permissions';
+import { staffAccess, activeDay, hasDayAhead, type StaffAccess, type StaffWho } from '#lib/staff/access.ts';
+import type { StaffPermission } from '#lib/staff/permissions.ts';
 
 /** The least the portal needs to know about the signed-in person. */
 export interface StaffPortalUser {

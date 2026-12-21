@@ -13,7 +13,7 @@ import { and, eq, sql, inArray } from 'drizzle-orm';
 import { db } from '../db';
 import { eventSessions, events, payments, reservations, subscribers } from '../db/schema';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
-import { emailFromGuestKey, guestKeyFromEmail } from '$lib/utils/guest-email';
+import { emailFromGuestKey, guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 import { getGuestNotes, tagsByEmail, type GuestNotesRecord } from './guest-notes';
 
 /** The Guest's identity: the normalised email. */

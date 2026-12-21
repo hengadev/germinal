@@ -1,28 +1,28 @@
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { incrementReservationCounter } from '../metrics';
 import { eventSessions, reservations, payments, reservationExtras } from '../db/schema';
 import { eq, and, sql, lt } from 'drizzle-orm';
-import { generateAccessToken } from '$lib/utils/tokens';
+import { generateAccessToken } from '#lib/utils/tokens.ts';
 import { createCheckoutSession } from './stripe';
 import { events } from '../db/schema';
 import { env } from '../env';
-import type { CreateReservationInput, CreateCompReservationInput, Reservation, ReservationWithDetails } from '$lib/types/reservations';
+import type { CreateReservationInput, CreateCompReservationInput, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
 import { validatePromoCode, incrementRedemption } from './promo-codes';
-import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '$lib/utils/pricing';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '#lib/utils/pricing.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { getSeatingPrice } from './service-pricing';
 import { loadSeatingAccess } from './event-access';
-import { ANONYMOUS, seatingBooking, type BookingRefusal } from '$lib/utils/event-access';
-import { dietaryAnswerOf, needsDietaryConsent } from '$lib/utils/dietary-requirements';
+import { ANONYMOUS, seatingBooking, type BookingRefusal } from '#lib/utils/event-access.ts';
+import { dietaryAnswerOf, needsDietaryConsent } from '#lib/utils/dietary-requirements.ts';
 import { subscribeFromReservation } from './subscribers';
 import { cancelReservationTransition, expireReservationOnHoldTimeout } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
 import { creditableGiftCardShare, findUsableGiftCard, redeemGiftCard, type GiftCardUnusableReason } from './gift-cards';
 import { resolveBookingExtras, type ReservationExtraSnapshot } from './event-extras';
-import { splitDeposit } from '$lib/utils/gift-card';
-import { nameColumns } from '$lib/utils/person-name';
+import { splitDeposit } from '#lib/utils/gift-card.ts';
+import { nameColumns } from '#lib/utils/person-name.ts';
 
 /** A Reservation's Guest name columns: first and last name, and the full
  * name the previous app version still reads (guest_name). */

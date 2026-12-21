@@ -1,5 +1,5 @@
 <script lang="ts">
-	import NewsletterSignup from '$lib/components/NewsletterSignup.svelte';
+	import NewsletterSignup from '#lib/components/NewsletterSignup.svelte';
 	import { t } from 'svelte-i18n';
 </script>
 

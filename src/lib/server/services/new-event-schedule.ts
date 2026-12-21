@@ -1,5 +1,5 @@
 import type { PickedServiceDay } from './event-schedule';
-import type { ServiceKind } from '$lib/utils/seating-times';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
 
 /**
  * The new-event form edits Seatings and « Menus & tarifs » for Services

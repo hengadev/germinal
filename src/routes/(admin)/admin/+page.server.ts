@@ -1,9 +1,9 @@
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '$lib/mock-data';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { moneyAlertCounts, type MoneyAlertKind } from '$lib/server/services/money-alerts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { moneyAlertCounts, type MoneyAlertKind } from '#lib/server/services/money-alerts.ts';
 
 interface RecentBooking {
 	id: string;
@@ -104,8 +104,8 @@ async function getMockDashboardData() {
 }
 
 async function getDbDashboardData() {
-	const { db } = await import('$lib/server/db');
-	const { payments, reservations, eventSessions } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { payments, reservations, eventSessions } = await import('#lib/server/db/schema.ts');
 	const { eq, and, gte, gt, or, desc, asc, inArray, sql } = await import('drizzle-orm');
 
 	const now = new Date();
@@ -164,7 +164,7 @@ async function getDbDashboardData() {
 		}
 	});
 
-	const { getSeatingPrices } = await import('$lib/server/services/service-pricing');
+	const { getSeatingPrices } = await import('#lib/server/services/service-pricing.ts');
 	const upcomingPrices = await getSeatingPrices(upcomingDetailed.map((s: (typeof upcomingDetailed)[number]) => s.id));
 
 	// Counted from the Reservations: a Seating without a limit keeps no

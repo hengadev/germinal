@@ -1,7 +1,7 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
     import { goto } from "$app/navigation";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import {
         Plus,
         User,
@@ -12,12 +12,12 @@
         Trash2,
         X,
     } from "@lucide/svelte";
-    import Drawer from "$lib/components/ui/Drawer.svelte";
-    import Modal from "$lib/components/ui/Modal.svelte";
-    import TalentCategoriesTab from "$lib/components/admin/TalentCategoriesTab.svelte";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import SearchInput, { searchFromUrl } from "$lib/components/admin/SearchInput.svelte";
-    import { fuzzyFilter } from "$lib/utils/fuzzy-search";
+    import Drawer from "#lib/components/ui/Drawer.svelte";
+    import Modal from "#lib/components/ui/Modal.svelte";
+    import TalentCategoriesTab from "#lib/components/admin/TalentCategoriesTab.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import SearchInput, { searchFromUrl } from "#lib/components/admin/SearchInput.svelte";
+    import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
 
     interface Talent {
         id: string;
@@ -83,7 +83,7 @@
     let selectedTalent: Talent | null = $state(null);
 
     function deleteTalentEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 deleteDialogOpen = false;
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Talent supprimé');

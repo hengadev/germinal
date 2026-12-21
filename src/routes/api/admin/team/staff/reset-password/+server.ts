@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { isAppError } from '$lib/server/errors';
-import { generateResetToken, getResetExpiration, hashResetToken } from '$lib/server/utils/password';
+import { isAppError } from '#lib/server/errors.ts';
+import { generateResetToken, getResetExpiration, hashResetToken } from '#lib/server/utils/password.ts';
 
 // POST /api/admin/team/staff/reset-password - Send password reset email to staff
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -49,7 +49,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             .where(eq(users.id, staffId));
 
         // Send password reset email (non-blocking)
-        const { sendStaffPasswordResetEmail } = await import('$lib/server/services/email');
+        const { sendStaffPasswordResetEmail } = await import('#lib/server/services/email.ts');
         sendStaffPasswordResetEmail({
             email: user.email,
             resetToken,

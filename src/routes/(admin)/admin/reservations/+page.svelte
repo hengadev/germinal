@@ -2,14 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, Download, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
-	import DietaryRequirementsBadge from '$lib/components/admin/DietaryRequirementsBadge.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import {
 		balanceToCollect,
 		filterReservations,
 		seatingFilterOptions,
 		totalBalanceToCollect
-	} from '$lib/utils/balance-due';
+	} from '#lib/utils/balance-due.ts';
 
 	let { data }: { data: PageData } = $props();
 

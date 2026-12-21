@@ -8,11 +8,11 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { SelectedFields } from 'drizzle-orm/pg-core';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, payments, reservationExtras, reservations, users } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
-import { normaliseEmail } from '$lib/utils/guest-email';
+import type { StaffAccess } from '#lib/staff/access.ts';
+import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { tagsByEmail } from './guest-notes';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 
 /** One party (a confirmed Reservation), with only the allowed fields. */
 export interface DayGuestParty {
@@ -104,7 +104,7 @@ export interface DayGuestList {
 	seatings: DayGuestSeating[];
 	/** The Event's Refund Policy, for the party-size sheet's refund
 	 * suggestion — only with change_party (issue 048). */
-	refundPolicy?: import('$lib/utils/refund-policy').RefundPolicy;
+	refundPolicy?: import('#lib/utils/refund-policy.ts').RefundPolicy;
 }
 
 /** Which party fields this access allows (and therefore selects). */

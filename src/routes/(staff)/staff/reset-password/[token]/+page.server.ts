@@ -1,12 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq, and, gt } from 'drizzle-orm';
-import { hashPassword } from '$lib/server/auth';
-import { hashResetToken } from '$lib/server/utils/password';
-import { revokeUserSessions } from '$lib/server/session';
-import { isAppError } from '$lib/server/errors';
+import { hashPassword } from '#lib/server/auth.ts';
+import { hashResetToken } from '#lib/server/utils/password.ts';
+import { revokeUserSessions } from '#lib/server/session.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
     const { token } = params;

@@ -14,7 +14,7 @@
 		MAX_DRINK_SECTION_LABEL,
 		MAX_DRINK_SECTIONS,
 		MAX_DRINKS_PER_SECTION,
-	} from '$lib/types/pricing-editor';
+	} from '#lib/types/pricing-editor.ts';
 	import { newDrink, type DraftDrinkCard } from './DrinkCardEditor.svelte';
 
 	let {

@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
-import { getSpotlightEvent } from '$lib/server/services/events';
-import { MOCK_EVENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { canBeSpotlight } from '$lib/utils/event-access';
+import { getSpotlightEvent } from '#lib/server/services/events.ts';
+import { MOCK_EVENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { canBeSpotlight } from '#lib/utils/event-access.ts';
 import type { PageServerLoad } from './$types';
 
 /**

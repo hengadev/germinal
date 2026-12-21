@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { unsubscribeByToken } from '$lib/server/services/subscribers';
+import { unsubscribeByToken } from '#lib/server/services/subscribers.ts';
 
 /**
  * Newsletter unsubscribe (issue 052): one click, no login. The token is

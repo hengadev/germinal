@@ -3,7 +3,7 @@
 	import { prepareZXingModule } from 'barcode-detector/ponyfill';
 	import zxingReaderWasm from 'zxing-wasm/reader/zxing_reader.wasm?url';
 	import { onMount } from 'svelte';
-	import { parseTicketToken } from '$lib/staff/ticket-qr';
+	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
 
 	// Where the native BarcodeDetector is missing (iOS Safari), the polyfill
 	// decodes with WebAssembly. By default it fetches that file from a CDN,

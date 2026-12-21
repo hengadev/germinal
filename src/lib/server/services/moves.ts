@@ -9,13 +9,13 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import { recordAuditLog } from './audit-log';
 import { lockAndDecrementSeatingAllowingOverflow } from './reservations';
 import { restoreCapacity } from './reservation-transitions';
 import { sendReservationModifiedEmail } from './email';
-import { logger } from '$lib/server/logger';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { logger } from '#lib/server/logger.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 export type MoveResult = { ok: true } | { ok: false; error: string };
 
 /**

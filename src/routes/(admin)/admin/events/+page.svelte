@@ -15,17 +15,17 @@
         Copy,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
-    import { browser } from "$app/environment";
-    import Drawer from "$lib/components/ui/Drawer.svelte";
-    import Modal from "$lib/components/ui/Modal.svelte";
-    import DuplicateEventDialog from "$lib/components/admin/DuplicateEventDialog.svelte";
-    import SearchInput, { searchFromUrl } from "$lib/components/admin/SearchInput.svelte";
-    import { fuzzyFilter } from "$lib/utils/fuzzy-search";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import { VISIBILITY_LABELS } from "$lib/utils/event-access";
-    import { adminEventTitle } from "$lib/utils/event-text";
-    import type { EventCompleteness } from "$lib/utils/event-warnings";
-    import { DEFAULT_EVENT_LIST_SORT, EVENT_LIST_SORTS } from "$lib/utils/event-list-sort";
+    import { browser } from "$app/env";
+    import Drawer from "#lib/components/ui/Drawer.svelte";
+    import Modal from "#lib/components/ui/Modal.svelte";
+    import DuplicateEventDialog from "#lib/components/admin/DuplicateEventDialog.svelte";
+    import SearchInput, { searchFromUrl } from "#lib/components/admin/SearchInput.svelte";
+    import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import { VISIBILITY_LABELS } from "#lib/utils/event-access.ts";
+    import { adminEventTitle } from "#lib/utils/event-text.ts";
+    import type { EventCompleteness } from "#lib/utils/event-warnings.ts";
+    import { DEFAULT_EVENT_LIST_SORT, EVENT_LIST_SORTS } from "#lib/utils/event-list-sort.ts";
 
     let {
         data,
@@ -85,7 +85,7 @@
     // « Nouvel événement » (ADR 0010): the action creates the Draft and
     // redirects to its editor; only a refusal stays here.
     function createEventEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: () => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
             if (result.type === 'failure') {
                 toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
                 return;
@@ -95,7 +95,7 @@
     }
 
     function deleteEventEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 deleteDialogOpen = false;
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Événement supprimé');
@@ -195,7 +195,7 @@
  Trier par
  <select
  value={data.sort}
- onchange={(e) => goto(listHref(data.filter, e.currentTarget.value), { keepFocus: true, noScroll: true })}
+ onchange={(e) => goto(listHref(data.filter, e.currentTarget.value), { reset: false })}
  class="px-3 py-1.5 text-sm border border-border-input rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-foreground cursor-pointer"
  >
  {#each EVENT_LIST_SORTS as option (option.value)}

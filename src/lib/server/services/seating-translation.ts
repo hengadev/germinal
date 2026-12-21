@@ -1,4 +1,4 @@
-import type { EditorService } from '$lib/types/seatings-editor';
+import type { EditorService } from '#lib/types/seatings-editor.ts';
 import { followFrench, type EnglishResult, type FrenchEnglishPair } from './event-translation';
 import type { ParsedServiceSeatings } from './event-schedule';
 import type { Translator } from './translator';

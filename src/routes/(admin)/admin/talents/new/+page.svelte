@@ -9,12 +9,12 @@
         Link as LinkIcon,
         Tag,
     } from "@lucide/svelte";
-    import MediaUpload from "$lib/components/MediaUpload.svelte";
+    import MediaUpload from "#lib/components/MediaUpload.svelte";
     import type { ActionData } from "./$types";
     import type { PageData } from "./$types";
-    import type { Media } from "$lib/types/media";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import EnglishVersion, { setEnglishAuto } from "$lib/components/admin/EnglishVersion.svelte";
+    import type { Media } from "#lib/types/media.ts";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import EnglishVersion, { setEnglishAuto } from "#lib/components/admin/EnglishVersion.svelte";
 
     let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -30,7 +30,7 @@
     const englishAuto = data.englishAuto ?? false;
 
     function createTalentEnhance() {
-        return async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+        return async ({ result }: { result: import('$app/forms').ActionResult }) => {
             if (result.type === 'success') {
                 toast.success('Succès', (result.data as { success?: string })?.success ?? 'Talent créé');
                 goto('/admin/team');

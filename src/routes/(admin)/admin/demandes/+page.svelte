@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import type { ContactSubmission } from '$lib/types/contact';
+	import type { ContactSubmission } from '#lib/types/contact.ts';
 
 	let { data }: { data: PageData } = $props();
 	const uid = $props.id();

@@ -1,7 +1,7 @@
-import { formatSeatingDate, formatSeatingTime } from '$lib/utils/event-time';
+import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 import { env } from '../env';
-import { logger } from '$lib/server/logger';
-import { formatCurrency } from '$lib/utils/currency';
+import { logger } from '#lib/server/logger.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 
 let twilioClient: any = null;
 

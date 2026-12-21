@@ -8,7 +8,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
-	import { motion } from '$lib/components/staff/motion';
+	import { motion } from '#lib/components/staff/motion.ts';
 	import {
 		installOffer,
 		initInstall,

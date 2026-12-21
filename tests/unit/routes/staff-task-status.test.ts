@@ -6,8 +6,8 @@ const updateTaskStatus = vi.hoisted(() => vi.fn());
 
 const getStaffEventAccess = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/server/services/tasks', () => ({ getTasksForUser, updateTaskStatus }));
-vi.mock('$lib/server/services/staff-portal', () => ({ getStaffEventAccess }));
+vi.mock('#lib/server/services/tasks.ts', () => ({ getTasksForUser, updateTaskStatus }));
+vi.mock('#lib/server/services/staff-portal.ts', () => ({ getStaffEventAccess }));
 
 import { PATCH } from '../../../src/routes/api/staff/tasks/[id]/status/+server';
 

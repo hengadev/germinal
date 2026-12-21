@@ -1,13 +1,13 @@
 import { json } from '@sveltejs/kit';
-import { getAllEvents, createEvent, SpotlightRequiresPublicError } from '$lib/server/services/events';
-import { createEventSchema } from '$lib/server/validators/events';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { parsePagination, calculatePagination, createPaginatedResponse } from '$lib/utils/pagination';
-import { getCached, CACHE_TAGS } from '$lib/server/cache';
-import { MOCK_EVENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { isListed, viewerOf } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
-import { withProjectCover } from '$lib/utils/event-photos';
+import { getAllEvents, createEvent, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
+import { createEventSchema } from '#lib/server/validators/events.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { parsePagination, calculatePagination, createPaginatedResponse } from '#lib/utils/pagination.ts';
+import { getCached, CACHE_TAGS } from '#lib/server/cache.ts';
+import { MOCK_EVENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { isListed, viewerOf } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
+import { withProjectCover } from '#lib/utils/event-photos.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {

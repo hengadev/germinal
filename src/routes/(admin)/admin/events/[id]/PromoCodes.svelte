@@ -2,9 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import type { PromoCodeForAdmin } from '$lib/server/services/promo-codes';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import type { PromoCodeForAdmin } from '#lib/server/services/promo-codes.ts';
 
 	interface Props {
 		data: {
@@ -38,7 +38,7 @@
 	}
 
 	function createPromoCodeEnhance() {
-		return () => async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			if (result.type === 'success') {
 				createDialogOpen = false;
 				resetCreateForm();
@@ -51,7 +51,7 @@
 	}
 
 	function deactivatePromoCodeEnhance() {
-		return () => async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			if (result.type === 'success') {
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code désactivé');
 				await invalidateAll();

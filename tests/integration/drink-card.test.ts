@@ -260,7 +260,7 @@ describe('the Drinks cards (issue 087)', () => {
 		});
 		const data = await loadPage(event.id);
 		expect(data.view).toBe('portfolio');
-		const { projectPage } = await import('$lib/utils/event-page');
+		const { projectPage } = await import('#lib/utils/event-page.ts');
 		const view = projectPage(data.project, 'fr');
 		expect(view.drinks.map((card: { name: string }) => card.name)).toEqual(['Boissons du soir', 'Boissons']);
 		expect(view.drinks[0].sections[0].drinks[0].price).toMatch(/12/);

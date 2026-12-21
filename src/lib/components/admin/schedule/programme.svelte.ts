@@ -13,8 +13,8 @@
  * séances » edits whether a meal is served, its Seating start times,
  * duration and capacity; « Menus & tarifs » its Menu and price.
  */
-import type { ServiceKind } from '$lib/utils/seating-times';
-import type { SeatingBadge } from '$lib/types/seatings-editor';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
+import type { SeatingBadge } from '#lib/types/seatings-editor.ts';
 
 export type Kind = ServiceKind;
 export const KINDS: Kind[] = ['lunch', 'dinner'];

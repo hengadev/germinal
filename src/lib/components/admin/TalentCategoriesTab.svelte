@@ -2,9 +2,9 @@
     import { enhance } from "$app/forms";
     import { Tag, Eye, EyeOff, Edit, Trash2, X, Hash } from "@lucide/svelte";
     import type { Snippet } from "svelte";
-    import Drawer from "$lib/components/ui/Drawer.svelte";
-    import Modal from "$lib/components/ui/Modal.svelte";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
+    import Drawer from "#lib/components/ui/Drawer.svelte";
+    import Modal from "#lib/components/ui/Modal.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import { page } from "$app/state";
 
     const toast = getToastContext();
@@ -71,7 +71,7 @@
     let editPublished = $state(true);
 
     function createCatEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 createDialogOpen = false;
                 resetCreateForm();
@@ -84,7 +84,7 @@
     }
 
     function editCatEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 editDialogOpen = false;
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie mise à jour');
@@ -96,7 +96,7 @@
     }
 
     function deleteCatEnhance() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 deleteDialogOpen = false;
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie supprimée');

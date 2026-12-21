@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { CalendarClock, Ban, ChevronLeft } from '@lucide/svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import type { ActionData, PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { formatGiftCardCode } from '$lib/utils/gift-card';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();

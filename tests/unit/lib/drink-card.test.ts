@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { parsePricingPayload } from '../../../src/lib/server/services/service-pricing';
 import { translatePricing } from '../../../src/lib/server/services/pricing-translation';
 import type { Translator } from '../../../src/lib/server/services/translator';
-import { drinksViewOf, projectDrinksOf, type StoredDrinkCard } from '$lib/utils/event-page';
-import { adoptSavedDrinkCards } from '$lib/utils/editor-refresh';
-import { MAX_DRINK_NAME, MAX_DRINK_SECTIONS, MAX_DRINKS_PER_SECTION } from '$lib/types/pricing-editor';
+import { drinksViewOf, projectDrinksOf, type StoredDrinkCard } from '#lib/utils/event-page.ts';
+import { adoptSavedDrinkCards } from '#lib/utils/editor-refresh.ts';
+import { MAX_DRINK_NAME, MAX_DRINK_SECTIONS, MAX_DRINKS_PER_SECTION } from '#lib/types/pricing-editor.ts';
 
 // The Event's Drinks cards (issues 086, 087): posted with the Menus tab
 // like its Menus, picked per meal, shown after the Menus, their English

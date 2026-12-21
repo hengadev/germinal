@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
-import { getAllTalents, createTalent } from '$lib/server/services/talents';
-import { createTalentSchema } from '$lib/server/validators/talents';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { parsePagination, calculatePagination, createPaginatedResponse } from '$lib/utils/pagination';
-import { getCached, CACHE_TAGS } from '$lib/server/cache';
-import { MOCK_TALENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { viewerOf } from '$lib/utils/event-access';
+import { getAllTalents, createTalent } from '#lib/server/services/talents.ts';
+import { createTalentSchema } from '#lib/server/validators/talents.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { parsePagination, calculatePagination, createPaginatedResponse } from '#lib/utils/pagination.ts';
+import { getCached, CACHE_TAGS } from '#lib/server/cache.ts';
+import { MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { viewerOf } from '#lib/utils/event-access.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {

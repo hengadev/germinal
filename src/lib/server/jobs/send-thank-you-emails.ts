@@ -1,8 +1,8 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { events, eventDays, eventServices, eventSessions, reservations } from '../db/schema';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import { isInThankYouSendWindow } from '$lib/utils/thank-you-window';
+import { isInThankYouSendWindow } from '#lib/utils/thank-you-window.ts';
 
 interface ThankYouResult {
 	processed: number;

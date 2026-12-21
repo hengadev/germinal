@@ -10,17 +10,17 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { fly, slide } from 'svelte/transition';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { ArrowRightLeft, Check, ChefHat, Footprints, Gift, LoaderCircle, Phone, UserCheck, UserX } from '@lucide/svelte';
-	import type { DayGuestParty, DayGuestSeating } from '$lib/server/services/day-guest-list';
-	import type { RefundPolicy } from '$lib/utils/refund-policy';
+	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
+	import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 	import PartyActionsMenu from './PartyActionsMenu.svelte';
-	import { visitOrdinalFr } from '$lib/utils/visit-ordinal';
+	import { visitOrdinalFr } from '#lib/utils/visit-ordinal.ts';
 	import { balanceDue, balanceDueCents, capacityLabel, guests as guestsLabel, seatingTime, settleTimeLabel, type ArriveesFields } from './helpers';
-	import { onlineState, markOffline } from '$lib/staff/offline/online-state.svelte';
-	import { enqueueArrival } from '$lib/staff/offline/arrival-queue.svelte';
-	import { applyArrivalToSnapshot } from '$lib/staff/offline/snapshot-store';
-	import { addPendingArrival, pendingArrivalsFor } from '$lib/staff/offline/pending-arrivals.svelte';
+	import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+	import { addPendingArrival, pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 	import { openGiftCard } from './gift-card-form.svelte';
 
 	let {

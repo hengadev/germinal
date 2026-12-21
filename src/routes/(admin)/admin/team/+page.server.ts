@@ -1,19 +1,19 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { logger } from '$lib/server/logger';
-import { env } from '$lib/server/env';
-import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '$lib/mock-data';
-import type { TalentWithMedia } from '$lib/types/talents';
-import { followFrench } from '$lib/server/services/event-translation';
-import { getTranslator, isTranslationEnabled } from '$lib/server/services/translator';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { logger } from '#lib/server/logger.ts';
+import { env } from '#lib/server/env.ts';
+import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '#lib/mock-data.ts';
+import type { TalentWithMedia } from '#lib/types/talents.ts';
+import { followFrench } from '#lib/server/services/event-translation.ts';
+import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
 
 type CategoryNames = { displayNameEn: string; displayNameFr: string };
 
 /** The saved names of a talent category, to compare the French with. */
 async function storedCategory(id: string): Promise<CategoryNames | null> {
 	if (env.USE_MOCK_DATA) return MOCK_TALENT_CATEGORIES.find((c) => c.id === id) ?? null;
-	const { getTalentCategoryById } = await import('$lib/server/services/talent-categories');
+	const { getTalentCategoryById } = await import('#lib/server/services/talent-categories.ts');
 	return getTalentCategoryById(id).catch(() => null);
 }
 
@@ -53,14 +53,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 		};
 	}
 
-	const { getAllTalents } = await import('$lib/server/services/talents');
-	const { getAllTalentCategories } = await import('$lib/server/services/talent-categories');
+	const { getAllTalents } = await import('#lib/server/services/talents.ts');
+	const { getAllTalentCategories } = await import('#lib/server/services/talent-categories.ts');
 	const [result, categories] = await Promise.all([
 		getAllTalents({ publishedOnly: false }),
 		getAllTalentCategories({ publishedOnly: false }),
 	]);
 
-	const { listStaffRoles } = await import('$lib/server/services/staff-roles');
+	const { listStaffRoles } = await import('#lib/server/services/staff-roles.ts');
 	const staffRoles = await listStaffRoles();
 
 	return {
@@ -86,7 +86,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Le nom du rôle est requis' });
 		}
 
-		const { createStaffRole, StaffRoleError } = await import('$lib/server/services/staff-roles');
+		const { createStaffRole, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
 		try {
 			const role = await createStaffRole(
 				{ name, permissions: rolePermissionsOf(formData) },
@@ -113,7 +113,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Le nom du rôle est requis' });
 		}
 
-		const { updateStaffRole, StaffRoleError } = await import('$lib/server/services/staff-roles');
+		const { updateStaffRole, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
 		try {
 			const role = await updateStaffRole(
 				id,
@@ -137,7 +137,7 @@ export const actions: Actions = {
 
 		if (!id || typeof id !== 'string') return fail(400, { error: "L'identifiant du rôle est requis" });
 
-		const { setStaffRoleArchived, StaffRoleError } = await import('$lib/server/services/staff-roles');
+		const { setStaffRoleArchived, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
 		try {
 			const role = await setStaffRoleArchived(id, true, locals.user!.id);
 			return { success: `Rôle « ${role.name} » archivé` };
@@ -157,7 +157,7 @@ export const actions: Actions = {
 
 		if (!id || typeof id !== 'string') return fail(400, { error: "L'identifiant du rôle est requis" });
 
-		const { setStaffRoleArchived, StaffRoleError } = await import('$lib/server/services/staff-roles');
+		const { setStaffRoleArchived, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
 		try {
 			const role = await setStaffRoleArchived(id, false, locals.user!.id);
 			return { success: `Rôle « ${role.name} » restauré` };
@@ -177,7 +177,7 @@ export const actions: Actions = {
 
 		if (!id || typeof id !== 'string') return fail(400, { error: "L'identifiant du rôle est requis" });
 
-		const { deleteStaffRole, StaffRoleError } = await import('$lib/server/services/staff-roles');
+		const { deleteStaffRole, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
 		try {
 			await deleteStaffRole(id, locals.user!.id);
 			return { success: 'Rôle supprimé' };
@@ -207,11 +207,11 @@ export const actions: Actions = {
 			return { success: `Talent "${talent.firstName} ${talent.lastName}" supprimé` };
 		}
 
-		const { deleteTalent } = await import('$lib/server/services/talents');
+		const { deleteTalent } = await import('#lib/server/services/talents.ts');
 		try {
 			await deleteTalent(id);
 
-			const { recordAuditLog } = await import('$lib/server/services/audit-log');
+			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
 			await recordAuditLog({
 				adminId: locals.user!.id,
 				action: 'talent.delete',
@@ -263,7 +263,7 @@ export const actions: Actions = {
 			return { success: `Catégorie "${displayNameEn}" créée avec succès` };
 		}
 
-		const { createTalentCategory } = await import('$lib/server/services/talent-categories');
+		const { createTalentCategory } = await import('#lib/server/services/talent-categories.ts');
 		try {
 			await createTalentCategory({
 				name, displayNameEn, displayNameFr, slug,
@@ -318,7 +318,7 @@ export const actions: Actions = {
 			return { success: `Catégorie "${displayNameEn}" mise à jour` };
 		}
 
-		const { updateTalentCategory } = await import('$lib/server/services/talent-categories');
+		const { updateTalentCategory } = await import('#lib/server/services/talent-categories.ts');
 		try {
 			await updateTalentCategory(id, {
 				name, displayNameEn, displayNameFr, slug,
@@ -351,7 +351,7 @@ export const actions: Actions = {
 			return { success: `Catégorie "${category.displayNameEn}" supprimée` };
 		}
 
-		const { deleteTalentCategory } = await import('$lib/server/services/talent-categories');
+		const { deleteTalentCategory } = await import('#lib/server/services/talent-categories.ts');
 		try {
 			await deleteTalentCategory(id);
 			return { success: 'Catégorie supprimée avec succès' };

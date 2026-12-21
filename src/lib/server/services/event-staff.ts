@@ -1,8 +1,8 @@
 import { db } from '../db';
 import { eventStaff, users, events, staffRoles } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
-import { logger } from '$lib/server/logger';
-import { isStaffPermission, STAFF_PERMISSIONS, type StaffPermission } from '$lib/staff/permissions';
+import { logger } from '#lib/server/logger.ts';
+import { isStaffPermission, STAFF_PERMISSIONS, type StaffPermission } from '#lib/staff/permissions.ts';
 
 export class StaffAssignmentError extends Error {
 	constructor(

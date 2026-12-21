@@ -20,7 +20,7 @@ const refusals = vi.hoisted(() => {
 	return { SpotlightRequiresPublicError, PortfolioRequiresOverEventError };
 });
 
-vi.mock('$lib/server/services/events', () => ({
+vi.mock('#lib/server/services/events.ts', () => ({
 	updateEvent,
 	getEventById,
 	touchEvent: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('$lib/server/services/events', () => ({
 	PortfolioRequiresOverEventError: refusals.PortfolioRequiresOverEventError,
 }));
 
-vi.mock('$lib/server/services/event-access', () => ({ lastSeatingStartOf }));
+vi.mock('#lib/server/services/event-access.ts', () => ({ lastSeatingStartOf }));
 
 // The route reads `env` at import time; dotenv never overrides a variable
 // that is already set, so the database path is forced however the

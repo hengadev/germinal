@@ -1,19 +1,19 @@
 <script lang="ts">
     import { page } from "$app/state";
-    import { browser } from "$app/environment";
-    import Toaster from "$lib/components/toast/Toaster.svelte";
-    import { setToastContext } from "$lib/components/toast/state.svelte";
-    import { adminDarkMode } from "$lib/stores/adminDarkMode.svelte";
+    import { browser } from "$app/env";
+    import Toaster from "#lib/components/toast/Toaster.svelte";
+    import { setToastContext } from "#lib/components/toast/state.svelte.ts";
+    import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
-    import BottomBar from "$lib/components/staff/nav/BottomBar.svelte";
-    import HeaderActions from "$lib/components/staff/nav/HeaderActions.svelte";
-    import EventPicker from "$lib/components/staff/nav/EventPicker.svelte";
-    import ScanOverlay from "$lib/components/staff/scanner/ScanOverlay.svelte";
-    import InstallCard from "$lib/components/install/InstallCard.svelte";
-    import IOSInstallSheet from "$lib/components/install/IOSInstallSheet.svelte";
-    import { openScanOverlay } from "$lib/components/staff/scanner/scan-overlay.svelte";
-    import { clearSnapshots } from "$lib/staff/offline/snapshot-store";
-    import { clearArrivalData } from "$lib/staff/offline/arrival-queue.svelte";
+    import BottomBar from "#lib/components/staff/nav/BottomBar.svelte";
+    import HeaderActions from "#lib/components/staff/nav/HeaderActions.svelte";
+    import EventPicker from "#lib/components/staff/nav/EventPicker.svelte";
+    import ScanOverlay from "#lib/components/staff/scanner/ScanOverlay.svelte";
+    import InstallCard from "#lib/components/install/InstallCard.svelte";
+    import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
+    import { clearSnapshots } from "#lib/staff/offline/snapshot-store.ts";
+    import { clearArrivalData } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import type { LayoutData } from "./$types";
 
     let {

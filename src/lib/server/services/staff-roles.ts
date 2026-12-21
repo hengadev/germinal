@@ -1,13 +1,13 @@
 import { db } from '../db';
 import { staffRoles, eventStaff } from '../db/schema';
 import { eq, sql, asc, desc, isNull } from 'drizzle-orm';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import {
 	STAFF_PERMISSIONS,
 	withImpliedPermissions,
 	isStaffPermission,
 	type StaffPermission,
-} from '$lib/staff/permissions';
+} from '#lib/staff/permissions.ts';
 import { recordAuditLog } from './audit-log';
 
 export class StaffRoleError extends Error {

@@ -1,15 +1,15 @@
-import type { BookingWindow } from '$lib/utils/booking-window';
+import type { BookingWindow } from '#lib/utils/booking-window.ts';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
 import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
-import type { EditorService } from '$lib/types/seatings-editor';
+import type { EditorService } from '#lib/types/seatings-editor.ts';
 import {
 	DEFAULT_SERVICE_DURATION_MINUTES,
 	endAfterDuration,
 	findSeatingOverlaps,
 	formatTimeOfDay,
 	parseTimeOfDay,
-} from '$lib/utils/seating-times';
+} from '#lib/utils/seating-times.ts';
 import {
 	clockOf,
 	dayEnd,
@@ -23,9 +23,9 @@ import {
 	serviceKindOfMinutes,
 	wallClockToInstant,
 	type ServiceKind,
-} from '$lib/utils/event-time';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
-import { resolveSeatingPrice, type SeatingPrice } from '$lib/utils/seating-price';
+} from '#lib/utils/event-time.ts';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
+import { resolveSeatingPrice, type SeatingPrice } from '#lib/utils/seating-price.ts';
 
 /**
  * Event schedule — the Days → Services → Seatings model (ADR 0005).
@@ -864,7 +864,7 @@ export {
 	seatingTitle,
 	seatingTitlesWithFallback,
 	type SeatingLabelContext,
-} from '$lib/utils/seating-title';
+} from '#lib/utils/seating-title.ts';
 
 // ---------------------------------------------------------------------------
 // Saving the admin Seatings editor (issue 020)

@@ -7,8 +7,8 @@
 	// changes are saved here, never marking a tab modified.
 	import { enhance } from '$app/forms';
 	import { Popover } from 'bits-ui';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
 	import { Sparkles, LayoutGrid } from '@lucide/svelte';
 	import {
@@ -17,8 +17,8 @@
 		canBeSpotlight,
 		canJoinPortfolio,
 		type Visibility,
-	} from '$lib/utils/event-access';
-	import type { EventWarning } from '$lib/utils/event-warnings';
+	} from '#lib/utils/event-access.ts';
+	import type { EventWarning } from '#lib/utils/event-warnings.ts';
 
 	let {
 		event,
@@ -140,7 +140,7 @@
 		formData.set('isSpotlight', spotlightAllowed && isSpotlight ? 'true' : 'false');
 		formData.set('isPortfolio', isPortfolio ? 'true' : 'false');
 		publishing = true;
-		return async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			publishing = false;
 			// No form passed: this save is not the save controller's to hear.
 			await handleTabResult(result, toast, 'Publication enregistrée');

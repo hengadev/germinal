@@ -1,9 +1,9 @@
-import type { CreateEventInput } from '$lib/types/events';
-import type { PricingPayload } from '$lib/types/pricing-editor';
-import { FULL_PAYMENT_DEPOSIT } from '$lib/utils/pricing';
-import { DEFAULT_REFUND_POLICY } from '$lib/utils/refund-policy';
-import { DEFAULT_EVENT_CURRENCY } from '$lib/utils/currency';
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+import type { CreateEventInput } from '#lib/types/events.ts';
+import type { PricingPayload } from '#lib/types/pricing-editor.ts';
+import { FULL_PAYMENT_DEPOSIT } from '#lib/utils/pricing.ts';
+import { DEFAULT_REFUND_POLICY } from '#lib/utils/refund-policy.ts';
+import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 
 /**
  * Drafts (ADR 0008, ADR 0010): « Nouvel événement » creates an empty Draft

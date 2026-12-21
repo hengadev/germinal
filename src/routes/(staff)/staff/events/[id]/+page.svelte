@@ -1,29 +1,29 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import Arrivees from '$lib/components/staff/arrivees/Arrivees.svelte';
-import Aujourdhui from '$lib/components/staff/aujourdhui/Aujourdhui.svelte';
-import NotesCuisine from '$lib/components/staff/arrivees/NotesCuisine.svelte';
-import { noteCount as countNotes } from '$lib/components/staff/arrivees/helpers';
+	import Arrivees from '#lib/components/staff/arrivees/Arrivees.svelte';
+import Aujourdhui from '#lib/components/staff/aujourdhui/Aujourdhui.svelte';
+import NotesCuisine from '#lib/components/staff/arrivees/NotesCuisine.svelte';
+import { noteCount as countNotes } from '#lib/components/staff/arrivees/helpers.ts';
 import { page } from '$app/state';
 import { ArrowLeft } from '@lucide/svelte';
-import EventActionsMenu from '$lib/components/staff/event-menu/EventActionsMenu.svelte';
-import CloseBookings from '$lib/components/staff/event-menu/CloseBookings.svelte';
-import Invite from '$lib/components/staff/event-menu/Invite.svelte';
-import SpotForm from '$lib/components/staff/event-menu/SpotForm.svelte';
-import CancelRefundSheet from '$lib/components/staff/arrivees/CancelRefundSheet.svelte';
-import PartySizeSheet from '$lib/components/staff/arrivees/PartySizeSheet.svelte';
-import GiftCardSheet from '$lib/components/staff/arrivees/GiftCardSheet.svelte';
+import EventActionsMenu from '#lib/components/staff/event-menu/EventActionsMenu.svelte';
+import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte';
+import Invite from '#lib/components/staff/event-menu/Invite.svelte';
+import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
+import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.svelte';
+import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
+import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, replaceState } from '$app/navigation';
 import { invalidateAll } from '$app/navigation';
 import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
-import OfflineBanner from '$lib/components/staff/offline/OfflineBanner.svelte';
-import { clearSnapshots, getSnapshot, refreshSnapshot, type StoredSnapshot } from '$lib/staff/offline/snapshot-store';
-import { onlineState, markOffline } from '$lib/staff/offline/online-state.svelte';
-import { replayQueue, type ArrivalEntry, type ArrivalSendResult } from '$lib/staff/offline/replay';
-import { commitReplay, getArrivalQueue, queueState } from '$lib/staff/offline/arrival-queue.svelte';
-import { settlePendingArrivals } from '$lib/staff/offline/pending-arrivals.svelte';
-import { motion, cubicOut } from '$lib/components/staff/motion';
+import OfflineBanner from '#lib/components/staff/offline/OfflineBanner.svelte';
+import { clearSnapshots, getSnapshot, refreshSnapshot, type StoredSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+import { replayQueue, type ArrivalEntry, type ArrivalSendResult } from '#lib/staff/offline/replay.ts';
+import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
+import { settlePendingArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 import { untrack } from 'svelte';
 import {
 	swipeDirection,
@@ -31,7 +31,7 @@ import {
 	tabAfterSwipe,
 	visibleTabs,
 	type StaffEventTab
-} from '$lib/components/staff/swipe';
+} from '#lib/components/staff/swipe.ts';
 
 	let { data }: { data: PageData } = $props();
 

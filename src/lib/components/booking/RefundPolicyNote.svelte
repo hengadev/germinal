@@ -4,7 +4,7 @@
 	// its statement (the other language's when theirs is empty); nothing is
 	// rendered when there is nothing to say.
 	import { t, locale } from 'svelte-i18n';
-	import { describeRefundPolicy, type RefundPolicy } from '$lib/utils/refund-policy';
+	import { describeRefundPolicy, type RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 	let { policy, fullPayment = false, class: className = '' }: {
 		policy: RefundPolicy;

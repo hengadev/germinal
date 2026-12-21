@@ -8,17 +8,17 @@ import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { giftCardLedger, giftCards, reservations, users } from '../db/schema';
 import { recordAuditLog } from './audit-log';
-import { logger } from '$lib/server/logger';
-import { env } from '$lib/server/env';
+import { logger } from '#lib/server/logger.ts';
+import { env } from '#lib/server/env.ts';
 import { sendGiftCardEmail, sendGiftCardReceiptEmail } from './email';
 import {
 	formatGiftCardCode,
 	generateGiftCardCode,
 	maskGiftCardCode,
 	normaliseGiftCardCode
-} from '$lib/utils/gift-card';
+} from '#lib/utils/gift-card.ts';
 import type Stripe from 'stripe';
-import { joinName, nameColumns, nameFromInput } from '$lib/utils/person-name';
+import { joinName, nameColumns, nameFromInput } from '#lib/utils/person-name.ts';
 
 /** A gift card's buyer or recipient name: first and last name, and the
  * full name the previous app version still reads; all null when none. */

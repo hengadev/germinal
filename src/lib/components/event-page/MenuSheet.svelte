@@ -5,7 +5,7 @@
 	// the guest chooses from — and the note apart, in small print. A course
 	// without a label is shown as its dishes only.
 	import { t } from 'svelte-i18n';
-	import type { MenuView } from '$lib/utils/event-page';
+	import type { MenuView } from '#lib/utils/event-page.ts';
 
 	let {
 		menu,

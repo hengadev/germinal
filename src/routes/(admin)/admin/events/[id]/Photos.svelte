@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { deserialize } from '$app/forms';
-	import MediaUpload from '$lib/components/MediaUpload.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import type { Media } from '$lib/types/media';
+	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import type { Media } from '#lib/types/media.ts';
 	import { handleTabResult } from './editor-forms';
-	import { reportChange } from '$lib/utils/editor-save-form';
-	import { visualsOf } from '$lib/utils/event-photos';
-	import type { VisualsValues } from '$lib/utils/event-warnings-live';
+	import { reportChange } from '#lib/utils/editor-save-form.ts';
+	import { visualsOf } from '#lib/utils/event-photos.ts';
+	import type { VisualsValues } from '#lib/utils/event-warnings-live.ts';
 
 	const toast = getToastContext();
 

@@ -14,28 +14,28 @@
 	// switching tabs, and the open tab lives in the address hash (issue
 	// 011), so reloading or following a link lands where the Admin left off.
 	import { ArrowLeft, ChevronRight, Copy, Eye, X } from '@lucide/svelte';
-	import { cn } from '$lib/utils/design-system';
-	import { clearFieldErrors } from '$lib/utils/editor-field-errors';
-	import { eventCompleteness, EVENT_EDITOR_TABS, portfolioOnlyWarnings, type EventWarning } from '$lib/utils/event-warnings';
-	import { isPortfolioOnly } from '$lib/utils/event-access';
-	import { differsOnlyByHash, tabIndexFromHash } from '$lib/utils/editor-tab';
-	import { liveEditorWarnings, type UnsavedEditorValues } from '$lib/utils/event-warnings-live';
-	import type { MediaAltText } from '$lib/utils/media-alt';
-	import { getToastContext, setQuietableToastContext } from '$lib/components/toast/state.svelte';
+	import { cn } from '#lib/utils/design-system.ts';
+	import { clearFieldErrors } from '#lib/utils/editor-field-errors.ts';
+	import { eventCompleteness, EVENT_EDITOR_TABS, portfolioOnlyWarnings, type EventWarning } from '#lib/utils/event-warnings.ts';
+	import { isPortfolioOnly } from '#lib/utils/event-access.ts';
+	import { differsOnlyByHash, tabIndexFromHash } from '#lib/utils/editor-tab.ts';
+	import { liveEditorWarnings, type UnsavedEditorValues } from '#lib/utils/event-warnings-live.ts';
+	import type { MediaAltText } from '#lib/utils/media-alt.ts';
+	import { getToastContext, setQuietableToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { finishSaveBatch, startSaveBatch, type EditorEvent } from './editor-forms';
 	import { openTab, readOpenTabFromAddress } from './editor-tab.svelte';
 	import { beforeNavigate, goto, invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import { Popover } from 'bits-ui';
-	import DuplicateEventDialog from '$lib/components/admin/DuplicateEventDialog.svelte';
-	import { servedKinds } from '$lib/utils/schedule-pattern';
+	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
+	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
 	import { onMount, tick } from 'svelte';
-	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '$lib/utils/editor-save';
-	import { formTab, type FormTab } from '$lib/utils/editor-save-form';
-	import { modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, tabOfUnit, type UnsavedTab } from '$lib/utils/editor-held';
-	import { setEnglishAuto } from '$lib/components/admin/EnglishVersion.svelte';
+	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
+	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
+	import { modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
+	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	import Essentiel from './Essentiel.svelte';
 	import Publication from './Publication.svelte';
@@ -517,7 +517,9 @@
 			// fires on pagehide instead.
 			if (navigation.type !== 'leave' && navigation.to && emptyDraftLeavePending()) {
 				navigation.cancel();
-				const { type, delta, willUnload, to } = navigation;
+				const { type, willUnload, to } = navigation;
+				// Only a back/forward move has a delta (SvelteKit 3).
+				const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
 				pendingLeave = () => {
 					leaving = true;
 					if (type === 'popstate' && delta) history.go(delta);
@@ -532,7 +534,8 @@
 		// Closing, reloading or leaving the site: the browser asks.
 		if (navigation.type === 'leave' || !navigation.to) return;
 		const url = navigation.to.url;
-		const { type, delta, willUnload } = navigation;
+		const { type, willUnload } = navigation;
+		const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
 		pendingLeave = () => {
 			leaving = true;
 			if (type === 'popstate' && delta) history.go(delta);

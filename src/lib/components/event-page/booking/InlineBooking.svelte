@@ -7,7 +7,7 @@
 	// the summary of the booking.
 	import { tick } from 'svelte';
 	import { t } from 'svelte-i18n';
-	import type { DrinksView, EventPage, MenuView, PageDay } from '$lib/utils/event-page';
+	import type { DrinksView, EventPage, MenuView, PageDay } from '#lib/utils/event-page.ts';
 	import BookingDetails from './BookingDetails.svelte';
 	import MenuSheet from '../MenuSheet.svelte';
 	import DrinksSheet from '../DrinksSheet.svelte';
@@ -28,7 +28,7 @@
 		shortDay,
 		timeNote,
 		type BookingExtra,
-	} from '$lib/utils/inline-booking';
+	} from '#lib/utils/inline-booking.ts';
 	import BookingSummary from './BookingSummary.svelte';
 
 	let {

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Navigation from "$lib/components/Navigation.svelte";
+	import Navigation from "#lib/components/Navigation.svelte";
 	import { page } from '$app/state';
 	import type { LayoutData } from './$types';
-	import Instagram from "$lib/components/icons/Instagram.svelte";
+	import Instagram from "#lib/components/icons/Instagram.svelte";
 	import { t } from 'svelte-i18n';
 
 	let { data, children }: { data: LayoutData; children: any } = $props();

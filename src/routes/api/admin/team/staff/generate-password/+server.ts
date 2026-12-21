@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { generateSecurePassword } from '$lib/server/utils/password';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { generateSecurePassword } from '#lib/server/utils/password.ts';
 
 // GET /api/admin/team/staff/generate-password - Generate a secure random password
 export const GET: RequestHandler = async ({ locals }) => {

@@ -1,4 +1,4 @@
-import { formatCurrency } from '$lib/utils/currency';
+import { formatCurrency } from '#lib/utils/currency.ts';
 import type { DayGuestParty } from './day-guest-list';
 
 /**

@@ -1,7 +1,7 @@
 import pino from 'pino';
 import { createRequire } from 'node:module';
 import { env } from './env';
-import { redactSensitiveData, redactError } from '$lib/utils/redaction';
+import { redactSensitiveData, redactError } from '#lib/utils/redaction.ts';
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
 

@@ -7,8 +7,8 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { AlertTriangle, Check, UserCheck } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { queueState, dismissConflict } from '$lib/staff/offline/arrival-queue.svelte';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { queueState, dismissConflict } from '#lib/staff/offline/arrival-queue.svelte.ts';
 
 	let {
 		open = false,

@@ -3,8 +3,8 @@
 	import type { PageData, ActionData } from './$types';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 

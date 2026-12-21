@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { enhance } from "$app/forms";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import {
         Plus,
         Trash2,
@@ -14,9 +14,9 @@
         Edit,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import Modal from "$lib/components/ui/Modal.svelte";
-    import Drawer from "$lib/components/ui/Drawer.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import Modal from "#lib/components/ui/Modal.svelte";
+    import Drawer from "#lib/components/ui/Drawer.svelte";
 
     interface Props {
         data: PageData;

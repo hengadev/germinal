@@ -1,11 +1,11 @@
 import { error, json } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
-import { db } from '$lib/server/db';
-import { reservations } from '$lib/server/db/schema';
-import { getStaffEventAccess } from '$lib/server/services/staff-portal';
-import { getDayGuestList } from '$lib/server/services/day-guest-list';
-import { scanParty } from '$lib/server/services/scan-party';
+import { db } from '#lib/server/db/index.ts';
+import { reservations } from '#lib/server/db/schema.ts';
+import { getStaffEventAccess } from '#lib/server/services/staff-portal.ts';
+import { getDayGuestList } from '#lib/server/services/day-guest-list.ts';
+import { scanParty } from '#lib/server/services/scan-party.ts';
 
 /**
  * Issue 060 — the Day's snapshot for the phone: every party of the Day,

@@ -4,19 +4,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // The database finds no user for the unknown email, and the one known user
 // for the other; argon2 is spied on to see the verification happen.
 const knownUser = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db/index.ts', () => ({
 	db: {
 		select: () => ({
 			from: () => ({ where: () => ({ limit: async () => (knownUser.value ? [knownUser.value] : []) }) }),
 		}),
 	},
 }));
-vi.mock('$lib/server/env', () => ({ env: { USE_MOCK_DATA: false } }));
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/env.ts', () => ({ env: { USE_MOCK_DATA: false } }));
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn().mockResolvedValue({ status: 'allowed' }),
 	resetLoginRateLimit: vi.fn(),
 }));
-vi.mock('$lib/server/session', () => ({ createSession: vi.fn() }));
+vi.mock('#lib/server/session.ts', () => ({ createSession: vi.fn() }));
 
 // argon2 itself is faked: every verification is observable and fails.
 const argonVerify = vi.hoisted(() => vi.fn(async () => false));

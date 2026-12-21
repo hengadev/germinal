@@ -1,16 +1,16 @@
-import { getEventById } from '$lib/server/services/events';
-import { getSessionById } from '$lib/server/services/event-sessions';
-import { MOCK_EVENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '$lib/mock-data';
+import { getEventById } from '#lib/server/services/events.ts';
+import { getSessionById } from '#lib/server/services/event-sessions.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
-import { depositRuleOf } from '$lib/utils/pricing';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
-import { loadSeatingAccess, toAccessEvent, toAccessSeating } from '$lib/server/services/event-access';
-import { loadBookableExtras } from '$lib/server/services/event-extras';
-import { db } from '$lib/server/db';
-import { eventAccess, seatingBooking, viewerOf } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
+import { depositRuleOf } from '#lib/utils/pricing.ts';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
+import { loadSeatingAccess, toAccessEvent, toAccessSeating } from '#lib/server/services/event-access.ts';
+import { loadBookableExtras } from '#lib/server/services/event-extras.ts';
+import { db } from '#lib/server/db/index.ts';
+import { eventAccess, seatingBooking, viewerOf } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 
 function mapSession(s: (typeof MOCK_SESSIONS)[number], timeZone: string) {
 	return {

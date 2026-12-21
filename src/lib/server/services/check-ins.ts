@@ -10,7 +10,7 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db';
 import { checkIns, eventDays, eventServices, eventSessions, reservations, users } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import { recordAuditLog } from './audit-log';
 
 export type CheckInResult =

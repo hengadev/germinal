@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
-	import { formatCurrency } from '$lib/utils/currency';
-	import DietaryRequirementsBadge from '$lib/components/admin/DietaryRequirementsBadge.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import {
 		balanceToCollect,
 		filterReservations,
 		seatingFilterOptions,
 		totalBalanceToCollect
-	} from '$lib/utils/balance-due';
+	} from '#lib/utils/balance-due.ts';
 
 	interface Props {
 		data: {

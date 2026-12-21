@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, RotateCcw, AlertCircle, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { reservationAmounts, balanceToCollect } from '$lib/utils/balance-due';
-	import PartySizeChange from '$lib/components/admin/PartySizeChange.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
 	import { enhance } from '$app/forms';
-	import { env } from '$env/dynamic/public';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { PUBLIC_URL } from '$app/env/public';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -40,9 +40,9 @@
 	// Generate QR code on mount
 	// An effect cannot be async (it may only return a cleanup function).
 	$effect(() => {
-		const PUBLIC_URL = env.PUBLIC_URL || 'http://localhost:5173';
+		const publicUrl = PUBLIC_URL || 'http://localhost:5173';
 		QRCode.toDataURL(
-			`${PUBLIC_URL}/tickets/${data.reservation.accessToken}`,
+			`${publicUrl}/tickets/${data.reservation.accessToken}`,
 			{
 				width: 200,
 				margin: 2,

@@ -1,5 +1,5 @@
-import { logger } from '$lib/server/logger';
-import type { Reservation } from '$lib/types/reservations';
+import { logger } from '#lib/server/logger.ts';
+import type { Reservation } from '#lib/types/reservations.ts';
 import type { eventSessions } from '../db/schema';
 import { sendTicketConfirmationEmail } from './email';
 

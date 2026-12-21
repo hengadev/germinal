@@ -12,8 +12,8 @@ import { describeRefundPolicy, refundPolicyOf, type RefundPolicy } from './refun
 import { formatProjectDates } from './project-dates';
 import { derivedSeatingTitle } from './seating-title';
 import type { BookingRefusal } from './event-access';
-import type { MenuCourse } from '$lib/types/pricing-editor';
-import type { DrinkSection } from '$lib/types/pricing-editor';
+import type { MenuCourse } from '#lib/types/pricing-editor.ts';
+import type { DrinkSection } from '#lib/types/pricing-editor.ts';
 
 export type Translate = (id: string, options?: { values?: Record<string, string | number> }) => string;
 

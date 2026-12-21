@@ -57,11 +57,11 @@ describe('isCrossOriginUnsafeRequest', () => {
 
 describe('server hook', () => {
 	it('answers 403 to a cross-origin POST to the Admin Reservation cancel endpoint before the handler runs', async () => {
-		vi.doMock('$lib/server/db', () => ({ runMigrations: () => new Promise(() => {}) }));
-		vi.doMock('$lib/server/jobs/scheduler', () => ({ initJobScheduler: vi.fn(), stopJobScheduler: vi.fn() }));
-		vi.doMock('$lib/server/monitoring', () => ({ initMonitoring: vi.fn(), captureException: vi.fn() }));
+		vi.doMock('#lib/server/db/index.ts', () => ({ runMigrations: () => new Promise(() => {}) }));
+		vi.doMock('#lib/server/jobs/scheduler.ts', () => ({ initJobScheduler: vi.fn(), stopJobScheduler: vi.fn() }));
+		vi.doMock('#lib/server/monitoring.ts', () => ({ initMonitoring: vi.fn(), captureException: vi.fn() }));
 		const validateSession = vi.fn();
-		vi.doMock('$lib/server/session', () => ({ validateSession, deleteExpiredSessions: vi.fn() }));
+		vi.doMock('#lib/server/session.ts', () => ({ validateSession, deleteExpiredSessions: vi.fn() }));
 		const { handle } = await import('../../../src/hooks.server');
 
 		const url = new URL('/api/admin/reservations/r1/cancel', ADMIN);

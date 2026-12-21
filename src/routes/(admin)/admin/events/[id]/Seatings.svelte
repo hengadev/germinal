@@ -12,12 +12,12 @@
 	// into the drafts without undoing what was typed meanwhile.
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import { reportSave } from '$lib/utils/editor-save-form';
-	import { adoptSavedSeatings, keepEdits } from '$lib/utils/editor-refresh';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { reportSave } from '#lib/utils/editor-save-form.ts';
+	import { adoptSavedSeatings, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
-	import type { PickedDay } from '$lib/components/admin/DaysServicesPicker.svelte';
-	import ProgrammeEditor from '$lib/components/admin/schedule/ProgrammeEditor.svelte';
+	import type { PickedDay } from '#lib/components/admin/DaysServicesPicker.svelte';
+	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
 		BLANK_INFO,
 		EMPTY_MEAL,
@@ -29,7 +29,7 @@
 		type ScheduleSource,
 		type SeatingInfo,
 		type Wording,
-	} from '$lib/components/admin/schedule/programme.svelte';
+	} from '#lib/components/admin/schedule/programme.svelte.ts';
 	import { Users } from '@lucide/svelte';
 	import SeatingsEditor, {
 		newDraftSeating,
@@ -37,10 +37,10 @@
 		newSeatingService,
 		toSeatingDrafts,
 		type DraftSeatingService,
-	} from '$lib/components/admin/SeatingsEditor.svelte';
-	import type { EditorService } from '$lib/types/seatings-editor';
-	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, formatDayKey } from '$lib/utils/event-time';
-	import type { SeatingsValues } from '$lib/utils/event-warnings-live';
+	} from '#lib/components/admin/SeatingsEditor.svelte';
+	import type { EditorService } from '#lib/types/seatings-editor.ts';
+	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, formatDayKey } from '#lib/utils/event-time.ts';
+	import type { SeatingsValues } from '#lib/utils/event-warnings-live.ts';
 
 	let {
 		data,
@@ -348,7 +348,7 @@
 		refused = false;
 		saving = true;
 		const sent = { services: $state.snapshot(services), fields: windowFields() };
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			saving = false;
 			await handleTabResult(result, toast, 'Séances enregistrées', formElement, () => {
 				const seatingIds = (result as { data?: { seatingIds?: Record<string, string[]> } }).data?.seatingIds;

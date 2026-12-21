@@ -11,9 +11,9 @@ import {
 	type EventCompleteness,
 	type WarningSeating,
 	type WarningService,
-} from '$lib/utils/event-warnings';
-import type { Visibility } from '$lib/utils/event-access';
-import { isPortfolioOnly } from '$lib/utils/event-access';
+} from '#lib/utils/event-warnings.ts';
+import type { Visibility } from '#lib/utils/event-access.ts';
+import { isPortfolioOnly } from '#lib/utils/event-access.ts';
 
 /**
  * Draft completeness for the Events list (issue 013, ADR 0010): each

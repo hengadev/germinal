@@ -1,14 +1,14 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
     import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2, Loader2 } from "@lucide/svelte";
-    import type { SubmitFunction } from "@sveltejs/kit";
+    import type { SubmitFunction } from "$app/forms";
     import type { ActionData } from "./$types";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
         ACTS_ON_PARTIES_PERMISSIONS,
         type StaffPermission,
-    } from "$lib/staff/permissions";
+    } from "#lib/staff/permissions.ts";
 
     interface Props {
         form?: ActionData;

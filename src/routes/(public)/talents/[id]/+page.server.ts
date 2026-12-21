@@ -1,7 +1,7 @@
-import { getTalentById } from '$lib/server/services/talents';
-import { MOCK_TALENTS, USE_MOCK_DATA } from '$lib/mock-data';
+import { getTalentById } from '#lib/server/services/talents.ts';
+import { MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { error } from '@sveltejs/kit';
-import { viewerOf } from '$lib/utils/event-access';
+import { viewerOf } from '#lib/utils/event-access.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {

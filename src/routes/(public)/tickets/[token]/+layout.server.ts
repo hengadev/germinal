@@ -1,8 +1,8 @@
 import type { LayoutServerLoad } from './$types';
-import { getSpotlightEvent, hasUpcomingEvents } from '$lib/server/services/events';
-import { hasPublishedTalents } from '$lib/server/services/talents';
-import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { canBeSpotlight, isUpcoming } from '$lib/utils/event-access';
+import { getSpotlightEvent, hasUpcomingEvents } from '#lib/server/services/events.ts';
+import { hasPublishedTalents } from '#lib/server/services/talents.ts';
+import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { canBeSpotlight, isUpcoming } from '#lib/utils/event-access.ts';
 
 /** The mock Events' next published Seating still ahead, or null. */
 function mockNextPublishedStart(e: (typeof MOCK_EVENTS)[number]): Date | null {

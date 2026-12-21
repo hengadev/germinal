@@ -6,19 +6,19 @@
 	// (« Visuels »): each tab shows only its own. Joining the Portfolio
 	// itself is set in « Essentiel », once the Event is over.
 	import { enhance, deserialize } from '$app/forms';
-	import MediaUpload from '$lib/components/MediaUpload.svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import type { Media } from '$lib/types/media';
-	import type { EventWarning } from '$lib/utils/event-warnings';
-	import { projectPhotosOf, projectVideosOf } from '$lib/utils/event-photos';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import { canJoinPortfolio } from '$lib/utils/event-access';
+	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import type { Media } from '#lib/types/media.ts';
+	import type { EventWarning } from '#lib/utils/event-warnings.ts';
+	import { projectPhotosOf, projectVideosOf } from '#lib/utils/event-photos.ts';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import { canJoinPortfolio } from '#lib/utils/event-access.ts';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
-	import { keepEdits } from '$lib/utils/editor-refresh';
-	import { reportChange } from '$lib/utils/editor-save-form';
-	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
-	import type { PortfolioValues } from '$lib/utils/event-warnings-live';
+	import { keepEdits } from '#lib/utils/editor-refresh.ts';
+	import { reportChange } from '#lib/utils/editor-save-form.ts';
+	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
+	import type { PortfolioValues } from '#lib/utils/event-warnings-live.ts';
 
 	let {
 		event,
@@ -46,7 +46,7 @@
 	function recapEnhance() {
 		savingRecap = true;
 		const sent = { recapEn };
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			savingRecap = false;
 			await handleTabResult(result, toast, 'Récap enregistré', formElement, () => {
 				({ recapEn } = keepEdits(sent, { recapEn }, { recapEn: event?.recapEn ?? '' }));
@@ -101,7 +101,7 @@
 
 	function photosEnhance() {
 		savingPhotos = true;
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			savingPhotos = false;
 			await handleTabResult(result, toast, 'Photos de l’événement enregistrées', formElement);
 		};

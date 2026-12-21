@@ -1,6 +1,6 @@
 <script lang="ts">
-    import EventAnnouncement from "$lib/components/EventAnnouncement.svelte";
-    import PortfolioProject from "$lib/components/PortfolioProject.svelte";
+    import EventAnnouncement from "#lib/components/EventAnnouncement.svelte";
+    import PortfolioProject from "#lib/components/PortfolioProject.svelte";
     import type { PageData } from "./$types";
 
     let { data }: { data: PageData } = $props();

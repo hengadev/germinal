@@ -1,8 +1,8 @@
-import { env } from '$lib/server/env';
+import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 
 export const load: PageServerLoad = async ({ url }) => {
 	if (env.USE_MOCK_DATA) {
@@ -18,8 +18,8 @@ export const load: PageServerLoad = async ({ url }) => {
 	}
 
 	// Database mode - use actual database
-	const { db } = await import('$lib/server/db');
-	const { waitlist, eventSessions } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { waitlist, eventSessions } = await import('#lib/server/db/schema.ts');
 	const { desc, eq, and, isNull } = await import('drizzle-orm');
 
 	// Get filter parameters
@@ -130,8 +130,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { waitlist } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { waitlist } = await import('#lib/server/db/schema.ts');
 			const { inArray, eq, and } = await import('drizzle-orm');
 
 			// Get entries with their sessions
@@ -169,7 +169,7 @@ export const actions: Actions = {
 					notifications[sessionId] = (notifications[sessionId] || 0) + 1;
 
 					// Send notification
-					const { sendWaitlistNotification } = await import('$lib/server/services/waitlist');
+					const { sendWaitlistNotification } = await import('#lib/server/services/waitlist.ts');
 					await sendWaitlistNotification(entry, entry.eventSession);
 				}
 			}
@@ -195,8 +195,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { waitlist } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { waitlist } = await import('#lib/server/db/schema.ts');
 			const { inArray } = await import('drizzle-orm');
 
 			await db.update(waitlist)
@@ -226,8 +226,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { waitlist } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { waitlist } = await import('#lib/server/db/schema.ts');
 			const { inArray } = await import('drizzle-orm');
 
 			await db.delete(waitlist)
@@ -246,8 +246,8 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { db } = await import('$lib/server/db');
-			const { waitlist } = await import('$lib/server/db/schema');
+			const { db } = await import('#lib/server/db/index.ts');
+			const { waitlist } = await import('#lib/server/db/schema.ts');
 			const { and, lt, eq } = await import('drizzle-orm');
 
 			// Delete expired entries that are already notified

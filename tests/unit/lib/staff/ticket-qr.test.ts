@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTicketToken } from '$lib/staff/ticket-qr';
+import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
 
 describe('parseTicketToken', () => {
 	it('extracts the token from an absolute ticket URL', () => {

@@ -1,10 +1,10 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { payments } from '../db/schema';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { sendTicketNotifications } from './ticket-notifications';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { confirmReservationForPayment, expireReservationForFailedPayment } from './reservation-transitions';
 
 /**

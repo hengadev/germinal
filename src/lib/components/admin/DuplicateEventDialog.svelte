@@ -5,10 +5,10 @@
 	// Events list and the Event page; both post to the list's action.
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import type { ActionResult } from '@sveltejs/kit';
-	import Modal from '$lib/components/ui/Modal.svelte';
+	import type { ActionResult } from '$app/forms';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import DaysServicesPicker, { type PickedDay, type PickerServiceKind } from './DaysServicesPicker.svelte';
-	import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+	import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 
 	let {
 		isOpen = $bindable(false),

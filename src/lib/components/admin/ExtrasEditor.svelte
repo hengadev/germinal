@@ -4,7 +4,7 @@
 	// drafts list and the <form>; this editor posts its payload as `extras`
 	// and exposes `firstBlockingField()` for the host to call before
 	// submitting.
-	import type { EditorEventExtra } from '$lib/types/pricing-editor';
+	import type { EditorEventExtra } from '#lib/types/pricing-editor.ts';
 
 	/** An extra as edited; `key` keeps its row while extras are reordered. */
 	export interface DraftExtra {
@@ -49,7 +49,7 @@
 
 <script lang="ts">
 	import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
-	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
+	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
 	let {
 		extras = $bindable(),

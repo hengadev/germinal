@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { listGuests, type GuestSort } from '$lib/server/services/guest-summary';
-import { tagSuggestions } from '$lib/server/services/guest-notes';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { listGuests, type GuestSort } from '#lib/server/services/guest-summary.ts';
+import { tagSuggestions } from '#lib/server/services/guest-notes.ts';
 
 const SORTS: GuestSort[] = ['last-visit', 'visits', 'amount'];
 

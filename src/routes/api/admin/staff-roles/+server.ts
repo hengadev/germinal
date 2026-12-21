@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { listStaffRoles, listAssignableStaffRoles } from '$lib/server/services/staff-roles';
-import { isAppError } from '$lib/server/errors';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { listStaffRoles, listAssignableStaffRoles } from '#lib/server/services/staff-roles.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 // GET /api/admin/staff-roles - all Staff Roles with usage counts;
 // ?assignable=1 returns only the non-archived ones (for pickers).

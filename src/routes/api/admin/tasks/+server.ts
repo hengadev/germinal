@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { createTask } from '$lib/server/services/tasks';
-import { isAppError } from '$lib/server/errors';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { createTask } from '#lib/server/services/tasks.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 // POST /api/admin/tasks - Create a new task
 export const POST: RequestHandler = async ({ locals, request }) => {

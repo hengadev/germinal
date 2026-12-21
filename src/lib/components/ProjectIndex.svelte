@@ -5,11 +5,11 @@
 	// after it as the pointer moves or the page scrolls; keyboard focus
 	// brings it to the focused row. On phones each row carries its image.
 	import { t, locale } from 'svelte-i18n';
-	import { localizedText } from '$lib/utils/event-text';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import { formatSeatingDate } from '$lib/utils/event-time';
-	import { pageLang } from '$lib/utils/event-page';
-	import type { EventWithMedia } from '$lib/types/events';
+	import { localizedText } from '#lib/utils/event-text.ts';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import { formatSeatingDate } from '#lib/utils/event-time.ts';
+	import { pageLang } from '#lib/utils/event-page.ts';
+	import type { EventWithMedia } from '#lib/types/events.ts';
 
 	let { events }: { events: EventWithMedia[] } = $props();
 

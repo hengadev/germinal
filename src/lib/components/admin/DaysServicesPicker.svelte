@@ -12,7 +12,7 @@
 	// Event's start/end dates are derived from the first and last Day.
 	import { Popover } from 'bits-ui';
 	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
-	import { DEFAULT_EVENT_TIME_ZONE, dayOf, formatDayKey } from '$lib/utils/event-time';
+	import { DEFAULT_EVENT_TIME_ZONE, dayOf, formatDayKey } from '#lib/utils/event-time.ts';
 
 	let {
 		days = $bindable(),

@@ -1,4 +1,4 @@
-import type { events, media } from '$lib/server/db/schema';
+import type { events, media } from '#lib/server/db/schema.ts';
 import type { InferSelectModel } from 'drizzle-orm';
 
 export type Event = InferSelectModel<typeof events>;

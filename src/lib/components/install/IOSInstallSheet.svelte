@@ -5,7 +5,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { Share, SquarePlus, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { installOffer } from './install-prompt.svelte';
 
 	let { app }: { app: 'staff' | 'admin' } = $props();

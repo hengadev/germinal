@@ -19,18 +19,18 @@
 	// submitting. Used by the event page's « Menus & tarifs » tab and the
 	// new-event form, where the Services are the ones just picked (not saved
 	// yet) and `serviceId` is a placeholder the server swaps for the real id.
-	import type { MenuCourse, MenuDish, PricingEditorData } from '$lib/types/pricing-editor';
-	import { FULL_PAYMENT_DEPOSIT, type DepositType } from '$lib/utils/pricing';
+	import type { MenuCourse, MenuDish, PricingEditorData } from '#lib/types/pricing-editor.ts';
+	import { FULL_PAYMENT_DEPOSIT, type DepositType } from '#lib/utils/pricing.ts';
 	import {
 		DEFAULT_REFUND_POLICY,
 		EMPTY_MANUAL_REFUND_POLICY,
 		refundableUntilTiers,
 		type RefundPolicyType,
 		type RefundTier,
-	} from '$lib/utils/refund-policy';
-	import type { ServiceKind } from '$lib/utils/seating-times';
-	import { DEFAULT_EVENT_CURRENCY } from '$lib/utils/currency';
-	import DrinksCardEditor from '$lib/components/admin/DrinksCardEditor.svelte';
+	} from '#lib/utils/refund-policy.ts';
+	import type { ServiceKind } from '#lib/utils/seating-times.ts';
+	import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
+	import DrinksCardEditor from '#lib/components/admin/DrinksCardEditor.svelte';
 	import {
 		drinkCardPayload,
 		isValidDrinkPrice,
@@ -244,19 +244,19 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { AlertTriangle, CalendarDays, ChevronDown, GlassWater, Lock, Plus, Trash2, UtensilsCrossed } from '@lucide/svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import EnglishVersion, { getEnglishAuto } from '$lib/components/admin/EnglishVersion.svelte';
-	import MenuCardEditor from '$lib/components/admin/MenuCardEditor.svelte';
-	import { EVENT_CURRENCIES, formatCurrency } from '$lib/utils/currency';
-	import { formatDayKey } from '$lib/utils/event-time';
-	import type { PricingPayload } from '$lib/types/pricing-editor';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import EnglishVersion, { getEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
+	import MenuCardEditor from '#lib/components/admin/MenuCardEditor.svelte';
+	import { EVENT_CURRENCIES, formatCurrency } from '#lib/utils/currency.ts';
+	import { formatDayKey } from '#lib/utils/event-time.ts';
+	import type { PricingPayload } from '#lib/types/pricing-editor.ts';
 	import {
 		MAX_FIXED_DEPOSIT,
 		isFullPayment,
 		isValidDepositRule,
 		priceReservation,
 		type DepositRule,
-	} from '$lib/utils/pricing';
+	} from '#lib/utils/pricing.ts';
 	import {
 		ALWAYS_REFUNDABLE_TIERS,
 		MAX_HOURS_BEFORE,
@@ -266,7 +266,7 @@
 		describeRefundPolicy,
 		validateTiers,
 		type RefundPolicy,
-	} from '$lib/utils/refund-policy';
+	} from '#lib/utils/refund-policy.ts';
 
 	let {
 		menus = $bindable(),

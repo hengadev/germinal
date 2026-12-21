@@ -6,7 +6,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { ChevronRight, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { eventPicker, closeEventPicker, type PickableEvent } from './event-picker.svelte';
 
 	let sheetEl = $state<HTMLElement | null>(null);

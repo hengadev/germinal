@@ -2,8 +2,8 @@
  * Shared bits of the Arrivées screen: display helpers over the
  * permission-shaped party rows.
  */
-import { formatCurrency } from '$lib/utils/currency';
-import type { DayGuestList, DayGuestParty, DayGuestSeating } from '$lib/server/services/day-guest-list';
+import { formatCurrency } from '#lib/utils/currency.ts';
+import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 
 export type ArriveesFields = { guestList: boolean; dietary: boolean; contact: boolean };
 

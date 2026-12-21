@@ -1,10 +1,10 @@
 import { json, error } from '@sveltejs/kit';
-import { getEventById, updateEvent, deleteEvent, SpotlightRequiresPublicError } from '$lib/server/services/events';
-import { updateEventSchema } from '$lib/server/validators/events';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { toAccessEvent } from '$lib/server/services/event-access';
-import { eventAccess, viewerOf } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
+import { getEventById, updateEvent, deleteEvent, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
+import { updateEventSchema } from '#lib/server/validators/events.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { toAccessEvent } from '#lib/server/services/event-access.ts';
+import { eventAccess, viewerOf } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals }) => {

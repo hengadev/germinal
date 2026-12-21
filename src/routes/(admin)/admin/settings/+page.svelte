@@ -1,9 +1,9 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
     import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift } from '@lucide/svelte';
-    import { getToastContext } from '$lib/components/toast/state.svelte';
+    import { getToastContext } from '#lib/components/toast/state.svelte.ts';
     import type { PageData } from './$types';
-    import type { SubmitFunction } from '@sveltejs/kit';
+    import type { SubmitFunction } from '$app/forms';
 
     let { data }: { data: PageData } = $props();
 
@@ -16,7 +16,7 @@
 
     function makeEnhance(label: string) {
         return ({ formData }: { formData: FormData }) =>
-            async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: () => Promise<void> }) => {
+            async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
                 if (result.type === 'success') {
                     toast.success('Succès', `${label} mis à jour`);
                     heroImageFile = null;
@@ -55,7 +55,7 @@
     let giftCardsForm: HTMLFormElement;
 
     function handleSenderEmailResult() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 toast.success('Succès', 'Adresse expéditeur mise à jour');
                 // No form reset: it would put the field back to its page-load value
@@ -69,7 +69,7 @@
     }
 
     function handleGiftCardsResult() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 toast.success('Succès', giftCardsEnabled ? 'Cartes cadeaux en vente' : 'Cartes cadeaux fermées');
                 await update({ reset: false });
@@ -82,7 +82,7 @@
     }
 
     function handleMaintenanceResult() {
-        return async ({ result, update }: { result: import('@sveltejs/kit').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 toast.success('Succès', maintenanceMode ? 'Mode maintenance activé' : 'Mode maintenance désactivé');
                 // No form reset: it would put the field back to its page-load value

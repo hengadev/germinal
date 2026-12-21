@@ -6,11 +6,11 @@
 	// Then the text and the facts side by side, and the booking with the
 	// Menu of the meal picked beside it.
 	import { t } from 'svelte-i18n';
-	import type { DrinksView, EventPage, MenuView, PageDay } from '$lib/utils/event-page';
+	import type { DrinksView, EventPage, MenuView, PageDay } from '#lib/utils/event-page.ts';
 	import HeroMedia from './HeroMedia.svelte';
 	import Facts from './Facts.svelte';
 	import InlineBooking from './booking/InlineBooking.svelte';
-	import type { BookingExtra } from '$lib/utils/inline-booking';
+	import type { BookingExtra } from '#lib/utils/inline-booking.ts';
 
 	let {
 		view,

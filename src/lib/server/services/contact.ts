@@ -1,10 +1,10 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { contactSubmissions } from '../db/schema';
 import { eq, desc, and, asc, gte, ilike, isNotNull, isNull, lt, or, count } from 'drizzle-orm';
 import { events } from '../db/schema';
 import { z } from 'zod';
-import type { CreateContactSubmissionInput, ContactSubmission } from '$lib/types/contact';
+import type { CreateContactSubmissionInput, ContactSubmission } from '#lib/types/contact.ts';
 import { sendContactEmail } from './email';
 
 export async function createContactSubmission(

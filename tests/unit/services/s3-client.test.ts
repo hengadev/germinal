@@ -23,8 +23,8 @@ const original = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 async function load(values: Partial<Record<Key, string>>) {
 	for (const k of KEYS) process.env[k] = values[k] ?? '';
 	vi.resetModules();
-	const env = await import('$lib/server/env');
-	const s3 = await import('$lib/server/services/s3');
+	const env = await import('#lib/server/env.ts');
+	const s3 = await import('#lib/server/services/s3.ts');
 	return { ...env, ...s3 };
 }
 

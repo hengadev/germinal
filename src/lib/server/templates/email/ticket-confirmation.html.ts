@@ -1,5 +1,5 @@
-import { escapeHtml, escapeHtmlAttr } from '$lib/utils/html';
-import { formatCurrency } from '$lib/utils/currency';
+import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 
 export interface TicketEmailData {
 	name: string;

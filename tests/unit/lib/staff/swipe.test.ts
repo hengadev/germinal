@@ -4,7 +4,7 @@ import {
 	swipeStartIgnored,
 	tabAfterSwipe,
 	visibleTabs
-} from '$lib/components/staff/swipe';
+} from '#lib/components/staff/swipe.ts';
 
 describe('swipeDirection', () => {
 	it('needs at least 60 px of horizontal travel', () => {

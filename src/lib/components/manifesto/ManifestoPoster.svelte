@@ -6,8 +6,8 @@
 	// gloss beneath. The ones already read stay set, so the last step shows
 	// the poster complete.
 	import { t, json, locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { ManifestoPhoto } from '$lib/types/manifesto';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 	import PinnedStage from './PinnedStage.svelte';
 	import { THESES, apostrophes, photoAt, photoTitle } from './manifesto';
 

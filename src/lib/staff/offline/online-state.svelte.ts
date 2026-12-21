@@ -4,7 +4,7 @@
  * the network level (a fetch that throws a TypeError) — the browser does
  * not always fire the offline event before that.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 export const onlineState = $state({ online: browser ? navigator.onLine : true });
 

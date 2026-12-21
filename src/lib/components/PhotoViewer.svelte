@@ -4,8 +4,8 @@
 	// the side buttons move through them; Escape closes. The neighbours are
 	// loaded ahead so the next photograph is already there.
 	import { t, locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { PageMedium } from '$lib/utils/event-page';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { PageMedium } from '#lib/utils/event-page.ts';
 
 	let {
 		photos,

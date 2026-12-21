@@ -1,13 +1,13 @@
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '$lib/mock-data';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { sql } from 'drizzle-orm';
-import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '$lib/utils/cancellation-refund';
-import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '$lib/utils/refund-policy';
-import { extrasTotalOf, loadReservationExtras } from '$lib/server/services/event-extras';
+import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '#lib/utils/cancellation-refund.ts';
+import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
+import { extrasTotalOf, loadReservationExtras } from '#lib/server/services/event-extras.ts';
 
 /** Only an active Reservation gets the cancel screen's pre-fill. */
 function isCancellable(status: string): boolean {
@@ -128,7 +128,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}
 
 	// Database mode - use actual database
-	const { getReservationById } = await import('$lib/server/services/reservations');
+	const { getReservationById } = await import('#lib/server/services/reservations.ts');
 
 	try {
 		const reservation = await getReservationById(params.id);
@@ -137,11 +137,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const extras = await loadReservationExtras(params.id);
 
 		// Arrivals (issue 023): the Check-in history and who settled the Balance.
-		const { checkInHistory } = await import('$lib/server/services/check-ins');
+		const { checkInHistory } = await import('#lib/server/services/check-ins.ts');
 		const checkInsHistory = await checkInHistory(params.id);
 		// Who settled the Balance and who last Moved it (issue 022), by name.
-		const { users } = await import('$lib/server/db/schema');
-		const { db } = await import('$lib/server/db');
+		const { users } = await import('#lib/server/db/schema.ts');
+		const { db } = await import('#lib/server/db/index.ts');
 		const { and, desc, eq } = await import('drizzle-orm');
 		const nameOf = async (userId: string | null): Promise<string | null> => {
 			if (!userId) return null;
@@ -157,8 +157,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		// Issue 066 : les cartes cadeau utilisées à la porte pour ce solde —
 		// date, montant, code masqué.
-		const { giftCardLedger, giftCards: giftCardsTable } = await import('$lib/server/db/schema');
-		const { maskGiftCardCode } = await import('$lib/utils/gift-card');
+		const { giftCardLedger, giftCards: giftCardsTable } = await import('#lib/server/db/schema.ts');
+		const { maskGiftCardCode } = await import('#lib/utils/gift-card.ts');
 		const doorRedemptions = await db
 			.select({
 				amount: giftCardLedger.amount,
@@ -184,7 +184,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		// Issue 046: what « Modifier le nombre » quotes against — the seats
 		// really free on the Seating and the Guests already arrived.
-		const { eventSessions } = await import('$lib/server/db/schema');
+		const { eventSessions } = await import('#lib/server/db/schema.ts');
 		const [seating] = await db
 			.select({
 				availableCapacity: eventSessions.availableCapacity,
@@ -202,7 +202,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		// The cancel screen's pre-fill from the Event's Refund Policy (issue 028).
 		let cancellation: CancellationPreFill | null = null;
 		if (isCancellable(reservation.status)) {
-			const { getCancellationQuote } = await import('$lib/server/services/cancellation');
+			const { getCancellationQuote } = await import('#lib/server/services/cancellation.ts');
 			const quote = await getCancellationQuote(params.id);
 			cancellation = {
 				refundable: quote.refundable,
@@ -313,7 +313,7 @@ export const actions: Actions = {
 
 		let amount: number | undefined;
 		if (cancelledBy === 'guest') {
-			const { parseAmountInput } = await import('$lib/utils/currency');
+			const { parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(amountRaw);
 			if ('error' in parsed) {
 				return fail(400, {
@@ -332,10 +332,10 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { cancelWithRefund } = await import('$lib/server/services/cancellation');
+			const { cancelWithRefund } = await import('#lib/server/services/cancellation.ts');
 			const result = await cancelWithRefund(params.id, { cancelledBy, amount });
 
-			const { recordAuditLog } = await import('$lib/server/services/audit-log');
+			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
 			await recordAuditLog({
 				adminId: locals.user!.id,
 				action: 'reservation.cancel',
@@ -349,7 +349,7 @@ export const actions: Actions = {
 				},
 			});
 
-			const { formatCurrency } = await import('$lib/utils/currency');
+			const { formatCurrency } = await import('#lib/utils/currency.ts');
 			return {
 				success: true,
 				message: result.appliedAmount > 0
@@ -357,9 +357,9 @@ export const actions: Actions = {
 					: 'Réservation annulée, sans remboursement'
 			};
 		} catch (err) {
-			const { CancellationError } = await import('$lib/server/services/cancellation');
+			const { CancellationError } = await import('#lib/server/services/cancellation.ts');
 			if (err instanceof CancellationError) return fail(400, { error: err.message });
-			const { logger } = await import('$lib/server/logger');
+			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin cancellation failed');
 			return fail(400, { error: 'Échec de l’annulation de la réservation' });
 		}
@@ -376,7 +376,7 @@ export const actions: Actions = {
 
 		let amount: number | undefined;
 		if (typeof amountRaw === 'string' && amountRaw.trim() !== '') {
-			const { parseAmountInput } = await import('$lib/utils/currency');
+			const { parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(amountRaw);
 			if ('error' in parsed) {
 				return fail(400, { error: 'Invalid refund amount' });
@@ -393,10 +393,10 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { processRefund } = await import('$lib/server/services/reservations');
+			const { processRefund } = await import('#lib/server/services/reservations.ts');
 			await processRefund(params.id, amount);
 
-			const { recordAuditLog } = await import('$lib/server/services/audit-log');
+			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
 			await recordAuditLog({
 				adminId: locals.user!.id,
 				action: 'reservation.refund',
@@ -424,7 +424,7 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { sendReservationReminder } = await import('$lib/server/services/reservations');
+			const { sendReservationReminder } = await import('#lib/server/services/reservations.ts');
 			await sendReservationReminder(params.id);
 			return { success: true, message: 'Reminder sent successfully' };
 		} catch (err) {
@@ -451,7 +451,7 @@ export const actions: Actions = {
 		const refundRaw = formData.get('refundAmount');
 		let refundAmount: number | undefined;
 		{
-			const { parseAmountInput } = await import('$lib/utils/currency');
+			const { parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(refundRaw);
 			if ('error' in parsed) {
 				if (parsed.error !== 'blank') {
@@ -467,7 +467,7 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { changeGuests } = await import('$lib/server/services/party-size');
+			const { changeGuests } = await import('#lib/server/services/party-size.ts');
 			const result = await changeGuests({
 				reservationId: params.id,
 				quantity,
@@ -477,7 +477,7 @@ export const actions: Actions = {
 			if (!result.ok) {
 				return fail(400, { error: result.error });
 			}
-			const { formatCurrency } = await import('$lib/utils/currency');
+			const { formatCurrency } = await import('#lib/utils/currency.ts');
 			return {
 				success: true,
 				message:
@@ -489,7 +489,7 @@ export const actions: Actions = {
 					(result.overflow > 0 ? ` — ${result.overflow} place${result.overflow > 1 ? 's' : ''} au-delà de la capacité` : ''),
 			};
 		} catch (err) {
-			const { logger } = await import('$lib/server/logger');
+			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin party-size change failed');
 			return fail(400, { error: 'Échec de la modification du nombre de personnes' });
 		}
@@ -519,20 +519,20 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { changeReservationExtras } = await import('$lib/server/services/event-extras');
+			const { changeReservationExtras } = await import('#lib/server/services/event-extras.ts');
 			const result = await changeReservationExtras({
 				reservationId: params.id,
 				quantities,
 				actorId: locals.user!.id,
 			});
 			if (!result.ok) return fail(400, { error: result.error });
-			const { formatCurrency } = await import('$lib/utils/currency');
+			const { formatCurrency } = await import('#lib/utils/currency.ts');
 			return {
 				success: true,
 				message: `Suppléments modifiés — reste à payer sur place ${formatCurrency(result.balance, result.currency, 'fr-FR')}`,
 			};
 		} catch (err) {
-			const { logger } = await import('$lib/server/logger');
+			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin extras change failed');
 			return fail(400, { error: 'Échec de la modification des suppléments' });
 		}
@@ -550,7 +550,7 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { settleBalanceAsAdmin } = await import('$lib/server/services/balance');
+			const { settleBalanceAsAdmin } = await import('#lib/server/services/balance.ts');
 			const result = await settleBalanceAsAdmin({
 				reservationId: params.id,
 				actorId: locals.user!.id
@@ -560,7 +560,7 @@ export const actions: Actions = {
 			}
 			return { success: true, message: 'Solde marqué réglé' };
 		} catch (err) {
-			const { logger } = await import('$lib/server/logger');
+			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin balance settlement failed');
 			return fail(400, { error: 'Échec du règlement du solde' });
 		}

@@ -1,9 +1,9 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { contactSubmissionSchema } from '$lib/server/validators/contact';
-import { createContactSubmission } from '$lib/server/services/contact';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfTokenFromForm } from '$lib/server/csrf';
+import { logger } from '#lib/server/logger.ts';
+import { contactSubmissionSchema } from '#lib/server/validators/contact.ts';
+import { createContactSubmission } from '#lib/server/services/contact.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfTokenFromForm } from '#lib/server/csrf.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

@@ -10,8 +10,8 @@ import {
 	type EditorDrinkCard,
 	type EditorMenu,
 	type PricingPayload,
-} from '$lib/types/pricing-editor';
-import { MAX_REFUND_POLICY_TEXT } from '$lib/utils/refund-policy';
+} from '#lib/types/pricing-editor.ts';
+import { MAX_REFUND_POLICY_TEXT } from '#lib/utils/refund-policy.ts';
 import { followFrench, type EnglishResult, type FrenchEnglishPair } from './event-translation';
 import type { Translator } from './translator';
 

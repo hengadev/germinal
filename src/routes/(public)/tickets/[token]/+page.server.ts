@@ -1,9 +1,9 @@
-import { getReservationByToken } from '$lib/server/services/reservations';
+import { getReservationByToken } from '#lib/server/services/reservations.ts';
 import { error } from '@sveltejs/kit';
 import QRCode from 'qrcode';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
-import { loadReservationExtras } from '$lib/server/services/event-extras';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
+import { loadReservationExtras } from '#lib/server/services/event-extras.ts';
 
 export const load = async ({ params }) => {	const reservation = await getReservationByToken(params.token);
 

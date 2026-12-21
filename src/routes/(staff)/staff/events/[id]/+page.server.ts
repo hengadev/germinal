@@ -1,27 +1,27 @@
 import { error, fail } from '@sveltejs/kit';
-import { getDayAttendance, type TodaySeatingAttendance } from '$lib/server/services/attendance';
+import { getDayAttendance, type TodaySeatingAttendance } from '#lib/server/services/attendance.ts';
 import type { Actions, PageServerLoad } from './$types';
 import {
 	getStaffEventAccess,
 	seatingsForBookingClosure,
 	setSeatingBookingsClosed,
 	upcomingSeatingsForInvitation,
-} from '$lib/server/services/staff-portal';
-import { getDayGuestList, dayGuestFields, lookupTicket, explainTicket } from '$lib/server/services/day-guest-list';
-import { scanParty } from '$lib/server/services/scan-party';
-import { recordCheckIn, undoLastCheckIn } from '$lib/server/services/check-ins';
-import { createWalkIn } from '$lib/server/services/walk-ins';
-import { createCompOnTheSpot } from '$lib/server/services/comps';
-import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance } from '$lib/server/services/balance';
-import { findUsableGiftCard } from '$lib/server/services/gift-cards';
-import { getEventBrief } from '$lib/server/services/staff-brief';
-import { recordAuditLog } from '$lib/server/services/audit-log';
-import { moveReservation } from '$lib/server/services/moves';
-import { cancelParty, refundParty, withRefundInfo } from '$lib/server/services/party-cancel-refund';
-import { changeParty } from '$lib/server/services/party-size';
-import { withPartySizeInfo } from '$lib/server/services/day-guest-list';
-import { formatCurrency, parseAmountInput } from '$lib/utils/currency';
-import { joinName, nameFromInput } from '$lib/utils/person-name';
+} from '#lib/server/services/staff-portal.ts';
+import { getDayGuestList, dayGuestFields, lookupTicket, explainTicket } from '#lib/server/services/day-guest-list.ts';
+import { scanParty } from '#lib/server/services/scan-party.ts';
+import { recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
+import { createWalkIn } from '#lib/server/services/walk-ins.ts';
+import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
+import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance } from '#lib/server/services/balance.ts';
+import { findUsableGiftCard } from '#lib/server/services/gift-cards.ts';
+import { getEventBrief } from '#lib/server/services/staff-brief.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
+import { moveReservation } from '#lib/server/services/moves.ts';
+import { cancelParty, refundParty, withRefundInfo } from '#lib/server/services/party-cancel-refund.ts';
+import { changeParty } from '#lib/server/services/party-size.ts';
+import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
+import { formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
+import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
 
 // The French refusal shown in place of a check-in button.
 function refusalMessage(explanation: Awaited<ReturnType<typeof explainTicket>>): string {
@@ -682,8 +682,8 @@ export const actions: Actions = {
 		// la séance doit appartenir à cet événement, être publiée et à venir —
 		// createCompReservation revérifie la publication et l'heure, mais pas
 		// l'événement.
-		const { db } = await import('$lib/server/db');
-		const { eventSessions } = await import('$lib/server/db/schema');
+		const { db } = await import('#lib/server/db/index.ts');
+		const { eventSessions } = await import('#lib/server/db/schema.ts');
 		const { and, eq, gt } = await import('drizzle-orm');
 		const [seating] = await db
 			.select({ id: eventSessions.id })
@@ -701,7 +701,7 @@ export const actions: Actions = {
 		}
 
 		try {
-			const { createCompReservation } = await import('$lib/server/services/reservations');
+			const { createCompReservation } = await import('#lib/server/services/reservations.ts');
 			const result = await createCompReservation({
 				sessionId: seatingId,
 				email,

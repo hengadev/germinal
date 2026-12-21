@@ -1,15 +1,15 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import {
 	issueGiftCard,
 	listGiftCards,
 	type GiftCardStatusFilter
-} from '$lib/server/services/gift-cards';
-import { sendGiftCardEmail } from '$lib/server/services/email';
-import { recordAuditLog } from '$lib/server/services/audit-log';
-import { formatGiftCardCode, maskGiftCardCode } from '$lib/utils/gift-card';
-import { parseAmountInput } from '$lib/utils/currency';
+} from '#lib/server/services/gift-cards.ts';
+import { sendGiftCardEmail } from '#lib/server/services/email.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
+import { formatGiftCardCode, maskGiftCardCode } from '#lib/utils/gift-card.ts';
+import { parseAmountInput } from '#lib/utils/currency.ts';
 
 const STATUSES: GiftCardStatusFilter[] = ['active', 'used_up', 'expired', 'cancelled', 'all'];
 

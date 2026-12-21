@@ -9,18 +9,18 @@
 import { eq, inArray, and } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, giftCardLedger, payments, reservations } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import type { DayGuestList } from './day-guest-list';
 import { CancellationError, cancelWithRefund } from './cancellation';
 import { processRefund } from './reservations';
 import { recordAuditLog } from './audit-log';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
 	cancellationPreFill,
 	refundableAmount,
 	type CancelledBy,
-} from '$lib/utils/cancellation-refund';
-import { formatCurrency } from '$lib/utils/currency';
+} from '#lib/utils/cancellation-refund.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 import { logger } from '../logger';
 
 export type PartyActionResult = { ok: true; message: string } | { ok: false; error: string };

@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { getTasksForEvent, getTaskSummary } from '$lib/server/services/tasks';
-import { isAppError } from '$lib/server/errors';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { getTasksForEvent, getTaskSummary } from '#lib/server/services/tasks.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 // GET /api/admin/events/[id]/tasks - Get all tasks for an event
 export const GET: RequestHandler = async ({ locals, params }) => {

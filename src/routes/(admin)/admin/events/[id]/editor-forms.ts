@@ -1,9 +1,9 @@
 import { invalidateAll } from '$app/navigation';
 import { tick } from 'svelte';
-import type { ActionResult } from '@sveltejs/kit';
-import { clearFieldErrors, showFieldErrors } from '$lib/utils/editor-field-errors';
-import { reportSave } from '$lib/utils/editor-save-form';
-import type { SaveOutcome } from '$lib/utils/editor-save';
+import type { ActionResult } from '$app/forms';
+import { clearFieldErrors, showFieldErrors } from '#lib/utils/editor-field-errors.ts';
+import { reportSave } from '#lib/utils/editor-save-form.ts';
+import type { SaveOutcome } from '#lib/utils/editor-save.ts';
 
 /**
  * Shared by the Event editor's tabs (issue 036). Each tab posts its own
@@ -183,7 +183,7 @@ export interface EditorEvent {
 	recapEn?: string | null;
 	recapFr?: string | null;
 	/** Visuals and Event Photos alike (issue 045); each tab reads its own. */
-	media?: import('$lib/types/media').Media[] | null;
+	media?: import('#lib/types/media.ts').Media[] | null;
 	visibility: 'draft' | 'private' | 'public';
 	isSpotlight: boolean | null;
 	isPortfolio: boolean | null;

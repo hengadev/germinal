@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { EventWithMedia } from '$lib/types/events';
+    import type { EventWithMedia } from '#lib/types/events.ts';
     import { locale } from 'svelte-i18n';
-    import { localizedText } from '$lib/utils/event-text';
-    import { mediaAlt } from '$lib/utils/media-alt';
+    import { localizedText } from '#lib/utils/event-text.ts';
+    import { mediaAlt } from '#lib/utils/media-alt.ts';
 
     interface Props {
         events: EventWithMedia[];

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { adoptSavedMenus, adoptSavedSeatings, followSavedServices, keepEdits } from '$lib/utils/editor-refresh';
+import { adoptSavedMenus, adoptSavedSeatings, followSavedServices, keepEdits } from '#lib/utils/editor-refresh.ts';
 
 describe('keepEdits', () => {
 	it('a field left as it was sent takes the saved value (generated English)', () => {

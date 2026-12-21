@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { env, isStripeEnabled } from '../env';
-import { GIFT_CARD_MESSAGE_MAX } from '$lib/server/validators/gift-card';
-import { joinName } from '$lib/utils/person-name';
+import { GIFT_CARD_MESSAGE_MAX } from '#lib/server/validators/gift-card.ts';
+import { joinName } from '#lib/utils/person-name.ts';
 
 let stripeClient: Stripe | null = null;
 

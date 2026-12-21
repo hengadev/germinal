@@ -6,11 +6,11 @@
         AlertCircle,
         type LucideIcon,
     } from "@lucide/svelte";
-    import Instagram from "$lib/components/icons/Instagram.svelte";
+    import Instagram from "#lib/components/icons/Instagram.svelte";
     import { enhance } from "$app/forms";
     import type { ActionData } from "./$types";
     import { t } from "svelte-i18n";
-    import { reveal } from "$lib/actions/reveal";
+    import { reveal } from "#lib/actions/reveal.ts";
     import { page } from "$app/state";
 
     let { form }: { form: ActionData } = $props();

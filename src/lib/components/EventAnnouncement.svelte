@@ -4,8 +4,8 @@
 	// the booking inline, with the Menu of the meal picked (UpcomingEvent).
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
-	import { eventPage, type PageDay, type PageMedium } from '$lib/utils/event-page';
-	import type { BookingExtra } from '$lib/utils/inline-booking';
+	import { eventPage, type PageDay, type PageMedium } from '#lib/utils/event-page.ts';
+	import type { BookingExtra } from '#lib/utils/inline-booking.ts';
 	import UpcomingEvent from './event-page/UpcomingEvent.svelte';
 	import StickyBook from './event-page/StickyBook.svelte';
 

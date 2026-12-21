@@ -20,8 +20,8 @@
 		DEFAULT_SERVICE_DURATION_MINUTES,
 		parseTimeOfDay,
 		type ServiceKind,
-	} from '$lib/utils/seating-times';
-	import type { EditorService, SeatingBadge } from '$lib/types/seatings-editor';
+	} from '#lib/utils/seating-times.ts';
+	import type { EditorService, SeatingBadge } from '#lib/types/seatings-editor.ts';
 
 	export interface DraftSeating {
 		key: number;
@@ -128,26 +128,26 @@
 
 <script lang="ts">
 	import { AlertTriangle, CalendarDays, ChevronDown, Plus, RotateCcw, Trash2, Users } from '@lucide/svelte';
-	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
+	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import {
 		endAfterDuration,
 		formatTimeOfDay,
 		reviewServiceSeatings,
 		type SeatingReview,
-	} from '$lib/utils/seating-times';
+	} from '#lib/utils/seating-times.ts';
 	import {
 		DEFAULT_EVENT_TIME_ZONE,
 		formatDayKey,
 		serviceKindOfMinutes,
 		wallClockToInstant,
-	} from '$lib/utils/event-time';
-	import { derivedSeatingTitle } from '$lib/utils/seating-title';
+	} from '#lib/utils/event-time.ts';
+	import { derivedSeatingTitle } from '#lib/utils/seating-title.ts';
 	import {
 		reviewSeatingTemplate,
 		startsToAdd,
 		type SeatingTemplateError,
-	} from '$lib/utils/seating-template';
-	import type { ServiceSeatingsPayload } from '$lib/types/seatings-editor';
+	} from '#lib/utils/seating-template.ts';
+	import type { ServiceSeatingsPayload } from '#lib/types/seatings-editor.ts';
 
 	let {
 		services = $bindable(),

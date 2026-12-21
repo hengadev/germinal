@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getReservationByToken } from '$lib/server/services/reservations';
-import { logger } from '$lib/server/logger';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { CancellationError, cancelByGuest, getGuestCancellationTerms } from '$lib/server/services/cancellation';
+import { getReservationByToken } from '#lib/server/services/reservations.ts';
+import { logger } from '#lib/server/logger.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { CancellationError, cancelByGuest, getGuestCancellationTerms } from '#lib/server/services/cancellation.ts';
 
 /**
  * Self-service cancellation from the Ticket (issue 028): the Event's Refund

@@ -19,7 +19,7 @@ import { reservations } from '../db/schema';
 import { cancelReservationTransition } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
 import { creditableGiftCardShare } from './gift-cards';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
 	cancellationPreFill,
 	guestCancellationTerms,
@@ -27,7 +27,7 @@ import {
 	type CancellationPreFill,
 	type CancelledBy,
 	type GuestCancellationTerms,
-} from '$lib/utils/cancellation-refund';
+} from '#lib/utils/cancellation-refund.ts';
 import { cancelReservation, processRefund } from './reservations';
 
 /** A cancellation refused for a reason the Admin can act on (French). */

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
+import { env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
 import { TRANSLATION_GLOSSARY } from './translation-glossary';
 
 /**

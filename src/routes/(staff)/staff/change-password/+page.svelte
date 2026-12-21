@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { Eye, EyeOff } from '@lucide/svelte';
 	import type { ActionData } from './$types';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let { data, form } = $props();
 
@@ -10,7 +10,7 @@
 
 	function changePasswordEnhance() {
 		return ({ formElement }: { formElement: HTMLFormElement }) =>
-			async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+			async ({ result }: { result: import('$app/forms').ActionResult }) => {
 				if (result.type === 'success') {
 					toast.success('Succès', (result.data as { message?: string })?.message ?? 'Mot de passe mis à jour');
 					formElement.reset();

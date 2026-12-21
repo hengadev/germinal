@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
-import { requireStaff } from '$lib/server/auth-guards';
-import { updateTaskStatus, getTasksForUser } from '$lib/server/services/tasks';
-import { getStaffEventAccess } from '$lib/server/services/staff-portal';
+import { requireStaff } from '#lib/server/auth-guards.ts';
+import { updateTaskStatus, getTasksForUser } from '#lib/server/services/tasks.ts';
+import { getStaffEventAccess } from '#lib/server/services/staff-portal.ts';
 import { eq } from 'drizzle-orm';
-import { tasks, taskStatusEnum } from '$lib/server/db/schema';
+import { tasks, taskStatusEnum } from '#lib/server/db/schema.ts';
 
 const updateTaskStatusSchema = z.object({
 	status: z.enum(taskStatusEnum.enumValues),

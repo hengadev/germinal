@@ -1,14 +1,14 @@
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { env, isBrevoConfigured } from '../env';
 import { sendBrevoEmail } from './brevo';
-import type { ContactEmailData } from '$lib/types/contact';
-import type { TicketEmailData } from '$lib/types/reservations';
-import { formatCurrency } from '$lib/utils/currency';
-import { escapeHtml, escapeHtmlAttr } from '$lib/utils/html';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { formatSeatingDateTime } from '$lib/utils/event-time';
-import { bookedUnitPriceAmount } from '$lib/utils/seating-price';
-import { localizedPracticalInfo } from '$lib/utils/practical-info';
+import type { ContactEmailData } from '#lib/types/contact.ts';
+import type { TicketEmailData } from '#lib/types/reservations.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
+import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
+import { bookedUnitPriceAmount } from '#lib/utils/seating-price.ts';
+import { localizedPracticalInfo } from '#lib/utils/practical-info.ts';
 
 // An Event may be published with English text missing (ADR 0008): the
 // emails fall back to the other language rather than print "null". Which

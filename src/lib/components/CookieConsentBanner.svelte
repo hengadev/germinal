@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { cookieConsent } from '$lib/cookie-consent.svelte';
+	import { cookieConsent } from '#lib/cookie-consent.svelte.ts';
 
 	let visible = $derived(!cookieConsent.hasChosen);
 </script>

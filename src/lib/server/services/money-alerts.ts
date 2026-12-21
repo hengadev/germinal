@@ -16,8 +16,8 @@ import {
 	reservations
 } from '../db/schema';
 import { env } from '../env';
-import { formatCurrency } from '$lib/utils/currency';
-import { formatSeatingDateTime, wallClockToInstant } from '$lib/utils/event-time';
+import { formatCurrency } from '#lib/utils/currency.ts';
+import { formatSeatingDateTime, wallClockToInstant } from '#lib/utils/event-time.ts';
 
 /** The alert kinds, in display order. Later issues add kinds here. */
 export type MoneyAlertKind =

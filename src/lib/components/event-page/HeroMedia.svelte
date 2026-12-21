@@ -7,7 +7,7 @@
 	// name: its alt text is the title.
 	import { Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
-	import type { HeroMedium } from '$lib/utils/event-page';
+	import type { HeroMedium } from '#lib/utils/event-page.ts';
 
 	let {
 		medium,

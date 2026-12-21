@@ -3,8 +3,8 @@
     import { enhance } from "$app/forms";
     import { Loader2, CheckCircle2 } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import type { StaffPermission } from "$lib/staff/permissions";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import type { StaffPermission } from "#lib/staff/permissions.ts";
 
     interface Props {
         data: PageData;
@@ -78,7 +78,7 @@
         return brief.roles.find((r: { staffRoleId: string }) => r.staffRoleId === roleId)?.body ?? '';
     }
 
-    async function submitBrief({ result }: { result: import('@sveltejs/kit').ActionResult }) {
+    async function submitBrief({ result }: { result: import('$app/forms').ActionResult }) {
         savingBrief = false;
         if (result.type === 'success') {
             toast.success('Succès', ((result.data as { success?: string })?.success) ?? 'Brief enregistré.');

@@ -8,14 +8,14 @@
 	// cards over the page.
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import { localizedText } from '$lib/utils/event-text';
-	import { projectPage, type PageMedium } from '$lib/utils/event-page';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import { localizedText } from '#lib/utils/event-text.ts';
+	import { projectPage, type PageMedium } from '#lib/utils/event-page.ts';
 	import PhotoColumnLayout from './PhotoColumnLayout.svelte';
 	import CardDialog from './event-page/CardDialog.svelte';
 	import MenuSheet from './event-page/MenuSheet.svelte';
 	import DrinksSheet from './event-page/DrinksSheet.svelte';
-	import { projectStream } from '$lib/utils/event-photos';
+	import { projectStream } from '#lib/utils/event-photos.ts';
 
 	let {
 		project,

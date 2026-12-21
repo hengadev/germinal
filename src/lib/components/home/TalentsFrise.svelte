@@ -4,8 +4,8 @@
 	// craft beneath each. Under the row, the words of the one under the
 	// pointer (or the keyboard), set large. On phones, a strip to swipe.
 	import { locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { TalentWithMedia } from '$lib/types/talents';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { TalentWithMedia } from '#lib/types/talents.ts';
 	import { nameOf, quoteOf, quoted, roleOf } from './home';
 
 	let { talents }: { talents: TalentWithMedia[] } = $props();

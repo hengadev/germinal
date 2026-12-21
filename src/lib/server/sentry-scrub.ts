@@ -1,5 +1,5 @@
 import type { Breadcrumb, Event } from '@sentry/node';
-import { redactUrl } from '$lib/utils/redaction';
+import { redactUrl } from '#lib/utils/redaction.ts';
 
 function scrubValues<T extends Record<string, unknown>>(data: T): T {
 	return Object.fromEntries(

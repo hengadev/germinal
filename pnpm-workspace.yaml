@@ -15,14 +15,6 @@ overrides:
   # drizzle-kit's legacy loader only to transpile drizzle.config.ts.
   svelte-i18n>esbuild: ^0.25.12
   "@esbuild-kit/core-utils>esbuild": ^0.25.12
-  # @sveltejs/kit 2 asks for cookie ^0.6, which accepts out-of-bounds
-  # characters in cookie names, paths and domains; 0.7 has the same API.
-  "@sveltejs/kit>cookie": ^0.7.2
-  # workbox-build 7 asks for glob ^11, whose glob and minimatch 10 have
-  # ignore-pattern and ReDoS advisories (GHSA-c6wh-w8c3-cv3g,
-  # GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). It
-  # calls only globSync(pattern, { cwd, follow, ignore }), unchanged in 14.
-  workbox-build>glob: ^14.0.6
   # The OpenTelemetry SDK 2.x packages under @sentry/node accept only
   # @opentelemetry/api < 1.10; a second, newer API copy would leave Sentry's
   # tracing disconnected from them.

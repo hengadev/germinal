@@ -11,8 +11,8 @@
 	import { invalidateAll } from '$app/navigation';
 	import { fade, fly } from 'svelte/transition';
 	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { formatCurrency } from '$lib/utils/currency';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { giftCardForm, closeGiftCard } from './gift-card-form.svelte';
 
 	// The page renders twice (mobile and desktop): ids unique per copy.

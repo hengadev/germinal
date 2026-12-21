@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { listStaffEvents } from '$lib/server/services/staff-portal';
-import { activeDay } from '$lib/staff/access';
+import { listStaffEvents } from '#lib/server/services/staff-portal.ts';
+import { activeDay } from '#lib/staff/access.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) throw redirect(302, '/login');

@@ -1,4 +1,4 @@
-import type { Visibility } from '$lib/utils/event-access';
+import type { Visibility } from '#lib/utils/event-access.ts';
 // Mock data for local development - no database required!
 
 // Mock categories for talents

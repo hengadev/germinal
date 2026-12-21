@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireStaff } from '$lib/server/auth-guards';
-import { getTasksForUser } from '$lib/server/services/tasks';
+import { requireStaff } from '#lib/server/auth-guards.ts';
+import { getTasksForUser } from '#lib/server/services/tasks.ts';
 
 // GET /api/staff/tasks - Get all tasks for the authenticated staff user
 export const GET: RequestHandler = async ({ locals }) => {

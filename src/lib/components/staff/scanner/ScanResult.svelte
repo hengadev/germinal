@@ -6,12 +6,12 @@
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
 	import { ChefHat, Gift, LoaderCircle, Smartphone, UserCheck, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import type { ScanParty } from './types';
-	import { applyArrivalToSnapshot } from '$lib/staff/offline/snapshot-store';
-	import { enqueueArrival } from '$lib/staff/offline/arrival-queue.svelte';
-	import { markOffline } from '$lib/staff/offline/online-state.svelte';
-	import { addPendingArrival } from '$lib/staff/offline/pending-arrivals.svelte';
+	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { addPendingArrival } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 
 	let {
 		eventId,

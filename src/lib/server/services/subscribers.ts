@@ -11,8 +11,8 @@ import { db } from '../db';
 import { subscribers } from '../db/schema';
 
 type Subscriber = typeof subscribers.$inferSelect;
-import { normaliseEmail } from '$lib/utils/guest-email';
-import { generateAccessToken } from '$lib/utils/tokens';
+import { normaliseEmail } from '#lib/utils/guest-email.ts';
+import { generateAccessToken } from '#lib/utils/tokens.ts';
 
 /** A transaction or the plain db handle, like the other services. */
 type Handle = typeof db;

@@ -1,13 +1,13 @@
 import { db } from '../db';
 import { talents, media, talentCategories } from '../db/schema';
 import { eq, desc, or, sql } from 'drizzle-orm';
-import type { Talent, CreateTalentInput, UpdateTalentInput } from '$lib/types/talents';
+import type { Talent, CreateTalentInput, UpdateTalentInput } from '#lib/types/talents.ts';
 import {
 	parsePagination,
 	calculatePagination,
 	createPaginatedResponse,
-} from '$lib/utils/pagination';
-import { invalidateCacheTags, CACHE_TAGS } from '$lib/server/cache';
+} from '#lib/utils/pagination.ts';
+import { invalidateCacheTags, CACHE_TAGS } from '#lib/server/cache.ts';
 
 /** Whether any Talent is published: the navigation links « Talents » only then. */
 export async function hasPublishedTalents(): Promise<boolean> {

@@ -1,6 +1,6 @@
-import type { ServiceKind } from '$lib/utils/seating-times';
-import type { DepositRule } from '$lib/utils/pricing';
-import type { RefundPolicy } from '$lib/utils/refund-policy';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
+import type { DepositRule } from '#lib/utils/pricing.ts';
+import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 /**
  * Shapes of the admin « Menus & tarifs » tab (issue 022): the Event's Menus

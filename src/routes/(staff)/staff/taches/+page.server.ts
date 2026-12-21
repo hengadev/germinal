@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getTaskGroupsForUser, updateUserTaskStatus } from '$lib/server/services/staff-tasks';
-import { taskStatusEnum } from '$lib/server/db/schema';
+import { getTaskGroupsForUser, updateUserTaskStatus } from '#lib/server/services/staff-tasks.ts';
+import { taskStatusEnum } from '#lib/server/db/schema.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.user) throw error(401, 'Non authentifié');

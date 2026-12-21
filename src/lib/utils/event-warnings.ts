@@ -10,8 +10,8 @@ import {
 	wallClockToInstant,
 } from './event-time';
 import type { ServiceKind } from './event-time';
-import type { EditorService } from '$lib/types/seatings-editor';
-import type { PricingEditorData } from '$lib/types/pricing-editor';
+import type { EditorService } from '#lib/types/seatings-editor.ts';
+import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
 import { lacksAltText, type MediaAltText } from './media-alt';
 import { eventPhotosOf, visualsOf, type RoledMedia } from './event-photos';
 

@@ -14,15 +14,15 @@
 		Gift
 	} from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { formatSeatingDate, formatSeatingTime } from '$lib/utils/event-time';
-	import { priceReservation } from '$lib/utils/pricing';
-	import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '$lib/utils/dietary-requirements';
-	import DepositBreakdown from '$lib/components/booking/DepositBreakdown.svelte';
-	import RefundPolicyNote from '$lib/components/booking/RefundPolicyNote.svelte';
-	import { splitDeposit, formatGiftCardCode } from '$lib/utils/gift-card';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
+	import { priceReservation } from '#lib/utils/pricing.ts';
+	import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '#lib/utils/dietary-requirements.ts';
+	import DepositBreakdown from '#lib/components/booking/DepositBreakdown.svelte';
+	import RefundPolicyNote from '#lib/components/booking/RefundPolicyNote.svelte';
+	import { splitDeposit, formatGiftCardCode } from '#lib/utils/gift-card.ts';
 	import { t, locale } from 'svelte-i18n';
-	import { siteLocale } from '$lib/i18n/index';
+	import { siteLocale } from '#lib/i18n/index.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

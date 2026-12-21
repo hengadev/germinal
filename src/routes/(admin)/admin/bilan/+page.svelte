@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import type { AveragesCell, EventBilanSummary } from '$lib/utils/bilan';
-	import { formatCurrency } from '$lib/utils/currency';
+	import type { AveragesCell, EventBilanSummary } from '#lib/utils/bilan.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
 

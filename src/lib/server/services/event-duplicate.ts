@@ -2,8 +2,8 @@ import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventDrinkCards, eventMenus, eventServices, eventSessions, events } from '../db/schema';
 import { recomputeEventDatesFromDays, type PickedServiceDay } from './event-schedule';
-import { planSchedulePattern, servedKinds, type PatternSourceService } from '$lib/utils/schedule-pattern';
-import type { ServiceKind } from '$lib/utils/event-time';
+import { planSchedulePattern, servedKinds, type PatternSourceService } from '#lib/utils/schedule-pattern.ts';
+import type { ServiceKind } from '#lib/utils/event-time.ts';
 
 /**
  * « Dupliquer » (issue 046): copy an Event onto new Days as a Draft, in

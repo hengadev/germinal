@@ -4,7 +4,7 @@
  * change it offers. The Tasks permission is resolved per Event on the
  * server, never trusted from the client.
  */
-import { activeDay } from '$lib/staff/access';
+import { activeDay } from '#lib/staff/access.ts';
 import {
 	getStaffEventAccess,
 	listStaffEventsWithPermission,

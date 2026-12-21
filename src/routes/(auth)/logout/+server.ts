@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
-import { deleteSession } from '$lib/server/session';
-import { getCookieDomain, getAdminUrl, getSessionCookieName } from '$lib/server/hostname';
+import { deleteSession } from '#lib/server/session.ts';
+import { getCookieDomain, getAdminUrl, getSessionCookieName } from '#lib/server/hostname.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ cookies, url }) => {

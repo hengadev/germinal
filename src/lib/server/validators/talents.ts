@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isHttpUrl, SOCIAL_LINK_KEYS } from '$lib/utils/social-links';
+import { isHttpUrl, SOCIAL_LINK_KEYS } from '#lib/utils/social-links.ts';
 
 const httpUrl = z.string().refine(isHttpUrl, {
   message: 'Les liens doivent être des URL absolues en http(s)',

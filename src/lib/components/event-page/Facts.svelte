@@ -3,7 +3,7 @@
 	// curator, the venue and the timings, as a two-column list beside the
 	// Event's text.
 	import { t } from 'svelte-i18n';
-	import type { EventPage } from '$lib/utils/event-page';
+	import type { EventPage } from '#lib/utils/event-page.ts';
 
 	let { view }: { view: EventPage } = $props();
 

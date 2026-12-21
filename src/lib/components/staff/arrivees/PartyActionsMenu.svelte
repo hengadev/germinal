@@ -11,8 +11,8 @@
 	import { Ban, EllipsisVertical, Undo2, Users } from '@lucide/svelte';
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openPartySize } from './party-size.svelte';
-	import type { DayGuestParty, DayGuestSeating } from '$lib/server/services/day-guest-list';
-	import type { RefundPolicy } from '$lib/utils/refund-policy';
+	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
+	import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 	let {
 		party,

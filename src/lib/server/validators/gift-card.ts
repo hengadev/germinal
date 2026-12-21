@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NAME_PART_MAX_LENGTH } from '$lib/utils/person-name';
+import { NAME_PART_MAX_LENGTH } from '#lib/utils/person-name.ts';
 
 /**
  * The public gift card form (issue 064). Amounts are minor units (cents);

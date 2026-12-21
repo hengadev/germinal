@@ -12,8 +12,8 @@
         ShieldAlert,
     } from "@lucide/svelte";
     import type { ActionData } from "./$types";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
-    import Modal from "$lib/components/ui/Modal.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import Modal from "#lib/components/ui/Modal.svelte";
 
     interface Props {
         form?: ActionData;

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { Media } from "$lib/types/media";
+    import type { Media } from "#lib/types/media.ts";
     import { locale } from "svelte-i18n";
-    import { mediaAlt } from "$lib/utils/media-alt";
+    import { mediaAlt } from "#lib/utils/media-alt.ts";
 
     interface Props {
         media: Media[];

@@ -27,11 +27,11 @@ import { restoreCapacity } from './reservation-transitions';
 import { refundAfterCancellation } from './cancellation-effects';
 import { sendReservationModifiedEmail } from './email';
 import { currentDayReservation } from './party-cancel-refund';
-import { logger } from '$lib/server/logger';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { quotePartySize } from '$lib/utils/party-size';
-import { refundableAmount } from '$lib/utils/cancellation-refund';
-import { refundPolicyOf } from '$lib/utils/refund-policy';
+import { logger } from '#lib/server/logger.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { quotePartySize } from '#lib/utils/party-size.ts';
+import { refundableAmount } from '#lib/utils/cancellation-refund.ts';
+import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 
 export type ChangeGuestsResult =
 	| { ok: true; overflow: number; quantity: number; total: number; balance: number; currency: string; refunded: number }
@@ -295,7 +295,7 @@ export async function changeGuests(input: {
  * recorded by changeGuests.
  */
 export async function changeParty(input: {
-	access: import('$lib/staff/access').StaffAccess;
+	access: import('#lib/staff/access.ts').StaffAccess;
 	eventId: string;
 	reservationId: string;
 	quantity: number;

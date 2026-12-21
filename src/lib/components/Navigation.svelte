@@ -1,7 +1,7 @@
 <script lang="ts">
     import { page } from "$app/state";
     import { onMount, onDestroy } from "svelte";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import { t } from 'svelte-i18n';
     import { Menu, X } from "@lucide/svelte";
     import LanguageSwitcher from './LanguageSwitcher.svelte';

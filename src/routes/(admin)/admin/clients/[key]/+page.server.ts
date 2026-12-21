@@ -1,15 +1,15 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { getGuest } from '$lib/server/services/guest-summary';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { getGuest } from '#lib/server/services/guest-summary.ts';
 import {
 	guestAuditId,
 	parseTags,
 	saveGuestNotes,
 	tagSuggestions
-} from '$lib/server/services/guest-notes';
-import { recordAuditLog } from '$lib/server/services/audit-log';
-import { eraseGuest } from '$lib/server/services/guest-erasure';
+} from '#lib/server/services/guest-notes.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
+import { eraseGuest } from '#lib/server/services/guest-erasure.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);

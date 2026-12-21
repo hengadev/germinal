@@ -1,11 +1,11 @@
 import { error, fail, redirect, type Actions } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { giftCardPurchaseSchema } from '$lib/server/validators/gift-card';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfTokenFromForm } from '$lib/server/csrf';
-import { env } from '$lib/server/env';
-import { createGiftCardCheckoutSession } from '$lib/server/services/stripe';
-import { giftCardsOnSale } from '$lib/server/services/site-settings';
+import { logger } from '#lib/server/logger.ts';
+import { giftCardPurchaseSchema } from '#lib/server/validators/gift-card.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfTokenFromForm } from '#lib/server/csrf.ts';
+import { env } from '#lib/server/env.ts';
+import { createGiftCardCheckoutSession } from '#lib/server/services/stripe.ts';
+import { giftCardsOnSale } from '#lib/server/services/site-settings.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {

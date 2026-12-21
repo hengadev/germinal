@@ -1,5 +1,5 @@
-import { env } from '$lib/server/env';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { env } from '#lib/server/env.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		return { entries: [] };
 	}
 
-	const { listAuditLog } = await import('$lib/server/services/audit-log');
+	const { listAuditLog } = await import('#lib/server/services/audit-log.ts');
 	const entries = await listAuditLog();
 
 	return {

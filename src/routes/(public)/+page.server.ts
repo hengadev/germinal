@@ -1,13 +1,13 @@
-import { getAllEvents, getSpotlightEvent, getUpcomingEvents } from '$lib/server/services/events';
-import { logger } from '$lib/server/logger';
-import { getAllTalents } from '$lib/server/services/talents';
-import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { canBeSpotlight, isListed, isUpcoming } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
-import { withProjectCover } from '$lib/utils/event-photos';
+import { getAllEvents, getSpotlightEvent, getUpcomingEvents } from '#lib/server/services/events.ts';
+import { logger } from '#lib/server/logger.ts';
+import { getAllTalents } from '#lib/server/services/talents.ts';
+import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { canBeSpotlight, isListed, isUpcoming } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
+import { withProjectCover } from '#lib/utils/event-photos.ts';
 import type { PageServerLoad } from './$types';
-import type { EventWithMedia } from '$lib/types/events';
-import type { TalentWithMedia } from '$lib/types/talents';
+import type { EventWithMedia } from '#lib/types/events.ts';
+import type { TalentWithMedia } from '#lib/types/talents.ts';
 
 export const load: PageServerLoad = async () => {
     // Use mock data if enabled (no database required!)
@@ -39,7 +39,7 @@ export const load: PageServerLoad = async () => {
         };
     }
 
-    const { getSiteSettings } = await import('$lib/server/services/site-settings');
+    const { getSiteSettings } = await import('#lib/server/services/site-settings.ts');
 
     const [eventsResult, talentsResult, siteSettings, spotlightEvent, upcoming] = await Promise.all([
         getAllEvents({ listedOnly: true }),

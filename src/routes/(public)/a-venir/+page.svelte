@@ -1,8 +1,8 @@
 <script lang="ts">
-    import Upcoming from "$lib/components/home/Upcoming.svelte";
+    import Upcoming from "#lib/components/home/Upcoming.svelte";
     import type { PageData } from "./$types";
     import { t } from "svelte-i18n";
-    import { reveal } from "$lib/actions/reveal";
+    import { reveal } from "#lib/actions/reveal.ts";
 
     let { data }: { data: PageData } = $props();
 </script>

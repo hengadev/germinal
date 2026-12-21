@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
-import { getEventById } from '$lib/server/services/events';
-import { getPublishedSessionsByEventId } from '$lib/server/services/event-sessions';
-import { toAccessEvent } from '$lib/server/services/event-access';
-import { eventAccess, viewerOf } from '$lib/utils/event-access';
+import { getEventById } from '#lib/server/services/events.ts';
+import { getPublishedSessionsByEventId } from '#lib/server/services/event-sessions.ts';
+import { toAccessEvent } from '#lib/server/services/event-access.ts';
+import { eventAccess, viewerOf } from '#lib/utils/event-access.ts';
 import type { RequestHandler } from './$types';
-import { seatingTitlesWithFallback } from '$lib/utils/seating-title';
+import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 
 export const GET: RequestHandler = async ({ params, locals }) => {
 	try {

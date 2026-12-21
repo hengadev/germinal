@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { tasks, users, events } from '../db/schema';
 import { eq, and, desc, sql, count } from 'drizzle-orm';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 export type TaskStatus = 'pending' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';

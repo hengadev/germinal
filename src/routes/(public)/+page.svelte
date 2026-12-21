@@ -7,13 +7,13 @@
 	// lines into the Manifesto; and the letter that closes the Manifesto.
 	import { ArrowRight } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import ClosingLetter from '$lib/components/ClosingLetter.svelte';
-	import ProjectsGallery from '$lib/components/home/ProjectsGallery.svelte';
-	import TalentsFrise from '$lib/components/home/TalentsFrise.svelte';
-	import { datesOf, placeOf, titleOf, yearOf } from '$lib/components/home/home';
-	import { DISCIPLINES } from '$lib/components/manifesto/manifesto';
-	import Upcoming from '$lib/components/home/Upcoming.svelte';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import ClosingLetter from '#lib/components/ClosingLetter.svelte';
+	import ProjectsGallery from '#lib/components/home/ProjectsGallery.svelte';
+	import TalentsFrise from '#lib/components/home/TalentsFrise.svelte';
+	import { datesOf, placeOf, titleOf, yearOf } from '#lib/components/home/home.ts';
+	import { DISCIPLINES } from '#lib/components/manifesto/manifesto.ts';
+	import Upcoming from '#lib/components/home/Upcoming.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();

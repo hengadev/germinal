@@ -3,8 +3,8 @@ import { reservations, payments, eventSessions, events, waitlist, users, subscri
 import { eq, and, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { arrivedByReservation } from './check-ins';
 import { env } from '../env';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { reservationAmounts, balanceToCollect } from '$lib/utils/balance-due';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 
 /**
  * Format date to ISO-like string
@@ -442,7 +442,7 @@ export async function exportSubscribersToCSV(options: { limit?: number } = {}) {
  */
 export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 	const { getPastEventsBilan } = await import('./attendance');
-	const { summarizeEvent } = await import('$lib/utils/bilan');
+	const { summarizeEvent } = await import('#lib/utils/bilan.ts');
 	const pastEvents = await getPastEventsBilan(period);
 
 	const headers = [

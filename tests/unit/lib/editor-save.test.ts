@@ -6,7 +6,7 @@ import {
 	type EditorSaveOptions,
 	type EditorSaveTimers,
 	type SaveOutcome,
-} from '$lib/utils/editor-save';
+} from '#lib/utils/editor-save.ts';
 
 /** Timers the test moves by hand. */
 function fakeTimers() {

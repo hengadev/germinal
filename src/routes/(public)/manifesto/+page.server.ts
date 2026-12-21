@@ -1,8 +1,8 @@
-import { getAllEvents } from '$lib/server/services/events';
-import { eventPhotosOf } from '$lib/utils/event-photos';
+import { getAllEvents } from '#lib/server/services/events.ts';
+import { eventPhotosOf } from '#lib/utils/event-photos.ts';
 import type { PageServerLoad } from './$types';
-import type { EventWithMedia } from '$lib/types/events';
-import type { ManifestoPhoto } from '$lib/types/manifesto';
+import type { EventWithMedia } from '#lib/types/events.ts';
+import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 
 const PHOTOS_LIMIT = 24;
 

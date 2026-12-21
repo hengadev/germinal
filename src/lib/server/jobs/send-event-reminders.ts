@@ -1,8 +1,8 @@
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { reservations, eventSessions } from '../db/schema';
 import { eq, and, gt, lte, sql } from 'drizzle-orm';
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 
 interface ReminderResult {
 	processed: number;

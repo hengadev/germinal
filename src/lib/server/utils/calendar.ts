@@ -1,5 +1,5 @@
-import type { events, eventSessions } from '$lib/server/db/schema';
-import { seatingTitle, type TitledSeating } from '$lib/utils/seating-title';
+import type { events, eventSessions } from '#lib/server/db/schema.ts';
+import { seatingTitle, type TitledSeating } from '#lib/utils/seating-title.ts';
 
 /** What a calendar entry reads of the Event (the Ticket email's has no
  * description). */

@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { findGiftCardByStripeReference } from '$lib/server/services/gift-cards';
+import { findGiftCardByStripeReference } from '#lib/server/services/gift-cards.ts';
 
 /**
  * The success page after Stripe: says where the card was sent. It never

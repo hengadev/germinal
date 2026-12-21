@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { getReservationById } from '$lib/server/services/reservations';
+import { getReservationById } from '#lib/server/services/reservations.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params }) => {

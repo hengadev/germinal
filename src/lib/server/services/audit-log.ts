@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { auditLog } from '../db/schema';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { desc } from 'drizzle-orm';
 
 /**

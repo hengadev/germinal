@@ -1,7 +1,7 @@
 import { text } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { exportAnalyticsToCSV } from '$lib/server/services/export';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { logger } from '#lib/server/logger.ts';
+import { exportAnalyticsToCSV } from '#lib/server/services/export.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { RequestHandler } from './$types';
 
 /**

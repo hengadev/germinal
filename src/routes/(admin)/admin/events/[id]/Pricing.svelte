@@ -12,19 +12,19 @@
 	// was typed meanwhile.
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import { reportSave } from '$lib/utils/editor-save-form';
-	import { adoptSavedDrinkCards, adoptSavedMenus, followSavedServices, keepEdits } from '$lib/utils/editor-refresh';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { reportSave } from '#lib/utils/editor-save-form.ts';
+	import { adoptSavedDrinkCards, adoptSavedMenus, followSavedServices, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
-	import ProgrammeEditor from '$lib/components/admin/schedule/ProgrammeEditor.svelte';
+	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
 		EMPTY_MEAL,
 		Programme,
 		type MealPlan,
 		type ScheduleSource,
 		type Wording,
-	} from '$lib/components/admin/schedule/programme.svelte';
-	import { formatCurrency } from '$lib/utils/currency';
+	} from '#lib/components/admin/schedule/programme.svelte.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import PricingEditor, {
 		toDraftCurrency,
 		toDraftDeposit,
@@ -35,11 +35,11 @@
 		type DraftMenu,
 		type DraftPricingService,
 		type DraftRefund,
-	} from '$lib/components/admin/PricingEditor.svelte';
-	import ExtrasEditor, { toDraftExtras, type DraftExtra } from '$lib/components/admin/ExtrasEditor.svelte';
-	import { toDraftDrinkCards, type DraftDrinkCard } from '$lib/components/admin/DrinkCardEditor.svelte';
-	import type { PricingEditorData } from '$lib/types/pricing-editor';
-	import type { PricingValues } from '$lib/utils/event-warnings-live';
+	} from '#lib/components/admin/PricingEditor.svelte';
+	import ExtrasEditor, { toDraftExtras, type DraftExtra } from '#lib/components/admin/ExtrasEditor.svelte';
+	import { toDraftDrinkCards, type DraftDrinkCard } from '#lib/components/admin/DrinkCardEditor.svelte';
+	import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
+	import type { PricingValues } from '#lib/utils/event-warnings-live.ts';
 
 	let { data, menusOnly = false }: { data: { pricing?: PricingEditorData }; menusOnly?: boolean } = $props();
 
@@ -163,7 +163,7 @@
 			refundTextEn: refund.textEn,
 			clearing: new Set(services.filter((service) => service.clearLegacyPrices).map((service) => service.serviceId)),
 		};
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			saving = false;
 			await handleTabResult(result, toast, menusOnly ? 'Menus enregistrés' : 'Menus et tarifs enregistrés', formElement, () => {
 				const menuIds = (result as { data?: { menuIds?: Record<string, string> } }).data?.menuIds;

@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { updateTask, deleteTask } from '$lib/server/services/tasks';
-import { isAppError } from '$lib/server/errors';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { updateTask, deleteTask } from '#lib/server/services/tasks.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 // PUT /api/admin/tasks/[id] - Update a task
 export const PUT: RequestHandler = async ({ locals, params, request }) => {

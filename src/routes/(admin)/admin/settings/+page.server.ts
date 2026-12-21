@@ -1,9 +1,9 @@
 import { fail, error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { senderEmailSchema } from '$lib/server/validators/site-settings';
+import { env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { senderEmailSchema } from '#lib/server/validators/site-settings.ts';
 
 export const load: PageServerLoad = async () => {
     // The env override applies in mock mode too, so it is always surfaced.
@@ -13,7 +13,7 @@ export const load: PageServerLoad = async () => {
         return { settings: null, maintenanceForcedByEnv };
     }
 
-    const { getSiteSettings } = await import('$lib/server/services/site-settings');
+    const { getSiteSettings } = await import('#lib/server/services/site-settings.ts');
     const settings = await getSiteSettings();
     return { settings, maintenanceForcedByEnv };
 };
@@ -39,10 +39,10 @@ export const actions: Actions = {
         }
 
         try {
-            const { updateHeroImage } = await import('$lib/server/services/site-settings');
+            const { updateHeroImage } = await import('#lib/server/services/site-settings.ts');
             await updateHeroImage(file);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -78,10 +78,10 @@ export const actions: Actions = {
         }
 
         try {
-            const { updateHeroVideo } = await import('$lib/server/services/site-settings');
+            const { updateHeroVideo } = await import('#lib/server/services/site-settings.ts');
             await updateHeroVideo(file);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -102,10 +102,10 @@ export const actions: Actions = {
         if (env.USE_MOCK_DATA) return fail(400, { error: 'Not available in mock mode' });
 
         try {
-            const { clearHeroImage } = await import('$lib/server/services/site-settings');
+            const { clearHeroImage } = await import('#lib/server/services/site-settings.ts');
             await clearHeroImage();
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -126,10 +126,10 @@ export const actions: Actions = {
         if (env.USE_MOCK_DATA) return fail(400, { error: 'Not available in mock mode' });
 
         try {
-            const { clearHeroVideo } = await import('$lib/server/services/site-settings');
+            const { clearHeroVideo } = await import('#lib/server/services/site-settings.ts');
             await clearHeroVideo();
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -159,10 +159,10 @@ export const actions: Actions = {
         }
 
         try {
-            const { updateSenderEmail } = await import('$lib/server/services/site-settings');
+            const { updateSenderEmail } = await import('#lib/server/services/site-settings.ts');
             await updateSenderEmail(validated.data.senderEmail);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -192,10 +192,10 @@ export const actions: Actions = {
         const enabled = formData.get('maintenanceMode') === 'true';
 
         try {
-            const { setMaintenanceMode } = await import('$lib/server/services/site-settings');
+            const { setMaintenanceMode } = await import('#lib/server/services/site-settings.ts');
             await setMaintenanceMode(enabled);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',
@@ -219,10 +219,10 @@ export const actions: Actions = {
         const enabled = formData.get('giftCardsEnabled') === 'true';
 
         try {
-            const { setGiftCardsEnabled } = await import('$lib/server/services/site-settings');
+            const { setGiftCardsEnabled } = await import('#lib/server/services/site-settings.ts');
             await setGiftCardsEnabled(enabled);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'settings.update',

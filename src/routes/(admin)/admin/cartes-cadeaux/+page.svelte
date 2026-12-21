@@ -2,11 +2,11 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll, goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
-	import Modal from '$lib/components/ui/Modal.svelte';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { formatGiftCardCode } from '$lib/utils/gift-card';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
 
 	let { data }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();
@@ -54,7 +54,7 @@
 	const issueEnhance = () => {
 		issuing = true;
 		issueError = null;
-		return async ({ result }: { result: import('@sveltejs/kit').ActionResult }) => {
+		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			issuing = false;
 			if (result.type === 'success') {
 				const code = (result.data as { issuedCode?: string } | undefined)?.issuedCode;

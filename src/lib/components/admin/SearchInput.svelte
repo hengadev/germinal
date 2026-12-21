@@ -29,7 +29,8 @@
 	let input: HTMLInputElement | undefined = $state();
 
 	$effect(() => {
-		const url = new URL(page.url);
+		// page.url is read-only (SvelteKit 3): edit a copy.
+		const url = new URL(page.url.href);
 		const q = value.trim();
 		if ((url.searchParams.get('q') ?? '') === q) return;
 		if (q) url.searchParams.set('q', q);

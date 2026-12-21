@@ -4,9 +4,9 @@
 	// date set large on the left, soonest first (the loader's order).
 	import { ArrowRight } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
-	import { formatSeatingDate } from '$lib/utils/event-time';
+	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 	import { placeOf, subtitleOf, titleOf } from './home';
-	import type { EventWithMedia } from '$lib/types/events';
+	import type { EventWithMedia } from '#lib/types/events.ts';
 
 	let { events }: { events: EventWithMedia[] } = $props();
 

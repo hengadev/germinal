@@ -1,10 +1,10 @@
-import { getUpcomingEvents } from '$lib/server/services/events';
-import { logger } from '$lib/server/logger';
-import { MOCK_EVENTS, USE_MOCK_DATA } from '$lib/mock-data';
-import { isUpcoming } from '$lib/utils/event-access';
-import { withoutPracticalInfo } from '$lib/utils/practical-info';
+import { getUpcomingEvents } from '#lib/server/services/events.ts';
+import { logger } from '#lib/server/logger.ts';
+import { MOCK_EVENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
+import { isUpcoming } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 import type { PageServerLoad } from './$types';
-import type { EventWithMedia } from '$lib/types/events';
+import type { EventWithMedia } from '#lib/types/events.ts';
 
 // « À venir » (issue 073): every upcoming Public Event on its own page,
 // Spotlight included, soonest first — the same rows as the homepage.

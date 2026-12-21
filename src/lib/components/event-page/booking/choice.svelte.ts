@@ -1,7 +1,7 @@
 // What the guest has picked so far in the booking on the Event's page:
 // kept whole while the party size, day, meal or time change.
-import type { DayView, EventPage, SeatingView, ServiceView } from '$lib/utils/event-page';
-import { dayFits, dayOver, firstFit, fits, serviceFor, type AppliedGiftCard, type AppliedPromo, type Kind } from '$lib/utils/inline-booking';
+import type { DayView, EventPage, SeatingView, ServiceView } from '#lib/utils/event-page.ts';
+import { dayFits, dayOver, firstFit, fits, serviceFor, type AppliedGiftCard, type AppliedPromo, type Kind } from '#lib/utils/inline-booking.ts';
 
 export class Choice {
 	guests = $state(2);

@@ -1,20 +1,20 @@
 <script lang="ts">
     import { page } from "$app/state";
     import { slide } from "svelte/transition";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import { setContext } from "svelte";
     import { afterNavigate } from "$app/navigation";
     import AdminSidebar from "./AdminSidebar.svelte";
-    import Toaster from "$lib/components/toast/Toaster.svelte";
-    import { setToastContext } from "$lib/components/toast/state.svelte";
-    import Drawer from "$lib/components/ui/Drawer.svelte";
-    import { adminDarkMode } from "$lib/stores/adminDarkMode.svelte";
-    import ThemeToggle from "$lib/components/admin/ThemeToggle.svelte";
+    import Toaster from "#lib/components/toast/Toaster.svelte";
+    import { setToastContext } from "#lib/components/toast/state.svelte.ts";
+    import Drawer from "#lib/components/ui/Drawer.svelte";
+    import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
+    import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import type { LayoutData } from "./$types";
     import { ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
-    import InstallCard from "$lib/components/install/InstallCard.svelte";
-    import IOSInstallSheet from "$lib/components/install/IOSInstallSheet.svelte";
+    import InstallCard from "#lib/components/install/InstallCard.svelte";
+    import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
 
     let {
         data,

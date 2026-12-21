@@ -1,19 +1,19 @@
 import type { PageServerLoad } from './$types';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import type { Actions } from '@sveltejs/kit';
 import { fail, redirect } from '@sveltejs/kit';
-import { env } from '$lib/server/env';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { MOCK_EVENTS } from '$lib/mock-data';
-import type { EventWithMedia } from '$lib/types/events';
-import type { ServiceKind } from '$lib/utils/event-time';
-import { parsePickedDays, pickedDaysErrorMessage } from '$lib/server/services/event-schedule';
-import { parseVisibility } from '$lib/utils/event-access';
-import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
-import { EVENT_TEXT_FIELDS } from '$lib/server/services/event-draft';
-import type { EventCompleteness } from '$lib/utils/event-warnings';
-import { parseEventListSort, sortEventList } from '$lib/utils/event-list-sort';
-import { withProjectCover } from '$lib/utils/event-photos';
+import { env } from '#lib/server/env.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { MOCK_EVENTS } from '#lib/mock-data.ts';
+import type { EventWithMedia } from '#lib/types/events.ts';
+import type { ServiceKind } from '#lib/utils/event-time.ts';
+import { parsePickedDays, pickedDaysErrorMessage } from '#lib/server/services/event-schedule.ts';
+import { parseVisibility } from '#lib/utils/event-access.ts';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+import { EVENT_TEXT_FIELDS } from '#lib/server/services/event-draft.ts';
+import type { EventCompleteness } from '#lib/utils/event-warnings.ts';
+import { parseEventListSort, sortEventList } from '#lib/utils/event-list-sort.ts';
+import { withProjectCover } from '#lib/utils/event-photos.ts';
 
 /** The list's filter: one Visibility, the Portfolio, or every Event. */
 export type EventListFilter = 'all' | 'draft' | 'private' | 'public' | 'portfolio';
@@ -45,8 +45,8 @@ export const load: PageServerLoad = async ({ url }) => {
     }
 
     // Database mode - import and use actual database functions
-    const { getAllEvents } = await import('$lib/server/services/events');
-    const { getServedKindsByEventIds } = await import('$lib/server/services/event-duplicate');
+    const { getAllEvents } = await import('#lib/server/services/events.ts');
+    const { getServedKindsByEventIds } = await import('#lib/server/services/event-duplicate.ts');
     // The list has no pagination: every Event shows, whatever the filter.
     const result = await getAllEvents({
         listedOnly: false,
@@ -65,7 +65,7 @@ export const load: PageServerLoad = async ({ url }) => {
     );
 
     // Draft completeness (issue 013, ADR 0010): each Draft's « 3/5 ».
-    const { draftCompleteness } = await import('$lib/server/services/event-completeness');
+    const { draftCompleteness } = await import('#lib/server/services/event-completeness.ts');
 
     return {
         events: eventsData,
@@ -107,7 +107,7 @@ export const actions: Actions = {
                 updatedAt: new Date(),
             } as unknown as typeof MOCK_EVENTS[number]);
         } else {
-            const { createDraftEvent } = await import('$lib/server/services/event-draft');
+            const { createDraftEvent } = await import('#lib/server/services/event-draft.ts');
             try {
                 id = await createDraftEvent({ timeZone: DEFAULT_EVENT_TIME_ZONE });
             } catch (error) {
@@ -146,12 +146,12 @@ export const actions: Actions = {
         }
 
         // Database mode - use actual database functions
-        const { deleteEvent } = await import('$lib/server/services/events');
+        const { deleteEvent } = await import('#lib/server/services/events.ts');
 
         try {
             await deleteEvent(id);
 
-            const { recordAuditLog } = await import('$lib/server/services/audit-log');
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
                 adminId: locals.user!.id,
                 action: 'event.delete',
@@ -188,7 +188,7 @@ export const actions: Actions = {
             return fail(400, { error: 'La duplication n’est pas disponible en mode démo.' });
         }
 
-        const { duplicateEvent, DuplicateSourceMissingError } = await import('$lib/server/services/event-duplicate');
+        const { duplicateEvent, DuplicateSourceMissingError } = await import('#lib/server/services/event-duplicate.ts');
         let copyId: string;
         try {
             copyId = await duplicateEvent(id, picked.days);
@@ -200,7 +200,7 @@ export const actions: Actions = {
             return fail(500, { error: 'La duplication de l’événement a échoué.' });
         }
 
-        const { recordAuditLog } = await import('$lib/server/services/audit-log');
+        const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
         await recordAuditLog({
             adminId: locals.user!.id,
             action: 'event.duplicate',

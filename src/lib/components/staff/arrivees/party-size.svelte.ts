@@ -4,7 +4,7 @@
  * passe donc par ce module plutôt que par des props. `target` null =
  * fermée. Le formulaire vit dans la carte de chaque partie.
  */
-import type { RefundPolicy } from '$lib/utils/refund-policy';
+import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 export interface PartySizeTarget {
 	reservationId: string;

@@ -1,10 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { getContactSubmissionById, updateDemande, createEventFromDemande, CreateEventFromDemandeError } from '$lib/server/services/contact';
-import { getEventById } from '$lib/server/services/events';
-import { recordAuditLog } from '$lib/server/services/audit-log';
-import { logger } from '$lib/server/logger';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { getContactSubmissionById, updateDemande, createEventFromDemande, CreateEventFromDemandeError } from '#lib/server/services/contact.ts';
+import { getEventById } from '#lib/server/services/events.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);

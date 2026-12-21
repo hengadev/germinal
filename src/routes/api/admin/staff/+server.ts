@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { env } from '$lib/server/env';
-import { isAppError } from '$lib/server/errors';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { env } from '#lib/server/env.ts';
+import { isAppError } from '#lib/server/errors.ts';
 
 // GET /api/admin/staff - Get all users with the staff role
 export const GET: RequestHandler = async ({ locals }) => {
@@ -13,7 +13,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	}
 
 	try {
-		const { getAllStaff } = await import('$lib/server/services/event-staff');
+		const { getAllStaff } = await import('#lib/server/services/event-staff.ts');
 		const staff = await getAllStaff();
 		return json(staff);
 	} catch (error) {

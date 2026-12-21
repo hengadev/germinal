@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { createReservationSchema } from '$lib/server/validators/reservations';
-import { createReservation, DietaryConsentRequiredError, GiftCardUnusableError, SeatingNotBookableError } from '$lib/server/services/reservations';
-import { ExtraSoldOutError } from '$lib/server/services/event-extras';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfToken } from '$lib/server/csrf';
+import { logger } from '#lib/server/logger.ts';
+import { createReservationSchema } from '#lib/server/validators/reservations.ts';
+import { createReservation, DietaryConsentRequiredError, GiftCardUnusableError, SeatingNotBookableError } from '#lib/server/services/reservations.ts';
+import { ExtraSoldOutError } from '#lib/server/services/event-extras.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfToken } from '#lib/server/csrf.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, getClientAddress, locals }) => {

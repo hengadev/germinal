@@ -30,13 +30,13 @@ describe('env: mock data in production', () => {
 	it('refuses to start in production with mock data and no demo flag, saying what to do', async () => {
 		setEnv({ NODE_ENV: 'production', USE_MOCK_DATA: 'true', ...mockAdmin });
 
-		await expect(import('$lib/server/env')).rejects.toThrow(/ALLOW_DEMO_MODE=true/);
+		await expect(import('#lib/server/env.ts')).rejects.toThrow(/ALLOW_DEMO_MODE=true/);
 	});
 
 	it('starts as today in production with mock data when ALLOW_DEMO_MODE=true', async () => {
 		setEnv({ NODE_ENV: 'production', USE_MOCK_DATA: 'true', ALLOW_DEMO_MODE: 'true', ...mockAdmin });
 
-		const { env } = await import('$lib/server/env');
+		const { env } = await import('#lib/server/env.ts');
 		expect(env.USE_MOCK_DATA).toBe(true);
 		expect(env.MOCK_ADMIN_EMAIL).toBe('demo@example.com');
 	});
@@ -44,7 +44,7 @@ describe('env: mock data in production', () => {
 	it('leaves development with mock data unaffected', async () => {
 		setEnv({ NODE_ENV: 'development', USE_MOCK_DATA: 'true', ...mockAdmin });
 
-		const { env } = await import('$lib/server/env');
+		const { env } = await import('#lib/server/env.ts');
 		expect(env.USE_MOCK_DATA).toBe(true);
 	});
 });

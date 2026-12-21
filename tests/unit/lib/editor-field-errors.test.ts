@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { showFieldErrors, clearFieldErrors } from '$lib/utils/editor-field-errors';
+import { showFieldErrors, clearFieldErrors } from '#lib/utils/editor-field-errors.ts';
 
 function makeForm(html: string): HTMLFormElement {
 	const form = document.createElement('form');

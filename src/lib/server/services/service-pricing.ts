@@ -14,9 +14,9 @@ import type {
 	PricingEditorData,
 	PricingPayload,
 	ServicePricingPayload,
-} from '$lib/types/pricing-editor';
-import { resolveSeatingPrice, type SeatingPrice } from '$lib/utils/seating-price';
-import { DEPOSIT_TYPES, depositRuleOf, isValidDepositRule, type DepositRule } from '$lib/utils/pricing';
+} from '#lib/types/pricing-editor.ts';
+import { resolveSeatingPrice, type SeatingPrice } from '#lib/utils/seating-price.ts';
+import { DEPOSIT_TYPES, depositRuleOf, isValidDepositRule, type DepositRule } from '#lib/utils/pricing.ts';
 import {
 	MAX_REFUND_POLICY_TEXT,
 	REFUND_POLICY_TYPES,
@@ -24,10 +24,10 @@ import {
 	validateTiers,
 	type RefundPolicy,
 	type RefundTier,
-} from '$lib/utils/refund-policy';
-import type { ServiceKind } from '$lib/utils/seating-times';
-import { clockOf, DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
-import { DEFAULT_EVENT_CURRENCY, EVENT_CURRENCIES, parseEventCurrency } from '$lib/utils/currency';
+} from '#lib/utils/refund-policy.ts';
+import type { ServiceKind } from '#lib/utils/seating-times.ts';
+import { clockOf, DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+import { DEFAULT_EVENT_CURRENCY, EVENT_CURRENCIES, parseEventCurrency } from '#lib/utils/currency.ts';
 import { ScheduleSaveRefusedError } from './event-schedule';
 import {
 	MAX_COURSE_DISH,
@@ -42,7 +42,7 @@ import {
 	MAX_DRINK_NAME,
 	MAX_DRINK_SECTIONS,
 	MAX_DRINK_SECTION_LABEL,
-} from '$lib/types/pricing-editor';
+} from '#lib/types/pricing-editor.ts';
 
 /**
  * Menus and Service prices (issue 022).

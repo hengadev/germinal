@@ -3,19 +3,19 @@ import { describe, it, expect, vi } from 'vitest';
 
 // One known user whose password always verifies; the role varies per test.
 const knownUser = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db/index.ts', () => ({
 	db: {
 		select: () => ({
 			from: () => ({ where: () => ({ limit: async () => (knownUser.value ? [knownUser.value] : []) }) }),
 		}),
 	},
 }));
-vi.mock('$lib/server/env', () => ({ env: { USE_MOCK_DATA: false } }));
-vi.mock('$lib/server/rate-limit', () => ({
+vi.mock('#lib/server/env.ts', () => ({ env: { USE_MOCK_DATA: false } }));
+vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn().mockResolvedValue({ status: 'allowed' }),
 	resetLoginRateLimit: vi.fn(),
 }));
-vi.mock('$lib/server/session', () => ({ createSession: vi.fn(async () => ({ id: 's1' })) }));
+vi.mock('#lib/server/session.ts', () => ({ createSession: vi.fn(async () => ({ id: 's1' })) }));
 vi.mock('argon2', () => ({ hash: vi.fn(async () => 'h'), verify: vi.fn(async () => true) }));
 
 import { actions, load } from '../../../src/routes/(auth)/login/+page.server';

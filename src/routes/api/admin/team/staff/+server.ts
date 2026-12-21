@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { hashPassword } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { hashPassword } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { isAppError } from '$lib/server/errors';
+import { isAppError } from '#lib/server/errors.ts';
 
 // GET /api/admin/team/staff - Get all staff users
 export const GET: RequestHandler = async ({ locals }) => {
@@ -103,7 +103,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
         const passwordHash = await hashPassword(password);
 
         // Generate reset token for invite
-        const { generateResetToken, getResetExpiration, hashResetToken } = await import('$lib/server/utils/password');
+        const { generateResetToken, getResetExpiration, hashResetToken } = await import('#lib/server/utils/password.ts');
         const resetToken = generateResetToken();
         const resetExpires = getResetExpiration(24); // 24 hours
 
@@ -124,7 +124,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
         // Send invite via selected method (non-blocking)
         if (method === 'sms' && newUser.phone) {
-            const { sendStaffInviteSMS } = await import('$lib/server/services/sms');
+            const { sendStaffInviteSMS } = await import('#lib/server/services/sms.ts');
             sendStaffInviteSMS({
                 phone: newUser.phone,
                 firstName: newUser.firstName,
@@ -134,7 +134,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
                 // Don't fail the request if SMS fails
             });
         } else {
-            const { sendStaffInviteEmail } = await import('$lib/server/services/email');
+            const { sendStaffInviteEmail } = await import('#lib/server/services/email.ts');
             sendStaffInviteEmail({
                 firstName: newUser.firstName,
                 lastName: newUser.lastName,

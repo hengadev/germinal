@@ -1,6 +1,6 @@
-import type { contactSubmissions } from '$lib/server/db/schema';
+import type { contactSubmissions } from '#lib/server/db/schema.ts';
 import type { InferSelectModel } from 'drizzle-orm';
-import type { ContactSubmissionInput } from '$lib/server/validators/contact';
+import type { ContactSubmissionInput } from '#lib/server/validators/contact.ts';
 
 export type ContactSubmission = InferSelectModel<typeof contactSubmissions>;
 

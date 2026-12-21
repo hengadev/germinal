@@ -3,7 +3,7 @@
 	// Seating times are typed and shown on its clock everywhere. Posted as
 	// `timeZone`; a disabled (locked) select posts nothing, so the zone stays.
 	import { Globe } from '@lucide/svelte';
-	import { DEFAULT_EVENT_TIME_ZONE } from '$lib/utils/event-time';
+	import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 
 	let {
 		value = $bindable(DEFAULT_EVENT_TIME_ZONE),

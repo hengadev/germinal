@@ -7,8 +7,8 @@
 	// the rest. Any photograph opens full screen.
 	import type { Snippet } from 'svelte';
 	import { t, locale } from 'svelte-i18n';
-	import { mediaAlt } from '$lib/utils/media-alt';
-	import type { PageMedium } from '$lib/utils/event-page';
+	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import type { PageMedium } from '#lib/utils/event-page.ts';
 	import PhotoViewer from './PhotoViewer.svelte';
 
 	let {

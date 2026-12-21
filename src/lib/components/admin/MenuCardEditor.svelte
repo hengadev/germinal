@@ -8,7 +8,7 @@
 	// with translation on, the English is generated from the French on save
 	// and a correction typed here is kept.
 	import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/svelte';
-	import { MAX_COURSE_DISH, MAX_COURSE_DISH_DESCRIPTION, MAX_COURSE_DISH_NOTE, MAX_COURSE_DISHES, MAX_COURSE_LABEL, MAX_MENU_COURSES } from '$lib/types/pricing-editor';
+	import { MAX_COURSE_DISH, MAX_COURSE_DISH_DESCRIPTION, MAX_COURSE_DISH_NOTE, MAX_COURSE_DISHES, MAX_COURSE_LABEL, MAX_MENU_COURSES } from '#lib/types/pricing-editor.ts';
 	import { COURSE_LABELS, newCourse, newDish, type DraftMenu } from './PricingEditor.svelte';
 
 	let {

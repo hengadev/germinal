@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
-import { MOCK_EVENTS, MOCK_SESSIONS } from '$lib/mock-data';
-import { deleteEmptyDraft, isEmptyDraftEvent } from '$lib/server/services/event-draft';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS } from '#lib/mock-data.ts';
+import { deleteEmptyDraft, isEmptyDraftEvent } from '#lib/server/services/event-draft.ts';
 
 /**
  * Leaving the editor of an empty Draft deletes it (issue 015, ADR 0010).

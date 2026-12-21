@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 
 type Locals = App.Locals;
 

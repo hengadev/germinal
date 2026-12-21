@@ -1,16 +1,16 @@
 import { redirect, fail, error, type Actions } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { users } from '$lib/server/db/schema';
+import { db } from '#lib/server/db/index.ts';
+import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
-import { verifyPassword, verifyPasswordForUnknownUser, verifyPasswordMock, getMockCredentials } from '$lib/server/auth';
-import { createSession } from '$lib/server/session';
-import { env } from '$lib/server/env';
-import { logger } from '$lib/server/logger';
+import { verifyPassword, verifyPasswordForUnknownUser, verifyPasswordMock, getMockCredentials } from '#lib/server/auth.ts';
+import { createSession } from '#lib/server/session.ts';
+import { env } from '#lib/server/env.ts';
+import { logger } from '#lib/server/logger.ts';
 import {
 	checkRateLimit,
 	resetLoginRateLimit
-} from '$lib/server/rate-limit';
-import { getCookieDomain, getSessionCookieName } from '$lib/server/hostname';
+} from '#lib/server/rate-limit.ts';
+import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
 import type { PageServerLoad } from './$types';
 
 // Where a signed-in user lands. On the staff subdomain everyone goes to the

@@ -1,7 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validatePromoCode } from '$lib/server/services/promo-codes';
-import { logger } from '$lib/server/logger';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validatePromoCode } from '#lib/server/services/promo-codes.ts';
+import { logger } from '#lib/server/logger.ts';
 
 export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const ip = getClientAddress();

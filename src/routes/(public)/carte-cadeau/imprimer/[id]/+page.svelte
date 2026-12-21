@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from "./$types";
-	import Logo from "$lib/components/Logo.svelte";
+	import Logo from "#lib/components/Logo.svelte";
 
 	let { data }: { data: PageData } = $props();
 

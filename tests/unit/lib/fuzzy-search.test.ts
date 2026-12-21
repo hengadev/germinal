@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fuzzyFilter, normalizeSearch } from '$lib/utils/fuzzy-search';
+import { fuzzyFilter, normalizeSearch } from '#lib/utils/fuzzy-search.ts';
 
 const EVENTS = [
 	{ title: 'Dîner du Chef', place: 'Paris' },

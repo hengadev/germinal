@@ -10,9 +10,9 @@
 	import { invalidateAll } from '$app/navigation';
 	import { deserialize } from '$app/forms';
 	import { LoaderCircle, Lock, LockOpen, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
-	import type { StaffBookingSeating } from '$lib/server/services/staff-portal';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import type { StaffBookingSeating } from '#lib/server/services/staff-portal.ts';
 	import { closeBookingsForm, closeCloseBookingsForm } from './close-bookings-form.svelte';
 
 	let {

@@ -1,8 +1,8 @@
 import { json } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { cancelReservationWithRefund } from '$lib/server/services/reservations';
-import { isAppError } from '$lib/server/errors';
+import { logger } from '#lib/server/logger.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { cancelReservationWithRefund } from '#lib/server/services/reservations.ts';
+import { isAppError } from '#lib/server/errors.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async (event) => {

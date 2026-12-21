@@ -7,7 +7,7 @@ import {
 	saveAllReport,
 	saveAllToast,
 	tabOfUnit,
-} from '$lib/utils/editor-held';
+} from '#lib/utils/editor-held.ts';
 
 const TABS = [
 	{ id: 'essentiel', title: 'Essentiel' },

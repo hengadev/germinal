@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config';
-import path from 'path';
 
 export default defineConfig({
 	test: {
@@ -22,10 +21,5 @@ export default defineConfig({
 		// running files in parallel causes TRUNCATE deadlocks.
 		fileParallelism: false,
 	},
-	resolve: {
-		alias: {
-			$lib: path.resolve('./src/lib'),
-			$server: path.resolve('./src/lib/server'),
-		},
-	},
+	// #lib resolves through package.json "imports" (SvelteKit 3).
 });

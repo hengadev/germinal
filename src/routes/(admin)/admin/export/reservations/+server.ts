@@ -1,8 +1,8 @@
 import { text } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { exportReservationsToCSV, exportPaymentsToCSV, exportWaitlistToCSV, exportAnalyticsToCSV } from '$lib/server/services/export';
-import { env } from '$lib/server/env';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { logger } from '#lib/server/logger.ts';
+import { exportReservationsToCSV, exportPaymentsToCSV, exportWaitlistToCSV, exportAnalyticsToCSV } from '#lib/server/services/export.ts';
+import { env } from '#lib/server/env.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { RequestHandler } from './$types';
 
 /**

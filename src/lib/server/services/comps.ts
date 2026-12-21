@@ -7,10 +7,10 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { checkIns, eventDays, eventServices, eventSessions } from '../db/schema';
-import type { StaffAccess } from '$lib/staff/access';
+import type { StaffAccess } from '#lib/staff/access.ts';
 import { createStaffReservation } from './reservations';
 import { recordAuditLog } from './audit-log';
-import { nameFromInput } from '$lib/utils/person-name';
+import { nameFromInput } from '#lib/utils/person-name.ts';
 import { spotPartyError } from './walk-ins';
 
 export type CompResult = { ok: true; reservationId: string } | { ok: false; error: string };

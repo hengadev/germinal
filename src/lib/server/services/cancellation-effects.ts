@@ -10,8 +10,8 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { payments } from '../db/schema';
-import { logger } from '$lib/server/logger';
-import { seatingTitle } from '$lib/utils/seating-title';
+import { logger } from '#lib/server/logger.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { creditReservationGiftCardShare } from './gift-cards';
 
 /** What the guest notifications need of a Reservation. */

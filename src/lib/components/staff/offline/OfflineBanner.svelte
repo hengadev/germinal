@@ -8,8 +8,8 @@
 	 * « N à vérifier » ouvre la feuille des conflits.
 	 */
 	import { AlertTriangle, LoaderCircle, WifiOff } from '@lucide/svelte';
-	import { onlineState } from '$lib/staff/offline/online-state.svelte';
-	import { queueState } from '$lib/staff/offline/arrival-queue.svelte';
+	import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
+	import { queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import ArrivalConflictsSheet from './ArrivalConflictsSheet.svelte';
 
 	let { takenAt }: { takenAt: string | null } = $props();

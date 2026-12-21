@@ -1,11 +1,11 @@
-import { db } from '$lib/server/db';
-import { toAccessEvent } from '$lib/server/services/event-access';
-import { isIndexed, type Visibility } from '$lib/utils/event-access';
-import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '$lib/mock-data';
+import { db } from '#lib/server/db/index.ts';
+import { toAccessEvent } from '#lib/server/services/event-access.ts';
+import { isIndexed, type Visibility } from '#lib/utils/event-access.ts';
+import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { eq } from 'drizzle-orm';
-import { talents } from '$lib/server/db/schema';
-import { getSpotlightEvent, hasUpcomingEvents } from '$lib/server/services/events';
-import { hasPublishedTalents } from '$lib/server/services/talents';
+import { talents } from '#lib/server/db/schema.ts';
+import { getSpotlightEvent, hasUpcomingEvents } from '#lib/server/services/events.ts';
+import { hasPublishedTalents } from '#lib/server/services/talents.ts';
 
 const SITE_URL = 'https://germinalstudio.co';
 

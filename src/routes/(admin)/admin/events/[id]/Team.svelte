@@ -9,13 +9,13 @@
         SlidersHorizontal,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
-    import { getToastContext } from "$lib/components/toast/state.svelte";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
         ACTS_ON_PARTIES_PERMISSIONS,
         type StaffPermission,
-    } from "$lib/staff/permissions";
+    } from "#lib/staff/permissions.ts";
 
     interface Props {
         data: PageData;

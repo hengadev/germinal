@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { findTicketSchema } from '$lib/server/validators/find-ticket';
-import { resendTicketsForEmail } from '$lib/server/services/reservations';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfToken } from '$lib/server/csrf';
+import { logger } from '#lib/server/logger.ts';
+import { findTicketSchema } from '#lib/server/validators/find-ticket.ts';
+import { resendTicketsForEmail } from '#lib/server/services/reservations.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfToken } from '#lib/server/csrf.ts';
 import type { RequestHandler } from './$types';
 
 /**

@@ -1,9 +1,9 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { exportReservationsToCSV } from '$lib/server/services/export';
-import { db } from '$lib/server/db';
-import { reservations } from '$lib/server/db/schema';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { exportReservationsToCSV } from '#lib/server/services/export.ts';
+import { db } from '#lib/server/db/index.ts';
+import { reservations } from '#lib/server/db/schema.ts';
 import { eq, and } from 'drizzle-orm';
 
 // GET /api/admin/export/reservations - Export reservations to CSV

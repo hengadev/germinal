@@ -1,18 +1,18 @@
 import { db } from '../db';
 import { events, media, eventSessions, eventDays } from '../db/schema';
 import { eq, desc, and, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
-import type { Event, CreateEventInput, UpdateEventInput } from '$lib/types/events';
+import type { Event, CreateEventInput, UpdateEventInput } from '#lib/types/events.ts';
 import {
 	parsePagination,
 	calculatePagination,
 	createPaginatedResponse,
 	type PaginatedResponse,
-} from '$lib/utils/pagination';
-import { invalidateCacheTags, CACHE_TAGS } from '$lib/server/cache';
-import { canBeSpotlight, canJoinPortfolio, type Visibility } from '$lib/utils/event-access';
-import { withoutPracticalInfo, type WithoutPracticalInfo } from '$lib/utils/practical-info';
-import { withProjectCover } from '$lib/utils/event-photos';
-import type { EventWithMedia } from '$lib/types/events';
+} from '#lib/utils/pagination.ts';
+import { invalidateCacheTags, CACHE_TAGS } from '#lib/server/cache.ts';
+import { canBeSpotlight, canJoinPortfolio, type Visibility } from '#lib/utils/event-access.ts';
+import { withoutPracticalInfo, type WithoutPracticalInfo } from '#lib/utils/practical-info.ts';
+import { withProjectCover } from '#lib/utils/event-photos.ts';
+import type { EventWithMedia } from '#lib/types/events.ts';
 import { lastSeatingStartOf, listedEventsCondition, toAccessEvent, upcomingEventsCondition } from './event-access';
 
 /**

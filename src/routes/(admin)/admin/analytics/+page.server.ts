@@ -1,5 +1,5 @@
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '$lib/mock-data';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
 
 type DateRange = '7d' | '30d' | '90d' | 'all';
@@ -188,8 +188,8 @@ async function getMockAnalyticsData(range: DateRange): Promise<AnalyticsData> {
 }
 
 async function getDbAnalyticsData(range: DateRange): Promise<AnalyticsData> {
-	const { db } = await import('$lib/server/db');
-	const { payments, reservations, eventSessions, events } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { payments, reservations, eventSessions, events } = await import('#lib/server/db/schema.ts');
 	const { sql, gte, and, eq } = await import('drizzle-orm');
 
 	const startDate = getDateRangeFilter(range);

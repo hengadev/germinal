@@ -5,7 +5,7 @@ import {
 	type Kind,
 	type MealPlan,
 	type ScheduleSource,
-} from '$lib/components/admin/schedule/programme.svelte';
+} from '#lib/components/admin/schedule/programme.svelte.ts';
 
 /** A source over plain meals, keyed `date:kind`. */
 function sourceOf(meals: Record<string, Partial<MealPlan>>): ScheduleSource & { meals: Record<string, MealPlan> } {

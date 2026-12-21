@@ -6,10 +6,10 @@
 	// Event page. Saved with `updateEvent`, which only touches the fields
 	// posted here.
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { handleTabResult, type EditorEvent } from './editor-forms';
-	import { keepEdits } from '$lib/utils/editor-refresh';
-	import EnglishVersion from '$lib/components/admin/EnglishVersion.svelte';
+	import { keepEdits } from '#lib/utils/editor-refresh.ts';
+	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
 	let { event }: { event: EditorEvent } = $props();
 
@@ -21,7 +21,7 @@
 	function saveEnhance() {
 		saving = true;
 		const sent = { practicalInfoEn };
-		return async ({ result, formElement }: { result: import('@sveltejs/kit').ActionResult; formElement: HTMLFormElement }) => {
+		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			saving = false;
 			await handleTabResult(result, toast, 'Modifications enregistrées', formElement, () => {
 				({ practicalInfoEn } = keepEdits(sent, { practicalInfoEn }, { practicalInfoEn: event?.practicalInfoEn ?? '' }));

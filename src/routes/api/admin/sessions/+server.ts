@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { createEventSession, getAllSessionsByEventId } from '$lib/server/services/event-sessions';
-import { createEventSessionSchema } from '$lib/server/validators/event-sessions';
-import { isAppError } from '$lib/server/errors';
+import { logger } from '#lib/server/logger.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { createEventSession, getAllSessionsByEventId } from '#lib/server/services/event-sessions.ts';
+import { createEventSessionSchema } from '#lib/server/validators/event-sessions.ts';
+import { isAppError } from '#lib/server/errors.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async (event) => {

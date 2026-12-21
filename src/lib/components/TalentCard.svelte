@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { TalentWithMedia } from "$lib/types/talents";
+    import type { TalentWithMedia } from "#lib/types/talents.ts";
     import { locale } from "svelte-i18n";
-    import { mediaAlt } from "$lib/utils/media-alt";
+    import { mediaAlt } from "#lib/utils/media-alt.ts";
 
     interface Props {
         talent: TalentWithMedia;

@@ -172,7 +172,7 @@ export const events = pgTable('events', {
     // code, dress code, a contact on the day — written per Event in EN/FR
     // and given only to Guests holding a Ticket (Ticket page, confirmation
     // and reminder emails), never on the public Event page or in any
-    // public loader (which strip it, `$lib/utils/practical-info`).
+    // public loader (which strip it, `#lib/utils/practical-info.ts`).
     practicalInfoEn: text('practical_info_en'),
     practicalInfoFr: text('practical_info_fr'),
     // Venue Capacity (issue 021, ADR 0009): how many seats each Seating

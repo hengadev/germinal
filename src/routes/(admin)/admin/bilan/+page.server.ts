@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { getPastEventsBilan, type BilanPeriod } from '$lib/server/services/attendance';
-import { summarizeEvent, computeAverages } from '$lib/utils/bilan';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { getPastEventsBilan, type BilanPeriod } from '#lib/server/services/attendance.ts';
+import { summarizeEvent, computeAverages } from '#lib/utils/bilan.ts';
 
 const PERIODS: BilanPeriod[] = ['3m', '12m', 'tout'];
 

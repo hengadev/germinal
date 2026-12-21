@@ -1,10 +1,10 @@
 <script lang="ts">
     import "../app.css";
-    import { setupI18n } from '$lib/i18n';
+    import { setupI18n } from '#lib/i18n/index.ts';
     import { isLoading, locale, t } from 'svelte-i18n';
-    import { browser } from '$app/environment';
+    import { browser } from '$app/env';
     import { onMount } from 'svelte';
-    import Logo from '$lib/components/Logo.svelte';
+    import Logo from '#lib/components/Logo.svelte';
 
     let { children } = $props();
 

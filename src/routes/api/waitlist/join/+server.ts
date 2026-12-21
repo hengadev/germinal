@@ -1,11 +1,11 @@
 import { json } from '@sveltejs/kit';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { z } from 'zod';
-import { joinWaitlist, WaitlistNotAvailableError } from '$lib/server/services/waitlist';
-import { checkRateLimit } from '$lib/server/rate-limit';
-import { validateCsrfToken } from '$lib/server/csrf';
+import { joinWaitlist, WaitlistNotAvailableError } from '#lib/server/services/waitlist.ts';
+import { checkRateLimit } from '#lib/server/rate-limit.ts';
+import { validateCsrfToken } from '#lib/server/csrf.ts';
 import type { RequestHandler } from './$types';
-import { NAME_PART_MAX_LENGTH } from '$lib/utils/person-name';
+import { NAME_PART_MAX_LENGTH } from '#lib/utils/person-name.ts';
 
 const joinWaitlistSchema = z.object({
 	sessionId: z.string().uuid(),

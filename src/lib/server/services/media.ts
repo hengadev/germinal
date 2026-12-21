@@ -2,9 +2,9 @@ import { db } from '../db';
 import { events, media, talents } from '../db/schema';
 import { eq, and, inArray, isNull, or, sql } from 'drizzle-orm';
 import { deleteFromS3 } from './s3';
-import type { CreateMediaInput } from '$lib/types/media';
+import type { CreateMediaInput } from '#lib/types/media.ts';
 import { toAccessEvent } from './event-access';
-import { eventAccess, type Viewer } from '$lib/utils/event-access';
+import { eventAccess, type Viewer } from '#lib/utils/event-access.ts';
 
 export async function createMedia(input: CreateMediaInput) {
   const [newMedia] = await db.insert(media).values(input).returning();

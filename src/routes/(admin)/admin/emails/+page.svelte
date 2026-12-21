@@ -2,7 +2,7 @@
 	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Filter, Calendar, Send, AlertTriangle } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 

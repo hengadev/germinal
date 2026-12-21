@@ -17,9 +17,9 @@
 	import { page } from '$app/state';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
-	import type { DayGuestList } from '$lib/server/services/day-guest-list';
+	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
 	import PartyCard from './PartyCard.svelte';
 	import {
 		capacityLabel,

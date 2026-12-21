@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { formatCurrency } from '$lib/utils/currency';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
 

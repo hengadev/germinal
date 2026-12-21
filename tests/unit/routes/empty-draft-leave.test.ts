@@ -18,12 +18,12 @@ const mockEvents = vi.hoisted(() => [
 	{ id: 'public-empty', visibility: 'public', timeZone: 'Europe/Paris', coverMediaId: null, coverVideoId: null, media: [] },
 ]);
 
-vi.mock('$lib/server/services/event-draft', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/server/services/event-draft')>()),
+vi.mock('#lib/server/services/event-draft.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/services/event-draft.ts')>()),
 	deleteEmptyDraft,
 }));
 
-vi.mock('$lib/server/env', () => ({
+vi.mock('#lib/server/env.ts', () => ({
 	env: {
 		get USE_MOCK_DATA() {
 			return mockMode.value;
@@ -31,7 +31,7 @@ vi.mock('$lib/server/env', () => ({
 	},
 }));
 
-vi.mock('$lib/mock-data', () => ({
+vi.mock('#lib/mock-data.ts', () => ({
 	MOCK_EVENTS: mockEvents,
 	MOCK_SESSIONS: [],
 }));

@@ -1,7 +1,7 @@
 // What the Manifesto's parts share: the theses, the three disciplines,
 // and a photograph's caption.
-import { localizedText } from '$lib/utils/event-text';
-import type { ManifestoPhoto } from '$lib/types/manifesto';
+import { localizedText } from '#lib/utils/event-text.ts';
+import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 
 export type ThesisKey = 'table' | 'authors' | 'place' | 'backstage' | 'guests' | 'once';
 

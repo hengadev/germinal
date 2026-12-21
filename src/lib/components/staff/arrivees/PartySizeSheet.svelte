@@ -12,10 +12,10 @@
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
 	import { AlertCircle, LoaderCircle, Users, X } from '@lucide/svelte';
-	import { motion, cubicOut } from '$lib/components/staff/motion';
-	import { formatCurrency } from '$lib/utils/currency';
-	import { quotePartySize } from '$lib/utils/party-size';
-	import { getToastContext } from '$lib/components/toast/state.svelte';
+	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { quotePartySize } from '#lib/utils/party-size.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { partySizeForm, closePartySize } from './party-size.svelte';
 
 	const toast = getToastContext();

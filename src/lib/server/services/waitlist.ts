@@ -1,19 +1,19 @@
-import { formatSeatingDateTime } from '$lib/utils/event-time';
+import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
 import { db } from '../db';
-import { logger } from '$lib/server/logger';
+import { logger } from '#lib/server/logger.ts';
 import { incrementWaitlistSignup } from '../metrics';
 import { waitlist, eventSessions, events } from '../db/schema';
 import { eq, and, gt, sql, inArray } from 'drizzle-orm';
 import { getSessionById } from './event-sessions';
 import { queueEmail } from '../jobs/process-email-queue';
 import { env } from '../env';
-import { escapeHtml } from '$lib/utils/html';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { formatCurrency } from '$lib/utils/currency';
+import { escapeHtml } from '#lib/utils/html.ts';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 import { loadSeatingAccess } from './event-access';
-import { ANONYMOUS, waitlistAccess, type WaitlistRefusal } from '$lib/utils/event-access';
-import { bookingClosesAt, DEFAULT_BOOKING_WINDOW } from '$lib/utils/booking-window';
-import { nameColumns } from '$lib/utils/person-name';
+import { ANONYMOUS, waitlistAccess, type WaitlistRefusal } from '#lib/utils/event-access.ts';
+import { bookingClosesAt, DEFAULT_BOOKING_WINDOW } from '#lib/utils/booking-window.ts';
+import { nameColumns } from '#lib/utils/person-name.ts';
 
 /** A waitlist entry's name columns: first and last name, and the full name
  * the previous app version still reads (waitlist.name). */

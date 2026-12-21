@@ -6,7 +6,7 @@
 	// a non-negative amount to the cent when set. The host page (Pricing.svelte)
 	// owns the drafts; PricingEditor posts them within its `pricing` payload
 	// and calls `firstBlockingField()` before submitting.
-	import type { EditorDrinkCard } from '$lib/types/pricing-editor';
+	import type { EditorDrinkCard } from '#lib/types/pricing-editor.ts';
 
 	/** A drink as edited; `key` keeps its row while the card is reordered. */
 	export interface DraftDrink {

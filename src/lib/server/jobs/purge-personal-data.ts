@@ -13,7 +13,7 @@ import {
 } from '../db/schema';
 import { and, eq, inArray, isNotNull, lt, ne, notLike, or, sql, isNull } from 'drizzle-orm';
 import { jobLogger } from '../logger';
-import { DIETARY_REQUIREMENTS_RETENTION_DAYS } from '$lib/utils/dietary-requirements';
+import { DIETARY_REQUIREMENTS_RETENTION_DAYS } from '#lib/utils/dietary-requirements.ts';
 
 /**
  * GDPR retention: personal data is kept only as long as the privacy page

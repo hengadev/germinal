@@ -1,11 +1,11 @@
 import { fail, type Actions } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth-guards';
-import { logger } from '$lib/server/logger';
-import { env } from '$lib/server/env';
-import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '$lib/mock-data';
-import { parseTalentForm, talentFormIdsSchema, type TalentFormFields } from '$lib/server/validators/talents';
-import { translateTalent, type TalentText } from '$lib/server/services/talent-translation';
-import { getTranslator, isTranslationEnabled } from '$lib/server/services/translator';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { logger } from '#lib/server/logger.ts';
+import { env } from '#lib/server/env.ts';
+import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '#lib/mock-data.ts';
+import { parseTalentForm, talentFormIdsSchema, type TalentFormFields } from '#lib/server/validators/talents.ts';
+import { translateTalent, type TalentText } from '#lib/server/services/talent-translation.ts';
+import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
 import type { PageServerLoad } from './$types';
 
 /** The form's fields with their English generated from the French (DeepL). */
@@ -24,7 +24,7 @@ export const load: PageServerLoad = async () => {
 	if (env.USE_MOCK_DATA) {
 		return { categories: MOCK_TALENT_CATEGORIES, englishAuto };
 	}
-	const { getAllTalentCategories } = await import('$lib/server/services/talent-categories');
+	const { getAllTalentCategories } = await import('#lib/server/services/talent-categories.ts');
 	const categories = await getAllTalentCategories({ publishedOnly: true });
 	return { categories, englishAuto };
 };
@@ -77,9 +77,9 @@ export const actions: Actions = {
 		}
 
 		// Database mode - use actual database functions
-		const { createTalent } = await import('$lib/server/services/talents');
-		const { db } = await import('$lib/server/db');
-		const { media } = await import('$lib/server/db/schema');
+		const { createTalent } = await import('#lib/server/services/talents.ts');
+		const { db } = await import('#lib/server/db/index.ts');
+		const { media } = await import('#lib/server/db/schema.ts');
 		const { eq } = await import('drizzle-orm');
 
 		// Ids are validated like the API's (mock data has non-UUID ids, so only here)

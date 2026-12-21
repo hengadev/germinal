@@ -1,9 +1,9 @@
-import { env } from '$lib/server/env';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '$lib/mock-data';
+import { env } from '#lib/server/env.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
 import { or, ilike } from 'drizzle-orm';
-import { seatingTitle } from '$lib/utils/seating-title';
-import { requireAdmin } from '$lib/server/auth-guards';
+import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	// Carries Dietary Requirements (health data, issue 041): Admins only.
@@ -57,10 +57,10 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	}
 
 	// Database mode - use actual database
-	const { db } = await import('$lib/server/db');
-	const { reservations } = await import('$lib/server/db/schema');
+	const { db } = await import('#lib/server/db/index.ts');
+	const { reservations } = await import('#lib/server/db/schema.ts');
 	const { desc } = await import('drizzle-orm');
-	const { arrivedByReservation } = await import('$lib/server/services/check-ins');
+	const { arrivedByReservation } = await import('#lib/server/services/check-ins.ts');
 
 	// Build where clause for search
 	let whereClause = undefined;
