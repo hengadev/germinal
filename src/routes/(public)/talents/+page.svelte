@@ -77,6 +77,7 @@
 
 <svelte:head>
     <title>{$t('talents.pageTitle')}</title>
+    <meta name="description" content={$t('talents.description')} />
 </svelte:head>
 
 <div class="container mx-auto px-4 py-32">

@@ -9,6 +9,7 @@
 
 <svelte:head>
     <title>{$t("events.pageTitle")}</title>
+    <meta name="description" content={$t("events.description")} />
 </svelte:head>
 
 <div class="container mx-auto max-w-8xl px-6 pt-32 pb-24 lg:px-12">

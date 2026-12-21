@@ -85,6 +85,7 @@
 
 <svelte:head>
     <title>{$t("contact.pageTitle")}</title>
+    <meta name="description" content={$t("contact.description")} />
 </svelte:head>
 
 {#snippet asidePart(title: string, content: string)}

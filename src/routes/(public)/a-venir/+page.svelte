@@ -9,6 +9,7 @@
 
 <svelte:head>
     <title>{$t("aVenir.pageTitle")}</title>
+    <meta name="description" content={$t("aVenir.intro")} />
 </svelte:head>
 
 <div class="container mx-auto max-w-8xl px-6 pt-32 pb-24 lg:px-12">
