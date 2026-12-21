@@ -161,7 +161,12 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 export const handle: Handle = (input) =>
 	trackHttpRequest(input.event.request.method, input.event.route.id, async () => handleRequest(input));
 
-export const handleError: HandleServerError = (({ error, event }) => {
+export const handleError: HandleServerError = (({ kind, error, event }) => {
+	// SvelteKit 3 passes every error through here: those thrown with error(),
+	// its own (404s) and validation ones keep their status and message, and
+	// are no server fault to log or report. Only unexpected errors go on.
+	if (kind !== 'unknown') return;
+
 	// Logs are shipped off the server (Loki), so the URL loses its tokens here too
 	const url = event?.url?.href ? redactUrl(event.url.href) : undefined;
 
