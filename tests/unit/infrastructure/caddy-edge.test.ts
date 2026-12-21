@@ -15,8 +15,11 @@ const read = (path: string) => readFileSync(join(repoRoot, path), 'utf8');
 const caddyfile = read('infrastructure/ansible/roles/caddy/templates/Caddyfile.j2');
 const jail = read('infrastructure/ansible/roles/fail2ban/templates/jail.local.j2');
 
-/** Site blocks: a site address at column 0 followed by `{`, up to the closing `}` at column 0. */
-const sites = [...caddyfile.matchAll(/^((?:\{\{|[^\s#{])[^\n]*?) \{\n([\s\S]*?)^\}/gm)].map((m) => ({
+/**
+ * Site blocks: a site address at column 0 followed by `{`, up to the closing `}` at column 0.
+ * A name in parentheses is a snippet the sites import, not a site.
+ */
+const sites = [...caddyfile.matchAll(/^((?:\{\{|[^\s#{(])[^\n]*?) \{\n([\s\S]*?)^\}/gm)].map((m) => ({
 	address: m[1],
 	body: m[2],
 }));
@@ -51,6 +54,14 @@ describe('Caddyfile template: edge', () => {
 			logFiles.add(file!);
 		}
 		expect(logFiles.size).toBe(proxied.length);
+	});
+
+	// sw.js keeps its name across releases: cached, it lists files that are gone.
+	it('keeps the service worker out of the Cloudflare cache on every proxied site', () => {
+		expect(caddyfile).toMatch(/^\(fresh_service_worker\) \{\n {2}header \/sw\.js Cache-Control "no-cache"\n\}/m);
+		for (const site of proxied) {
+			expect(site.body, site.address).toMatch(/^ {2}import fresh_service_worker$/m);
+		}
 	});
 
 	it('the fail2ban Caddy jail reads every access log', () => {
