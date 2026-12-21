@@ -3,7 +3,6 @@
  * Provides standardized API response formatting with consistent error handling
  */
 
-import { json } from '@sveltejs/kit';
 import { type AppError, isAppError } from './errors';
 import type { RequestHandler } from '@sveltejs/kit';
 
@@ -27,7 +26,7 @@ export interface ErrorResponse {
  * Create a successful JSON response
  */
 export function successResponse<T>(data: T, status = 200): Response {
-	return json({
+	return Response.json({
 		success: true,
 		data,
 		timestamp: new Date().toISOString(),
@@ -40,7 +39,7 @@ export function successResponse<T>(data: T, status = 200): Response {
 export function errorResponse(error: AppError | Error, status?: number): Response {
 	const statusCode = status || (isAppError(error) ? error.statusCode : 500);
 
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: isAppError(error) ? error.code : 'INTERNAL_ERROR',
@@ -55,7 +54,7 @@ export function errorResponse(error: AppError | Error, status?: number): Respons
  * Create a validation error response with field errors
  */
 export function validationResponse(fieldErrors: Record<string, unknown>): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'VALIDATION_ERROR',
@@ -70,7 +69,7 @@ export function validationResponse(fieldErrors: Record<string, unknown>): Respon
  * Create a generic error response
  */
 export function genericErrorResponse(message: string, code = 'INTERNAL_ERROR', status = 500): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code,
@@ -84,7 +83,7 @@ export function genericErrorResponse(message: string, code = 'INTERNAL_ERROR', s
  * Create a not found error response
  */
 export function notFoundResponse(resource = 'Resource'): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'NOT_FOUND',
@@ -98,7 +97,7 @@ export function notFoundResponse(resource = 'Resource'): Response {
  * Create a conflict error response
  */
 export function conflictResponse(message: string, details?: Record<string, unknown>): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'CONFLICT',
@@ -113,7 +112,7 @@ export function conflictResponse(message: string, details?: Record<string, unkno
  * Create an unauthorized error response
  */
 export function unauthorizedResponse(message = 'Authentication required'): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'AUTH_ERROR',
@@ -127,7 +126,7 @@ export function unauthorizedResponse(message = 'Authentication required'): Respo
  * Create a forbidden error response
  */
 export function forbiddenResponse(message = 'Access denied'): Response {
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'AUTHORIZATION_ERROR',
@@ -145,7 +144,7 @@ export function rateLimitResponse(resetTimeSeconds?: number): Response {
 		? `Too many requests. Please try again in ${Math.ceil(resetTimeSeconds / 60)} minutes.`
 		: 'Rate limit exceeded';
 
-	return json({
+	return Response.json({
 		success: false,
 		error: {
 			code: 'RATE_LIMIT',

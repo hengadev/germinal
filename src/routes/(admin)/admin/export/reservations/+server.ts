@@ -1,4 +1,3 @@
-import { text } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { exportReservationsToCSV, exportPaymentsToCSV, exportWaitlistToCSV, exportAnalyticsToCSV } from '#lib/server/services/export.ts';
 import { env } from '#lib/server/env.ts';
@@ -15,7 +14,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const search = url.searchParams.get('search') || undefined;
 	const seatingId = url.searchParams.get('seating') || undefined;
 	if (seatingId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seatingId)) {
-		return text('Séance invalide', { status: 400 });
+		return new Response('Séance invalide', { status: 400 });
 	}
 
 	try {
@@ -34,6 +33,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		});
 	} catch (error) {
 		logger.error({ err: error }, 'Export reservations error');
-		return text('Failed to export reservations', { status: 500 });
+		return new Response('Failed to export reservations', { status: 500 });
 	}
 };

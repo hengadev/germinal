@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { listStaffRoles, listAssignableStaffRoles } from '#lib/server/services/staff-roles.ts';
@@ -13,9 +12,9 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		const roles = url.searchParams.has('assignable')
 			? (await listAssignableStaffRoles()).map((role) => ({ ...role, assignmentCount: 0 }))
 			: await listStaffRoles();
-		return json(roles);
+		return Response.json(roles);
 	} catch (error) {
 		console.error('Failed to list staff roles:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to list staff roles' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to list staff roles' }, { status: 500 });
 	}
 };

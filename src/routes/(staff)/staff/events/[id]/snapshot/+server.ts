@@ -1,4 +1,4 @@
-import { error, json } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
@@ -44,7 +44,7 @@ export const GET = async ({ locals, params }) => {
 		])
 	);
 
-	return json({
+	return Response.json({
 		day: list.day,
 		takenAt: new Date().toISOString(),
 		seatings: list.seatings.map((seating) => ({

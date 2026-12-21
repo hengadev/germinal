@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { getTasksForEvent, getTaskSummary } from '#lib/server/services/tasks.ts';
@@ -11,9 +10,9 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 	try {
 		const tasks = await getTasksForEvent(params.id);
 		const summary = await getTaskSummary(params.id);
-		return json({ tasks, summary });
+		return Response.json({ tasks, summary });
 	} catch (error) {
 		console.error('Failed to get tasks for event:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to get tasks' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to get tasks' }, { status: 500 });
 	}
 };

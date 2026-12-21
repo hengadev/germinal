@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { generateSecurePassword } from '#lib/server/utils/password.ts';
@@ -9,9 +8,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 
     try {
         const password = generateSecurePassword(20);
-        return json({ password });
+        return Response.json({ password });
     } catch (error) {
         console.error('Failed to generate password:', error);
-        return json({ error: 'Failed to generate password' }, { status: 500 });
+        return Response.json({ error: 'Failed to generate password' }, { status: 500 });
     }
 };

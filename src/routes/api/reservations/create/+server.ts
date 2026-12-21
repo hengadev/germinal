@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { createReservationSchema } from '#lib/server/validators/reservations.ts';
 import { createReservation, DietaryConsentRequiredError, GiftCardUnusableError, SeatingNotBookableError } from '#lib/server/services/reservations.ts';
@@ -12,7 +11,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 
 	// CSRF validation
 	if (!validateCsrfToken(request, locals.csrfToken)) {
-		return json(
+		return Response.json(
 			{ error: 'Invalid CSRF token', code: 'CSRF_ERROR' },
 			{ status: 403 }
 		);
@@ -23,13 +22,13 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	const decision = await checkRateLimit('reservation-create', ip);
 	if (decision.status === 'unavailable') {
 		logger.error('Rate limiter unavailable, rejecting reservation creation');
-		return json(
+		return Response.json(
 			{ error: 'Service temporarily unavailable. Please try again shortly.', code: 'RATE_LIMITER_UNAVAILABLE' },
 			{ status: 503 }
 		);
 	}
 	if (decision.status === 'denied') {
-		return json(
+		return Response.json(
 			{
 				error: `Too many reservation attempts. Please try again in ${Math.ceil(decision.retryAfterSeconds / 60)} minutes.`,
 				code: 'RATE_LIMIT_EXCEEDED',
@@ -50,7 +49,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		const validated = createReservationSchema.safeParse(data);
 
 		if (!validated.success) {
-			return json(
+			return Response.json(
 				{
 					error: 'Invalid input',
 					details: validated.error.flatten().fieldErrors,
@@ -70,7 +69,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 			locale,
 		});
 
-		return json(
+		return Response.json(
 			{
 				reservationId: result.reservation.id,
 				// null when there is no Deposit: the Reservation is already
@@ -92,29 +91,29 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 			switch (error.reason) {
 				case 'event-not-published':
 				case 'seating-unpublished':
-					return json({ error: 'Session not found', code: 'NOT_FOUND' }, { status: 404 });
+					return Response.json({ error: 'Session not found', code: 'NOT_FOUND' }, { status: 404 });
 				case 'not-priced':
 					// The Seating's Service has no price yet (issue 022).
-					return json({ error: 'This session is not open for booking yet', code: 'NOT_PRICED' }, { status: 409 });
+					return Response.json({ error: 'This session is not open for booking yet', code: 'NOT_PRICED' }, { status: 409 });
 				case 'started':
-					return json({ error: 'This session has already started', code: 'SESSION_STARTED' }, { status: 400 });
+					return Response.json({ error: 'This session has already started', code: 'SESSION_STARTED' }, { status: 400 });
 				// Outside the Booking Window (issue 035).
 				case 'not-open':
-					return json(
+					return Response.json(
 						{ error: 'Bookings for this session are not open yet', code: 'BOOKING_NOT_OPEN', opensAt: error.opensAt?.toISOString() ?? null },
 						{ status: 409 }
 					);
 				case 'closed':
-					return json({ error: 'Bookings for this session are closed', code: 'BOOKING_CLOSED' }, { status: 409 });
+					return Response.json({ error: 'Bookings for this session are closed', code: 'BOOKING_CLOSED' }, { status: 409 });
 				case 'full':
-					return json({ error: 'Session is sold out', code: 'SOLD_OUT' }, { status: 409 });
+					return Response.json({ error: 'Session is sold out', code: 'SOLD_OUT' }, { status: 409 });
 			}
 		}
 
 		if (error instanceof ExtraSoldOutError) {
 			// The Extra's name is in the message, in the Guest's language
 			// (issue 068); both are given so the client can pick.
-			return json(
+			return Response.json(
 				{
 					error: locale === 'fr' ? error.messageFr : error.messageEn,
 					messages: { fr: error.messageFr, en: error.messageEn },
@@ -125,7 +124,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		}
 
 		if (error instanceof DietaryConsentRequiredError) {
-			return json({ error: error.message, code: 'DIETARY_CONSENT_REQUIRED' }, { status: 400 });
+			return Response.json({ error: error.message, code: 'DIETARY_CONSENT_REQUIRED' }, { status: 400 });
 		}
 
 		// A gift card that cannot pay (issue 065): its reason, in words.
@@ -137,16 +136,16 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 				empty: 'This gift card has no balance left',
 				currency: 'Gift cards can only pay for Events priced in euros',
 			};
-			return json(
+			return Response.json(
 				{ error: messages[error.reason] ?? 'This gift card cannot be used', code: 'GIFT_CARD_UNUSABLE', reason: error.reason },
 			{ status: 400 }
 			);
 		}
 
 		if (error instanceof Error && error.message === 'Invalid submission') {
-			return json({ error: 'Invalid submission', code: 'SPAM_DETECTED' }, { status: 400 });
+			return Response.json({ error: 'Invalid submission', code: 'SPAM_DETECTED' }, { status: 400 });
 		}
 
-		return json({ error: 'Failed to create reservation', code: 'INTERNAL_ERROR' }, { status: 500 });
+		return Response.json({ error: 'Failed to create reservation', code: 'INTERNAL_ERROR' }, { status: 500 });
 	}
 };

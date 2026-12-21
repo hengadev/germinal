@@ -1,4 +1,4 @@
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { getTalentById, updateTalent, deleteTalent } from '#lib/server/services/talents.ts';
 import { updateTalentSchema } from '#lib/server/validators/talents.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   if (!talent.published && viewerOf(locals.user).role !== 'admin') {
     throw error(404, 'Talent not found');
   }
-  return json(talent);
+  return Response.json(talent);
 };
 
 export const PUT: RequestHandler = async (event) => {
@@ -26,12 +26,12 @@ export const PUT: RequestHandler = async (event) => {
   const parsed = updateTalentSchema.safeParse(data);
 
   if (!parsed.success) {
-    return json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
   try {
     const talent = await updateTalent(event.params.id, parsed.data);
-    return json(talent);
+    return Response.json(talent);
   } catch {
     throw error(404, 'Talent not found');
   }
@@ -42,7 +42,7 @@ export const DELETE: RequestHandler = async (event) => {
 
   try {
     await deleteTalent(event.params.id);
-    return json({ success: true });
+    return Response.json({ success: true });
   } catch {
     throw error(404, 'Talent not found');
   }

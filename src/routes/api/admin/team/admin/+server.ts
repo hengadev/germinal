@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { hashPassword } from '#lib/server/auth.ts';
@@ -25,10 +24,10 @@ export const GET: RequestHandler = async ({ locals }) => {
             .from(users)
             .where(eq(users.role, 'admin'));
 
-        return json(admins);
+        return Response.json(admins);
     } catch (error) {
         console.error('Failed to load admins:', error);
-        return json({ error: isAppError(error) ? error.message : 'Failed to load admins' }, { status: 500 });
+        return Response.json({ error: isAppError(error) ? error.message : 'Failed to load admins' }, { status: 500 });
     }
 };
 
@@ -46,33 +45,33 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
         // Validate firstName
         if (!firstName || typeof firstName !== 'string' || firstName.length < 1 || firstName.length > 100) {
-            return json({ error: 'First name is required and must be 1-100 characters' }, { status: 400 });
+            return Response.json({ error: 'First name is required and must be 1-100 characters' }, { status: 400 });
         }
 
         // Validate lastName
         if (!lastName || typeof lastName !== 'string' || lastName.length < 1 || lastName.length > 100) {
-            return json({ error: 'Last name is required and must be 1-100 characters' }, { status: 400 });
+            return Response.json({ error: 'Last name is required and must be 1-100 characters' }, { status: 400 });
         }
 
         if (!email || typeof email !== 'string') {
-            return json({ error: 'Email is required' }, { status: 400 });
+            return Response.json({ error: 'Email is required' }, { status: 400 });
         }
 
         if (!password || typeof password !== 'string') {
-            return json({ error: 'Password is required' }, { status: 400 });
+            return Response.json({ error: 'Password is required' }, { status: 400 });
         }
 
         if (password.length < 8) {
-            return json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+            return Response.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
         }
 
         if (email.includes('germinal.com')) {
-            return json({ error: 'Email cannot contain "germinal.com"' }, { status: 400 });
+            return Response.json({ error: 'Email cannot contain "germinal.com"' }, { status: 400 });
         }
 
         // Validate phone (optional, max 50 chars)
         if (phone && typeof phone === 'string' && phone.length > 50) {
-            return json({ error: 'Phone number must be 50 characters or less' }, { status: 400 });
+            return Response.json({ error: 'Phone number must be 50 characters or less' }, { status: 400 });
         }
 
         // Check if user already exists
@@ -83,7 +82,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             .limit(1);
 
         if (existing) {
-            return json({ error: 'User with this email already exists' }, { status: 400 });
+            return Response.json({ error: 'User with this email already exists' }, { status: 400 });
         }
 
         // Hash password
@@ -121,7 +120,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             // Don't fail the request if email fails
         });
 
-        return json({
+        return Response.json({
             success: `Admin account created for ${firstName} ${lastName}. An invitation has been sent via email.`,
             user: {
                 id: newUser.id,
@@ -134,6 +133,6 @@ export const POST: RequestHandler = async ({ locals, request }) => {
         }, { status: 201 });
     } catch (error) {
         console.error('Failed to create admin:', error);
-        return json({ error: isAppError(error) ? error.message : 'Failed to create admin' }, { status: 500 });
+        return Response.json({ error: isAppError(error) ? error.message : 'Failed to create admin' }, { status: 500 });
     }
 };

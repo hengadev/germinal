@@ -1,4 +1,4 @@
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { getEventById, updateEvent, deleteEvent, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
 import { updateEventSchema } from '#lib/server/validators/events.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -21,7 +21,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   if (viewer.role !== 'admin' && !eventAccess(toAccessEvent(event), viewer).visible) {
     throw error(404, 'Event not found');
   }
-  return json(viewer.role === 'admin' ? event : withoutPracticalInfo(event));
+  return Response.json(viewer.role === 'admin' ? event : withoutPracticalInfo(event));
 };
 
 export const PUT: RequestHandler = async (event) => {
@@ -31,7 +31,7 @@ export const PUT: RequestHandler = async (event) => {
   const parsed = updateEventSchema.safeParse(data);
 
   if (!parsed.success) {
-    return json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
   // Publishing is never refused (ADR 0008, which supersedes ADR 0001): an
@@ -39,10 +39,10 @@ export const PUT: RequestHandler = async (event) => {
 
   try {
     const updatedEvent = await updateEvent(event.params.id, parsed.data);
-    return json(updatedEvent);
+    return Response.json(updatedEvent);
   } catch (updateError) {
     if (updateError instanceof SpotlightRequiresPublicError) {
-      return json({ error: updateError.message }, { status: 400 });
+      return Response.json({ error: updateError.message }, { status: 400 });
     }
     throw error(404, 'Event not found');
   }
@@ -53,7 +53,7 @@ export const DELETE: RequestHandler = async (event) => {
 
   try {
     await deleteEvent(event.params.id);
-    return json({ success: true });
+    return Response.json({ success: true });
   } catch {
     throw error(404, 'Event not found');
   }

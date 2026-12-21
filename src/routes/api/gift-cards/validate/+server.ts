@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from '@sveltejs/kit';
+import { type RequestHandler } from '@sveltejs/kit';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { findUsableGiftCard } from '#lib/server/services/gift-cards.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -14,10 +14,10 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const decision = await checkRateLimit('gift-card-validation', ip);
 	if (decision.status === 'unavailable') {
 		logger.error('Rate limiter unavailable, rejecting gift card validation');
-		return json({ valid: false, reason: 'unavailable' }, { status: 503 });
+		return Response.json({ valid: false, reason: 'unavailable' }, { status: 503 });
 	}
 	if (decision.status === 'denied') {
-		return json(
+		return Response.json(
 			{ valid: false, reason: 'rate_limited' },
 			{ status: 429, headers: { 'Retry-After': String(decision.retryAfterSeconds) } }
 		);
@@ -25,16 +25,16 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 
 	const code = url.searchParams.get('code')?.trim();
 	if (!code) {
-		return json({ valid: false, reason: 'unknown' }, { status: 400 });
+		return Response.json({ valid: false, reason: 'unknown' }, { status: 400 });
 	}
 
 	const result = await findUsableGiftCard(code);
 
 	if (!result.ok) {
-		return json({ valid: false, reason: result.reason });
+		return Response.json({ valid: false, reason: result.reason });
 	}
 
-	return json({
+	return Response.json({
 		valid: true,
 		code: result.card.code,
 		balance: result.card.balance,

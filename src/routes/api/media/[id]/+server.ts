@@ -1,4 +1,4 @@
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { getMediaById, deleteMedia, updateMediaAlt, canViewMedia } from '#lib/server/services/media.ts';
 import { viewerOf } from '#lib/utils/event-access.ts';
 import { MAX_ALT_TEXT_LENGTH, parseAltText } from '#lib/utils/media-alt.ts';
@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   if (!(await canViewMedia(media, viewerOf(locals.user)))) {
     throw error(404, 'Media not found');
   }
-  return json(media);
+  return Response.json(media);
 };
 
 export const DELETE: RequestHandler = async (event) => {
@@ -27,7 +27,7 @@ export const DELETE: RequestHandler = async (event) => {
 
   try {
     await deleteMedia(event.params.id);
-    return json({ success: true });
+    return Response.json({ success: true });
   } catch {
     throw error(404, 'Media not found');
   }
@@ -60,7 +60,7 @@ export const PATCH: RequestHandler = async (event) => {
     throw error(404, 'Media not found');
   }
   if (Object.keys(parsed.value).length === 0) {
-    return json(stored);
+    return Response.json(stored);
   }
 
   // A French alt text brings its English along (DeepL), unless the English
@@ -84,7 +84,7 @@ export const PATCH: RequestHandler = async (event) => {
   }
 
   try {
-    return json(await updateMediaAlt(event.params.id, alt));
+    return Response.json(await updateMediaAlt(event.params.id, alt));
   } catch {
     throw error(404, 'Media not found');
   }

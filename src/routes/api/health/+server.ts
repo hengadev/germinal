@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { db, getQueryStats } from '#lib/server/db/index.ts';
 import { isSMTPEnabled, isS3Enabled, env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -60,7 +59,7 @@ export const GET: RequestHandler = async () => {
 	// Return appropriate HTTP status code
 	const statusCode = overallStatus === 'healthy' ? 200 : overallStatus === 'degraded' ? 200 : 503;
 
-	return json(health, { status: statusCode });
+	return Response.json(health, { status: statusCode });
 };
 
 async function checkDatabase(): Promise<{ status: 'healthy' | 'degraded' | 'unhealthy'; message?: string; latency?: number }> {

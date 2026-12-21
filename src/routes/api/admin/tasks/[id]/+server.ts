@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { updateTask, deleteTask } from '#lib/server/services/tasks.ts';
@@ -21,10 +20,10 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 		if (assignedTo !== undefined) updateData.assignedTo = assignedTo;
 
 		const task = await updateTask(params.id, updateData);
-		return json(task);
+		return Response.json(task);
 	} catch (error) {
 		console.error('Failed to update task:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to update task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to update task' }, { status: 500 });
 	}
 };
 
@@ -34,9 +33,9 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
 
 	try {
 		await deleteTask(params.id);
-		return json({ success: true });
+		return Response.json({ success: true });
 	} catch (error) {
 		console.error('Failed to delete task:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to delete task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to delete task' }, { status: 500 });
 	}
 };

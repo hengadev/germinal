@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { removeStaff } from '#lib/server/services/event-staff.ts';
@@ -10,9 +9,9 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
 
 	try {
 		await removeStaff(params.id, params.userId);
-		return json({ success: true });
+		return Response.json({ success: true });
 	} catch (error) {
 		console.error('Failed to remove staff:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to remove staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to remove staff' }, { status: 500 });
 	}
 };

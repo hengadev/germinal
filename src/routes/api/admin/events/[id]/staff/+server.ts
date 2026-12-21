@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import {
@@ -18,10 +17,10 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 
 	try {
 		const staff = await getStaffForEvent(params.id);
-		return json(staff);
+		return Response.json(staff);
 	} catch (error) {
 		console.error('Failed to get staff for event:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to get staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to get staff' }, { status: 500 });
 	}
 };
 
@@ -34,24 +33,24 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		const { userId, staffRoleId } = body;
 
 		if (!userId) {
-			return json({ error: 'User ID is required' }, { status: 400 });
+			return Response.json({ error: 'User ID is required' }, { status: 400 });
 		}
 		if (!staffRoleId) {
-			return json({ error: 'Staff role ID is required' }, { status: 400 });
+			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
 		}
 
 		const staff = await assignStaff(params.id, userId, staffRoleId);
-		return json(staff, { status: 201 });
+		return Response.json(staff, { status: 201 });
 	} catch (error) {
 		if (error instanceof StaffAssignmentError) {
 			const status = error.code === 'ALREADY_ASSIGNED' ? 409
 				: error.code === 'NOT_FOUND' ? 404
 				: error.code === 'ROLE_NOT_ASSIGNABLE' ? 409
 				: 400;
-			return json({ error: error.message }, { status });
+			return Response.json({ error: error.message }, { status });
 		}
 		console.error('Failed to assign staff:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to assign staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to assign staff' }, { status: 500 });
 	}
 };
 
@@ -67,32 +66,32 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		const { userId, staffRoleId, permissions } = body;
 
 		if (!userId) {
-			return json({ error: 'User ID is required' }, { status: 400 });
+			return Response.json({ error: 'User ID is required' }, { status: 400 });
 		}
 
 		if (Array.isArray(permissions)) {
 			if (!permissions.every(isStaffPermission)) {
-				return json({ error: 'Unknown staff permission' }, { status: 400 });
+				return Response.json({ error: 'Unknown staff permission' }, { status: 400 });
 			}
 			await adjustAssignmentPermissions(params.id, userId, permissions);
-			return json({ success: true });
+			return Response.json({ success: true });
 		}
 
 		if (!staffRoleId) {
-			return json({ error: 'Staff role ID is required' }, { status: 400 });
+			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
 		}
 
 		await changeAssignmentRole(params.id, userId, staffRoleId);
-		return json({ success: true });
+		return Response.json({ success: true });
 	} catch (error) {
 		if (error instanceof StaffAssignmentError) {
 			const status = error.code === 'NOT_FOUND' ? 404
 				: error.code === 'ROLE_NOT_ASSIGNABLE' ? 409
 				: error.code === 'INVALID_PERMISSION' ? 400
 				: 400;
-			return json({ error: error.message }, { status });
+			return Response.json({ error: error.message }, { status });
 		}
 		console.error('Failed to change staff role:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to change staff role' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to change staff role' }, { status: 500 });
 	}
 };

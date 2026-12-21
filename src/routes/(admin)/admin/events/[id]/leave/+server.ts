@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
@@ -21,7 +20,7 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 	if (env.USE_MOCK_DATA) {
 		const index = MOCK_EVENTS.findIndex((e) => e.id === id);
 		const event = MOCK_EVENTS[index];
-		if (!event) return json({ deleted: false });
+		if (!event) return Response.json({ deleted: false });
 		// Mock mode has no Days, Services, Menus or prices: its Sessions
 		// stand in for the schedule, as in the editor.
 		const seatings = MOCK_SESSIONS.filter((s) => s.eventId === id).length;
@@ -37,14 +36,14 @@ export const POST: RequestHandler = async ({ params, locals }) => {
 			tasks: 0,
 		});
 		if (deleted) MOCK_EVENTS.splice(index, 1);
-		return json({ deleted });
+		return Response.json({ deleted });
 	}
 
 	try {
-		return json({ deleted: await deleteEmptyDraft(id) });
+		return Response.json({ deleted: await deleteEmptyDraft(id) });
 	} catch (err) {
 		// Best effort: a lost beacon only leaves the sweep job's work.
 		logger.error({ err, eventId: id }, 'Error deleting an empty Draft on leave');
-		return json({ deleted: false }, { status: 500 });
+		return Response.json({ deleted: false }, { status: 500 });
 	}
 };

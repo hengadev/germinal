@@ -1,4 +1,4 @@
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { env } from '#lib/server/env.ts';
 import { verifyWebhookSignature } from '#lib/server/services/stripe.ts';
 import { handlePaymentSuccess, handlePaymentFailure, handleRefund, handleCheckoutSuccess, handleAsyncPaymentFailed } from '#lib/server/services/payments.ts';
@@ -73,7 +73,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				logger.info({ eventType: event.type }, 'Unhandled event type');
 		}
 
-		return json({ received: true });
+		return Response.json({ received: true });
 	} catch (err) {
 		const errorMsg = err instanceof Error ? err.message : 'Unknown error';
 		logger.error({ error: err, eventType: event.type }, 'Webhook handler error');
@@ -93,7 +93,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		} else {
 			// Permanent errors should not trigger retry (200 status)
 			// Stripe will not retry, preventing infinite loop
-			return json({ received: true, error: 'Webhook processing failed' });
+			return Response.json({ received: true, error: 'Webhook processing failed' });
 		}
 	}
 };

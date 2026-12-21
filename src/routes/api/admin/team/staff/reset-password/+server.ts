@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -16,7 +15,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
         const staffId = body.staffId;
 
         if (!staffId || typeof staffId !== 'string') {
-            return json({ error: 'Staff ID is required' }, { status: 400 });
+            return Response.json({ error: 'Staff ID is required' }, { status: 400 });
         }
 
         // Check if user exists and is staff
@@ -27,11 +26,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             .limit(1);
 
         if (!user) {
-            return json({ error: 'User not found' }, { status: 404 });
+            return Response.json({ error: 'User not found' }, { status: 404 });
         }
 
         if (user.role !== 'staff') {
-            return json({ error: 'User is not a staff member' }, { status: 400 });
+            return Response.json({ error: 'User is not a staff member' }, { status: 400 });
         }
 
         // Generate reset token
@@ -58,9 +57,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             // Don't fail the request if email fails
         });
 
-        return json({ success: `Email de réinitialisation envoyé à ${user.email}` });
+        return Response.json({ success: `Email de réinitialisation envoyé à ${user.email}` });
     } catch (error) {
         console.error('Failed to send password reset:', error);
-        return json({ error: isAppError(error) ? error.message : 'Failed to send password reset' }, { status: 500 });
+        return Response.json({ error: isAppError(error) ? error.message : 'Failed to send password reset' }, { status: 500 });
     }
 };

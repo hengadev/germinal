@@ -1,4 +1,4 @@
-import { json, type RequestHandler } from '@sveltejs/kit';
+import { type RequestHandler } from '@sveltejs/kit';
 import { isAdminDomain, isStaffDomain } from '#lib/server/hostname.ts';
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -8,7 +8,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 	// Admin app manifest (dark theme)
 	if (isAdmin) {
-		return json({
+		return Response.json({
 			name: 'Germinal Admin',
 			short_name: 'Admin',
 			description: 'Germinal admin dashboard for event and reservation management',
@@ -41,7 +41,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 	// Staff app manifest (dark theme, same icons, French)
 	if (isStaff) {
-		return json({
+		return Response.json({
 			name: 'Germinal Staff',
 			short_name: 'Staff',
 			description:
@@ -74,7 +74,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	}
 
 	// Main app manifest (light theme)
-	return json({
+	return Response.json({
 		name: 'Germinal Event Ticketing',
 		short_name: 'Germinal',
 		description: 'Event ticketing and reservation management platform',

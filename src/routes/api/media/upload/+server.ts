@@ -1,4 +1,4 @@
-import { json, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { uploadStreamToS3, deleteFromS3 } from '#lib/server/services/s3.ts';
 import { createMedia } from '#lib/server/services/media.ts';
@@ -117,7 +117,7 @@ export const POST: RequestHandler = async (event) => {
     }
   }
 
-  return json({
+  return Response.json({
     success: true,
     media: uploadedMedia,
   }, { status: 201 });

@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { z } from 'zod';
 import { joinWaitlist, WaitlistNotAvailableError } from '#lib/server/services/waitlist.ts';
@@ -28,7 +27,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 
 	// CSRF validation
 	if (!validateCsrfToken(request, locals.csrfToken)) {
-		return json(
+		return Response.json(
 			{ error: 'Invalid CSRF token' },
 			{ status: 403 }
 		);
@@ -40,13 +39,13 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	const decision = await checkRateLimit('waitlist-join', ip);
 	if (decision.status === 'unavailable') {
 		logger.error('Rate limiter unavailable, rejecting waitlist join');
-		return json(
+		return Response.json(
 			{ error: 'Service temporarily unavailable. Please try again shortly.' },
 			{ status: 503 }
 		);
 	}
 	if (decision.status === 'denied') {
-		return json(
+		return Response.json(
 			{ error: `Too many attempts. Please try again in ${Math.ceil(decision.retryAfterSeconds / 60)} minutes.` },
 			{ status: 429, headers: { 'Retry-After': String(decision.retryAfterSeconds) } }
 		);
@@ -57,7 +56,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		const validated = joinWaitlistSchema.safeParse(data);
 
 		if (!validated.success) {
-			return json(
+			return Response.json(
 				{ error: 'Invalid input', details: validated.error.flatten().fieldErrors },
 				{ status: 400 }
 			);
@@ -65,7 +64,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 
 		const entry = await joinWaitlist(validated.data);
 
-		return json(
+		return Response.json(
 			{ success: true, entryId: entry.id },
 			{ status: 201 }
 		);
@@ -77,17 +76,17 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		// unpublished Event, or an unpublished one, is simply not found.
 		if (error instanceof WaitlistNotAvailableError) {
 			if (error.reason === 'event-not-published' || error.reason === 'seating-unpublished') {
-				return json({ error: 'Session not found' }, { status: 404 });
+				return Response.json({ error: 'Session not found' }, { status: 404 });
 			}
-			return json({ error: error.message }, { status: 400 });
+			return Response.json({ error: error.message }, { status: 400 });
 		}
 
 		if (error instanceof Error) {
 			if (error.message.includes('already on')) {
-				return json({ error: error.message }, { status: 409 });
+				return Response.json({ error: error.message }, { status: 409 });
 			}
 		}
 
-		return json({ error: 'Failed to join waitlist' }, { status: 500 });
+		return Response.json({ error: 'Failed to join waitlist' }, { status: 500 });
 	}
 };

@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
 import { requireStaff } from '#lib/server/auth-guards.ts';
@@ -16,14 +15,14 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	requireStaff(locals);
 
 	if (!locals.user) {
-		return json({ error: 'User not authenticated' }, { status: 401 });
+		return Response.json({ error: 'User not authenticated' }, { status: 401 });
 	}
 
 	// Validate before touching the database: only the Task status enum is accepted.
 	const body = await request.json().catch(() => null);
 	const parsed = updateTaskStatusSchema.safeParse(body);
 	if (!parsed.success) {
-		return json(
+		return Response.json(
 			{ error: `Status must be one of: ${taskStatusEnum.enumValues.join(', ')}` },
 			{ status: 400 }
 		);
@@ -37,19 +36,19 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		const task = userTasks.find(t => t.id === params.id);
 
 		if (!task) {
-			return json({ error: 'Task not found or not assigned to you' }, { status: 404 });
+			return Response.json({ error: 'Task not found or not assigned to you' }, { status: 404 });
 		}
 
 		// Same rule as the portal's Tâches tab: the Tasks permission at the Event.
 		const access = await getStaffEventAccess(locals.user, task.event.id).catch(() => null);
 		if (!access?.can('tasks')) {
-			return json({ error: 'Tasks permission required for this event' }, { status: 403 });
+			return Response.json({ error: 'Tasks permission required for this event' }, { status: 403 });
 		}
 
 		const updatedTask = await updateTaskStatus(params.id, status);
-		return json(updatedTask);
+		return Response.json(updatedTask);
 	} catch (error) {
 		console.error('Failed to update task status:', error);
-		return json({ error: 'Failed to update task status' }, { status: 500 });
+		return Response.json({ error: 'Failed to update task status' }, { status: 500 });
 	}
 };

@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { cancelReservationWithRefund } from '#lib/server/services/reservations.ts';
@@ -11,7 +10,7 @@ export const POST: RequestHandler = async (event) => {
 	try {
 		const result = await cancelReservationWithRefund(event.params.id);
 
-		return json({
+		return Response.json({
 			success: true,
 			message: 'Reservation cancelled and refunded successfully',
 			refund: result.refund,
@@ -21,14 +20,14 @@ export const POST: RequestHandler = async (event) => {
 
 		if (error instanceof Error) {
 			if (error.message === 'Reservation not found') {
-				return json({ error: 'Reservation not found' }, { status: 404 });
+				return Response.json({ error: 'Reservation not found' }, { status: 404 });
 			}
 
 			if (error.message === 'Only confirmed reservations can be cancelled') {
-				return json({ error: 'This reservation cannot be cancelled' }, { status: 400 });
+				return Response.json({ error: 'This reservation cannot be cancelled' }, { status: 400 });
 			}
 		}
 
-		return json({ error: isAppError(error) ? error.message : 'Failed to cancel reservation' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to cancel reservation' }, { status: 500 });
 	}
 };

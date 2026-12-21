@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { getAllTalents, createTalent } from '#lib/server/services/talents.ts';
 import { createTalentSchema } from '#lib/server/validators/talents.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -25,7 +24,7 @@ export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {
     const paginatedTalents = visibleTalents.slice(startIndex, endIndex);
 
     const paginationMetadata = calculatePagination(page, limit, totalTalents);
-    return json(createPaginatedResponse(paginatedTalents, paginationMetadata));
+    return Response.json(createPaginatedResponse(paginatedTalents, paginationMetadata));
   }
 
   const result = await getCached(
@@ -44,7 +43,7 @@ export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {
     'X-Cache': 'HIT'
   });
 
-  return json(result);
+  return Response.json(result);
 };
 
 export const POST: RequestHandler = async (event) => {
@@ -54,9 +53,9 @@ export const POST: RequestHandler = async (event) => {
   const parsed = createTalentSchema.safeParse(data);
 
   if (!parsed.success) {
-    return json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
   const talent = await createTalent(parsed.data);
-  return json(talent, { status: 201 });
+  return Response.json(talent, { status: 201 });
 };

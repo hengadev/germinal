@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { findTicketSchema } from '#lib/server/validators/find-ticket.ts';
 import { resendTicketsForEmail } from '#lib/server/services/reservations.ts';
@@ -22,7 +21,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 
 	// CSRF validation
 	if (!validateCsrfToken(request, locals.csrfToken)) {
-		return json({ error: 'Invalid CSRF token' }, { status: 403 });
+		return Response.json({ error: 'Invalid CSRF token' }, { status: 403 });
 	}
 
 	// Rate limit: the find-ticket policy allows 3 lookups per hour per
@@ -31,10 +30,10 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	const decision = await checkRateLimit('find-ticket', ip);
 	if (decision.status === 'unavailable') {
 		logger.error('Rate limiter unavailable, rejecting find-ticket lookup');
-		return json({ error: 'Service temporarily unavailable. Please try again shortly.' }, { status: 503 });
+		return Response.json({ error: 'Service temporarily unavailable. Please try again shortly.' }, { status: 503 });
 	}
 	if (decision.status === 'denied') {
-		return json(
+		return Response.json(
 			{ error: `Too many attempts. Please try again in ${Math.ceil(decision.retryAfterSeconds / 60)} minutes.` },
 			{ status: 429, headers: { 'Retry-After': String(decision.retryAfterSeconds) } }
 		);
@@ -44,13 +43,13 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 	try {
 		data = await request.json();
 	} catch {
-		return json({ error: 'Invalid request body' }, { status: 400 });
+		return Response.json({ error: 'Invalid request body' }, { status: 400 });
 	}
 
 	const validated = findTicketSchema.safeParse(data);
 
 	if (!validated.success) {
-		return json(
+		return Response.json(
 			{ error: 'Invalid input', details: validated.error.flatten().fieldErrors },
 			{ status: 400 }
 		);
@@ -65,5 +64,5 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 		// Still fall through to the generic response — do not leak failure detail.
 	}
 
-	return json(GENERIC_RESPONSE);
+	return Response.json(GENERIC_RESPONSE);
 };

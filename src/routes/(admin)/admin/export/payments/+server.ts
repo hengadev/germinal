@@ -1,4 +1,3 @@
-import { text } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { exportPaymentsToCSV } from '#lib/server/services/export.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -26,6 +25,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		});
 	} catch (error) {
 		logger.error({ err: error }, 'Export payments error');
-		return text('Failed to export payments', { status: 500 });
+		return new Response('Failed to export payments', { status: 500 });
 	}
 };

@@ -1,4 +1,3 @@
-import { text } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { exportSubscribersToCSV } from '#lib/server/services/export.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -23,6 +22,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		});
 	} catch (error) {
 		logger.error({ err: error }, 'Export subscribers error');
-		return text('Failed to export subscribers', { status: 500 });
+		return new Response('Failed to export subscribers', { status: 500 });
 	}
 };

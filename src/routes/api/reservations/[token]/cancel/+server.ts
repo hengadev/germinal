@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getReservationByToken } from '#lib/server/services/reservations.ts';
 import { logger } from '#lib/server/logger.ts';
@@ -23,23 +22,23 @@ export const POST: RequestHandler = async ({ params }) => {
 		const reservation = await getReservationByToken(token);
 
 		if (!reservation) {
-			return json({ error: 'Reservation not found' }, { status: 404 });
+			return Response.json({ error: 'Reservation not found' }, { status: 404 });
 		}
 
 		// One conditional cancellation: parallel requests cancel, refund and
 		// notify once; the others get the normal "cannot cancel" answer.
 		const result = await cancelByGuest(reservation.id);
 		logger.info(`Reservation ${reservation.id} cancelled by user (refund ${result.refundAmount})`);
-		return json({
+		return Response.json({
 			success: true,
 			refund: result.refundAmount > 0 ? { amount: result.refundAmount, currency: result.currency } : null,
 		});
 	} catch (error) {
 		if (error instanceof CancellationError) {
-			return json({ error: error.message || 'Cannot cancel reservation' }, { status: 400 });
+			return Response.json({ error: error.message || 'Cannot cancel reservation' }, { status: 400 });
 		}
 		logger.error({ err: error }, 'Failed to cancel reservation');
-		return json({ error: 'Failed to cancel reservation' }, { status: 500 });
+		return Response.json({ error: 'Failed to cancel reservation' }, { status: 500 });
 	}
 };
 
@@ -51,12 +50,12 @@ export const GET: RequestHandler = async ({ params }) => {
 		const reservation = await getReservationByToken(token);
 
 		if (!reservation) {
-			return json({ error: 'Reservation not found' }, { status: 404 });
+			return Response.json({ error: 'Reservation not found' }, { status: 404 });
 		}
 
 		const terms = await getGuestCancellationTerms(reservation.id);
 
-		return json({
+		return Response.json({
 			canCancel: terms.canCancel,
 			reason: terms.canCancel ? null : terms.reason,
 			// The refund the guest would get if they cancel now (minor units).
@@ -71,6 +70,6 @@ export const GET: RequestHandler = async ({ params }) => {
 		});
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to check cancellation status');
-		return json({ error: 'Failed to check cancellation status' }, { status: 500 });
+		return Response.json({ error: 'Failed to check cancellation status' }, { status: 500 });
 	}
 };

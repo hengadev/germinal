@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { getAllEvents, createEvent, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
 import { createEventSchema } from '#lib/server/validators/events.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
@@ -43,14 +42,14 @@ export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {
     const paginationMetadata = calculatePagination(page, limit, totalEvents);
     // A public listing never carries Practical Info (issue 040).
     const listedEvents = listedOnly ? paginatedEvents.map((e) => withProjectCover(withoutPracticalInfo(e))) : paginatedEvents;
-    return json(createPaginatedResponse(listedEvents, paginationMetadata));
+    return Response.json(createPaginatedResponse(listedEvents, paginationMetadata));
   }
 
   // Search results aren't cached — keyword queries are too varied to be worth caching,
   // and skipping the cache keeps `q` from bloating the events cache key space.
   if (search) {
     const result = await getAllEvents({ listedOnly, excludeSpotlight, search, ...pagination });
-    return json(result);
+    return Response.json(result);
   }
 
   const result = await getCached(
@@ -68,7 +67,7 @@ export const GET: RequestHandler = async ({ url, setHeaders, locals }) => {
     'X-Cache': 'HIT'
   });
 
-  return json(result);
+  return Response.json(result);
 };
 
 export const POST: RequestHandler = async (event) => {
@@ -78,7 +77,7 @@ export const POST: RequestHandler = async (event) => {
   const parsed = createEventSchema.safeParse(data);
 
   if (!parsed.success) {
-    return json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
   // Publishing is never refused (ADR 0008, which supersedes ADR 0001): a
@@ -86,10 +85,10 @@ export const POST: RequestHandler = async (event) => {
 
   try {
     const createdEvent = await createEvent(parsed.data);
-    return json(createdEvent, { status: 201 });
+    return Response.json(createdEvent, { status: 201 });
   } catch (createError) {
     if (createError instanceof SpotlightRequiresPublicError) {
-      return json({ error: createError.message }, { status: 400 });
+      return Response.json({ error: createError.message }, { status: 400 });
     }
     throw createError;
   }

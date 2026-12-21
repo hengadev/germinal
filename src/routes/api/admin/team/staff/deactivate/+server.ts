@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { db } from '#lib/server/db/index.ts';
@@ -16,7 +15,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
         const staffId = formData.get('staffId');
 
         if (!staffId || typeof staffId !== 'string') {
-            return json({ error: 'Staff ID is required' }, { status: 400 });
+            return Response.json({ error: 'Staff ID is required' }, { status: 400 });
         }
 
         // Check if user exists and is staff
@@ -27,11 +26,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             .limit(1);
 
         if (!user) {
-            return json({ error: 'User not found' }, { status: 404 });
+            return Response.json({ error: 'User not found' }, { status: 404 });
         }
 
         if (user.role !== 'staff') {
-            return json({ error: 'User is not a staff member' }, { status: 400 });
+            return Response.json({ error: 'User is not a staff member' }, { status: 400 });
         }
 
         // Change role to 'user' to deactivate staff access
@@ -47,9 +46,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
         // A deactivated account keeps no login session.
         await revokeUserSessions(staffId);
 
-        return json({ success: `Staff member ${user.email} has been deactivated` });
+        return Response.json({ success: `Staff member ${user.email} has been deactivated` });
     } catch (error) {
         console.error('Failed to deactivate staff:', error);
-        return json({ error: isAppError(error) ? error.message : 'Failed to deactivate staff' }, { status: 500 });
+        return Response.json({ error: isAppError(error) ? error.message : 'Failed to deactivate staff' }, { status: 500 });
     }
 };

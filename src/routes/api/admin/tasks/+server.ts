@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { createTask } from '#lib/server/services/tasks.ts';
@@ -13,11 +12,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		const { eventId, assignedTo, title, description, dueDate, priority } = body;
 
 		if (!eventId || !title) {
-			return json({ error: 'Event ID and title are required' }, { status: 400 });
+			return Response.json({ error: 'Event ID and title are required' }, { status: 400 });
 		}
 
 		if (!locals.user) {
-			return json({ error: 'User not authenticated' }, { status: 401 });
+			return Response.json({ error: 'User not authenticated' }, { status: 401 });
 		}
 
 		const task = await createTask({
@@ -30,9 +29,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			priority: priority || 'medium',
 		});
 
-		return json(task, { status: 201 });
+		return Response.json(task, { status: 201 });
 	} catch (error) {
 		console.error('Failed to create task:', error);
-		return json({ error: isAppError(error) ? error.message : 'Failed to create task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'Failed to create task' }, { status: 500 });
 	}
 };

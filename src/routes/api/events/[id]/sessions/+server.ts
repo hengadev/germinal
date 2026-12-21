@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { getEventById } from '#lib/server/services/events.ts';
 import { getPublishedSessionsByEventId } from '#lib/server/services/event-sessions.ts';
 import { toAccessEvent } from '#lib/server/services/event-access.ts';
@@ -11,11 +10,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		const event = await getEventById(params.id);
 		// Event access (issue 030): an Event the viewer may not see is not found.
 		if (!eventAccess(toAccessEvent(event), viewerOf(locals.user)).visible) {
-			return json({ error: 'Event not found' }, { status: 404 });
+			return Response.json({ error: 'Event not found' }, { status: 404 });
 		}
 		const sessions = await getPublishedSessionsByEventId(event.id);
 
-		return json({
+		return Response.json({
 			sessions: sessions.map((session: typeof sessions[number]) => ({
 				id: session.id,
 				...seatingTitlesWithFallback(session, { timeZone: event.timeZone }),
@@ -35,7 +34,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		});
 	} catch (error) {
 		if (error instanceof Error && error.message === 'Event not found') {
-			return json({ error: 'Event not found' }, { status: 404 });
+			return Response.json({ error: 'Event not found' }, { status: 404 });
 		}
 		throw error;
 	}
