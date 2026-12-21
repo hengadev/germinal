@@ -139,7 +139,7 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 - **Mono/Data** (500, 0.875rem, Source Code Pro): prices, reservation codes, countdown timers, ticket tokens. Signals "this is a real, exact value," distinct from editorial prose.
 
 ### Named Rules
-**The Hair-Space Rule.** Gilda Display sets an apostrophe over the accent of the letter after it (« n’êtes »). Where Gilda sets running French at poster size, a hair space (U+200A) goes between them (`apostrophes()` in `$lib/components/manifesto/manifesto.ts`).
+**The Hair-Space Rule.** Gilda Display sets an apostrophe over the accent of the letter after it (« n’êtes »). Where Gilda sets running French at poster size, a hair space (U+200A) goes between them (`apostrophes()` in `#lib/components/manifesto/manifesto.ts`).
 
 **The One Serif Family Per Role Rule.** Display text is always Gilda Display; body and label text are always Newsreader. Never substitute a sans-serif into either role — the sans imports present in the codebase (Inter) are reserved for non-brand system chrome (e.g. install prompts) and must not leak into public-facing pages.
 

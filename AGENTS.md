@@ -1,6 +1,6 @@
 # Germinal — agent crib sheet
 
-SvelteKit 2 + Svelte 5 (runes), TypeScript, Drizzle ORM on PostgreSQL, Tailwind 4, pnpm. Read `CONTEXT.md` for the domain language (use its terms in code, UI copy and commits) and `docs/adr/` for decisions in the area you touch.
+SvelteKit 3 + Svelte 5 (runes), TypeScript, Drizzle ORM on PostgreSQL, Tailwind 4, pnpm. Read `CONTEXT.md` for the domain language (use its terms in code, UI copy and commits) and `docs/adr/` for decisions in the area you touch.
 
 ## Work cheaply
 
@@ -14,6 +14,8 @@ Every tool call resends the whole conversation, so calls and big outputs cost mo
 
 ## Layout
 
+- Imports from `src/lib` go through `#lib` (`package.json` `imports`; SvelteKit 3 dropped `$lib`) and name the file: `#lib/server/db/index.ts`, `#lib/components/Logo.svelte`, `#lib/stores/adminDarkMode.svelte.ts`.
+- SvelteKit's config (adapter, CSP) is in `vite.config.ts`, inside `withPwa(...)`; there is no `svelte.config.js`. Variables the browser reads are declared in `src/env.ts` and imported from `$app/env/public`; server code reads `env` from `#lib/server/env.ts`.
 - `src/lib/server/db/schema.ts`: every table, enum and relation.
 - `src/lib/server/services/*.ts`: domain logic. Routes stay thin and call services.
 - `src/lib/server/auth-guards.ts`: `requireAdmin(locals)`, `requireStaff(locals)` (Staff or Admin), `requireAuth`.
