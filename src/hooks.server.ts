@@ -1,5 +1,7 @@
 import { redirect } from '@sveltejs/kit';
-import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { waitLocale } from 'svelte-i18n';
+import { setupI18n } from '#lib/i18n/index.ts';
 import { validateSession, deleteExpiredSessions } from '#lib/server/session.ts';
 import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '#lib/server/hostname.ts';
 import { initJobScheduler, stopJobScheduler } from '#lib/server/jobs/scheduler.ts';
@@ -14,6 +16,14 @@ import { isCrossOriginUnsafeRequest } from '#lib/server/request-origin.ts';
 
 // Initialize monitoring
 initMonitoring();
+
+// Load the texts before the first request. The root layout asks for them only
+// once a page renders, so the first page after a start went out as the loading
+// logo, with no title, description or text for a search engine to read.
+export const init: ServerInit = async () => {
+	setupI18n();
+	await waitLocale();
+};
 
 // Run migrations then initialize job scheduler on startup
 if (typeof setInterval !== 'undefined') {
