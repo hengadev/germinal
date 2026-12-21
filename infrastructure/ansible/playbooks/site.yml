@@ -48,6 +48,8 @@
     # operator's own `infisical login` — never from the repo and never from
     # a local encrypted file (ADR 0004). Read-only, so it also
     # runs in check mode; no_log because the value passes through.
+    # Tagged always: a `--tags caddy` or `--tags fail2ban` run would otherwise
+    # skip it and write the root@localhost placeholder on the server.
     - name: Look up NOTIFY_EMAIL in Infisical /host through the operator's login
       ansible.builtin.command:
         cmd: >-
@@ -61,6 +63,7 @@
       check_mode: false
       failed_when: false
       no_log: true
+      tags: always
 
     - name: Apply the notification email from Infisical /host
       # The when guard below has already checked the output is exactly one
@@ -72,6 +75,7 @@
         - germinal_host_notify_lookup.rc == 0
         - germinal_host_notify_lookup.stdout is match('NOTIFY_EMAIL=\S+')
       no_log: true
+      tags: always
 
     # A real run stops here instead of silently falling back to a placeholder
     # address (issue 011); --check only warns, so it works without a login.
@@ -86,6 +90,7 @@
         - >-
           germinal_host_notify_lookup.rc != 0
           or not (germinal_host_notify_lookup.stdout is match('NOTIFY_EMAIL=\S+'))
+      tags: always
 
     - name: Warn when the notification email could not be read from Infisical
       ansible.builtin.debug:
@@ -98,6 +103,7 @@
       when: >-
         germinal_host_notify_lookup.rc != 0
         or not (germinal_host_notify_lookup.stdout is match('NOTIFY_EMAIL=\S+'))
+      tags: always
 
     - name: Check if running as root
       ansible.builtin.assert:
