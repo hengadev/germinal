@@ -226,6 +226,19 @@ export async function scanTargetsFor(
 }
 
 /**
+ * Whether a Day of one of the user's Events is under way (an Admin: of any
+ * Event). On such a day the Admin and Staff apps open without their launch
+ * screen: people are at work, the app goes straight to it.
+ */
+export async function hasDayUnderWay(
+	user: StaffPortalUser,
+	now: Date = new Date()
+): Promise<boolean> {
+	const items = await listStaffEvents(user);
+	return items.some((item) => activeDay(item.days, item.event.timeZone, now) !== null);
+}
+
+/**
  * The Events each shortcut of the portal's header can start on, in the
  * Assignments list's order:
  * - « Nouvelle réservation »: `invite`, an Event with a Day still to come;

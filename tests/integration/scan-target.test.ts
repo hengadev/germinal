@@ -205,3 +205,51 @@ describe('headerActionTargetsFor', () => {
 		expect(await svc.headerActionTargetsFor(staffUser, now)).toEqual({ invite: [], closeBookings: [], walkIn: [] });
 	});
 });
+
+// The launch screen of the Admin and Staff apps stays out during a Day of
+// one of the user's Events.
+describe('hasDayUnderWay', () => {
+	const DAY = '2099-06-01';
+	const at = (wallClock: string) => new Date(`${wallClock}+02:00`); // Paris, summer
+
+	async function assigned(roleName: string) {
+		const { event, staffUser } = await seed();
+		await testDb.insert(eventDays).values({ eventId: event.id, date: DAY });
+		await testDb
+			.insert(eventStaff)
+			.values({ eventId: event.id, userId: staffUser.id, staffRoleId: await roleId(roleName) });
+		return staffUser;
+	}
+
+	it('is true from midnight of the Day to 6 a.m. the next morning', async () => {
+		const staffUser = await assigned('Bar'); // tasks only: no permission is needed
+		const svc = await import('../../src/lib/server/services/staff-portal');
+
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-05-31T23:59:00'))).toBe(false);
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-06-01T00:00:00'))).toBe(true);
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-06-01T20:30:00'))).toBe(true);
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-06-02T05:59:00'))).toBe(true);
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-06-02T06:00:00'))).toBe(false);
+	});
+
+	it('is false for a Staff member during a Day of an Event that is not theirs', async () => {
+		const { event, staffUser } = await seed();
+		await testDb.insert(eventDays).values({ eventId: event.id, date: DAY });
+
+		const svc = await import('../../src/lib/server/services/staff-portal');
+		expect(await svc.hasDayUnderWay(staffUser, at('2099-06-01T20:30:00'))).toBe(false);
+	});
+
+	it('is true for an Admin during a Day of any Event', async () => {
+		const { event } = await seed();
+		await testDb.insert(eventDays).values({ eventId: event.id, date: DAY });
+		const [admin] = await testDb
+			.insert(users)
+			.values({ email: `admin-${crypto.randomUUID()}@example.com`, firstName: 'A', lastName: 'Dmin', passwordHash: 'x', role: 'admin' })
+			.returning();
+
+		const svc = await import('../../src/lib/server/services/staff-portal');
+		expect(await svc.hasDayUnderWay(admin, at('2099-06-01T20:30:00'))).toBe(true);
+		expect(await svc.hasDayUnderWay(admin, at('2099-06-03T20:30:00'))).toBe(false);
+	});
+});
