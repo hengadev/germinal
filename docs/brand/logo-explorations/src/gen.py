@@ -226,7 +226,7 @@ def logo(color=INK, size=100):
             f'<path fill="{color}" d="{d}"/></svg>'), w, bottom - top
 
 
-def icone(mark, k, px=512, fg=PAPER, bg=INK, bold=0.0):
+def icone(mark, k, px=512, fg=PAPER, bg=INK, bold=0.0, label='Germinal'):
     """A square app icon: mark (an SVG from this file, drawn in currentColor) centred at k of the height.
     bold thickens the strokes by that many mark units (for 16-32 px, where Gilda's hairlines fade)."""
     vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', mark).group(1).split()]
@@ -238,16 +238,40 @@ def icone(mark, k, px=512, fg=PAPER, bg=INK, bold=0.0):
         inner = inner.replace('<path ', f'<path stroke="{fg}" stroke-width="{r(bold)}" stroke-linejoin="round" ')
     body = (f'<rect width="{px}" height="{px}" fill="{bg}"/>'
             f'<g transform="translate({r(tx)} {r(ty)}) scale({r(scale)})">{inner}</g>')
-    return svg(px, px, body, 'Germinal'), px, px
+    return svg(px, px, body, label), px, px
 
 
-def initiale(color=INK, size=100):
-    """The capital G alone: GER MI NAL's stand-in where three lines can't be read (16-32 px)."""
-    b = G.bounds('G')
+def initiale(color=INK, size=100, letter='G'):
+    """One capital alone, where three lines can't be read (16-32 px): the G for Germinal, the A
+    and the S for the Admin and Staff sites, so their tabs can be told apart side by side."""
+    g = G.gname(letter)
+    b = G.bounds(g)
     k = size / 1000
-    d = glyph_d(G, 'G', -b[0] * k, b[3] * k, size)
+    d = glyph_d(G, g, -b[0] * k, b[3] * k, size)
     w, h = (b[2] - b[0]) * k, (b[3] - b[1]) * k
     return svg(w, h, f'<path fill="{color}" d="{d}"/>', 'Germinal'), w, h
+
+
+def bandeau(role='ADMIN', color=INK, size=100):
+    """GER / MI / NAL, and under it the app's name as one reversed line: the word cut out of a
+    bar as wide as the measure. Germinal leads, the role is the smaller of the two. One colour,
+    so it sits on any ground: the ground shows through the letters."""
+    brand, w, h = syllabes(color, size)
+    k = size / 100
+    gap, pad, inset = 32 * k, 13 * k, 12 * k      # under NAL; above and under the word; at its sides
+    # the word set solid (no letter spacing), as large as fits between the side margins
+    gl, _ = layout(G, role, size)
+    lo, hi = ink_bounds(G, gl, size)
+    rs = size * (w - 2 * inset) / (hi - lo)
+    cap = rs * 0.70
+    top = h + gap
+    bottom = top + cap + 2 * pad
+    word, _, _, _ = text_d(G, role, rs, inset, top + pad + cap)
+    bar = f'M0 {r(top)}H{r(w)}V{r(bottom)}H0Z'
+    lines = re.search(r'<svg[^>]*>(.*)</svg>', brand, re.S).group(1)
+    # even-odd: the letters are holes in the bar, their counters (A, D) bar again
+    body = f'{lines}<path fill="{color}" fill-rule="evenodd" d="{bar}{word}"/>'
+    return svg(w, bottom, body, f'Germinal {role.capitalize()}'), w, bottom
 
 
 # ---------------------------------------------------------------- 03 Le germe (lowercase i sprouts)

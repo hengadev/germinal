@@ -3,13 +3,14 @@
 Run from anywhere:  python3 docs/brand/logo-explorations/src/export.py
 Needs: python3 + fontTools, and the app's node_modules installed (fonts come from @fontsource).
 """
-import json, os, re
+import json, math, os, re
 import gen
 
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # docs/brand/logo-explorations
 HERO = '../../../static/hero/hero.webp'  # the site's own hero photo, relative to index.html
 # boards write __HERO__ wherever the photo goes; page() swaps in the real path
 INK, PAPER, SOFT = '#171717', '#ffffff', '#525252'
+AMBER = '#f59e0b'  # DESIGN.md's reserved signal colour. On an icon it says one thing: this is staging
 HAIR = 'rgba(23,23,23,0.12)'
 FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gilda+Display'
          '&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400'
@@ -285,38 +286,54 @@ def svg_files():
 
 
 def final_files():
-    """The chosen logo (02b, tightest spacing) and icons (GER MI NAL; the G alone at 16-32 px),
-    plus the admin and staff icons: the same two turned over."""
+    """The chosen logo (02b, tightest spacing) and the icons of the two environments: paper on
+    ink in production, and the same drawings in ink on amber on staging (in staging/)."""
     lg = gen.logo()[0]
-    # the icons take INK, not gen.INK (currentColor): a standalone file has no colour to inherit, so it renders black
-    return {
+    files = {
         'germinal-ink.svg': lg.replace('currentColor', INK),
         'germinal-paper.svg': lg.replace('currentColor', PAPER),
         'germinal-currentcolor.svg': lg,
+    }
+    files.update(icons(PAPER, INK))
+    files.update({f'staging/{name}': s for name, s in icons(INK, AMBER).items()})
+    return files
+
+
+def icons(fg, bg):
+    """The icons of one environment. Germinal comes first on every one of them: the Staff app,
+    the one most people have, takes GER MI NAL alone, as the site does; the Admin app adds
+    its name under it on a reversed line. In a tab, where neither can be read, one capital each."""
+    # the icons take a colour, not gen.INK (currentColor): a standalone file has none to inherit, so it renders black
+    syllabes = gen.syllabes()[0]
+    bandeau, bw, bh = gen.bandeau('ADMIN')
+    g_height = gen.initiale()[2]
+
+    def tab(letter, label):
+        """A capital for 16-32 px: large, its strokes slightly thickened so it holds up at 16 px.
+        Every letter at the G's scale (the G is the tallest: it overshoots the line)."""
+        mark, _, h = gen.initiale(letter=letter)
+        return gen.icone(mark, 0.72 * h / g_height, fg=fg, bg=bg, bold=3, label=label)[0]
+
+    return {
         # 0.58, not 0.6: keeps the block inside the maskable safe circle (radius 0.4) on Android
-        'icon.svg': gen.icone(gen.syllabes()[0], 0.58, bg=INK)[0],
-        # tab and bookmark sizes: a larger G with slightly thickened strokes, so it holds up at 16 px
-        'icon-small.svg': gen.icone(gen.initiale()[0], 0.72, bg=INK, bold=3)[0],
-        # the admin and staff sites: the same icons turned over, ink on paper, so their
-        # tabs and home-screen icons stand apart from the public site's
-        'icon-admin.svg': gen.icone(gen.syllabes()[0], 0.58, fg=INK, bg=PAPER)[0],
-        'icon-admin-small.svg': keyline(gen.icone(gen.initiale()[0], 0.64, fg=INK, bg=PAPER, bold=3)[0]),
+        'icon.svg': gen.icone(syllabes, 0.58, fg=fg, bg=bg)[0],
+        'icon-admin.svg': gen.icone(bandeau, safe(bw, bh), fg=fg, bg=bg, label='Germinal Admin')[0],
+        'icon-small.svg': tab('G', 'Germinal'),
+        'icon-admin-small.svg': tab('A', 'Germinal Admin'),
+        'icon-staff-small.svg': tab('S', 'Germinal Staff'),
     }
 
 
-def keyline(icon, width=34):
-    """An ink frame around a paper icon (about 1 px at 16 px), so it holds on a light tab bar.
-    The G is set smaller (0.64, not 0.72) to keep clear of it."""
-    h = width / 2
-    frame = (f'<rect x="{gen.r(h)}" y="{gen.r(h)}" width="{gen.r(512 - width)}" height="{gen.r(512 - width)}" '
-             f'fill="none" stroke="{INK}" stroke-width="{gen.r(width)}"/>')
-    return icon.replace('</svg>', frame + '</svg>')
+def safe(w, h, across=0.76):
+    """The share of an icon's height a w x h mark can take with its corners on a circle `across`
+    of the icon wide. Android crops an icon to a circle 0.8 across: 0.76 stays clear of its edge."""
+    return across * h / math.hypot(w, h)
 
 
 if __name__ == '__main__':
     # the chosen logo and icons, ready to use, in docs/brand/logo/
     final = os.path.join(os.path.dirname(OUT), 'logo')
-    os.makedirs(final, exist_ok=True)
+    os.makedirs(os.path.join(final, 'staging'), exist_ok=True)
     for name, s in final_files().items():
         open(os.path.join(final, name), 'w').write(s.replace('<svg ', '<?xml version="1.0" encoding="UTF-8"?>\n<svg ', 1) + '\n')
     os.makedirs(os.path.join(OUT, 'svg'), exist_ok=True)

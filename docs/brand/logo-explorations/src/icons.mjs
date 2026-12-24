@@ -1,10 +1,15 @@
 // Rasterise the chosen icons into the site's static/ folder.
 //   node docs/brand/logo-explorations/src/icons.mjs     (after export.py has written docs/brand/logo/)
-// icon.svg (GER MI NAL)  -> static/pwa-192x192.png, static/pwa-512x512.png
-// icon-small.svg (the G) -> static/favicon-16x16.png, static/favicon-32x32.png, static/favicon.ico (16, 32, 48)
-// icon-admin.svg         -> static/pwa-admin-192x192.png, static/pwa-admin-512x512.png
-// icon-admin-small.svg   -> static/favicon-admin.ico (16, 32, 48)
-import { readFileSync, writeFileSync } from 'node:fs';
+//   (CHROME_PATH=/path/to/chrome to use another Chromium than Playwright's or the system Chrome)
+// Production, from docs/brand/logo/ into static/. Staging, the same names from
+// docs/brand/logo/staging/ into static/staging/.
+//   icon.svg (GER MI NAL)             -> pwa-192x192.png, pwa-512x512.png
+//   icon-admin.svg (and ADMIN)        -> pwa-admin-192x192.png, pwa-admin-512x512.png
+//   icon-small.svg (the G)            -> favicon.ico (16, 32, 48)
+//   icon-admin-small.svg (the A)      -> favicon-admin.ico (16, 32, 48)
+//   icon-staff-small.svg (the S)      -> favicon-staff.ico (16, 32, 48)
+// In production, icon-small.svg also gives favicon-16x16.png and favicon-32x32.png.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -14,7 +19,9 @@ const logo = join(root, 'docs/brand/logo');
 const out = join(root, 'static');
 
 // Playwright's own Chromium if installed, else the system Chrome
-const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
+const browser = process.env.CHROME_PATH
+  ? await chromium.launch({ executablePath: process.env.CHROME_PATH })
+  : await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
 const page = await browser.newPage();
 
 async function png(svgFile, px) {
@@ -39,17 +46,29 @@ function ico(images) {
   return Buffer.concat([head, ...images.map((im) => im.data)]);
 }
 
-for (const px of [192, 512]) writeFileSync(join(out, `pwa-${px}x${px}.png`), await png('icon.svg', px));
-const small = [];
-for (const px of [16, 32, 48]) small.push({ px, data: await png('icon-small.svg', px) });
-writeFileSync(join(out, 'favicon-16x16.png'), small[0].data);
-writeFileSync(join(out, 'favicon-32x32.png'), small[1].data);
-writeFileSync(join(out, 'favicon.ico'), ico(small));
-// the admin and staff sites (hooks.server.ts swaps them in by domain)
-for (const px of [192, 512]) writeFileSync(join(out, `pwa-admin-${px}x${px}.png`), await png('icon-admin.svg', px));
-const adminSmall = [];
-for (const px of [16, 32, 48]) adminSmall.push({ px, data: await png('icon-admin-small.svg', px) });
-writeFileSync(join(out, 'favicon-admin.ico'), ico(adminSmall));
+const written = [];
+function write(name, data) {
+  writeFileSync(join(out, name), data);
+  written.push(name);
+}
+
+// dir: '' for production, 'staging/' for staging; the same file names in both
+for (const dir of ['', 'staging/']) {
+  mkdirSync(join(out, dir), { recursive: true });
+  // home-screen icons: the site's and the Staff app's, then the Admin app's
+  for (const [svg, name] of [['icon.svg', 'pwa'], ['icon-admin.svg', 'pwa-admin']]) {
+    for (const px of [192, 512]) write(`${dir}${name}-${px}x${px}.png`, await png(dir + svg, px));
+  }
+  // tabs and bookmarks: one capital per site (hooks.server.ts links the one of the domain)
+  for (const [svg, name] of [['icon-small.svg', 'favicon'], ['icon-admin-small.svg', 'favicon-admin'], ['icon-staff-small.svg', 'favicon-staff']]) {
+    const sizes = [];
+    for (const px of [16, 32, 48]) sizes.push({ px, data: await png(dir + svg, px) });
+    write(`${dir}${name}.ico`, ico(sizes));
+    if (dir === '' && name === 'favicon') {
+      write('favicon-16x16.png', sizes[0].data);
+      write('favicon-32x32.png', sizes[1].data);
+    }
+  }
+}
 await browser.close();
-console.log('wrote static/pwa-192x192.png, pwa-512x512.png, favicon-16x16.png, favicon-32x32.png, favicon.ico,');
-console.log('      pwa-admin-192x192.png, pwa-admin-512x512.png, favicon-admin.ico');
+console.log(`wrote ${written.length} files to static/:\n  ${written.join('\n  ')}`);

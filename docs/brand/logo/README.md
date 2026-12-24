@@ -7,10 +7,12 @@ The chosen logo and icons (December 2026). How they were reached is in `../logo-
 | `germinal-ink.svg` | The logo, ink `#171717` | On paper |
 | `germinal-paper.svg` | The logo, white | On ink or over photography |
 | `germinal-currentcolor.svg` | The logo, `fill="currentColor"` | Inline in code; source of `src/lib/components/Logo.svelte` |
-| `icon.svg` | GER / MI / NAL, paper on an ink square, 512×512 | App icon, phone home screen, profile pictures |
-| `icon-small.svg` | The capital G alone, paper on ink, 512×512 | Browser tabs and bookmarks (16–32 px) |
-| `icon-admin.svg` | `icon.svg` turned over: ink on paper | The admin and staff apps' home-screen icon |
-| `icon-admin-small.svg` | `icon-small.svg` turned over, with an ink keyline | The admin and staff sites' browser tabs |
+| `icon.svg` | GER / MI / NAL, paper on an ink square, 512×512 | The Staff app's home-screen icon, the public site's bookmarks, profile pictures |
+| `icon-admin.svg` | The same with « le bandeau »: ADMIN on a reversed line under it | The Admin app's home-screen icon |
+| `icon-small.svg` | The capital G alone, paper on ink, 512×512 | The public site's browser tabs (16–32 px) |
+| `icon-admin-small.svg` | The capital A | The admin site's browser tabs |
+| `icon-staff-small.svg` | The capital S | The staff site's browser tabs |
+| `staging/` | The same five icons, ink on amber `#f59e0b` | Staging, and only staging |
 
 **The logo** is « La graine sur le i »: « Germinal » in Gilda Display, set tight (−0.04 em, with the r–m pair opened back up by hand), the dot of the i drawn as an upright seed. It is outlined, so it needs no font. Its box is cropped to the ink, from the top of the seed to the overshoot of the round letters under the baseline.
 
@@ -18,8 +20,9 @@ The chosen logo and icons (December 2026). How they were reached is in `../logo-
 
 - Use the drawing, never the name retyped in a font.
 - The seed belongs on the i. Never as a full stop after the name: that version was set aside because it reads as a point and sits too close to another brand.
-- Ink on paper, paper on ink or photography. No other colours (see `DESIGN.md`).
-- `icon.svg` keeps GER MI NAL inside the maskable safe circle (radius 40%), so Android can crop it to any shape. `icon-small.svg` has a larger G with slightly thickened strokes, so it still reads at 16 px. Don't use it larger than 48 px; use `icon.svg` there.
+- Ink on paper, paper on ink or photography. No other colours (see `DESIGN.md`). One exception: an icon on amber is staging's. The amber says which environment it is, so it never goes on anything in production.
+- On an app's icon, Germinal comes first and the app's name second. Most people only have the Staff app, so it wears the plain icon; the Admin app is the one that says its name.
+- `icon.svg` and `icon-admin.svg` keep their drawing inside the maskable safe circle (radius 40%), so Android can crop them to any shape. The `-small` icons have one larger capital with slightly thickened strokes, so it still reads at 16 px. Don't use them larger than 48 px; use `icon.svg` or `icon-admin.svg` there.
 
 **In the app**
 
