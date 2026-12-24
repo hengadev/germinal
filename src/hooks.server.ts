@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { waitLocale } from 'svelte-i18n';
 import { setupI18n } from '#lib/i18n/index.ts';
+import { startupImageLinks } from '#lib/server/startup-images.ts';
 import { validateSession, deleteExpiredSessions } from '#lib/server/session.ts';
 import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '#lib/server/hostname.ts';
 import { initJobScheduler, stopJobScheduler } from '#lib/server/jobs/scheduler.ts';
@@ -16,6 +17,12 @@ import { isCrossOriginUnsafeRequest } from '#lib/server/request-origin.ts';
 
 // Initialize monitoring
 initMonitoring();
+
+// The same links on every page of an app: built once.
+const STARTUP_IMAGE_LINKS = {
+	admin: '\n\t\t' + startupImageLinks('admin'),
+	staff: '\n\t\t' + startupImageLinks('staff')
+};
 
 // Load the texts before the first request. The root layout asks for them only
 // once a page renders, so the first page after a start went out as the loading
@@ -74,6 +81,13 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	// Ink, like the launch screen and the app's icon: the status bar and the
 	// screen an installed app opens on are one colour.
 	const themeColor = isAdminOrStaff ? '#171717' : '#ffffff';
+	// The installed Admin and Staff apps open on a picture of their launch
+	// screen on iPhone and iPad (startup-images.ts).
+	const startupImages = event.locals.isAdminDomain
+		? STARTUP_IMAGE_LINKS.admin
+		: event.locals.isStaffDomain
+			? STARTUP_IMAGE_LINKS.staff
+			: '';
 
 	// On the admin subdomain (not localhost), redirect bare root to /admin so the auth flow runs
 	const isLocalhost = hostname.startsWith('localhost') || hostname.startsWith('127.0.0.1');
@@ -134,7 +148,7 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 				)
 				.replace(
 					/<link rel="apple-touch-icon" href="\/pwa-192x192\.png" \/>/,
-					`<link rel="apple-touch-icon" href="${appleTouchIcon}" />`
+					`<link rel="apple-touch-icon" href="${appleTouchIcon}" />${startupImages}`
 				)
 				.replace(
 					/<meta name="theme-color" content="#ffffff" \/>/,
