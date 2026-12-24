@@ -22,6 +22,17 @@
 				) {
 					root.classList.add('no-launch');
 				}
+				// An installed app on iPhone opens on a startup image, a picture of
+				// the launch screen drawn on the whole display, while the page
+				// starts under the status bar. Tell the launch screen how tall
+				// that bar is: it keeps the logo where the image had it.
+				if (navigator.standalone) {
+					const landscape = matchMedia('(orientation: landscape)').matches;
+					const bar = (landscape ? screen.width : screen.height) - innerHeight;
+					if (bar > 0 && bar < 80) {
+						root.style.setProperty('--launch-bar', bar + 'px');
+					}
+				}
 			} catch {
 				// The session cannot be read: no launch screen rather than one on
 				// every page load.

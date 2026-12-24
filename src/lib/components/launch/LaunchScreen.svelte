@@ -6,8 +6,10 @@
     It is one screen from the tap on the icon to the app, as in a native app:
     - It is part of the page the server sends (`screen`, from the layout's load: launch-screen.ts
       on the server decides which page gets one), so it is the first thing painted.
-    - On Android an installed app opens on the system's own splash, so this screen stays out
-      (app.html).
+    - An installed app on iPhone opens on a startup image that is a picture of this very screen
+      (startup-images.ts), and this one takes over in the same place: the logo is there from the
+      first instant and never appears to change. On Android the system shows its own splash, so
+      this screen stays out (app.html).
     - It leaves once the page is `ready` and it has been seen for a moment. Should the script
       never come, it leaves by itself: the app is not held behind it for long.
 
@@ -73,6 +75,8 @@
         onpointerdown={end}
         onanimationend={end}
     >
+        <!-- Drawn again, to the pixel, by startup-images.mjs for the iPhone startup images:
+             keep the two in step. -->
         <div class="lockup">
             <Logo class="block h-auto w-full" />
             <!-- Continues the logo's drawing downwards, in the same units: the two stay in proportion. -->
@@ -94,6 +98,9 @@
         /* Ink and paper in both themes: it is the brand's screen, not the back office's. */
         background: #171717;
         color: #fff;
+        /* On an installed iPhone app, the height of the status bar (app.html): the logo then
+           sits in the middle of the whole display, where the startup image has it. */
+        padding-bottom: var(--launch-bar, 0px);
         /* By itself, when the script that should send it away never comes. */
         animation: launch-fade 280ms cubic-bezier(0.4, 0, 0.2, 1) 4000ms forwards;
     }
