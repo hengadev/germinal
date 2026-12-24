@@ -3,8 +3,9 @@ import type { LayoutServerLoad } from './$types';
 import { getStaffUrl } from '#lib/server/hostname.ts';
 import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
+import { launchScreenFor } from '#lib/server/launch-screen.ts';
 
-export const load: LayoutServerLoad = async ({ locals, url }) => {
+export const load: LayoutServerLoad = async ({ locals, url, isDataRequest }) => {
 	// SECURITY: Admin routes only accessible from admin subdomain
 	if (!locals.isAdminDomain) {
 		throw error(404, 'Not Found');
@@ -31,6 +32,8 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 			.then((counts) => counts.total)
 			.catch(() => 0),
 		// Issue 069: « nouvelle » demandes, for the Demandes badge. Best-effort.
-		newDemandesCount: await countNewDemandes().catch(() => 0)
+		newDemandesCount: await countNewDemandes().catch(() => 0),
+		// The logo, then a fade, when the app opens (not during a Day).
+		launchScreen: await launchScreenFor('admin', locals.user, isDataRequest)
 	};
 };

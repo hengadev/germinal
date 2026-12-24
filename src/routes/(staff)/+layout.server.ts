@@ -1,8 +1,9 @@
 import { redirect, error } from '@sveltejs/kit';
 import { headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
+import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, isDataRequest }) => {
 	// Staff routes only accessible from staff subdomain
 	if (!locals.isStaffDomain) {
 		throw error(404, 'Not Found');
@@ -23,12 +24,15 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	const scanTargets = await scanTargetsFor(locals.user);
 	// The header's shortcuts: the Events each one can start on.
 	const headerActions = await headerActionTargetsFor(locals.user);
+	// The logo, then a fade, when the app opens (not during a Day).
+	const launchScreen = await launchScreenFor('staff', locals.user, isDataRequest);
 
 	// Pass user to staff pages
 	return {
 		user: locals.user,
 		csrfToken: locals.csrfToken,
 		scanTargets,
-		headerActions
+		headerActions,
+		launchScreen
 	};
 };
