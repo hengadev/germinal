@@ -1,6 +1,10 @@
 import { type RequestHandler } from '@sveltejs/kit';
 import { isAdminDomain, isStaffDomain } from '#lib/server/hostname.ts';
 
+// The ground of the Admin and Staff apps' splash and launch screens, and of
+// their icon: one colour from the tap on the icon to the app.
+const INK = '#171717';
+
 export const GET: RequestHandler = async ({ url }) => {
 	const hostname = url.hostname;
 	const isAdmin = isAdminDomain(hostname);
@@ -14,8 +18,8 @@ export const GET: RequestHandler = async ({ url }) => {
 			description: 'Germinal admin dashboard for event and reservation management',
 			start_url: '/',
 			display: 'standalone',
-			background_color: '#1a1a1a',
-			theme_color: '#1a1a1a',
+			background_color: INK,
+			theme_color: INK,
 			lang: 'en',
 			scope: '/',
 			icons: [
@@ -48,8 +52,8 @@ export const GET: RequestHandler = async ({ url }) => {
 				'Portail du personnel Germinal pour la gestion des événements et des réservations',
 			start_url: '/',
 			display: 'standalone',
-			background_color: '#1a1a1a',
-			theme_color: '#1a1a1a',
+			background_color: INK,
+			theme_color: INK,
 			lang: 'fr',
 			scope: '/',
 			icons: [

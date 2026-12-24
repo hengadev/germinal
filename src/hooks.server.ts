@@ -71,7 +71,9 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	// stand apart from the public site's.
 	const favicon = isAdminOrStaff ? '/favicon-admin.ico' : '/favicon.ico';
 	const appleTouchTitle = event.locals.isAdminDomain ? 'Germinal Admin' : (event.locals.isStaffDomain ? 'Germinal Staff' : 'Germinal');
-	const themeColor = isAdminOrStaff ? '#1a1a1a' : '#ffffff';
+	// Ink, like the launch screen and the app's icon: the status bar and the
+	// screen an installed app opens on are one colour.
+	const themeColor = isAdminOrStaff ? '#171717' : '#ffffff';
 
 	// On the admin subdomain (not localhost), redirect bare root to /admin so the auth flow runs
 	const isLocalhost = hostname.startsWith('localhost') || hostname.startsWith('127.0.0.1');
