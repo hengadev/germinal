@@ -30,7 +30,7 @@ The chosen logo and icons (December 2026). How they were reached is in `../logo-
 - `static/favicon.ico`, `favicon-admin.ico`, `favicon-staff.ico` (16, 32, 48 each): from the three `-small` icons. `favicon-16x16.png` and `favicon-32x32.png` are the G again.
 - `static/pwa-192x192.png` (also the apple-touch icon) and `pwa-512x512.png` (also the maskable icon): from `icon.svg`. `pwa-admin-192x192.png` and `pwa-admin-512x512.png`: the same from `icon-admin.svg`.
 - `static/staging/`: the same names, from `staging/`.
-- `src/lib/server/site-head.ts` picks them by site and environment, for the page head and for the manifest.
+- `src/lib/server/site-head.ts` picks them by site and environment, for the page head and for the manifest. Only the Admin and Staff apps have a manifest: the public site is not an app.
 - A phone reads the icon when the app is installed. On an iPhone, an app already installed keeps its old icon until it is removed and added again.
 
 **Regenerate** (after changing `../logo-explorations/src/gen.py`):

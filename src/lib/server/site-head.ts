@@ -1,6 +1,8 @@
 /**
  * What tells the three sites (public, Admin, Staff) apart outside their
- * pages: the icon of the tab and of the Home Screen, the colour and the name.
+ * pages: the icon of the tab and of the Home Screen, and whether a browser
+ * may install the site as an app. Admin and Staff are apps; the public site
+ * is a website and offers nothing to install.
  *
  * The icons come from docs/brand/logo/ (see its README). Staging has its own
  * set, the same drawings in ink on amber, under /staging/.
@@ -9,6 +11,7 @@ import { isAdminDomain, isStaffDomain, isStagingHost } from './hostname.ts';
 import { startupImageLinks } from './startup-images.ts';
 
 export type Site = 'public' | 'admin' | 'staff';
+export type InstalledApp = Exclude<Site, 'public'>;
 
 /**
  * The site a request is for. The domain says it, except on a host that
@@ -52,11 +55,23 @@ export function siteIcons(site: Site, hostname: string): SiteIcons {
 	};
 }
 
-// The installed Admin and Staff apps open on a picture of their launch screen
-// on iPhone and iPad. The same links on every page of an app: built once.
-const STARTUP_IMAGES: Record<Exclude<Site, 'public'>, string> = {
-	admin: startupImageLinks('admin'),
-	staff: startupImageLinks('staff')
+/**
+ * The head links and metas that make a page installable. Startup images: the
+ * installed app opens on a picture of its launch screen on iPhone and iPad.
+ */
+function installHead(app: InstalledApp): string {
+	return [
+		'<link rel="manifest" href="/manifest.webmanifest" />',
+		'<meta name="apple-mobile-web-app-capable" content="yes" />',
+		'<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+		startupImageLinks(app)
+	].join('\n\t\t');
+}
+
+// The same on every page of an app: built once.
+const INSTALL_HEAD: Record<InstalledApp, string> = {
+	admin: installHead('admin'),
+	staff: installHead('staff')
 };
 
 const TITLES: Record<Site, string> = {
@@ -77,7 +92,7 @@ export function withSiteHead(html: string, site: Site, hostname: string): string
 			.replace('<link rel="icon" href="/favicon.ico" />', `<link rel="icon" href="${favicon}" />`)
 			.replace(
 				'<link rel="apple-touch-icon" href="/pwa-192x192.png" />',
-				`<link rel="apple-touch-icon" href="${icon192}" />${app ? '\n\t\t' + STARTUP_IMAGES[app] : ''}`
+				`<link rel="apple-touch-icon" href="${icon192}" />${app ? '\n\t\t' + INSTALL_HEAD[app] : ''}`
 			)
 			// Ink, like the launch screen: the status bar and the screen an
 			// installed app opens on are one colour.

@@ -11,7 +11,7 @@ A web application for showcasing events and talents, with bookings, payments, an
 - ✉️ **Notifications** - Email (AWS SES) and SMS (Twilio) notifications
 - 🔐 **Role-Based Access** - Separate admin, staff, and public route groups with argon2-based auth
 - 🖼️ **Media Galleries** - Support for images and videos stored in S3
-- 📱 **PWA Support** - Installable, with generated icons and a web manifest
+- 📱 **PWA Support** - The Admin and Staff apps are installable, with their own icons and web manifest
 - 🚀 **Server-Side Rendering** - Fast, SEO-friendly pages
 - 🐳 **Docker Ready** - Production-ready containerization
 - 🔒 **Type-Safe** - Full TypeScript coverage with Drizzle ORM
