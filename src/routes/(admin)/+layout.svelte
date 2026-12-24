@@ -2,7 +2,7 @@
     import { page } from "$app/state";
     import { slide } from "svelte/transition";
     import { browser } from "$app/env";
-    import { setContext } from "svelte";
+    import { onMount, setContext } from "svelte";
     import { afterNavigate } from "$app/navigation";
     import AdminSidebar from "./AdminSidebar.svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
@@ -15,6 +15,7 @@
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import InstallCard from "#lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { markAppOpened } from "#lib/components/launch/session.ts";
 
     let {
         data,
@@ -28,6 +29,9 @@
     // Admin uses a scroll-jail (<main> scrolls, not body), so body locking corrupts
     // iOS Safari's touch hit-test regions for elements inside the scroll container.
     setContext('drawer-lock-body-scroll', false);
+
+    // The launch screen plays once per opening of the app (root layout).
+    onMount(markAppOpened);
 
     // Mobile menu drawer state
     let mobileMenuOpen = $state(false);

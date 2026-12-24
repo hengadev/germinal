@@ -5,6 +5,16 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<!-- The nonce lets the CSP (nonce mode, vite.config.ts) run it. -->
 		<script nonce="%sveltekit.nonce%">
+			// The Admin and Staff apps' launch screen plays once per opening
+			// (their layouts mark the session, launch/session.ts): hide it on
+			// later loads, and whenever the session cannot be read.
+			try {
+				if (sessionStorage.getItem('launched')) {
+					document.documentElement.classList.add('launched');
+				}
+			} catch {
+				document.documentElement.classList.add('launched');
+			}
 			if (localStorage.getItem('admin-dark-mode') === 'true') {
 				document.documentElement.classList.add('dark');
 			}
