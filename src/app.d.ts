@@ -25,6 +25,8 @@ declare global {
 
 		interface PageData {
 			csrfToken: string;
+			/** The launch screen this page opens with (Admin and Staff apps), if any. */
+			launchScreen?: { label: string } | null;
 		}
 		// interface PageState {}
 		// interface Platform {}

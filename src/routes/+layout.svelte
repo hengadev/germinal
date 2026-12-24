@@ -3,8 +3,10 @@
     import { setupI18n } from '#lib/i18n/index.ts';
     import { isLoading, locale, t } from 'svelte-i18n';
     import { browser } from '$app/env';
+    import { page } from '$app/state';
     import { onMount } from 'svelte';
     import Logo from '#lib/components/Logo.svelte';
+    import LaunchScreen from '#lib/components/launch/LaunchScreen.svelte';
 
     let { children } = $props();
 
@@ -52,6 +54,11 @@
 {:else}
     {@render children()}
 {/if}
+
+<!-- The Admin and Staff apps' launch screen. Here and not in their layouts: in the browser the
+     texts load after the server's page has arrived, so the block above swaps that page for the
+     logo and back. Beside it, the launch screen stays in place over the swap. -->
+<LaunchScreen screen={page.data.launchScreen} />
 
 {#if browser && !$isLoading}
 <div
