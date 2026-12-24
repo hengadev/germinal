@@ -1,6 +1,6 @@
-// virtual:pwa-register/svelte, imported by the root layout (its types come
-// with @vite-pwa/sveltekit 2's core package).
-/// <reference types="@unplugin-pwa/core/svelte" />
+// virtual:pwa-register, imported by the root layout (its types come with
+// @vite-pwa/sveltekit 2's core package).
+/// <reference types="@unplugin-pwa/core/vanillajs" />
 
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces

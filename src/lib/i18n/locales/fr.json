@@ -1,10 +1,4 @@
 {
-  "pwa": {
-    "offlineReady": "Application prête pour une utilisation hors ligne",
-    "newVersion": "Une nouvelle version est disponible",
-    "reload": "Recharger",
-    "close": "Fermer"
-  },
   "cookieConsent": {
     "title": "Nous utilisons des cookies",
     "description": "Nous utilisons des cookies strictement nécessaires au bon fonctionnement et à la sécurité de Germinal (votre session de connexion, la prévention de la fraude). Avec votre consentement, nous pouvons également utiliser des cookies supplémentaires pour améliorer votre expérience. Consultez notre",

@@ -1,10 +1,4 @@
 {
-  "pwa": {
-    "offlineReady": "App ready for offline use",
-    "newVersion": "A new version is available",
-    "reload": "Reload",
-    "close": "Close"
-  },
   "cookieConsent": {
     "title": "We use cookies",
     "description": "We use cookies that are strictly necessary to keep Germinal secure and working (your login session, fraud prevention). With your consent, we may also use additional cookies to improve your experience. Read our",
