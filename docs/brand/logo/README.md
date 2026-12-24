@@ -27,9 +27,11 @@ The chosen logo and icons (December 2026). How they were reached is in `../logo-
 **In the app**
 
 - `src/lib/components/Logo.svelte`: the nav (24 px tall, `h-6`), the loading screen, the maintenance page, the printed gift card.
-- `static/favicon.ico` (16, 32, 48), `favicon-16x16.png`, `favicon-32x32.png`: from `icon-small.svg`.
-- `static/pwa-192x192.png` (also the apple-touch icon), `pwa-512x512.png` (also the maskable icon): from `icon.svg`.
-- The admin and staff sites turn both over, so their tabs and installed apps stand apart from the public site's: `static/favicon-admin.ico` (16, 32, 48) from `icon-admin-small.svg`, `pwa-admin-192x192.png` (also their apple-touch icon) and `pwa-admin-512x512.png` (also their maskable icon) from `icon-admin.svg`. `src/hooks.server.ts` swaps them in by domain (on localhost, every page gets them), and `src/routes/manifest.webmanifest` lists them.
+- `static/favicon.ico`, `favicon-admin.ico`, `favicon-staff.ico` (16, 32, 48 each): from the three `-small` icons. `favicon-16x16.png` and `favicon-32x32.png` are the G again.
+- `static/pwa-192x192.png` (also the apple-touch icon) and `pwa-512x512.png` (also the maskable icon): from `icon.svg`. `pwa-admin-192x192.png` and `pwa-admin-512x512.png`: the same from `icon-admin.svg`.
+- `static/staging/`: the same names, from `staging/`.
+- `src/lib/server/site-head.ts` picks them by site and environment, for the page head and for the manifest.
+- A phone reads the icon when the app is installed. On an iPhone, an app already installed keeps its old icon until it is removed and added again.
 
 **Regenerate** (after changing `../logo-explorations/src/gen.py`):
 

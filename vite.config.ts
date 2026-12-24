@@ -65,7 +65,8 @@ export default defineConfig({
 					globPatterns: ['**/*.{js,css,ico,png,svg,webp,woff,woff2,html}'],
 					// The iPhone and iPad startup images (static/splash/): iOS fetches the one
 					// it needs when the app is installed; nobody needs all of them cached.
-					globIgnores: ['**/node_modules/**/*', '**/splash/**'],
+					// Staging's icons (static/staging/): production never shows them.
+					globIgnores: ['**/node_modules/**/*', '**/splash/**', '**/staging/**'],
 					// The plugin also looks for prerendered pages, and this app has none:
 					// a pattern that matches nothing stays a warning, as before v2.
 					globStrict: false,

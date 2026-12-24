@@ -21,11 +21,13 @@
 	let { app, bottomOffset = '1rem' }: { app: 'staff' | 'admin'; bottomOffset?: string } = $props();
 
 	const appLabel = $derived(app === 'admin' ? "l'app Admin" : "l'app Staff");
-	const icon = $derived(app === 'admin' ? '/pwa-admin-192x192.png' : '/pwa-192x192.png');
-
 	let visible = $state(false);
+	// L'icône que le téléphone posera sur l'écran d'accueil : celle de la page,
+	// choisie par le serveur selon l'app et l'environnement (site-head.ts).
+	let icon = $state('');
 
 	onMount(() => {
+		icon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href ?? '';
 		initInstall();
 	});
 

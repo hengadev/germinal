@@ -109,7 +109,7 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 - **Ink Soft** (#525252): secondary/alt body text (`--foreground-alt`) and the button hover state for primary actions — a controlled step down from full ink, never a light gray.
 
 ### Tertiary (functional accents, used sparingly)
-- **Amber** (#f59e0b): the `--tertiary` token. Reserved for a single functional signal — e.g. a countdown/urgency moment (checkout timer) — never used decoratively across sections.
+- **Amber** (#f59e0b): the `--tertiary` token. Reserved for a single functional signal — e.g. a countdown/urgency moment (checkout timer) — never used decoratively across sections. Outside the pages it has one other meaning: an amber icon is staging's (`docs/brand/logo/README.md`).
 - **Crimson** (#e21d48): the `--destructive` token. Errors and destructive actions only.
 - **Pale Sky** (#e1f3fe) with **Pale Sky Ink** (#082f49) as its paired text color: a soft accent pairing reserved for low-emphasis informational tags. Currently under-used relative to its definition in the token set — treat as available, not as a call to introduce blue accents broadly.
 
