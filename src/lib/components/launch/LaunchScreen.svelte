@@ -1,42 +1,76 @@
 <!--
     The launch screen of the Admin and Staff apps, « Le fondu »: the logo on ink with the app's
-    name under it (both apps share one icon), held for a moment, then faded out over the app.
-    Nothing moves.
+    name under it (both apps share one icon), held until the app under it is ready, then faded
+    out. Nothing moves.
 
-    It is part of the page the server sends (`screen`, from the layout's load: launch-screen.ts
-    on the server decides which page gets one), so it is the first thing painted, and it leaves
-    through CSS alone: the app is never held behind it, whatever JavaScript does. It plays once
-    per opening of the app: the layouts mark the session (session.ts) and the script in app.html
-    hides the screen on every later page load of that session. A tap or a key press ends it at
-    once.
+    It is one screen from the tap on the icon to the app, as in a native app:
+    - It is part of the page the server sends (`screen`, from the layout's load: launch-screen.ts
+      on the server decides which page gets one), so it is the first thing painted.
+    - It leaves once the page is `ready` and it has been seen for a moment. Should the script
+      never come, it leaves by itself: the app is not held behind it for long.
+
+    It plays once per opening of the app: the layouts mark the session (session.ts) and the
+    script in app.html hides the screen on every later page load of that session. A tap or a key
+    press ends it at once.
 
     Rendered by the root layout, beside the page and not inside it: see the note there.
 -->
 <script lang="ts">
     import Logo from '#lib/components/Logo.svelte';
 
-    /** `label`: the app's name, outlined in the logo's own units (the `d` of an SVG path). */
-    let { screen }: { screen: { label: string } | null | undefined } = $props();
+    let {
+        screen,
+        ready
+    }: {
+        /** `label`: the app's name, outlined in the logo's own units (the `d` of an SVG path). */
+        screen: { label: string } | null | undefined;
+        /** The page under the screen is the one to show: its script has run, its texts are there. */
+        ready: boolean;
+    } = $props();
 
-    /** Past the hold and the fade (840 ms): the screen is over, however it ended. */
-    const OVER_AFTER = 1000;
+    /** On screen at least this long, counted from the page's first paint. */
+    const HOLD = 560;
+    /** When the screen leaves by itself: the delay of `launch-fade` below. */
+    const FALLBACK = 4000;
 
+    let el = $state<HTMLElement>();
+    let leaving = $state(false);
     let over = $state(false);
     const end = () => (over = true);
+
+    // Already out when the script arrives: hidden by app.html, or gone by itself.
+    $effect(() => {
+        if (!el) return;
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') over = true;
+    });
+
+    $effect(() => {
+        if (!screen || !ready || leaving || over) return;
+        const painted = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
+        const seen = performance.now() - painted;
+        // Too late: the screen is leaving by itself, leave it to.
+        if (seen >= FALLBACK) return;
+        const timer = setTimeout(() => (leaving = true), Math.max(0, HOLD - seen));
+        return () => clearTimeout(timer);
+    });
 
     $effect(() => {
         if (!screen || over) return;
         window.addEventListener('keydown', end);
-        const timer = setTimeout(end, OVER_AFTER);
-        return () => {
-            window.removeEventListener('keydown', end);
-            clearTimeout(timer);
-        };
+        return () => window.removeEventListener('keydown', end);
     });
 </script>
 
 {#if screen && !over}
-    <div class="launch" aria-hidden="true" onpointerdown={end}>
+    <div
+        bind:this={el}
+        class="launch"
+        class:leaving
+        aria-hidden="true"
+        onpointerdown={end}
+        onanimationend={end}
+    >
         <div class="lockup">
             <Logo class="block h-auto w-full" />
             <!-- Continues the logo's drawing downwards, in the same units: the two stay in proportion. -->
@@ -58,7 +92,13 @@
         /* Ink and paper in both themes: it is the brand's screen, not the back office's. */
         background: #171717;
         color: #fff;
-        animation: launch-fade 280ms cubic-bezier(0.4, 0, 0.2, 1) 560ms forwards;
+        /* By itself, when the script that should send it away never comes. */
+        animation: launch-fade 280ms cubic-bezier(0.4, 0, 0.2, 1) 4000ms forwards;
+    }
+
+    /* Sent away by the script: the page under it is ready. */
+    .launch.leaving {
+        animation: launch-leave 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
 
     /* Set by app.html once the app has opened in this session: a reload shows no launch screen. */
@@ -78,8 +118,15 @@
         opacity: 0.7;
     }
 
-    /* Ends hidden, so the app under it takes every tap even if this node is never removed. */
+    /* Both end hidden, so the app under the screen takes every tap even if this node is never
+       removed. Two names for one fade: changing the name is what starts it anew. */
     @keyframes launch-fade {
+        to {
+            opacity: 0;
+            visibility: hidden;
+        }
+    }
+    @keyframes launch-leave {
         to {
             opacity: 0;
             visibility: hidden;
@@ -89,7 +136,10 @@
     /* A fade is not movement: it stays, shorter and even. */
     @media (prefers-reduced-motion: reduce) {
         .launch {
-            animation: launch-fade 220ms linear 600ms forwards;
+            animation: launch-fade 220ms linear 4000ms forwards;
+        }
+        .launch.leaving {
+            animation: launch-leave 220ms linear forwards;
         }
     }
 </style>

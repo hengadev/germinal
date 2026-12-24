@@ -57,8 +57,9 @@
 
 <!-- The Admin and Staff apps' launch screen. Here and not in their layouts: in the browser the
      texts load after the server's page has arrived, so the block above swaps that page for the
-     logo and back. Beside it, the launch screen stays in place over the swap. -->
-<LaunchScreen screen={page.data.launchScreen} />
+     logo and back. Beside it, the launch screen stays in place over the swap, and leaves once
+     the texts are there and the page is back. -->
+<LaunchScreen screen={page.data.launchScreen} ready={browser && !$isLoading} />
 
 {#if browser && !$isLoading}
 <div
