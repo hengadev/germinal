@@ -6,6 +6,8 @@
     It is one screen from the tap on the icon to the app, as in a native app:
     - It is part of the page the server sends (`screen`, from the layout's load: launch-screen.ts
       on the server decides which page gets one), so it is the first thing painted.
+    - On Android an installed app opens on the system's own splash, so this screen stays out
+      (app.html).
     - It leaves once the page is `ready` and it has been seen for a moment. Should the script
       never come, it leaves by itself: the app is not held behind it for long.
 
@@ -101,8 +103,8 @@
         animation: launch-leave 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
 
-    /* Set by app.html once the app has opened in this session: a reload shows no launch screen. */
-    :global(html.launched) .launch {
+    /* Set by app.html: a later page load of the session, or an installed app on Android. */
+    :global(html.no-launch) .launch {
         display: none;
     }
 

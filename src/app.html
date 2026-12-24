@@ -5,15 +5,27 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<!-- The nonce lets the CSP (nonce mode, vite.config.ts) run it. -->
 		<script nonce="%sveltekit.nonce%">
-			// The Admin and Staff apps' launch screen plays once per opening
-			// (their layouts mark the session, launch/session.ts): hide it on
-			// later loads, and whenever the session cannot be read.
+			// The Admin and Staff apps' launch screen (LaunchScreen.svelte), before
+			// anything is painted.
 			try {
+				const root = document.documentElement;
+				// Once per opening of the app: their layouts mark the session
+				// (launch/session.ts), a later page load shows no launch screen.
 				if (sessionStorage.getItem('launched')) {
-					document.documentElement.classList.add('launched');
+					root.classList.add('no-launch');
+				}
+				// An installed app on Android opens on the system's own splash, the
+				// icon on ink: a second screen after it would be one too many.
+				if (
+					/Android/.test(navigator.userAgent) &&
+					matchMedia('(display-mode: standalone)').matches
+				) {
+					root.classList.add('no-launch');
 				}
 			} catch {
-				document.documentElement.classList.add('launched');
+				// The session cannot be read: no launch screen rather than one on
+				// every page load.
+				document.documentElement.classList.add('no-launch');
 			}
 			if (localStorage.getItem('admin-dark-mode') === 'true') {
 				document.documentElement.classList.add('dark');
