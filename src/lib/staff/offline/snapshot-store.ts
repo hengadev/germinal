@@ -47,40 +47,67 @@ export function openDb(): Promise<IDBDatabase> {
 	});
 }
 
-export async function withStore<T>(
-	storeName: string,
+/**
+ * Runs `run` in one transaction over several stores. Done only once the phone has written:
+ * a full phone accepts a request, then drops the whole transaction.
+ */
+export async function withStores<T>(
+	names: string[],
 	mode: IDBTransactionMode,
-	run: (store: IDBObjectStore) => IDBRequest<T>
+	run: (store: (name: string) => IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
 	const db = await openDb();
 	try {
 		return await new Promise<T>((resolve, reject) => {
-			const request = run(db.transaction(storeName, mode).objectStore(storeName));
-			request.onsuccess = () => resolve(request.result);
-			request.onerror = () => reject(request.error);
+			const transaction = db.transaction(names, mode);
+			try {
+				const request = run((name) => transaction.objectStore(name));
+				transaction.oncomplete = () => resolve(request.result);
+				transaction.onabort = () => reject(transaction.error ?? request.error);
+			} catch (error) {
+				// Nothing by halves: what came before the failure is not written either.
+				transaction.abort();
+				reject(error);
+			}
 		});
 	} finally {
 		db.close();
 	}
 }
 
+export const withStore = <T>(
+	name: string,
+	mode: IDBTransactionMode,
+	run: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> => withStores([name], mode, (store) => run(store(name)));
+
+/** The arrivals that the server has counted since this page opened. */
+let counted = 0;
+
 /** Fetches the current Day's snapshot and stores it, alone in the store. */
 export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot | null> {
 	try {
-		const res = await fetch(`/staff/events/${eventId}/snapshot`, {
-			headers: { accept: 'application/json' }
-		});
-		markOnline();
-		if (!res.ok) return null;
-		const snapshot = (await res.json()) as StoredSnapshot;
-		await clearSnapshots();
-		await withStore(STORE, 'readwrite', (store) => store.put({ ...snapshot, eventId }));
-		onlineState.copyTakenAt = snapshot.takenAt;
-		return snapshot;
+		for (let tries = 0; tries < 3; tries++) {
+			const before = counted;
+			const res = await fetch(`/staff/events/${eventId}/snapshot`, {
+				headers: { accept: 'application/json' }
+			});
+			markOnline();
+			if (!res.ok) return null;
+			const snapshot = (await res.json()) as StoredSnapshot;
+			// An arrival counted meanwhile may be missing from this copy: it is asked for again.
+			if (counted !== before) continue;
+			await withStore(STORE, 'readwrite', (store) => {
+				store.clear();
+				return store.put({ ...snapshot, eventId });
+			});
+			onlineState.copyTakenAt = snapshot.takenAt;
+			return snapshot;
+		}
 	} catch (error) {
 		if (error instanceof TypeError) markOffline();
-		return null;
 	}
+	return null;
 }
 
 /** The stored snapshot of an Event, or null. */
@@ -102,29 +129,34 @@ export async function clearSnapshots(): Promise<void> {
 	}
 }
 
-/** Issue 061 : an arrival queued offline counts straight away in the
- *  Event's stored snapshot, so a scan just after it sees the new count. */
-export async function applyArrivalToSnapshot(
+/**
+ * The server has counted an arrival, and says how many of the party are in: the copy says it
+ * too, without waiting for its next reading. The arrivals that still wait on the phone are not
+ * in the copy: whoever reads it adds them (see `withWaiting`).
+ */
+export async function countInSnapshot(
 	eventId: string,
 	reservationId: string,
-	guests: number
+	arrived: number | undefined,
+	at = new Date()
 ): Promise<void> {
+	counted++;
+	if (arrived === undefined) return;
 	try {
-		const snapshot = await withStore(STORE, 'readonly', (store) => store.get(eventId));
-		if (!snapshot) return;
-		let found = false;
-		for (const seating of snapshot.seatings) {
-			const party = seating.parties.find((party: SnapshotParty) => party.id === reservationId);
-			if (party) {
-				party.arrived += guests;
-				party.enteredAt = settleTimeLabel(new Date(), snapshot.timeZone);
-				found = true;
-				break;
-			}
-		}
-		if (found) {
-			await withStore(STORE, 'readwrite', (store) => store.put(snapshot));
-		}
+		await withStore(STORE, 'readwrite', (store) => {
+			const reading: IDBRequest<StoredSnapshot | undefined> = store.get(eventId);
+			reading.onsuccess = () => {
+				const snapshot = reading.result;
+				const party = snapshot?.seatings
+					.flatMap((seating) => seating.parties)
+					.find((party) => party.id === reservationId);
+				if (!snapshot || !party) return;
+				party.arrived = arrived;
+				party.enteredAt = settleTimeLabel(at, snapshot.timeZone);
+				store.put(snapshot);
+			};
+			return reading;
+		});
 	} catch {
 		// Without a copy there is nothing to update.
 	}

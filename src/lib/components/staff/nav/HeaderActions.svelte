@@ -19,10 +19,9 @@
 	import { openCloseBookingsForm } from '#lib/components/staff/event-menu/close-bookings-form.svelte.ts';
 	import { openInviteForm } from '#lib/components/staff/event-menu/invite-form.svelte.ts';
 	import { pickEvent, type PickableEvent } from './event-picker.svelte';
-	import { clearSnapshots } from '#lib/staff/offline/snapshot-store.ts';
-	import { clearArrivalData } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { signOut } from '#lib/staff/offline/sign-out.svelte.ts';
 	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
-	import { openPage, refreshPage, sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
+	import { openPage, refreshPage } from '#lib/staff/offline/pages.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { HeaderActionTargets } from '#lib/server/services/staff-portal.ts';
 
@@ -59,13 +58,6 @@
 	}
 
 	let logoutForm = $state<HTMLFormElement | null>(null);
-	async function signOut() {
-		if (!(await serverAnswers())) return sayNoNetwork(toast);
-		// Issues 060/061 : la copie du Jour, la file d'arrivées et
-		// leurs refus ne survivent pas à la déconnexion.
-		await Promise.all([clearSnapshots(), clearArrivalData()]);
-		logoutForm?.requestSubmit();
-	}
 
 	/** L'action choisie, jouée une fois le menu fermé (la feuille reçoit le focus). */
 	let chosen: (() => void) | null = null;
@@ -154,7 +146,7 @@
 					{/if}
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-				<DropdownMenu.Item class={ITEM} onSelect={signOut}>
+				<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = () => signOut(toast, () => logoutForm?.requestSubmit()))}>
 					<LogOut class="size-4" aria-hidden="true" />
 					Se déconnecter
 				</DropdownMenu.Item>

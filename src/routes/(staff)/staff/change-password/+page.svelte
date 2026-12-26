@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PasswordForm from '#lib/components/ui/PasswordForm.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
+	import { signOut } from '#lib/staff/offline/sign-out.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -37,11 +37,10 @@
 			method="POST"
 			action="/logout"
 			class="lg:hidden mt-6"
-			onsubmit={async (event) => {
+			onsubmit={(event) => {
 				event.preventDefault();
 				const form = event.currentTarget;
-				if (await serverAnswers()) form.submit();
-				else sayNoNetwork(toast);
+				signOut(toast, () => form.submit());
 			}}
 		>
 			<button

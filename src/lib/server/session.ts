@@ -49,6 +49,7 @@ export async function createSession(userId: string, role: 'admin' | 'staff' = 'a
 		const mockUser = {
 			id: 'mock-user-id',
 			email: userId,
+			firstName: 'Camille',
 			role,
 			createdAt: new Date()
 		};
@@ -120,6 +121,7 @@ export async function validateSession(sessionId: string) {
 	return {
 		id: result.user.id,
 		email: result.user.email,
+		firstName: result.user.firstName,
 		role: result.user.role,
 		createdAt: result.user.createdAt
 	};

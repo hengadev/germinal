@@ -9,9 +9,8 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { DayGuestParty } from '#lib/server/services/day-guest-list.ts';
 	import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
-	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
-	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
-	import { addPendingArrival } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+	import { keepArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { countInSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { guests as guestsLabel } from './helpers';
 	import { answered } from './party-answer.ts';
 	import { ROW_BUTTON } from './party-actions.ts';
@@ -44,21 +43,20 @@
 	}
 
 	// Issue 061: an arrival made without network goes to the phone's queue
-	// and counts on screen (and in the Day's copy) straight away.
-	function queueOffline() {
+	// and counts straight away, on screen and for the scanner.
+	function queueOffline(guests: number) {
 		if (!party.id) return;
-		const guests = stepper;
-		enqueueArrival({
-			clientId: checkInClientId,
-			eventId: page.params.id ?? '',
-			reservationId: party.id,
-			guestName: party.guestName ?? null,
-			guests,
-			method: 'manual',
-			queuedAt: new Date().toISOString()
-		});
-		applyArrivalToSnapshot(page.params.id ?? '', party.id, guests);
-		addPendingArrival(party.id, guests);
+		void keepArrival(
+			{
+				clientId: checkInClientId,
+				eventId: page.params.id ?? '',
+				reservationId: party.id,
+				guestName: party.guestName ?? null,
+				guests,
+				method: 'manual'
+			},
+			toast
+		);
 		admitting = false;
 		onadmitted();
 		checkInClientId = crypto.randomUUID();
@@ -70,11 +68,12 @@
 		method="POST"
 		action="?/checkIn"
 		class="flex min-w-60 basis-full flex-wrap items-center justify-end gap-2"
-		use:enhance={({ cancel }) => {
+		use:enhance={({ cancel, formData }) => {
+			const guests = Number(formData.get('guests'));
 			// Issue 061: offline, the arrival waits in the phone's queue.
 			if (!onlineState.online) {
 				cancel();
-				queueOffline();
+				queueOffline(guests);
 				return;
 			}
 			submitting = true;
@@ -84,8 +83,11 @@
 					// The request never got an answer: queue it with the same
 					// id — if the server did record it, the replay is a duplicate.
 					markOffline();
-					queueOffline();
+					queueOffline(guests);
 					return;
+				}
+				if (result.type === 'success' && party.id) {
+					void countInSnapshot(page.params.id ?? '', party.id, result.data?.arrived as number | undefined);
 				}
 				// Busy until the list is read again: nothing else reads it meanwhile.
 				await answered(toast, party.guestName, result, update);

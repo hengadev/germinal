@@ -9,19 +9,12 @@ import { newVersion, versionReady, withoutReload } from '../../src/lib/pwa/new-v
 import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import type { ArrivalEntry } from '../../src/lib/staff/offline/replay.ts';
+import { newPhone, store, stored } from '../fixtures/phone-storage.ts';
 import { arriveAt } from './app-navigation.ts';
 import { page } from './app-state.ts';
 import { publishNewVersion, registerSW } from './pwa-register.ts';
 import WithToasts from './WithToasts.svelte';
 
-const phone = vi.hoisted(() => ({ waiting: [] as ArrivalEntry[] }));
-vi.mock('#lib/staff/offline/arrival-queue.svelte.ts', async (original) => ({
-	...(await original<object>()),
-	getArrivalQueue: async () => phone.waiting,
-	commitReplay: async (done: ArrivalEntry[]) => {
-		phone.waiting = phone.waiting.filter((entry) => !done.includes(entry));
-	},
-}));
 vi.mock('#lib/staff/ticket-reader.ts', () => ({ ticketReader: async () => {} }));
 
 const reload = vi.fn();
@@ -42,7 +35,7 @@ beforeEach(() => {
 	newVersion.ready = false;
 	onlineState.online = true;
 	Object.assign(queueState, { pending: 0, sending: false, conflicts: [] });
-	phone.waiting = [];
+	newPhone();
 });
 afterEach(() => {
 	page.route.id = null;
@@ -128,6 +121,17 @@ describe('the line under the name of the Staff app', () => {
 		expect(line.recharger()).toBeNull();
 	});
 
+	it('gives way to arrivals that have not reached the server', async () => {
+		const line = draw();
+		await waitsHere();
+		flushSync(() => {
+			versionReady();
+			queueState.pending = 1;
+		});
+		expect(line.said()).toBe('1 arrivée en attente');
+		expect(line.recharger()).toBeNull();
+	});
+
 	it('gives way to « Hors ligne »', () => {
 		const line = draw();
 		flushSync(() => {
@@ -138,19 +142,18 @@ describe('the line under the name of the Staff app', () => {
 		expect(line.recharger()).toBeNull();
 	});
 
-	const arrival = { clientId: 'c1', eventId: 'e2', reservationId: 'r1', guests: 2, method: 'scan' } as ArrivalEntry;
+	// Kept by another tab since this one has looked.
+	const arrival: ArrivalEntry = { clientId: 'c1', eventId: 'e2', reservationId: 'r1', guestName: null, guests: 2, method: 'scan', queuedAt: '2026-12-26T19:00:00Z' };
+	const waitsHere = () => new Promise((resolve) => setTimeout(resolve, 20)).then(() => store('arrival-queue', arrival));
 
 	it('sends the arrivals waiting, of any event, before it loads the page', async () => {
 		const line = draw();
-		phone.waiting = [arrival];
-		flushSync(() => {
-			versionReady();
-			queueState.pending = 1;
-		});
+		await waitsHere();
+		flushSync(versionReady);
 		await fireEvent.click(line.recharger()!);
 		await waitFor(() => expect(reload).toHaveBeenCalled());
 		expect(sent()).toBe(1);
-		expect(phone.waiting).toEqual([]);
+		expect(stored('arrival-queue')).toEqual([]);
 	});
 
 	it.each([
@@ -162,12 +165,12 @@ describe('the line under the name of the Staff app', () => {
 			return answer(String(url));
 		});
 		const line = draw();
-		phone.waiting = [arrival];
+		await waitsHere();
 		flushSync(versionReady);
 		await fireEvent.click(line.recharger()!);
 		await waitFor(() => expect(screen.getAllByText('Réessayez dans un instant.').length).toBeGreaterThan(0));
 		expect(reload).not.toHaveBeenCalled();
-		expect(phone.waiting).toEqual([arrival]);
+		expect(stored('arrival-queue')).toEqual([arrival]);
 	});
 });
 

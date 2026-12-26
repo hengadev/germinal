@@ -9,6 +9,7 @@ import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
 import { closeInviteForm, inviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
+import { newPhone, store } from '../fixtures/phone-storage.ts';
 import { goto, leaveFor, preloadData, refreshAll } from './app-navigation.ts';
 
 /** What reads the tickets. Not a spy: it would hide a failure that nobody catches. */
@@ -55,7 +56,8 @@ beforeEach(() => {
 	preloadData.mockResolvedValue({ type: 'loaded' });
 	onlineState.online = true;
 	onlineState.copyTakenAt = null;
-	Object.assign(queueState, { pending: 0, sending: false, conflicts: [] });
+	newPhone();
+	Object.assign(queueState, { pending: 0, others: { count: 0, names: [] }, sending: false, conflicts: [], verifying: false });
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -221,14 +223,18 @@ describe('the return of the network', () => {
 	});
 
 	it('leaves the page to the arrivals to send: read before they have left, it would count them twice', async () => {
+		let answer!: (response: Response) => void;
 		drawLayout();
-		flushSync(() => {
-			onlineState.online = false;
-			queueState.pending = 1;
-		});
+		await aMoment();
+		flushSync(() => (onlineState.online = false));
+		store('arrival-queue', { clientId: 'c1', eventId: 'e1', reservationId: 'r1', guestName: null, guests: 2, method: 'scan', queuedAt: '2026-12-26T19:00:00Z' });
+		server.mockImplementation((url) => (String(url).includes('?/') ? new Promise((resolve) => (answer = resolve)) : Promise.resolve(new Response(null, { status: 204 }))));
 		flushSync(() => (onlineState.online = true));
 		await aMoment();
 		expect(refreshAll).not.toHaveBeenCalled();
+
+		answer(Response.json({ type: 'success', status: 200, data: { arrived: 2 } }));
+		await waitFor(() => expect(refreshAll).toHaveBeenCalledOnce());
 	});
 
 	it('is not believed from an answer that is not the app’s, a proxy’s for instance', async () => {
@@ -271,11 +277,13 @@ describe('what stands under the name of the app', () => {
 	it.each([
 		['nothing, while all is well', {}, {}, ''],
 		['the age of the phone’s copy', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, {}, 'Hors ligne · copie de 14 h 36'],
-		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, { pending: 2 }, 'Hors ligne · 2 en attente'],
-		['those that wait although the network is there', {}, { pending: 2 }, '2 en attente'],
+		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, { pending: 2 }, 'Hors ligne · 2 arrivées en attente'],
+		['one that waits although the network is there', {}, { pending: 1 }, '1 arrivée en attente'],
+		['those of somebody else after them', {}, { pending: 1, others: { count: 2, names: ['Sofiane'] } }, '1 arrivée en attente, 2 arrivées de Sofiane en attente'],
 		['that they leave', {}, { pending: 2, sending: true }, 'Envoi…'],
 	])('%s', async (_what, online, queue, shown) => {
 		const phone = drawLayout();
+		await aMoment();
 		flushSync(() => {
 			Object.assign(onlineState, online);
 			Object.assign(queueState, queue);
@@ -285,6 +293,7 @@ describe('what stands under the name of the app', () => {
 
 	it('opens the arrivals that the server has refused', async () => {
 		const phone = drawLayout();
+		await aMoment();
 		flushSync(() => {
 			queueState.conflicts = [
 				{ clientId: 'c1', eventId: 'e1', reservationId: 'r1', guestName: 'Greta Olsen', guests: 2, method: 'manual', queuedAt: '2026-12-26T19:00:00Z', error: 'Cette réservation n’est pas confirmée.' },
@@ -339,47 +348,32 @@ describe('the menu of the app', () => {
 		expect(refreshAll).toHaveBeenCalledOnce();
 	});
 
-	it('« Se déconnecter » keeps the arrivals not sent yet, until there is a network', async () => {
+	it('« Se déconnecter » waits for a network, and says so', async () => {
 		noNetwork();
 		const submit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
 		const phone = drawLayout();
-		flushSync(() => (queueState.pending = 2));
 		await choose(phone, 'Se déconnecter');
 		await waitFor(() => expect(messages(phone)).toBe(1));
 		expect(submit).not.toHaveBeenCalled();
-		expect(queueState.pending).toBe(2);
 
 		network();
 		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 		await choose(phone, 'Se déconnecter');
 		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
-		expect(queueState.pending).toBe(0);
 	});
 });
 
 describe('signing out', () => {
 	const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
 
-	it('waits for the network: the arrivals not sent yet would be erased for nothing', async () => {
+	it('waits for the network, without which the session would stay open', async () => {
 		noNetwork();
 		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
 		const phone = drawLayout();
-		flushSync(() => (queueState.pending = 2));
 		await signOut();
 
 		await waitFor(() => expect(messages(phone)).toBe(1));
 		expect(submit).not.toHaveBeenCalled();
-		expect(queueState.pending).toBe(2);
-	});
-
-	it('erases what the phone keeps, then leaves', async () => {
-		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
-		drawLayout();
-		flushSync(() => (queueState.pending = 2));
-		await signOut();
-
-		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
-		expect(queueState.pending).toBe(0);
 	});
 });
 
