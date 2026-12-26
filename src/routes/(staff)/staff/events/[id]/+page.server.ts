@@ -51,10 +51,8 @@ function refusalMessage(explanation: Awaited<ReturnType<typeof explainTicket>>):
 }
 
 // « Aujourd'hui » : les chiffres du Jour en cours, sans aucune donnée
-// nominative — des compteurs par séance seulement. Rechargé par
-// invalidate('staff:aujourdhui').
-async function loadAujourdhui(eventId: string, day: string, depends: (dep: `${string}:${string}`) => void) {
-	depends('staff:aujourdhui');
+// nominative — des compteurs par séance seulement.
+async function loadAujourdhui(eventId: string, day: string) {
 	const t = await getDayAttendance(eventId, day, new Date());
 	return {
 		...t,
@@ -69,8 +67,10 @@ async function loadAujourdhui(eventId: string, day: string, depends: (dep: `${st
 	};
 }
 
-export const load: PageServerLoad = async ({ locals, params, depends, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	if (!locals.user) throw redirect(302, loginFor(url));
+	// « À jour à … » : l'heure à laquelle les chiffres sont lus.
+	const readAt = new Date().toISOString();
 
 	const access = await getStaffEventAccess(locals.user, params.id);
 
@@ -96,6 +96,7 @@ export const load: PageServerLoad = async ({ locals, params, depends, url }) => 
 	const canCloseBookings = access.can('close_bookings');
 	const canInvite = access.can('invite');
 	return {
+		readAt,
 		access: {
 			permissions: access.permissions,
 			day: access.day,
@@ -129,7 +130,7 @@ export const load: PageServerLoad = async ({ locals, params, depends, url }) => 
 		arrivees: canSeeArrivees ? await loadArrivees(access, params.id) : null,
 		// « Aujourd'hui » : les chiffres du Jour en cours, sans aucune donnée
 		// nominative — des compteurs par séance seulement.
-		aujourdhui: canAujourdhui && access.day !== null ? await loadAujourdhui(params.id, access.day, depends) : null,
+		aujourdhui: canAujourdhui && access.day !== null ? await loadAujourdhui(params.id, access.day) : null,
 	};
 };
 

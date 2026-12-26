@@ -11,6 +11,7 @@ import {
 } from './snapshot-store';
 import type { ArrivalConflict, ArrivalEntry } from './replay';
 import { browser } from '$app/env';
+import { forgetEventView } from '../event-view.svelte.ts';
 
 /** What the banner reads: how many entries wait, how many to verify. */
 export const queueState = $state({
@@ -77,8 +78,9 @@ export async function dismissConflict(clientId: string): Promise<void> {
 	await refreshQueueState();
 }
 
-/** Sign-out: the queue and the conflicts never survive the session. */
+/** Sign-out: the queue, the conflicts and the last search never survive the session. */
 export async function clearArrivalData(): Promise<void> {
+	forgetEventView();
 	try {
 		await withStore(QUEUE_STORE, 'readwrite', (store) => store.clear());
 		await withStore(CONFLICTS_STORE, 'readwrite', (store) => store.clear());

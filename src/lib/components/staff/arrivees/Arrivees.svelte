@@ -13,8 +13,10 @@
 	 * Parties fully arrived fold into one line under their Seating, last in
 	 * first, so the list shrinks as the Day goes (issue 017).
 	 */
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { address, eventView } from '#lib/staff/event-view.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -43,6 +45,8 @@
 		canMove = false,
 		canCancelRefund = false,
 		canChangeParty = false,
+		upToDate,
+		onshown,
 	}: {
 		list: DayGuestList;
 		fields: ArriveesFields;
@@ -53,9 +57,14 @@
 		canMove?: boolean;
 		canCancelRefund?: boolean;
 		canChangeParty?: boolean;
+		/** « À jour à … », next to the counters. */
+		upToDate?: Snippet;
+		/** The meal on screen, and the hour when one is picked: the ⋮ forms open on them. */
+		onshown?: (shown: { serviceId?: string; seatingId: string | null }) => void;
 	} = $props();
 
-	// The clock only moves the dot on the Seating under way, never the list.
+	// The clock only moves the dot on the Seating under way, never the list: the meal is
+	// chosen when the tab opens.
 	let now = $state(new Date());
 	$effect(() => {
 		const timer = setInterval(() => (now = new Date()), 60_000);
@@ -63,54 +72,61 @@
 	});
 	const currentId = $derived(currentSeatingId(list.seatings, now));
 
-	/** The Service shown, kept in the address (`?service=diner`); by default the one under way. */
+	/** The Service shown; once chosen, kept in the address (`?service=diner`). */
 	const SERVICE_PARAM = 'service';
 	const serviceKey = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'dejeuner' : 'diner');
 	const services = $derived(servicesOf(list.seatings));
 	// svelte-ignore state_referenced_locally
 	let serviceId = $state<string | null>(
-		servicesOf(list.seatings).find((s) => serviceKey(s.kind) === page.url.searchParams.get(SERVICE_PARAM))?.id ??
+		servicesOf(list.seatings).find((s) => serviceKey(s.kind) === address().searchParams.get(SERVICE_PARAM))?.id ??
 			list.seatings.find((s) => s.id === currentSeatingId(list.seatings, new Date()))?.serviceId ??
 			null
 	);
-	const service = $derived(services.find((s) => s.id === serviceId) ?? services[0]);
+	// The Service chosen may be of another Day: then the one of the moment.
+	const service = $derived(
+		services.find((s) => s.id === serviceId) ??
+			services.find((s) => s.seatings.some((seating) => seating.id === currentId)) ??
+			services[0]
+	);
 
 	function showService(id: string) {
 		serviceId = id;
 		filterId = null;
-		const url = new URL(page.url.href);
-		const chosen = services.find((s) => s.id === id);
-		if (chosen) url.searchParams.set(SERVICE_PARAM, serviceKey(chosen.kind));
-		url.searchParams.delete(HOUR_PARAM);
-		goto(url, { shallow: true, replace: true, state: page.state });
+		writeChoice();
 	}
-
-	let query = $state('');
 
 	/** The Seating the list is filtered to, kept in the address (`?heure=20h30`). */
 	const HOUR_PARAM = 'heure';
 	const hourKey = (time: string) => time.replace(' h ', 'h');
 	// svelte-ignore state_referenced_locally
 	let filterId = $state<string | null>(
-		list.seatings.find((s) => hourKey(seatingTime(s, timeZone)) === page.url.searchParams.get(HOUR_PARAM))
+		list.seatings.find((s) => hourKey(seatingTime(s, timeZone)) === address().searchParams.get(HOUR_PARAM))
 			?.id ?? null
 	);
 
 	const serviceSeatings = $derived(service?.seatings ?? []);
 	const shownId = $derived(
-		query.trim() || serviceSeatings.length < 2 || !serviceSeatings.some((s) => s.id === filterId)
+		eventView.query.trim() || serviceSeatings.length < 2 || !serviceSeatings.some((s) => s.id === filterId)
 			? null
 			: filterId
 	);
 
 	function filterTo(id: string | null) {
 		filterId = id;
-		const url = new URL(page.url.href);
-		const seating = list.seatings.find((s) => s.id === id);
+		writeChoice();
+	}
+
+	/** The meal and the hour chosen, said by the address: a Back or a reload brings them back. */
+	function writeChoice() {
+		const url = address();
+		if (service) url.searchParams.set(SERVICE_PARAM, serviceKey(service.kind));
+		const seating = list.seatings.find((s) => s.id === filterId);
 		if (seating) url.searchParams.set(HOUR_PARAM, hourKey(seatingTime(seating, timeZone)));
 		else url.searchParams.delete(HOUR_PARAM);
 		goto(url, { shallow: true, replace: true, state: page.state });
 	}
+
+	$effect(() => onshown?.({ serviceId: service?.id, seatingId: shownId }));
 
 	// A party is still expected until every one of its Guests has arrived.
 	function isExpected(party: { quantity?: number; arrived?: number }): boolean {
@@ -119,10 +135,10 @@
 
 	// A search covers the whole Day; otherwise the Service shown, or one of its times.
 	const seatings = $derived(
-		(query.trim() ? list.seatings : serviceSeatings)
+		(eventView.query.trim() ? list.seatings : serviceSeatings)
 			.filter((s) => shownId === null || s.id === shownId)
-			.map((s) => ({ ...s, parties: s.parties.filter((p) => matches(p, query)) }))
-			.filter((s) => !query.trim() || s.parties.length > 0)
+			.map((s) => ({ ...s, parties: s.parties.filter((p) => matches(p, eventView.query)) }))
+			.filter((s) => !eventView.query.trim() || s.parties.length > 0)
 	);
 	const found = $derived(seatings.reduce((n, s) => n + s.parties.length, 0));
 	// The chips count the parties still expected: those fully in fold away.
@@ -174,6 +190,8 @@
 			{totalParties === 1 ? 'réservation' : 'réservations'}
 		</p>
 	{/if}
+	<!-- On a line of its own: next to the counts, it would wrap or not as they change. -->
+	<div class="-mt-3">{@render upToDate?.()}</div>
 
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
 	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2">
@@ -189,7 +207,7 @@
 			<input
 				id="arrivees-search"
 				type="search"
-				bind:value={query}
+				bind:value={eventView.query}
 				placeholder={fields.contact ? 'Nom, e-mail ou téléphone' : 'Nom'}
 				autocomplete="off"
 				enterkeyhint="search"
@@ -197,7 +215,7 @@
 			/>
 		</div>
 
-		{#if !query.trim() && serviceSeatings.length > 1}
+		{#if !eventView.query.trim() && serviceSeatings.length > 1}
 			<nav
 				aria-label="Filtrer par service"
 				data-no-swipe
@@ -254,14 +272,14 @@
 		{/if}
 	</div>
 
-	{#if query.trim()}
+	{#if eventView.query.trim()}
 		<p class="text-sm text-muted-foreground" aria-live="polite">
 			{found === 0
-				? `Aucune réservation ne correspond à « ${query.trim()} ».`
-				: `${found} réservation${found === 1 ? '' : 's'} pour « ${query.trim()} ».`}
+				? `Aucune réservation ne correspond à « ${eventView.query.trim()} ».`
+				: `${found} réservation${found === 1 ? '' : 's'} pour « ${eventView.query.trim()} ».`}
 			<button
 				type="button"
-				onclick={() => (query = '')}
+				onclick={() => (eventView.query = '')}
 				class="ml-1 font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
 			>
 				Tout afficher
@@ -291,7 +309,7 @@
 			<!-- The time, then how many are booked: an outlined figure, red over capacity. -->
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-card pb-2">
 				<h2 id="seating-{seating.id}" class="text-lg leading-none font-semibold tabular-nums text-foreground">
-					{#if query.trim() && services.length > 1}<span class="font-normal text-muted-foreground"
+					{#if eventView.query.trim() && services.length > 1}<span class="font-normal text-muted-foreground"
 							>{serviceLabel(seating.serviceKind)} ·</span
 						>{/if}
 					{time}

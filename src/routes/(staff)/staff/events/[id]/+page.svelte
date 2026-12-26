@@ -3,6 +3,14 @@
 	import Arrivees from '#lib/components/staff/arrivees/Arrivees.svelte';
 import Aujourdhui from '#lib/components/staff/aujourdhui/Aujourdhui.svelte';
 import NotesCuisine from '#lib/components/staff/arrivees/NotesCuisine.svelte';
+import UpToDate from '#lib/components/staff/UpToDate.svelte';
+import {
+	address,
+	eventView,
+	forgetEventView,
+	keepEventView,
+	openEventView
+} from '#lib/staff/event-view.svelte.ts';
 import { noteCount as countNotes } from '#lib/components/staff/arrivees/helpers.ts';
 import { page } from '$app/state';
 import { ArrowLeft } from '@lucide/svelte';
@@ -13,7 +21,7 @@ import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
 import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
-import { afterNavigate, goto } from '$app/navigation';
+import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import { refreshAll } from '$app/navigation';
 import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
@@ -23,7 +31,7 @@ import { replayQueue, type ArrivalEntry, type ArrivalSendResult } from '#lib/sta
 import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
 import { settlePendingArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import {
 	swipeDirection,
 	swipeStartIgnored,
@@ -38,7 +46,7 @@ import {
 	// ?onglet=arrivees|cuisine|brief lets a link open a tab directly
 	// (the old ?onglet=scanner falls back to the default: no Scanner tab
 	// any more, issue 034 — the floating button scans).
-	const fromUrl = page.url.searchParams.get('onglet');
+	const fromUrl = address().searchParams.get('onglet');
 	const tabFromUrl =
 		fromUrl === 'arrivees' || fromUrl === 'aujourdhui' || fromUrl === 'cuisine' || fromUrl === 'brief'
 			? fromUrl
@@ -57,15 +65,52 @@ import {
 	// ?onglet= follows the active tab, keeping ?service= and the other params.
 	// Only the tab drives this, not the address: a navigation to another
 	// ?onglet= is followed by afterNavigate below.
+	// Not while the page arrives: an address written then would abort the navigation, and
+	// afterNavigate with it.
+	let arrived = false;
 	$effect(() => {
-		const tab = activeTab;
-		untrack(() => {
-			const url = new URL(page.url.href);
-			if (url.searchParams.get('onglet') !== tab) {
-				url.searchParams.set('onglet', tab);
-				goto(url, { shallow: true, replace: true, state: page.state });
-			}
-		});
+		activeTab;
+		untrack(() => arrived && writeTab());
+	});
+	function writeTab() {
+		const url = address();
+		if (url.searchParams.get('onglet') !== activeTab) {
+			url.searchParams.set('onglet', activeTab);
+			goto(url, { shallow: true, replace: true, state: page.state });
+		}
+	}
+
+	// Each tab is found again as it was left: its search, and how far down it was. What is
+	// read again stays the same Event and Day, so the effects that follow them do not restart.
+	const eventId = $derived(data.event.id);
+	const day = $derived(data.access.day);
+	$effect.pre(() => {
+		const id = eventId;
+		const today = day;
+		untrack(() => openEventView(id, today));
+	});
+
+	/** What scrolls: the middle of the layout on a phone, the window on a computer. */
+	function scroller(): Element {
+		const main = tabPanel?.closest('main');
+		return main && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : document.documentElement;
+	}
+	// The page is drawn twice: the copy that is not displayed has no place to keep.
+	const displayed = () => tabPanel !== null && tabPanel.offsetParent !== null;
+	function keepPlace() {
+		if (!displayed()) return;
+		eventView.places[activeTab] = scroller().scrollTop;
+		keepEventView();
+	}
+	async function restorePlace() {
+		await tick();
+		if (displayed()) scroller().scrollTop = eventView.places[activeTab] ?? 0;
+	}
+	// An address written by the page itself leaves nothing. A Back says `shallow` too, when it
+	// goes to such an address: it does leave the page, or open it.
+	const onlyWrites = (type: string, shallow: boolean) => shallow && type !== 'popstate';
+	beforeNavigate(({ type, shallow }) => {
+		if (!onlyWrites(type, shallow)) keepPlace();
 	});
 
 	// Changing tab by tap or swipe: the content slides in from the side it
@@ -77,7 +122,10 @@ import {
 		if (tab === activeTab) return;
 		const order = visibleTabs({ ...data.access });
 		tabDirection = order.indexOf(tab) > order.indexOf(activeTab) ? 1 : -1;
+		keepPlace();
+		arrived = true;
 		activeTab = tab;
+		restorePlace();
 	}
 
 	$effect(() => {
@@ -88,15 +136,25 @@ import {
 		});
 	});
 
-	// A link to another tab of this page (the bar's Scan button) navigates
-	// without remounting it: follow ?onglet=.
-	afterNavigate(({ type, shallow }) => {
-		if (type === 'enter' || shallow) return;
-		const tab = page.url.searchParams.get('onglet');
+	// Runs when the page opens, and for a link to another tab of this page, which navigates
+	// without remounting it.
+	afterNavigate(({ type, shallow, from }) => {
+		if (onlyWrites(type, shallow)) return;
+		arrived = true;
+		const url = address();
+		const arrives = from?.url.pathname !== url.pathname;
+		// Opened anew from another page, it starts clean; Back and a reload find it as it was.
+		if (arrives && type !== 'enter' && type !== 'popstate') forgetEventView();
+		const tab = url.searchParams.get('onglet');
 		if (tab && visibleTabs({ ...data.access }).includes(tab as StaffEventTab)) {
 			goToTab(tab as StaffEventTab);
-		}
+		} else writeTab();
+		if (arrives) restorePlace();
 	});
+
+	// The meal on screen: the walk-in and the invitation of the ⋮ menu open on it.
+	let shown = $state<{ serviceId?: string; seatingId: string | null } | null>(null);
+	const onshown = (meal: { serviceId?: string; seatingId: string | null }) => (shown = meal);
 
 	// Swipe between tabs on a touch screen (issue 029). Touch events, not
 	// pointer events: once the browser starts panning it cancels the pointer
@@ -133,11 +191,11 @@ import {
 			Boolean(data.access.day && (data.access.canScan || data.access.canManualCheckIn))
 		);
 	$effect(() => {
-		const id = data.event.id;
-		const day = data.access.day;
-		if (!canSnapshot || !day) return;
+		const id = eventId;
+		const today = day;
+		if (!canSnapshot || !today) return;
 		getSnapshot(id).then((stored) => {
-			if (stored && stored.day === day) onlineState.copyTakenAt = stored.takenAt;
+			if (stored && stored.day === today) onlineState.copyTakenAt = stored.takenAt;
 			// Another Day's copy must never answer a scan.
 			else if (stored) clearSnapshots();
 		});
@@ -236,6 +294,12 @@ import {
 <svelte:head>
 	<title>{title} | Portail Staff</title>
 </svelte:head>
+
+<svelte:window onpagehide={keepPlace} />
+
+{#snippet upToDate()}
+	<UpToDate at={data.readAt} timeZone={data.event.timeZone} />
+{/snippet}
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<!-- En-tête : l'événement et le jour en cours -->
@@ -360,6 +424,8 @@ import {
 						canMove={data.access.canMove}
 						canCancelRefund={data.access.canCancelRefund}
 					canChangeParty={data.access.canChangeParty}
+						{upToDate}
+						{onshown}
 					/>
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -372,7 +438,7 @@ import {
 		<!-- Onglet Aujourd'hui -->
 		{#if activeTab === 'aujourdhui' && data.access.canAujourdhui && data.aujourdhui}
 			<section aria-label="Aujourd'hui">
-				<Aujourdhui attendance={data.aujourdhui} timeZone={data.event.timeZone} />
+				<Aujourdhui attendance={data.aujourdhui} timeZone={data.event.timeZone} {upToDate} />
 			</section>
 		{/if}
 
@@ -380,7 +446,7 @@ import {
 		{#if activeTab === 'cuisine' && data.access.canCuisine}
 			<section aria-label="Cuisine">
 				{#if data.arrivees}
-					<NotesCuisine list={data.arrivees} timeZone={data.event.timeZone} />
+					<NotesCuisine list={data.arrivees} timeZone={data.event.timeZone} {upToDate} {onshown} />
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
 						<p class="text-muted-foreground">Aucun jour en cours : les invités ne sont visibles que le jour J.</p>
@@ -432,6 +498,7 @@ import {
 		<SpotForm
 			seatings={data.arrivees.seatings}
 			timeZone={data.event.timeZone}
+			shown={activeTab === 'arrivees' || activeTab === 'cuisine' ? shown : null}
 			onsaved={() => goToTab('arrivees')}
 		/>
 	{/if}
