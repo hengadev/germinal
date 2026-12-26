@@ -15,10 +15,14 @@ import {
 	eventDays,
 	eventServices,
 	eventSessions,
+	giftCardLedger,
+	giftCards,
 	payments,
 	reservations,
 	users,
 } from '../../src/lib/server/db/schema';
+import { balanceToCollect } from '../../src/lib/utils/balance-due';
+import { generateGiftCardCode, normaliseGiftCardCode } from '../../src/lib/utils/gift-card';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -170,7 +174,7 @@ describe('changeGuests', () => {
 		const party = await s.reservation();
 		await testDb
 			.update(reservations)
-			.set({ balanceSettledAt: new Date(), balanceSettledBy: s.actor.id })
+			.set({ balanceSettledAt: new Date(), balanceSettledBy: s.actor.id, balanceSettledAmount: 5000 })
 			.where(eq(reservations.id, party.id));
 
 		const result = await (await svc()).changeGuests({
@@ -184,7 +188,8 @@ describe('changeGuests', () => {
 		expect(row.quantity).toBe(6);
 		expect(row.totalAmount).toBe(15000);
 		expect(row.balanceAmount).toBe(10000);
-		// The settled mark is cleared: the extra is collected.
+		// The settled mark is cleared, the amount stays: only the extra is due.
+		expect(row.balanceSettledAmount).toBe(5000);
 		expect(row.balanceSettledAt).toBeNull();
 		expect(row.balanceSettledBy).toBeNull();
 		// The Ticket keeps working.
@@ -204,7 +209,7 @@ describe('changeGuests', () => {
 		expect(sendReservationModifiedEmailMock).toHaveBeenCalledTimes(1);
 		const email = sendReservationModifiedEmailMock.mock.calls[0][0];
 		expect(email.guestEmail).toBe(party.guestEmail);
-		expect(email.partyChange).toEqual({ quantity: 6, balanceDue: 10000, currency: 'EUR' });
+		expect(email.partyChange).toEqual({ quantity: 6, balanceDue: 5000, currency: 'EUR' });
 	});
 
 	it('removes Guests: seats given back and the Balance shrinks first', async () => {
@@ -416,5 +421,122 @@ describe('changeGuests', () => {
 		expect(email.locale).toBe('fr');
 		expect(email.eventTitle).toBe('Dîner');
 		expect(email.partyChange).toEqual({ quantity: 3, balanceDue: 2500, currency: 'EUR' });
+	});
+});
+
+describe('changeGuests after a payment on site', () => {
+	/** A confirmed party at 85.00 a Guest, everything on site. */
+	async function party(quantity: number) {
+		const s = await seed();
+		const [row] = await testDb
+			.insert(reservations)
+			.values({
+				eventSessionId: s.seating.id,
+				guestEmail: 'alice@example.com',
+				guestName: 'Alice Martin',
+				quantity,
+				totalAmount: quantity * 8500,
+				depositAmount: 0,
+				balanceAmount: quantity * 8500,
+				currency: 'EUR',
+				status: 'confirmed',
+				accessToken: crypto.randomUUID().replace(/-/g, ''),
+				expiresAt: new Date(Date.now() + 3600 * 1000),
+			})
+			.returning();
+		const read = async () => (await testDb.select().from(reservations).where(eq(reservations.id, row.id)))[0];
+		const change = async (to: number) =>
+			(await svc()).changeGuests({ reservationId: row.id, quantity: to, actorId: s.actor.id });
+		const settle = async () => {
+			const { settleBalanceAsAdmin } = await import('../../src/lib/server/services/balance');
+			expect(await settleBalanceAsAdmin({ reservationId: row.id, actorId: s.actor.id })).toEqual({ ok: true });
+		};
+		const collected = async () => {
+			const { getEventMoney } = await import('../../src/lib/server/services/attendance');
+			return (await getEventMoney(s.event.id))[0]?.balancesCollected;
+		};
+		/** Settle the whole Balance with a new gift card, as at the door. */
+		const settleWithCard = async (expiresAt = new Date('2199-01-01')) => {
+			const [card] = await testDb
+				.insert(giftCards)
+				.values({ code: normaliseGiftCardCode(generateGiftCardCode()), initialAmount: 50000, balance: 50000 - row.balanceAmount, expiresAt })
+				.returning();
+			await testDb
+				.insert(giftCardLedger)
+				.values({ giftCardId: card.id, amount: -row.balanceAmount, reason: 'door', reservationId: row.id });
+			await testDb
+				.update(reservations)
+				.set({ balanceSettledAt: new Date(), balanceSettledBy: s.actor.id })
+				.where(eq(reservations.id, row.id));
+			return async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance;
+		};
+		return { ...s, id: row.id, read, change, settle, collected, settleWithCard };
+	}
+
+	it('3 settled, then 4: only the difference is due, until someone settles it', async () => {
+		const p = await party(3);
+		await p.settle();
+		const result = await p.change(4);
+		expect(result).toMatchObject({ ok: true, balance: 34000, onSite: { alreadyPaid: 25500, toCollect: 8500 } });
+		expect(sendReservationModifiedEmailMock.mock.calls[0][0].partyChange.balanceDue).toBe(8500);
+		expect(await p.read()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 25500 });
+		// What was paid stays in the recap.
+		expect(await p.collected()).toBe(25500);
+
+		await p.settle();
+		expect(balanceToCollect({ ...(await p.read()), giftCardPaidAtDoor: 0 })).toBe(0);
+		expect(await p.collected()).toBe(34000);
+	});
+
+	it('4 settled, then 2: the difference is given back, and a third time around it is due again', async () => {
+		const p = await party(4);
+		await p.settle();
+		expect(await p.change(2)).toMatchObject({ ok: true, onSite: { alreadyPaid: 34000, toCollect: 0, toGiveBack: 17000 } });
+		expect(sendReservationModifiedEmailMock.mock.calls[0][0].partyChange.balanceDue).toBe(0);
+		const row = await p.read();
+		expect(row.balanceSettledAt).not.toBeNull();
+		expect(row.balanceSettledAmount).toBe(17000);
+		expect(await p.collected()).toBe(17000);
+		const [audit] = await testDb.select().from(auditLog).where(eq(auditLog.action, 'reservation.change_guests'));
+		expect(audit.metadata).toMatchObject({ givenBackOnSite: 17000 });
+
+		expect(await p.change(4)).toMatchObject({ ok: true, onSite: { alreadyPaid: 17000, toCollect: 17000 } });
+		expect((await p.read()).balanceSettledAt).toBeNull();
+	});
+
+	it('grown, then back to what was paid: settled again, by whoever made the change', async () => {
+		const p = await party(3);
+		await p.settle();
+		await p.change(4);
+		expect(await p.change(3)).toMatchObject({ ok: true, onSite: { toCollect: 0, toGiveBack: 0 } });
+		const row = await p.read();
+		expect(row.balanceSettledAt).not.toBeNull();
+		expect(row.balanceSettledBy).toBe(p.actor.id);
+		expect(row.balanceSettledAmount).toBe(25500);
+	});
+
+	it('settled with a gift card: the card is credited once, even when two people press at once', async () => {
+		const p = await party(4);
+		const cardBalance = await p.settleWithCard();
+		expect(await cardBalance()).toBe(16000);
+
+		const results = await Promise.all([p.change(2), p.change(2)]);
+		expect(results.every((r) => r.ok)).toBe(true);
+		expect(results.map((r) => (r.ok ? r.onSite.giftCardCredit : -1)).sort((a, b) => a - b)).toEqual([0, 17000]);
+		expect(await cardBalance()).toBe(33000);
+		const credits = (await testDb.select().from(giftCardLedger)).filter((line) => line.amount > 0);
+		expect(credits).toMatchObject([{ amount: 17000, reason: 'door', reservationId: p.id }]);
+		expect(await p.read()).toMatchObject({ balanceSettledAmount: 0, balanceAmount: 17000 });
+		expect(await p.collected()).toBe(17000);
+	});
+
+	it('a gift card that cannot be credited refuses the change, and nothing moves', async () => {
+		const p = await party(4);
+		await p.settleWithCard(new Date(Date.now() - 1000));
+		expect(await p.change(2)).toEqual({ ok: false, error: expect.stringContaining('Carte expirée') });
+		expect(await p.read()).toMatchObject({ quantity: 4, balanceAmount: 34000 });
+		const [seating] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, p.seating.id));
+		expect(seating.availableCapacity).toBe(8);
+		expect(sendReservationModifiedEmailMock).not.toHaveBeenCalled();
 	});
 });

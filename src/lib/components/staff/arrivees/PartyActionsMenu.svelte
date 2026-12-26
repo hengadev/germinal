@@ -89,6 +89,8 @@
 								total: party.totalAmount ?? 0,
 								extrasTotal: party.extrasTotal ?? 0,
 								balance: party.balanceAmount ?? 0,
+								balanceSettledAmount: party.balanceSettledAmount ?? 0,
+								giftCardPaidAtDoor: party.giftCardPaidAtDoor ?? 0,
 								depositPaid: party.depositPaid ?? 0,
 								checkedIn: party.arrived ?? 0,
 								isComp: party.isComp ?? false,

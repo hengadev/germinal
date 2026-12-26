@@ -1,0 +1,104 @@
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svelte';
+import PartySizeSheet from '../../src/lib/components/staff/arrivees/PartySizeSheet.svelte';
+import { closePartySize, openPartySize } from '../../src/lib/components/staff/arrivees/party-size.svelte.ts';
+import WithToasts from './WithToasts.svelte';
+
+const seatingStart = '2026-12-25T18:00:00Z';
+
+/** The sheet of a party at 85,00 € a person, everything paid on site. */
+function openSheet(quantity: number, paid: { balanceSettledAmount?: number; giftCardPaidAtDoor?: number } = {}) {
+	render(WithToasts, { component: PartySizeSheet });
+	flushSync(() =>
+		openPartySize({
+			reservationId: 'r1',
+			guestName: 'Greta Olsen',
+			seatingLabel: '19 h 00',
+			currency: 'EUR',
+			quantity,
+			total: quantity * 8500,
+			balance: quantity * 8500,
+			balanceSettledAmount: 0,
+			giftCardPaidAtDoor: 0,
+			depositPaid: 0,
+			checkedIn: 0,
+			isComp: false,
+			availableCapacity: 10,
+			refundPolicy: null,
+			seatingStart,
+			canRefund: false,
+			...paid,
+		})
+	);
+}
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('« Modifier le nombre », once something was paid on site', () => {
+	beforeEach(() => {
+		// Without animations, which the browser of the tests does not have.
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	});
+	afterEach(() => {
+		flushSync(closePartySize);
+		vi.unstubAllGlobals();
+	});
+
+	it('says what to collect on top, before confirming', async () => {
+		openSheet(3, { balanceSettledAmount: 25500 });
+		await press('Une personne de plus');
+		expect(screen.getByRole('dialog')).toHaveTextContent('Déjà réglé : 255,00 € · À encaisser en plus : 85,00 €');
+		expect(screen.getByRole('button', { name: 'Confirmer' })).toBeEnabled();
+	});
+
+	it('says what to give back on site', async () => {
+		openSheet(4, { balanceSettledAmount: 34000 });
+		await press('Une personne de moins');
+		await press('Une personne de moins');
+		expect(screen.getByRole('dialog')).toHaveTextContent('Déjà réglé : 340,00 € · À rendre sur place : 170,00 €');
+	});
+
+	it('says what goes back on the gift card', async () => {
+		openSheet(4, { giftCardPaidAtDoor: 34000 });
+		await press('Une personne de moins');
+		await press('Une personne de moins');
+		expect(screen.getByRole('dialog')).toHaveTextContent('170,00 € recrédités sur la carte cadeau');
+		expect(screen.getByRole('dialog')).not.toHaveTextContent('À rendre sur place');
+	});
+
+	it('keeps its usual line when nothing was paid', async () => {
+		openSheet(3);
+		await press('Une personne de plus');
+		const line = screen.getByText('Reste à payer sur place').parentElement!;
+		expect(within(line).getByText(/^340,00/)).toBeVisible();
+	});
+
+	it('says the same in the admin', async () => {
+		render(PartySizeChange, {
+			reservation: {
+				quantity: 3,
+				totalAmount: 25500,
+				balanceAmount: 25500,
+				balanceSettledAmount: 25500,
+				giftCardPaidAtDoor: 0,
+				currency: 'EUR',
+				status: 'confirmed',
+				isComp: false,
+			},
+			party: {
+				depositPaid: 0,
+				checkedIn: 0,
+				availableCapacity: 10,
+				totalCapacity: 24,
+				refundPolicy: { type: 'manual', textEn: null, textFr: null, tiers: [] },
+				seatingStart,
+			},
+			onsuccess: () => {},
+			onerror: () => {},
+		});
+		await press('Modifier le nombre');
+		await press('+');
+		expect(screen.getByText(/^Déjà réglé/)).toHaveTextContent('Déjà réglé : 255,00 € · À encaisser en plus : 85,00 €');
+	});
+});

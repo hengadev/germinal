@@ -328,4 +328,29 @@ describe('createReservation with extras', () => {
 		const snapshots = await extras.loadReservationExtras(result.reservation.id);
 		expect(snapshots[0].quantity).toBe(4);
 	});
+
+	it('one more extra on a settled Reservation is all that is owed, and one less is given back', async () => {
+		const { session, created } = await seedSession({ depositType: 'none', depositValue: 0 }, [
+			{ priceAmount: 3500, unit: 'per_unit', stock: 10 },
+		]);
+		const { reservation } = await svc.createReservation(makeInput(session.id, 2, [{ extraId: created[0].id, quantity: 1 }]));
+		// Total and Balance €135, collected on the terminal.
+		const balance = await import('../../src/lib/server/services/balance');
+		expect(await balance.settleBalanceAsAdmin({ reservationId: reservation.id, actorId: ACTOR_ID })).toEqual({ ok: true });
+		const change = (quantity: number) =>
+			extras.changeReservationExtras({
+				reservationId: reservation.id,
+				quantities: [{ extraId: created[0].id, quantity }],
+				actorId: ACTOR_ID,
+			});
+		const read = async () => (await testDb.select().from(reservations).where(eq(reservations.id, reservation.id)))[0];
+
+		expect(await change(2)).toMatchObject({ ok: true, balance: 17000, onSite: { alreadyPaid: 13500, toCollect: 3500 } });
+		expect(await read()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 13500 });
+
+		expect(await change(0)).toMatchObject({ ok: true, balance: 10000, onSite: { toCollect: 0, toGiveBack: 3500 } });
+		const row = await read();
+		expect(row.balanceSettledAmount).toBe(10000);
+		expect(row.balanceSettledAt).not.toBeNull();
+	});
 });

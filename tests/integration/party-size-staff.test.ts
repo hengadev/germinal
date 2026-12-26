@@ -343,4 +343,32 @@ describe('changeParty (staff)', () => {
 		expect(result.ok && result.refunded).toBe(0);
 		expect(stripe.createRefund).not.toHaveBeenCalled();
 	});
+
+	it('without cancel_refund, still says what to give back of a Balance paid on site', async () => {
+		const { event, alice, actor, dates } = await seed();
+		// 2 Guests at 85.00, nothing online, settled on the terminal.
+		await testDb
+			.update(reservations)
+			.set({
+				totalAmount: 17000,
+				depositAmount: 0,
+				balanceAmount: 17000,
+				paymentId: null,
+				balanceSettledAt: NOW,
+				balanceSettledAmount: 17000,
+			})
+			.where(eq(reservations.id, alice.id));
+		const change = (quantity: number) =>
+			service.changeParty({
+				access: accessFor(WITH_PERMISSION, dates),
+				eventId: event.id,
+				reservationId: alice.id,
+				quantity,
+				actorId: actor.id,
+				now: NOW,
+			});
+
+		expect(await change(1)).toMatchObject({ ok: true, onSite: { alreadyPaid: 17000, toCollect: 0, toGiveBack: 8500 } });
+		expect(await change(3)).toMatchObject({ ok: true, onSite: { alreadyPaid: 8500, toCollect: 17000 } });
+	});
 });

@@ -4,8 +4,9 @@
  * The quote (lib/utils/party-size) prices the change; this service applies
  * it in one transaction under the Seating's row lock: additions take seats
  * with the overflow-allowing decrement (capacity warns, never refuses),
- * removals give them back. The Ticket is untouched; the settled mark is
- * cleared when the Balance grows, so the extra is collected. After the
+ * removals give them back. The Ticket is untouched. What was already paid
+ * on site stays known: a party that grows owes the difference, one that
+ * shrinks gets it back, on its gift card first. After the
  * commit the Guest gets a « Réservation modifiée » email when they have
  * one.
  */
@@ -22,6 +23,7 @@ import {
 	reservations,
 } from '../db/schema';
 import { recordAuditLog } from './audit-log';
+import { applyBalanceRevision, giftCardCreditRefusal, paidOnSiteOf } from './balance';
 import { lockAndDecrementSeatingAllowingOverflow } from './reservations';
 import { restoreCapacity } from './reservation-transitions';
 import { refundAfterCancellation } from './cancellation-effects';
@@ -30,11 +32,12 @@ import { currentDayReservation } from './party-cancel-refund';
 import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { quotePartySize } from '#lib/utils/party-size.ts';
+import type { BalanceRevision } from '#lib/utils/balance-due.ts';
 import { refundableAmount } from '#lib/utils/cancellation-refund.ts';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 
 export type ChangeGuestsResult =
-	| { ok: true; overflow: number; quantity: number; total: number; balance: number; currency: string; refunded: number }
+	| { ok: true; overflow: number; quantity: number; total: number; balance: number; onSite: BalanceRevision; currency: string; refunded: number }
 	| { ok: false; error: string };
 
 export async function changeGuests(input: {
@@ -72,6 +75,8 @@ export async function changeGuests(input: {
 				quantity: reservations.quantity,
 				totalAmount: reservations.totalAmount,
 				balanceAmount: reservations.balanceAmount,
+				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
 				currency: reservations.currency,
 				isComp: reservations.isComp,
 				guestEmail: reservations.guestEmail,
@@ -140,6 +145,7 @@ export async function changeGuests(input: {
 				extrasTotal,
 				depositPaid,
 				balance: party.balanceAmount,
+				...(await paidOnSiteOf(tx, reservationId, party)),
 				isComp: party.isComp,
 				checkedIn: arrived,
 				status: party.status,
@@ -190,10 +196,14 @@ export async function changeGuests(input: {
 			await restoreCapacity(tx, party.seatingId, -delta);
 		}
 
-		const settled =
-			quote.quote.balance > party.balanceAmount
-				? { balanceSettledAt: null, balanceSettledBy: null }
-				: {};
+		const { onSite } = quote.quote;
+		const settled = await applyBalanceRevision(tx, {
+			reservationId,
+			actorId,
+			revision: onSite,
+			balanceSettledAt: party.balanceSettledAt,
+			now,
+		});
 		await tx
 			.update(reservations)
 			.set({
@@ -223,6 +233,8 @@ export async function changeGuests(input: {
 				},
 				after: { quantity, total: quote.quote.total, balance: quote.quote.balance },
 				overflow,
+				...(onSite.giftCardCredit > 0 ? { giftCardCreditedBack: onSite.giftCardCredit } : {}),
+				...(onSite.toGiveBack > 0 ? { givenBackOnSite: onSite.toGiveBack } : {}),
 				...(refund.amount > 0 ? { refundAmount: refund.amount } : {}),
 			},
 		});
@@ -249,14 +261,14 @@ export async function changeGuests(input: {
 			locale: party.locale as 'fr' | 'en' | null,
 			partyChange: {
 				quantity,
-				balanceDue: quote.quote.balance,
+				balanceDue: onSite.toCollect,
 				currency: party.currency,
 				...(refund.amount > 0 ? { refundedAmount: refund.amount } : {}),
 			},
 		};
 
-		return { ok: true as const, overflow, quantity, total: quote.quote.total, balance: quote.quote.balance, currency: party.currency, refunded: refund.amount };
-	});
+		return { ok: true as const, overflow, quantity, total: quote.quote.total, balance: quote.quote.balance, onSite, currency: party.currency, refunded: refund.amount };
+	}).catch(giftCardCreditRefusal);
 
 	if (!result.ok) return result;
 

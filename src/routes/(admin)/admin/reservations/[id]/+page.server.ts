@@ -488,17 +488,8 @@ export const actions: Actions = {
 			if (!result.ok) {
 				return fail(400, { error: result.error });
 			}
-			const { formatCurrency } = await import('#lib/utils/currency.ts');
-			return {
-				success: true,
-				message:
-					`Nombre modifié : ${result.quantity} personne${result.quantity > 1 ? 's' : ''}, ` +
-					`reste à payer sur place ${formatCurrency(result.balance, result.currency, 'fr-FR')}` +
-					(result.refunded > 0
-						? `, ${formatCurrency(result.refunded, result.currency, 'fr-FR')} remboursés`
-						: '') +
-					(result.overflow > 0 ? ` — ${result.overflow} place${result.overflow > 1 ? 's' : ''} au-delà de la capacité` : ''),
-			};
+			const { partySizeChangedFr } = await import('#lib/utils/party-size.ts');
+			return { success: true, message: partySizeChangedFr(result) };
 		} catch (err) {
 			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin party-size change failed');
@@ -537,10 +528,10 @@ export const actions: Actions = {
 				actorId: locals.user!.id,
 			});
 			if (!result.ok) return fail(400, { error: result.error });
-			const { formatCurrency } = await import('#lib/utils/currency.ts');
+			const { describeBalanceRevisionFr } = await import('#lib/utils/balance-due.ts');
 			return {
 				success: true,
-				message: `Suppléments modifiés — reste à payer sur place ${formatCurrency(result.balance, result.currency, 'fr-FR')}`,
+				message: `Suppléments modifiés. ${describeBalanceRevisionFr(result.onSite, result.currency)}`,
 			};
 		} catch (err) {
 			const { logger } = await import('#lib/server/logger.ts');
