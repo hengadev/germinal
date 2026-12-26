@@ -65,6 +65,8 @@
 	/** What the server answers to both forms. */
 	interface Answer {
 		message: string;
+		/** Done, but money is still owed. */
+		unfinished?: boolean;
 		error: string;
 		/** Où retournerait ce qui peut encore l'être. */
 		depositHeld?: DepositHeld;
@@ -84,7 +86,9 @@
 			if (!error) await update();
 			submitting = false;
 			if (result.type === 'success' && answer) {
-				toast.success(name, answer.message);
+				// It asks for something: longer on screen than a simple success.
+				if (answer.unfinished) toast.warning(name, answer.message, 10_000);
+				else toast.success(name, answer.message);
 				close();
 			} else if (answer?.refundable !== undefined && cancelRefundForm.target) {
 				// Rien ne repart sans un nouveau choix : ce qui manque encore, ou rien.

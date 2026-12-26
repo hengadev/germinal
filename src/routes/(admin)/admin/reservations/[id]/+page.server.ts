@@ -84,6 +84,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				giftCardAmount: 0,
 				giftCardRefunded: 0,
 				giftCardOwedOtherwise: 0,
+				giftCardOwedUpTo: 0,
+				givenOtherwise: [] as { amount: number; at: string }[],
 				giftCardDoorRedemptions: [],
 				extrasAmount: 0,
 				extras: [] as { extraId: string; nameFr: string; unit: 'per_person' | 'per_unit'; unitPrice: number; quantity: number }[],
@@ -249,6 +251,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				giftCardAmount: reservation.giftCardAmount,
 				giftCardRefunded: deposit.giftCardRefunded,
 				giftCardOwedOtherwise: deposit.owedOtherwise,
+				giftCardOwedUpTo: deposit.owedOtherwiseEver,
+				givenOtherwise: deposit.givenOtherwise.map(({ amount, at }) => ({ amount, at: at.toISOString() })),
 				// Issue 066: gift cards redeemed at the door for the Balance.
 				giftCardDoorRedemptions,
 				// The Extras chosen at booking (issue 068), and their share of
@@ -364,12 +368,13 @@ export const actions: Actions = {
 					suggestedAmount: result.suggestedAmount,
 					appliedAmount: result.appliedAmount,
 					...(result.owedOtherwise > 0 ? { owedOtherwise: result.owedOtherwise } : {}),
+					...(result.missing ? { missing: result.missing.amount } : {}),
 					refundable: result.refundable,
 				},
 			});
 
 			const { cancelledFr } = await import('#lib/utils/deposit-refund.ts');
-			return { success: true, message: cancelledFr(result) };
+			return { success: true, message: cancelledFr(result, 'admin'), unfinished: result.missing !== null };
 		} catch (err) {
 			const { CancellationError } = await import('#lib/server/services/cancellation.ts');
 			if (err instanceof CancellationError) return fail(400, { error: err.message });
@@ -408,10 +413,10 @@ export const actions: Actions = {
 
 		try {
 			const { processRefund } = await import('#lib/server/services/reservations.ts');
-			const { refund } = await processRefund(params.id, amount, { actorId: locals.user!.id });
+			const { refund, cancelledNow } = await processRefund(params.id, amount, { actorId: locals.user!.id });
 
 			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-			// What is to be given back otherwise has its own line already.
+			// What is to be given back otherwise, and what Stripe did not give, have their own line already.
 			if (refund.amount > 0) {
 				await recordAuditLog({
 					adminId: locals.user!.id,
@@ -423,6 +428,23 @@ export const actions: Actions = {
 						...(refund.giftCardAmount > 0 ? { giftCardAmount: refund.giftCardAmount } : {}),
 					},
 				});
+			}
+
+			if (refund.missing) {
+				const { cancelledFr, missingRefundFr, owedOtherwiseFr } = await import('#lib/utils/deposit-refund.ts');
+				if (cancelledNow) {
+					return { success: true, message: cancelledFr({ ...refund, appliedAmount: refund.amount }, 'admin'), unfinished: true };
+				}
+				const { formatCurrency } = await import('#lib/utils/currency.ts');
+				const said = [
+					...(refund.amount > 0 ? [`${formatCurrency(refund.amount, refund.currency, 'fr-FR')} remboursés.`] : []),
+					...(refund.owedOtherwise > 0 ? [owedOtherwiseFr(refund.giftCardRefusal, refund.owedOtherwise, refund.currency)] : []),
+					missingRefundFr(refund.missing, refund.currency, 'admin'),
+				].join(' ');
+				// With a part given back, what is left on the page has changed.
+				return refund.amount + refund.owedOtherwise > 0
+					? { success: true, message: said, unfinished: true }
+					: fail(400, { error: said });
 			}
 
 			if (refund.owedOtherwise > 0) {
@@ -441,6 +463,15 @@ export const actions: Actions = {
 		} catch (err) {
 			return fail(400, { error: err instanceof Error ? err.message : 'Failed to process refund' });
 		}
+	},
+
+	/** « C’est rendu »: what a gift card could not take was given back by hand. */
+	givenOtherwise: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+		const upTo = Number((await request.formData()).get('upTo') || NaN);
+		const { recordGivenOtherwise } = await import('#lib/server/services/deposit.ts');
+		const result = await recordGivenOtherwise({ reservationId: params.id, upTo, actorId: locals.user!.id });
+		return result.ok ? { message: result.message } : fail(400, { error: result.error });
 	},
 
 	reminder: async ({ params, request, locals }) => {
@@ -505,7 +536,7 @@ export const actions: Actions = {
 				return fail(400, { error: result.error });
 			}
 			const { partySizeChangedFr } = await import('#lib/utils/party-size.ts');
-			return { success: true, message: partySizeChangedFr(result) };
+			return { success: true, message: partySizeChangedFr(result, 'admin'), unfinished: result.missing !== null };
 		} catch (err) {
 			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin party-size change failed');

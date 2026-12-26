@@ -5,10 +5,11 @@
  * here. The 'door' lines of the ledger are something else: the Balance, paid
  * on site (balance.ts).
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { auditLog, giftCardLedger, giftCards, payments, reservations } from '../db/schema';
 import { refundableAmount } from '#lib/utils/cancellation-refund.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 import { splitRefund, type DepositHeld, type GiftCardRefusal, type RefundShares } from '#lib/utils/deposit-refund.ts';
 import { creditReservationGiftCardShare } from './gift-cards';
 
@@ -21,15 +22,23 @@ export interface DepositPaid {
 	held: DepositHeld;
 	/** Already given back on the gift card. */
 	giftCardRefunded: number;
-	/** Already in À traiter: someone gives it back by hand, the app no longer does. */
+	/** In À traiter: someone gives it back by hand, the app no longer does. */
 	owedOtherwise: number;
+	/**
+	 * The same, with what was given back by hand since: never offered again.
+	 * It only grows, so it tells one amount to give back from the next.
+	 */
+	owedOtherwiseEver: number;
+	/** Given back by hand, as someone said it, oldest first. */
+	givenOtherwise: { amount: number; at: Date }[];
 	/** What a bank card paid; null when a gift card paid everything, or nobody. */
 	payment: Payment | null;
 }
 
 /** The Journal's action, and the key of its details, that À traiter reads. */
 export const OWED_OTHERWISE_ACTION = 'reservation.refund_failed';
-export const owedOtherwiseCents = sql<number>`coalesce(sum((${auditLog.metadata}->>'owedOtherwise')::int), 0)::int`;
+/** The Journal's action once a person has given such an amount back. */
+export const GIVEN_OTHERWISE_ACTION = 'reservation.given_otherwise';
 
 /** The Deposits of several Reservations, by id. */
 export async function depositsPaid(
@@ -72,25 +81,39 @@ export async function depositsPaid(
 					)
 				)
 		: [];
-	const owed: { reservationId: string | null; cents: number }[] = byGiftCard.length
+	const byHand: { reservationId: string | null; action: string; metadata: unknown; at: Date }[] = byGiftCard.length
 		? await runner
-				.select({ reservationId: auditLog.entityId, cents: owedOtherwiseCents })
+				.select({
+					reservationId: auditLog.entityId,
+					action: auditLog.action,
+					metadata: auditLog.metadata,
+					at: auditLog.createdAt,
+				})
 				.from(auditLog)
 				.where(
 					and(
 						eq(auditLog.entityType, 'reservation'),
-						eq(auditLog.action, OWED_OTHERWISE_ACTION),
+						inArray(auditLog.action, [OWED_OTHERWISE_ACTION, GIVEN_OTHERWISE_ACTION]),
 						inArray(auditLog.entityId, byGiftCard)
 					)
 				)
-				.groupBy(auditLog.entityId)
+				.orderBy(asc(auditLog.createdAt))
 		: [];
 
 	for (const { id, giftCardAmount, payment } of rows) {
 		const own = lines.filter((line) => line.reservationId === id);
 		const giftCardRefunded = own.reduce((sum, line) => (line.reason === 'refund' ? sum + line.amount : sum), 0);
-		const owedOtherwise = owed.find((line) => line.reservationId === id)?.cents ?? 0;
-		const share = Math.max(0, giftCardAmount - giftCardRefunded - owedOtherwise);
+		const ownByHand = byHand.filter((line) => line.reservationId === id);
+		const owedOtherwiseEver = ownByHand.reduce(
+			(sum, { action, metadata }) =>
+				action === OWED_OTHERWISE_ACTION ? sum + ((metadata as { owedOtherwise?: number } | null)?.owedOtherwise ?? 0) : sum,
+			0
+		);
+		const givenOtherwise = ownByHand
+			.filter((line) => line.action === GIVEN_OTHERWISE_ACTION)
+			.map(({ metadata, at }) => ({ amount: (metadata as { amount: number }).amount, at }));
+		const owedOtherwise = givenOtherwise.reduce((owed, { amount }) => owed - amount, owedOtherwiseEver);
+		const share = Math.max(0, giftCardAmount - giftCardRefunded - owedOtherwiseEver);
 
 		const card = own.find((line) => line.reason === 'booking');
 		let refusal: GiftCardRefusal | null = null;
@@ -105,6 +128,8 @@ export async function depositsPaid(
 			held: { giftCard, bankCard, lost, giftCardRefusal: refusal ?? (lost > 0 ? 'full' : null) },
 			giftCardRefunded,
 			owedOtherwise,
+			owedOtherwiseEver,
+			givenOtherwise,
 			payment,
 		});
 	}
@@ -119,6 +144,8 @@ export async function depositPaid(runner: typeof db, reservationId: string): Pro
 			held: { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: null },
 			giftCardRefunded: 0,
 			owedOtherwise: 0,
+			owedOtherwiseEver: 0,
+			givenOtherwise: [],
 			payment: null,
 		}
 	);
@@ -167,8 +194,50 @@ export async function startRefund(
 			action: OWED_OTHERWISE_ACTION,
 			entityType: 'reservation',
 			entityId: reservationId,
-			metadata: { amount: 0, owedOtherwise: otherwise, giftCard: giftCardRefusal },
+			metadata: { amount: 0, owedOtherwise: otherwise, giftCard: giftCardRefusal, ...(actorId ? {} : { by: 'guest' }) },
 		});
 	}
 	return { giftCard, bankCard: plan.bankCard, otherwise, giftCardRefusal };
+}
+
+/**
+ * Someone gave back by hand what a gift card could not take. `upTo` is the
+ * `owedOtherwiseEver` of the screen: pressed twice, or by two people, it closes
+ * the same amount once, and what became owed since stays.
+ */
+export async function recordGivenOtherwise(input: {
+	reservationId: string;
+	upTo: number;
+	actorId: string;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+	const { reservationId, upTo, actorId } = input;
+	return db.transaction(async (tx: typeof db) => {
+		// The second of two people waits here, then finds it done.
+		const [reservation] = await tx
+			.select({ guestName: reservations.guestName, currency: reservations.currency })
+			.from(reservations)
+			.where(eq(reservations.id, reservationId))
+			.for('update');
+		if (!reservation) return { ok: false as const, error: 'Réservation introuvable.' };
+
+		const { owedOtherwise, owedOtherwiseEver } = await depositPaid(tx, reservationId);
+		if (!Number.isInteger(upTo) || upTo <= 0 || upTo > owedOtherwiseEver) {
+			return { ok: false as const, error: 'Ce montant n’est pas à rendre. Rechargez la page.' };
+		}
+		const amount = upTo - (owedOtherwiseEver - owedOtherwise);
+		if (amount <= 0) return { ok: true as const, message: 'C’était déjà noté.' };
+
+		// Not recordAuditLog: without this line, the alert would come back.
+		await tx.insert(auditLog).values({
+			adminId: actorId,
+			action: GIVEN_OTHERWISE_ACTION,
+			entityType: 'reservation',
+			entityId: reservationId,
+			metadata: { amount },
+		});
+		return {
+			ok: true as const,
+			message: `${formatCurrency(amount, reservation.currency, 'fr-FR')} rendus à ${reservation.guestName} : c’est noté.`,
+		};
+	});
 }

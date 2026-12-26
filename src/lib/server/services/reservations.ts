@@ -861,9 +861,11 @@ export async function getReservationById(id: string): Promise<ReservationWithDet
  *
  * The cancellation is the Reservation transitions module's conditional
  * confirmed → cancelled (capacity restored once, concurrent cancels lose);
- * the full refund is made after the commit with an idempotency key.
+ * the full refund is made after the commit with an idempotency key. What
+ * Stripe does not give back is `missing` in the refund: the Reservation is
+ * cancelled all the same.
  */
-export async function cancelReservationWithRefund(reservationId: string) {
+export async function cancelReservationWithRefund(reservationId: string, actorId?: string) {
 	const reservation = await loadReservationForCancel(reservationId);
 	if (reservation.status !== 'confirmed') {
 		throw new Error('Only confirmed reservations can be cancelled');
@@ -887,16 +889,13 @@ export async function cancelReservationWithRefund(reservationId: string) {
 	// Deposit is refunded to the card.
 	const remaining = heldTotal(held);
 	const refund = remaining > 0
-		? await applyRefundWithGiftCard(reservation, payment, remaining, `admin-cancel-refund-${reservationId}`)
+		? await applyRefundWithGiftCard(reservation, payment, remaining, `admin-cancel-refund-${reservationId}`, { actorId })
 		: null;
 
 	// The combined cancellation + refund notification (or a plain
 	// cancellation one if nothing could be refunded).
 	await notifyGuestOfCancellation(reservation, refund);
 
-	if (remaining > 0 && !refund) {
-		throw new Error('Reservation cancelled, but the refund failed; retry it from the Reservation page');
-	}
 	return { success: true, refund };
 }
 
@@ -1008,7 +1007,8 @@ export async function cancelReservation(reservationId: string) {
  * A Reservation that isn't cancelled yet is cancelled first, through the
  * Reservation transitions module (capacity restored once). The Stripe
  * refund follows the commit, with an idempotency key derived from the
- * payment's state, so a double submission refunds once.
+ * payment's state, so a double submission refunds once. What Stripe does not
+ * give back is `missing` in the answer: the cancellation is done all the same.
  */
 export async function processRefund(
 	reservationId: string,
@@ -1073,7 +1073,7 @@ export async function processRefund(
 		reservation,
 		payment,
 		refundAmount,
-		`refund-${payment?.id ?? reservationId}-${payment?.refundedAmount ?? 0}-${refundAmount}`,
+		`refund-${payment?.id ?? reservationId}-${payment?.refundedAmount ?? 0}-${payment?.updatedAt.getTime() ?? 0}-${refundAmount}`,
 		{
 			actorId: options.actorId,
 			// Only one request cancels, but several can refund a cancelled
@@ -1081,13 +1081,12 @@ export async function processRefund(
 			giftCardShareSeen: cancelledNow ? undefined : giftCardShare,
 		}
 	);
-	if (!refund) {
-		throw new Error('The refund failed; the Reservation is cancelled, retry the refund');
+	// A refund tried again on a cancelled Reservation is news once it goes through.
+	if (cancelledNow || refund.amount > 0) {
+		await notifyGuestOfCancellation(reservation, refund, { isPartialRefund: refund.amount < refundable });
 	}
 
-	await notifyGuestOfCancellation(reservation, refund, { isPartialRefund: refund.amount < refundable });
-
-	return { success: true, refund };
+	return { success: true, refund, cancelledNow };
 }
 
 /**

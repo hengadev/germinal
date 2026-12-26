@@ -7,14 +7,15 @@
  * these only if it won.
  */
 
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { payments } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
-import type { GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
+import type { GiftCardRefusal, MissingRefund } from '#lib/utils/deposit-refund.ts';
 import { startRefund } from './deposit';
+import { isRefusal, lastErrorAfterRefund, recordRefundFailure, RefundGivenUp, unansweredKey } from './refund-failure';
 
 /** What the guest notifications need of a Reservation. */
 export interface ReservationForNotification {
@@ -55,41 +56,53 @@ export async function refundPayment(
 ): Promise<{ amount: number; currency: string; recorded: boolean }> {
 	const { createRefund } = await import('./stripe');
 	const refund = await createRefund(payment.stripePaymentIntentId, amount, { idempotencyKey });
-	const recorded = await db
-		.update(payments)
-		.set({
-			refundedAmount: sql`${payments.refundedAmount} + ${refund.amount}`,
-			status: sql`CASE WHEN ${payments.refundedAmount} + ${refund.amount} >= ${payments.amount} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END`,
-			// Issue 042: a success clears any recorded refund failure, so the
-			// « À traiter » alert disappears.
-			lastError: null,
-			updatedAt: new Date(),
-		})
-		.where(and(eq(payments.id, payment.id), eq(payments.refundedAmount, payment.refundedAmount)))
-		.returning({ id: payments.id });
-	return { amount: refund.amount, currency: payment.currency, recorded: recorded.length > 0 };
+	if (refund.status === 'failed' || refund.status === 'canceled') {
+		throw new RefundGivenUp(refund.id, refund.failure_reason ?? 'unknown');
+	}
+	const recorded = await db.transaction(async (tx: typeof db) => {
+		const [now] = await tx.select().from(payments).where(eq(payments.id, payment.id)).for('update');
+		if (!now || now.refundedAmount !== payment.refundedAmount) return false;
+		const refundedAmount = now.refundedAmount + refund.amount;
+		await tx
+			.update(payments)
+			.set({
+				refundedAmount,
+				status: refundedAmount >= now.amount ? 'refunded' : 'partially_refunded',
+				// Less than what is owed leaves the rest in À traiter.
+				lastError: lastErrorAfterRefund(now.lastError, { amount: now.amount, refundedAmount }),
+				updatedAt: new Date(),
+			})
+			.where(eq(payments.id, payment.id));
+		return true;
+	});
+	return { amount: refund.amount, currency: payment.currency, recorded };
 }
 
 /**
- * Refund a cancelled Reservation's payment, after the cancellation has
- * committed (never under a Seating row lock). A Stripe failure is logged and
- * recorded on the payment for manual handling, and answers null.
+ * Refund the Payment of a Reservation that has just changed or been cancelled,
+ * after the commit (never under a Seating row lock). Never throws: the change
+ * is done. What Stripe does not give back stays owed on the payment, for À
+ * traiter, is written in the Journal, and is `missing` in the answer.
  */
 export async function refundAfterCancellation(
 	payment: PaymentForRefund,
 	amount: number,
-	idempotencyKey: string
-): Promise<{ amount: number; currency: string } | null> {
+	idempotencyKey: string,
+	/** Who gives back; absent when the Guest cancels. */
+	actorId: string | null = null
+): Promise<{ amount: number; missing: MissingRefund | null }> {
+	let key = idempotencyKey;
 	try {
-		return await refundPayment(payment, amount, idempotencyKey);
+		key = (await unansweredKey(payment.id, amount)) ?? idempotencyKey;
+		const refund = await refundPayment(payment, amount, key);
+		return { amount: refund.amount, missing: null };
 	} catch (error) {
-		logger.error({ err: error, paymentId: payment.id }, 'Refund after cancellation failed; needs manual handling');
-		await db
-			.update(payments)
-			.set({ lastError: `Refund failed: ${error instanceof Error ? error.message : String(error)}`, updatedAt: new Date() })
-			.where(eq(payments.id, payment.id))
-			.catch((err: unknown) => logger.error({ err }, 'Failed to record the refund failure'));
-		return null;
+		logger.error({ err: error, paymentId: payment.id }, 'Refund failed; needs manual handling');
+		const owed = await recordRefundFailure({ payment, amount, idempotencyKey: key, error, actorId }).catch((err: unknown) => {
+			logger.error({ err, paymentId: payment.id }, 'Failed to record the refund failure');
+			return true;
+		});
+		return owed ? { amount: 0, missing: { amount, refused: isRefusal(error) } } : { amount, missing: null };
 	}
 }
 
@@ -102,14 +115,15 @@ export interface AppliedRefund {
 	/** What the gift card could not take: in À traiter, to give back by hand. */
 	owedOtherwise: number;
 	giftCardRefusal: GiftCardRefusal | null;
+	/** What Stripe did not give back: still owed, in À traiter. */
+	missing: MissingRefund | null;
 	currency: string;
 }
 
 /**
  * Give back `amount` of a cancelled Reservation's Deposit (issue 065): the
- * gift card first, up to what it paid, then Stripe for the rest. Null when
- * nothing went through, or when Stripe failed (recorded on the payment for
- * manual handling; what the gift card received stays on it).
+ * gift card first, up to what it paid, then Stripe for the rest. What the
+ * gift card received stays on it when Stripe refuses its part (`missing`).
  */
 export async function applyRefundWithGiftCard(
 	reservation: { id: string; currency: string },
@@ -122,7 +136,7 @@ export async function applyRefundWithGiftCard(
 		/** See startRefund. */
 		giftCardShareSeen?: number;
 	} = {}
-): Promise<AppliedRefund | null> {
+): Promise<AppliedRefund> {
 	// In its own transaction, committed before Stripe is asked for anything.
 	const shares = await db.transaction((tx: typeof db) =>
 		startRefund(tx, {
@@ -133,19 +147,17 @@ export async function applyRefundWithGiftCard(
 		})
 	);
 
-	const stripeRefund =
+	const byStripe =
 		shares.bankCard > 0 && payment
-			? await refundAfterCancellation(payment, shares.bankCard, idempotencyKey)
-			: null;
-	if (shares.bankCard > 0 && !stripeRefund) return null;
+			? await refundAfterCancellation(payment, shares.bankCard, idempotencyKey, options.actorId)
+			: { amount: 0, missing: null };
 
-	const total = shares.giftCard + (stripeRefund?.amount ?? 0);
-	if (total === 0 && shares.otherwise === 0) return null;
 	return {
-		amount: total,
+		amount: shares.giftCard + byStripe.amount,
 		giftCardAmount: shares.giftCard,
 		owedOtherwise: shares.otherwise,
 		giftCardRefusal: shares.giftCardRefusal,
+		missing: byStripe.missing,
 		currency: payment?.currency ?? reservation.currency,
 	};
 }

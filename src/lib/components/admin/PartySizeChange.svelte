@@ -47,7 +47,8 @@
 			/** ISO: the Seating's start. */
 			seatingStart: string;
 		};
-		onsuccess: (message: string) => void;
+		/** What the server answered: the message, and whether money is still owed. */
+		onsuccess: (data: Record<string, unknown>) => void;
 		onerror: (error: string) => void;
 	} = $props();
 
@@ -129,7 +130,7 @@
 				isSubmitting = false;
 				if (result.type === 'success' && result.data) {
 					showPanel = false;
-					onsuccess((result.data as { message: string }).message);
+					onsuccess(result.data);
 					await update();
 				} else if (result.type === 'failure' && result.data) {
 					onerror((result.data as { error?: string }).error || 'Action échouée');

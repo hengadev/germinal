@@ -23,7 +23,14 @@ import {
 import { cancelledFr, heldTotal } from '#lib/utils/deposit-refund.ts';
 import { logger } from '../logger';
 
-export type PartyActionResult = { ok: true; message: string } | { ok: false; error: string };
+export type PartyActionResult =
+	| {
+			ok: true;
+			message: string;
+			/** Money is still owed: the message asks for something. */
+			unfinished?: true;
+	  }
+	| { ok: false; error: string };
 
 /** The permission both actions need, re-resolved server-side. */
 function refusal(access: StaffAccess): string | null {
@@ -87,12 +94,14 @@ export async function cancelParty(input: {
 				suggestedAmount: result.suggestedAmount,
 				appliedAmount: result.appliedAmount,
 				...(result.owedOtherwise > 0 ? { owedOtherwise: result.owedOtherwise } : {}),
+				...(result.missing ? { missing: result.missing.amount } : {}),
 				refundable: result.refundable,
 			},
 		});
 		return {
 			ok: true,
-			message: cancelledFr(result),
+			message: cancelledFr(result, 'staff'),
+			...(result.missing ? { unfinished: true as const } : {}),
 		};
 	} catch (err) {
 		if (err instanceof CancellationError) return { ok: false, error: err.message };

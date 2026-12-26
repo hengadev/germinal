@@ -224,9 +224,30 @@ describe('quotePartySize next to what was already paid on site', () => {
 describe('partySizeChangedFr', () => {
 	it('repeats what the sheet said, then the refund and the seats beyond capacity', () => {
 		const onSite = { alreadyPaid: 25500, toCollect: 8500, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 25500 };
-		const text = partySizeChangedFr({ quantity: 4, onSite, currency: 'EUR', refunded: 2500, overflow: 1 });
+		const text = partySizeChangedFr({ quantity: 4, onSite, currency: 'EUR', refunded: 2500, overflow: 1 }, 'admin');
 		expect(text.replace(/[\u00a0\u202f]/g, ' ')).toBe(
 			'Nombre modifié : 4 personnes. Déjà réglé : 255,00 € · À encaisser en plus : 85,00 € · 25,00 € remboursés — 1 place au-delà de la capacité'
+		);
+	});
+
+	const nothingOnSite = { alreadyPaid: 0, toCollect: 0, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 0 };
+	const said = (change: object, reader: 'admin' | 'staff') =>
+		partySizeChangedFr(
+			{ quantity: 1, onSite: nothingOnSite, currency: 'EUR', refunded: 0, overflow: 0, missing: { amount: 1500, refused: true }, ...change },
+			reader
+		).replace(/[\u00a0\u202f]/g, ' ');
+
+	it('says that the refund did not go through, and who has to finish', () => {
+		expect(said({}, 'admin')).toBe('Nombre modifié : 1 personne. Le remboursement de 15,00 € n’est pas passé : à refaire dans À traiter.');
+		expect(said({}, 'staff')).toBe('Nombre modifié : 1 personne. Le remboursement de 15,00 € n’est pas passé : prévenez un administrateur.');
+		expect(said({ missing: { amount: 1500, refused: false } }, 'admin')).toBe(
+			'Nombre modifié : 1 personne. Stripe n’a pas répondu pour le remboursement de 15,00 € : à vérifier dans À traiter.'
+		);
+	});
+
+	it('names what was given back, and what is to be given back on site', () => {
+		expect(said({ refunded: 1000, onSite: { ...nothingOnSite, alreadyPaid: 5000, toGiveBack: 5000 } }, 'admin')).toBe(
+			'Nombre modifié : 1 personne. Déjà réglé : 50,00 € · À rendre sur place : 50,00 €. 10,00 € remboursés. Le remboursement de 15,00 € n’est pas passé : à refaire dans À traiter.'
 		);
 	});
 });

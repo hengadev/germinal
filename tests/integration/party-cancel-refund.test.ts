@@ -875,3 +875,160 @@ describe('withRefundInfo', () => {
 		expect(await paid.credited()).toBe(0);
 	});
 });
+
+describe('cancelParty, when Stripe does not give the money back', () => {
+	type Seeded = Awaited<ReturnType<typeof seed>>;
+	const cancel = ({ event, alice, actor, dates }: Seeded, amount = 4000) =>
+		service.cancelParty({
+			access: accessFor(WITH_PERMISSION, dates), eventId: event.id, reservationId: alice.id, cancelledBy: 'guest', amount, actorId: actor.id, now: NOW,
+		});
+	/** Everything that has to agree, once Alice's evening is cancelled. */
+	async function after({ alice, seating }: Seeded) {
+		const [booking] = await testDb.select().from(reservations).where(eq(reservations.id, alice.id));
+		const [payment] = await testDb.select().from(payments).where(eq(payments.reservationId, alice.id));
+		const [room] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, seating.id));
+		const journal = await testDb.select().from(auditLog).where(eq(auditLog.entityId, alice.id));
+		return { status: booking.status, free: room.availableCapacity, payment, journal, alerts: await moneyAlerts(NOW) };
+	}
+	/** Alice's two seats are taken. */
+	async function seated() {
+		const seeded = await seed();
+		await testDb.update(eventSessions).set({ availableCapacity: 16 }).where(eq(eventSessions.id, seeded.seating.id));
+		return seeded;
+	}
+	const refuses = (code = 'balance_insufficient') =>
+		(bank.refusal = Object.assign(stripeError('StripeInvalidRequestError', 'Insufficient funds in your Stripe balance.'), { code }));
+
+	it('cancels, promises the guest nothing, and tells the staff who has to finish', async () => {
+		const seeded = await seated();
+		refuses();
+		expect(await cancel(seeded)).toEqual({
+			ok: true,
+			message: `Réservation annulée. Le remboursement de ${euros(4000)} n’est pas passé : prévenez un administrateur.`,
+			unfinished: true,
+		});
+
+		const { status, free, payment, journal, alerts } = await after(seeded);
+		// Alice's seats, and those of the walk-in, who is still there.
+		expect({ status, free }).toEqual({ status: 'cancelled', free: 18 });
+		expect(payment).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+		expect(JSON.stringify(notifications.sendCancellationEmail.mock.calls[0])).not.toContain('4000');
+		expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+		expect(journal).toMatchObject([
+			{ action: 'reservation.refund_failed', adminId: seeded.actor.id, metadata: { missing: 4000, reason: 'Insufficient funds in your Stripe balance.' } },
+			{ action: 'reservation.cancel', adminId: seeded.actor.id, metadata: { appliedAmount: 0, missing: 4000 } },
+		]);
+		expect(alerts).toMatchObject([
+			{ kind: 'refund_failed', reservationId: seeded.alice.id, amount: 4000, detail: 'Plus assez d’argent sur le compte Stripe', stripeSays: null, guestWasTold: false },
+		]);
+	});
+
+	it('only the amount that was to be given back is owed, not the whole deposit', async () => {
+		const seeded = await seated();
+		refuses();
+		await cancel(seeded, 1000);
+		expect((await after(seeded)).alerts).toMatchObject([{ kind: 'refund_failed', amount: 1000 }]);
+	});
+
+	it('names what the gift card got when Stripe refuses the rest', async () => {
+		const seeded = await seated();
+		const paid = await payDepositBy(testDb, seeded.alice.id, 'both');
+		refuses();
+		expect(await cancel(seeded)).toMatchObject({
+			ok: true,
+			message: `Réservation annulée, ${euros(2000)} remboursés. Le remboursement de ${euros(2000)} n’est pas passé : prévenez un administrateur.`,
+		});
+		expect([await paid.credited(), await paid.refunded()]).toEqual([2000, 0]);
+		expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 2000, giftCardAmount: 2000, isPartialRefund: true });
+		expect(notifications.sendCancellationEmail).not.toHaveBeenCalled();
+		expect((await after(seeded)).alerts).toMatchObject([{ kind: 'refund_failed', amount: 2000 }]);
+	});
+
+	it('an Admin who tries again really asks again, and the guest is told once it goes through', async () => {
+		const seeded = await seated();
+		const { processRefund } = await import('../../src/lib/server/services/reservations');
+		refuses();
+		await cancel(seeded);
+
+		expect((await processRefund(seeded.alice.id, 4000, { actorId: seeded.actor.id })).refund).toMatchObject({ amount: 0, missing: { amount: 4000, refused: true } });
+		// Refused again: they are not told twice that their evening is cancelled.
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+		expect((await after(seeded)).alerts).toMatchObject([{ kind: 'refund_failed', amount: 4000 }]);
+
+		bank.refusal = null;
+		expect((await processRefund(seeded.alice.id, 4000)).refund).toMatchObject({ amount: 4000, missing: null });
+		expect(left()).toBe(4000);
+		expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+		expect((await after(seeded)).alerts).toEqual([]);
+	});
+
+	describe('because it does not answer', () => {
+		it('says so, and the same amount asked for again does not leave twice', async () => {
+			const seeded = await seated();
+			const { processRefund } = await import('../../src/lib/server/services/reservations');
+			bank.losesAnswers = true;
+			expect(await cancel(seeded)).toEqual({
+				ok: true,
+				message: `Réservation annulée. Stripe n’a pas répondu pour le remboursement de ${euros(4000)} : prévenez un administrateur.`,
+				unfinished: true,
+			});
+			const { status, alerts } = await after(seeded);
+			expect(status).toBe('cancelled');
+			expect(alerts).toMatchObject([{ kind: 'refund_failed', amount: 4000, detail: expect.stringContaining('n’a pas répondu') }]);
+			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+
+			bank.losesAnswers = false;
+			await processRefund(seeded.alice.id, 4000);
+			expect(left()).toBe(4000);
+			expect(await after(seeded)).toMatchObject({ payment: { refundedAmount: 4000, lastError: null }, alerts: [] });
+		});
+
+		it('nor when it was the guest who cancelled', async () => {
+			const seeded = await seated();
+			const { cancelByGuest } = await import('../../src/lib/server/services/cancellation');
+			const { processRefund } = await import('../../src/lib/server/services/reservations');
+			await testDb.update(events).set({ refundPolicyType: 'rules', refundPolicyTiers: [{ hoursBefore: 0, percent: 50 }] });
+			bank.losesAnswers = true;
+			expect((await cancelByGuest(seeded.alice.id, NOW)).refundAmount).toBe(0);
+			expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+
+			bank.losesAnswers = false;
+			await processRefund(seeded.alice.id, 2000);
+			expect(left()).toBe(2000);
+		});
+
+		it('closes the alert by itself when Stripe reports that the money left', async () => {
+			const seeded = await seated();
+			bank.losesAnswers = true;
+			await cancel(seeded);
+			await handleRefund({ payment_intent: `pi_${seeded.alice.id}`, amount: 4000, amount_refunded: 4000 } as never);
+			expect((await after(seeded)).alerts).toEqual([]);
+			expect(notifications.sendRefundEmail.mock.calls.map(([told]) => told.amount)).toEqual([4000]);
+		});
+
+		it('is done when the report came while the app was still waiting', async () => {
+			const seeded = await seated();
+			vi.mocked(stripe.createRefund).mockImplementationOnce(async () => {
+				await handleRefund({ payment_intent: `pi_${seeded.alice.id}`, amount: 4000, amount_refunded: 4000 } as never);
+				throw stripeError('StripeConnectionError', 'Request timed out.');
+			});
+			expect(await cancel(seeded)).toEqual({ ok: true, message: `Réservation annulée, ${euros(4000)} remboursés` });
+			expect((await after(seeded)).alerts).toEqual([]);
+		});
+	});
+
+	it('counts as a refusal a refund that Stripe answers already failed', async () => {
+		const seeded = await seated();
+		vi.mocked(stripe.createRefund).mockResolvedValueOnce({ id: 're_dead', amount: 4000, status: 'failed', failure_reason: 'expired_or_canceled_card' } as never);
+		expect(await cancel(seeded)).toMatchObject({ message: expect.stringContaining('n’est pas passé') });
+		// Stripe reports it too: it is the same one.
+		const { handleRefundFailed } = await import('../../src/lib/server/services/payments');
+		await handleRefundFailed({ id: 're_dead', amount: 4000, payment_intent: `pi_${seeded.alice.id}`, charge: null, failure_reason: 'expired_or_canceled_card' } as never);
+		const { payment, alerts, journal } = await after(seeded);
+		expect(payment.refundedAmount).toBe(0);
+		expect(alerts).toMatchObject([{ amount: 4000, detail: 'Carte bancaire du client fermée', guestWasTold: false }]);
+		expect(journal).toHaveLength(2);
+	});
+});

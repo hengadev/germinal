@@ -21,7 +21,7 @@ import {
 } from './cancellation-refund';
 import type { RefundPolicy } from './refund-policy';
 import { formatCurrency } from './currency.ts';
-import { owedOtherwiseFr, type GiftCardRefusal } from './deposit-refund.ts';
+import { owedOtherwiseFr, type GiftCardRefusal, type MissingRefund, type RefundReader } from './deposit-refund.ts';
 import {
 	describeBalanceRevisionFr,
 	reviseBalance,
@@ -186,10 +186,27 @@ export function partySizeChangedFr(change: {
 	/** What a gift card could not take back, in cents. */
 	owedOtherwise?: number;
 	giftCardRefusal?: GiftCardRefusal | null;
+	/** What Stripe did not give back of it. */
+	missing?: MissingRefund | null;
 	/** Seats taken beyond the Seating's capacity. */
 	overflow: number;
-}): string {
-	const { quantity, onSite, currency, refunded, owedOtherwise = 0, giftCardRefusal = null, overflow } = change;
+}, reader: RefundReader): string {
+	const { quantity, onSite, currency, refunded, owedOtherwise = 0, giftCardRefusal = null, missing, overflow } = change;
+	if (missing) {
+		const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
+		const toDo =
+			reader === 'staff' ? 'prévenez un administrateur' : missing.refused ? 'à refaire dans À traiter' : 'à vérifier dans À traiter';
+		return [
+			`Nombre modifié : ${quantity} personne${quantity > 1 ? 's' : ''}.`,
+			// The Balance is said only when something is to be done about it.
+			...(onSite.toCollect > 0 || onSite.alreadyPaid > 0 ? [`${describeBalanceRevisionFr(onSite, currency)}.`] : []),
+			...(refunded > 0 ? [`${money(refunded)} remboursés.`] : []),
+			...(owedOtherwise > 0 ? [owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)] : []),
+			missing.refused
+				? `Le remboursement de ${money(missing.amount)} n’est pas passé : ${toDo}.`
+				: `Stripe n’a pas répondu pour le remboursement de ${money(missing.amount)} : ${toDo}.`,
+		].join(' ');
+	}
 	return (
 		`Nombre modifié : ${quantity} personne${quantity > 1 ? 's' : ''}. ` +
 		describeBalanceRevisionFr(onSite, currency) +

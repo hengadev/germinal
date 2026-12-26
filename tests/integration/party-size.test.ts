@@ -632,7 +632,7 @@ describe('changeGuests, whatever paid the Deposit', () => {
 
 		const result = await p.change(1);
 		expect(result).toMatchObject({ ok: true, refunded: 3500, owedOtherwise: 0 });
-		if (result.ok) expect(partySizeChangedFr(result).replace(/\s/g, ' ')).toBe('Nombre modifié : 1 personne. Reste à payer sur place : 0,00 € · 35,00 € remboursés');
+		if (result.ok) expect(partySizeChangedFr(result, 'admin').replace(/\s/g, ' ')).toBe('Nombre modifié : 1 personne. Reste à payer sur place : 0,00 € · 35,00 € remboursés');
 		expect(await p.credited()).toBe(byGiftCard);
 		expect(await p.refunded()).toBe(byStripe);
 		expect(createRefundMock).toHaveBeenCalledTimes(byStripe ? 1 : 0);
@@ -675,7 +675,7 @@ describe('changeGuests, whatever paid the Deposit', () => {
 
 		const result = await p.change(1);
 		expect(result).toMatchObject({ ok: true, refunded: 0, owedOtherwise: 3500 });
-		if (result.ok) expect(partySizeChangedFr(result).replace(/\s/g, ' ')).toContain(`· Carte cadeau ${word} : 35,00 € à rendre autrement.`);
+		if (result.ok) expect(partySizeChangedFr(result, 'admin').replace(/\s/g, ' ')).toContain(`· Carte cadeau ${word} : 35,00 € à rendre autrement.`);
 		expect(await p.credited()).toBe(0);
 		expect(sendReservationModifiedEmailMock.mock.calls[0][0].partyChange).toEqual({ quantity: 1, balanceDue: 0, currency: 'EUR' });
 		expect(await p.alerts()).toMatchObject([{ kind: 'gift_card_lost', reservationId: p.id, amount: 3500, currency: 'EUR' }]);
@@ -705,5 +705,89 @@ describe('changeGuests, whatever paid the Deposit', () => {
 			{ kind: 'refund_failed', amount: 3000 },
 			{ kind: 'gift_card_lost', amount: 500 },
 		]);
+	});
+});
+
+describe('changeGuests, when Stripe does not give the money back', () => {
+	const refuses = () =>
+		createRefundMock.mockRejectedValueOnce(Object.assign(new Error('Charge has been charged back.'), { type: 'StripeInvalidRequestError', code: 'charge_disputed' }));
+
+	/** 4 Guests at 25.00, 50.00 of it paid online. Down to 1, 25.00 is over-paid. */
+	async function smaller(means: Means = 'bank card') {
+		const s = await seed();
+		const { id } = await s.reservation({ locale: 'fr' });
+		const paid = await payDepositBy(testDb, id, means);
+		const change = async (quantity: number, refundAmount: number) =>
+			(await svc()).changeGuests({ reservationId: id, quantity, refundAmount, actorId: s.actor.id });
+		const read = async () => ({
+			booking: (await testDb.select().from(reservations).where(eq(reservations.id, id)))[0],
+			seats: (await testDb.select().from(eventSessions).where(eq(eventSessions.id, s.seating.id)))[0].availableCapacity,
+			journal: await testDb.select().from(auditLog).where(eq(auditLog.entityId, id)),
+			alerts: await (await import('../../src/lib/server/services/money-alerts')).moneyAlerts(),
+			told: sendReservationModifiedEmailMock.mock.calls.at(-1)?.[0].partyChange,
+		});
+		return { ...s, id, ...paid, change, read };
+	}
+	const text = (result: Awaited<ReturnType<Awaited<ReturnType<typeof smaller>>['change']>>, reader: 'admin' | 'staff') =>
+		result.ok ? partySizeChangedFr(result, reader).replace(/\s/g, ' ') : result.error;
+
+	it('changes the number, promises nothing, and says who has to finish', async () => {
+		const p = await smaller();
+		refuses();
+		const result = await p.change(1, 1500);
+		expect(result).toMatchObject({ ok: true, quantity: 1, refunded: 0, missing: { amount: 1500, refused: true } });
+		expect(text(result, 'admin')).toBe('Nombre modifié : 1 personne. Le remboursement de 15,00 € n’est pas passé : à refaire dans À traiter.');
+		expect(text(result, 'staff')).toBe('Nombre modifié : 1 personne. Le remboursement de 15,00 € n’est pas passé : prévenez un administrateur.');
+
+		const { booking, seats, journal, alerts, told } = await p.read();
+		expect(booking).toMatchObject({ status: 'confirmed', quantity: 1, totalAmount: 2500, depositAmount: 2500, balanceAmount: 0 });
+		expect(seats).toBe(9);
+		expect(await p.refunded()).toBe(0);
+		expect(told).toEqual({ quantity: 1, balanceDue: 0, currency: 'EUR' });
+		expect(journal).toMatchObject([
+			{ action: 'reservation.refund_failed', adminId: p.actor.id, metadata: { missing: 1500, reason: 'Charge has been charged back.' } },
+			{ action: 'reservation.change_guests', adminId: p.actor.id, metadata: { missing: 1500 } },
+		]);
+		expect(journal[1].metadata).not.toHaveProperty('refundAmount');
+		// 10.00 more is over-paid, but nobody chose to give it back.
+		expect(alerts).toMatchObject([{ kind: 'refund_failed', amount: 1500, detail: 'Paiement contesté par le client auprès de sa banque' }]);
+	});
+
+	it('names what the gift card got when Stripe refuses the rest', async () => {
+		const p = await smaller('both');
+		await testDb.update(payments).set({ amount: 4000 }).where(eq(payments.reservationId, p.id));
+		await testDb.update(giftCardLedger).set({ amount: -1000 }).where(eq(giftCardLedger.reservationId, p.id));
+		await testDb.update(reservations).set({ giftCardAmount: 1000 }).where(eq(reservations.id, p.id));
+		refuses();
+		const result = await p.change(1, 2500);
+		expect(text(result, 'admin')).toBe('Nombre modifié : 1 personne. 10,00 € remboursés. Le remboursement de 15,00 € n’est pas passé : à refaire dans À traiter.');
+		const { told, journal } = await p.read();
+		expect(told).toEqual({ quantity: 1, balanceDue: 0, currency: 'EUR', refundedAmount: 1000, giftCardAmount: 1000 });
+		expect(journal.at(-1)).toMatchObject({ metadata: { refundAmount: 1000, giftCardAmount: 1000, missing: 1500 } });
+	});
+
+	it('when it does not answer, the same amount given back later does not leave twice', async () => {
+		const p = await smaller();
+		createRefundMock.mockRejectedValueOnce(Object.assign(new Error('Connection lost.'), { type: 'StripeConnectionError' }));
+		const result = await p.change(1, 1500);
+		expect(text(result, 'admin')).toBe('Nombre modifié : 1 personne. Stripe n’a pas répondu pour le remboursement de 15,00 € : à vérifier dans À traiter.');
+
+		const { refundWithoutCancelling } = await import('../../src/lib/server/services/refunds');
+		await refundWithoutCancelling({ reservationId: p.id, amount: 1500, refundableShown: 5000, actorId: p.actor.id });
+		const keys = createRefundMock.mock.calls.map((call) => (call as unknown[])[2]);
+		expect(keys).toHaveLength(2);
+		expect(keys[1]).toEqual(keys[0]);
+		expect(await p.refunded()).toBe(1500);
+		expect((await p.read()).alerts).toEqual([]);
+	});
+
+	it('keeps what is still owed when a smaller amount is given back', async () => {
+		const p = await smaller();
+		refuses();
+		await p.change(1, 1500);
+		const { refundWithoutCancelling } = await import('../../src/lib/server/services/refunds');
+		await refundWithoutCancelling({ reservationId: p.id, amount: 1000, refundableShown: 5000, actorId: p.actor.id });
+		expect(await p.refunded()).toBe(1000);
+		expect((await p.read()).alerts).toMatchObject([{ kind: 'refund_failed', amount: 500 }]);
 	});
 });

@@ -3,9 +3,11 @@
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import { formatCurrency, writeAmount } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
+	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
 	import { enhance } from '$app/forms';
@@ -16,6 +18,8 @@
 
 	let form = $state<{
 		success?: string;
+		/** Done, but money is still owed. */
+		unfinished?: string;
 		error?: string;
 	} | undefined>();
 
@@ -28,6 +32,20 @@
 			form = undefined;
 		}
 	});
+
+	$effect(() => {
+		if (form?.unfinished) {
+			// It asks for something: longer on screen than a simple success.
+			toast.warning('Attention', form.unfinished, 10_000);
+			form = undefined;
+		}
+	});
+
+	/** What an action that gives money back answered. */
+	function told(data: Record<string, unknown>) {
+		const { message, unfinished } = data as { message: string; unfinished?: boolean };
+		return unfinished ? { unfinished: message } : { success: message };
+	}
 
 	$effect(() => {
 		if (form?.error) {
@@ -416,10 +434,24 @@ END:VCALENDAR`;
 								</div>
 							{/if}
 							{#if data.reservation.giftCardOwedOtherwise > 0}
-								<p class="font-medium text-red-700 dark:text-red-300">
-									{owedOtherwiseFr(data.party.depositHeld.giftCardRefusal, data.reservation.giftCardOwedOtherwise, data.reservation.currency)}
-								</p>
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<p class="font-medium text-red-700 dark:text-red-300">
+										{owedOtherwiseFr(data.party.depositHeld.giftCardRefusal, data.reservation.giftCardOwedOtherwise, data.reservation.currency)}
+									</p>
+									<GivenOtherwise
+										reservationId={data.reservation.id}
+										guestName={data.reservation.guestName}
+										amount={data.reservation.giftCardOwedOtherwise}
+										upTo={data.reservation.giftCardOwedUpTo}
+										currency={data.reservation.currency}
+									/>
+								</div>
 							{/if}
+							{#each data.reservation.givenOtherwise as given (given.at)}
+								<p class="text-foreground">
+									{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {formatSeatingDate(given.at, data.reservation.session.event.timeZone, 'fr', { day: 'numeric', month: 'long', year: 'numeric' })}
+								</p>
+							{/each}
 						{/if}
 						{#if data.reservation.payment}
 							<div class="flex items-center justify-between">
@@ -658,7 +690,7 @@ END:VCALENDAR`;
 										isSubmitting = false;
 										if (result.type === 'success' && result.data) {
 											showCancelPanel = false;
-											form = { success: (result.data as { message: string }).message };
+											form = told(result.data);
 											await update();
 										} else if (result.type === 'failure' && result.data) {
 											form = { error: (result.data as { error?: string }).error || 'Action échouée' };
@@ -816,7 +848,7 @@ END:VCALENDAR`;
 						<PartySizeChange
 							reservation={data.reservation}
 							party={data.party}
-							onsuccess={(message) => { form = { success: message }; }}
+							onsuccess={(data) => { form = told(data); }}
 							onerror={(error) => { form = { error }; }}
 						/>
 					{/if}
@@ -835,7 +867,7 @@ END:VCALENDAR`;
 									isSubmitting = false;
 									if (result.type === 'success' && result.data) {
 										refundAmountInput = null;
-										form = { success: (result.data as { message: string }).message };
+										form = told(result.data);
 										// What is left has changed: sent again, it would go further.
 										await update();
 									} else if (result.type === 'failure' && result.data) {

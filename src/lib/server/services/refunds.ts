@@ -3,16 +3,16 @@
  * Balance, same Ticket. What cancels it is elsewhere: `processRefund`
  * (reservations.ts) and `cancelWithRefund` (cancellation.ts).
  */
-import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
-import { payments, reservations } from '../db/schema';
+import { reservations } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { heldTotal, owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 import { recordAuditLog } from './audit-log';
 import { notifyGuestOfCancellation, refundPayment } from './cancellation-effects';
 import { depositPaid, startRefund } from './deposit';
+import { isRefusal, journalId, openAnotherKey, unansweredKey } from './refund-failure';
 
 export type RefundResult =
 	| { ok: true; message: string }
@@ -24,16 +24,6 @@ export type RefundResult =
 			/** What was asked for and is still owed, when only a part of it was given back. */
 			missing?: number;
 	  };
-
-/** Stripe's clear answers: no money left. After any other error, nobody knows. */
-const REFUSALS = ['StripeInvalidRequestError', 'StripeCardError', 'StripePermissionError', 'StripeAuthenticationError'];
-const isRefusal = (error: unknown) => REFUSALS.includes((error as { type?: string } | null)?.type ?? '');
-
-/** The id of a refund's line in the Journal: asked for twice at the same moment, it is written once. */
-function journalId(idempotencyKey: string): string {
-	const hash = createHash('sha256').update(idempotencyKey).digest('hex');
-	return [hash.slice(0, 8), hash.slice(8, 12), hash.slice(12, 16), hash.slice(16, 20), hash.slice(20, 32)].join('-');
-}
 
 /**
  * Give back `amount` (minor units) of what was paid online for a confirmed
@@ -94,14 +84,15 @@ export async function refundWithoutCancelling(input: {
 	if (payment && byStripe > 0) {
 		// The payment's last change is in the key: Stripe repeats its answer to a
 		// known key for a day, so a refusal once recorded has to open another one.
-		const key = `refund-${payment.id}-${payment.updatedAt.getTime()}-${byStripe}`;
+		// A cancelled or smaller party may have left the same request without an answer.
+		const key = (await unansweredKey(payment.id, byStripe)) ?? `refund-${payment.id}-${payment.updatedAt.getTime()}-${byStripe}`;
 		try {
 			refund = await refundPayment(payment, byStripe, key);
 			refundLine = journalId(key);
 		} catch (error) {
 			failure = error;
 			logger.error({ err: error, reservationId, amount: byStripe }, 'Refund without cancelling failed');
-			if (isRefusal(error)) await db.update(payments).set({ updatedAt: new Date() }).where(eq(payments.id, payment.id));
+			if (isRefusal(error)) await openAnotherKey(payment.id, key);
 		}
 	}
 

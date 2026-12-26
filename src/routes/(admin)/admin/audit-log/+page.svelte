@@ -13,6 +13,8 @@
 				return { text: 'Remboursement traité', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'reservation.refund_failed':
 				return { text: 'Remboursement non abouti', class: 'bg-red-50 text-red-700', icon: RotateCcw };
+			case 'reservation.given_otherwise':
+				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'event.delete':
 				return { text: 'Événement supprimé', class: 'bg-red-50 text-red-700', icon: XCircle };
 			case 'session.delete':
@@ -24,6 +26,13 @@
 			default:
 				return { text: action, class: 'bg-muted text-foreground-alt', icon: ScrollText };
 		}
+	}
+
+	// Stripe and the Guests act without an account: nobody was removed.
+	function whoDid(entry: PageData['entries'][number]) {
+		if (entry.admin) return entry.admin.email;
+		const by = (entry.metadata as { by?: string } | null)?.by;
+		return by === 'stripe' ? 'Stripe' : by === 'guest' ? 'Client' : 'Administrateur supprimé';
 	}
 
 	function formatEntity(entityType: string) {
@@ -115,7 +124,7 @@
 								{/if}
 							</td>
 							<td class="px-6 py-4">
-								<div class="text-sm text-foreground">{entry.admin?.email ?? 'Administrateur supprimé'}</div>
+								<div class="text-sm text-foreground">{whoDid(entry)}</div>
 							</td>
 							<td class="px-6 py-4">
 								<div class="text-sm text-foreground-alt">
@@ -152,7 +161,7 @@
 						</div>
 						<div>
 							<div class="text-xs text-muted-foreground">Administrateur</div>
-							<div class="text-sm text-foreground">{entry.admin?.email ?? 'Administrateur supprimé'}</div>
+							<div class="text-sm text-foreground">{whoDid(entry)}</div>
 						</div>
 					</div>
 				</div>

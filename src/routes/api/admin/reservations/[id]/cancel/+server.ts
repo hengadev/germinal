@@ -1,6 +1,7 @@
 import { logger } from '#lib/server/logger.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { cancelReservationWithRefund } from '#lib/server/services/reservations.ts';
+import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { isAppError } from '#lib/server/errors.ts';
 import type { RequestHandler } from './$types';
 
@@ -8,11 +9,25 @@ export const POST: RequestHandler = async (event) => {
 	requireAdmin(event.locals);
 
 	try {
-		const result = await cancelReservationWithRefund(event.params.id);
+		const result = await cancelReservationWithRefund(event.params.id, event.locals.user!.id);
+		const missing = result.refund?.missing ?? null;
+		await recordAuditLog({
+			adminId: event.locals.user!.id,
+			action: 'reservation.cancel',
+			entityType: 'reservation',
+			entityId: event.params.id,
+			metadata: {
+				cancelledBy: 'germinal',
+				appliedAmount: result.refund?.amount ?? 0,
+				...(missing ? { missing: missing.amount } : {}),
+			},
+		});
 
 		return Response.json({
 			success: true,
-			message: 'Reservation cancelled and refunded successfully',
+			message: missing
+				? 'Reservation cancelled, but Stripe did not refund everything: see À traiter'
+				: 'Reservation cancelled and refunded successfully',
 			refund: result.refund,
 		});
 	} catch (error) {

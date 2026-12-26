@@ -545,7 +545,7 @@ export const actions: Actions = {
 			actorId: locals.user.id,
 		});
 		if (!result.ok) return fail(422, { error: result.error, reservationId });
-		return { cancelReservation: true, reservationId, message: result.message };
+		return { cancelReservation: true, reservationId, message: result.message, unfinished: result.unfinished };
 	},
 
 	refundReservation: async ({ request, locals, params }) => {
@@ -646,7 +646,8 @@ export const actions: Actions = {
 		return {
 			changeParty: true,
 			reservationId,
-			message: partySizeChangedFr(result)
+			message: partySizeChangedFr(result, 'staff'),
+			unfinished: result.missing !== null
 		};
 	},
 
