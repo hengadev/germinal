@@ -106,7 +106,7 @@
 		drinksName: (key) =>
 			drinkCardOptions.length === 0 ? '' : (drinkCardOptions.find((card) => card.key === key)?.label ?? 'sans boissons'),
 		// Menus-only mode (issue 082): no price to show, not even in a summary.
-		price: (price) => (menusOnly ? '' : price === null ? 'prix non défini' : price === 0 ? 'gratuit' : formatCurrency(Math.round(price * 100), currency, 'fr-FR')),
+		price: (price) => (menusOnly ? '' : price === null ? 'prix non défini' : Number.isNaN(price) ? 'prix à corriger' : price === 0 ? 'gratuit' : formatCurrency(Math.round(price * 100), currency, 'fr-FR')),
 	};
 
 	// Drafts of meals un-picked since the last save, so picking one back

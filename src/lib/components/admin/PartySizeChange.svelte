@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AlertCircle, Users } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import { enhance } from '$app/forms';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
@@ -175,12 +176,10 @@
 					{/if}
 					<label class="block space-y-1">
 						<span class="text-foreground-alt">Remboursement ({reservation.currency})</span>
-						<input
-							type="number"
+						<AmountField
 							name="refundAmount"
-							min="0"
-							step="0.01"
 							max={overPaid / 100}
+							currency={reservation.currency}
 							bind:value={refundAmount}
 							class="w-full px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
 						/>

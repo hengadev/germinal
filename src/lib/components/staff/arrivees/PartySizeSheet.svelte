@@ -13,6 +13,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { AlertCircle, LoaderCircle, Users, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -230,14 +231,11 @@
 							{/if}
 							<label class="block space-y-1">
 								<span class="text-sm font-medium text-foreground">Remboursement</span>
-								<input
+								<AmountField
 									id="{uid}-refund"
 									name="refundAmount"
-									type="number"
-									inputmode="decimal"
-									min="0"
-									step="0.01"
 									max={overPaid / 100}
+									currency={target.currency}
 									bind:value={refundAmount}
 									class="min-h-11 w-full rounded-md border border-border-input bg-background px-3 py-2 text-sm tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
 								/>

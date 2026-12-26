@@ -30,6 +30,7 @@
 	} from '#lib/utils/refund-policy.ts';
 	import type { ServiceKind } from '#lib/utils/seating-times.ts';
 	import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import DrinksCardEditor from '#lib/components/admin/DrinksCardEditor.svelte';
 	import {
 		drinkCardPayload,
@@ -524,7 +525,8 @@
 				serviceId: service.serviceId,
 				menuKey: service.menuKey === '' ? null : service.menuKey,
 				drinkCardKey: service.drinkCardKey === '' ? null : service.drinkCardKey,
-				priceAmount: isBlank(service.price) ? null : Math.round((service.price as number) * 100),
+				// What is not an amount is sent as -1, never as « no price ».
+				priceAmount: isBlank(service.price) ? null : isValidPrice(service.price) ? Math.round((service.price as number) * 100) : -1,
 				clearLegacyPrices: service.clearLegacyPrices,
 			})),
 			currency,
@@ -961,12 +963,8 @@
 			{#if deposit.type === 'fixed'}
 				<div class="pl-7 max-w-[12rem]">
 					<label for="deposit-fixed" class={LABEL_CLASS}>Montant par convive ({currency})</label>
-					<input
+					<AmountField
 						id="deposit-fixed"
-						type="number"
-						inputmode="decimal"
-						min="0.01"
-						step="0.01"
 						bind:value={deposit.fixed}
 						aria-invalid={!depositRule ? 'true' : undefined}
 						class={INPUT_CLASS}
@@ -1176,8 +1174,8 @@
 					{@const blank = isBlank(service.price)}
 					{@const seatingCount = seatingCountOf?.(service.serviceId) ?? service.seatingCount}
 					<div class="px-4 lg:px-6 py-4 space-y-3">
-						<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,1fr)_minmax(12rem,1fr)_10rem] lg:items-end">
-							<div class="sm:col-span-2 lg:col-span-1 lg:pb-2">
+						<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,1fr)_minmax(12rem,1fr)_10rem] lg:items-start">
+							<div class="sm:col-span-2 lg:col-span-1 lg:pt-5">
 								<p class="text-sm font-medium text-foreground">{MEAL_LABEL[service.kind]}</p>
 								<p class="text-xs text-muted-foreground first-letter:uppercase">
 									{dayLabel(service.date)} · {seatingCount} séance{seatingCount > 1 ? 's' : ''}
@@ -1205,12 +1203,8 @@
 								<label for="service-{service.serviceId}-price" class={LABEL_CLASS}>
 									Prix par convive, {currency} {blank ? '(non défini)' : service.price === 0 ? '(gratuit)' : ''}
 								</label>
-								<input
+								<AmountField
 									id="service-{service.serviceId}-price"
-									type="number"
-									inputmode="decimal"
-									min="0"
-									step="0.01"
 									bind:value={service.price}
 									aria-invalid={!blank && !isValidPrice(service.price) ? 'true' : undefined}
 									class={INPUT_CLASS}

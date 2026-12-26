@@ -4,6 +4,7 @@
 	// marked « personnalisé » and can go back to it in one tap).
 	// A Seating's title, description and badge open from its time.
 	import { Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
 	import {
@@ -529,15 +530,10 @@
 			{#if shows('price')}
 				<div>
 					<label for="{idPrefix}-price" class={LABEL}>Prix par convive, {currency}{@render mark('price')}</label>
-					<input
+					<AmountField
 						id="{idPrefix}-price"
-						type="number"
-						min="0"
-						step="0.01"
-						inputmode="decimal"
 						placeholder="Non défini"
-						value={value.price ?? ''}
-						oninput={(e) => onset('price', e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
+						bind:value={() => value.price, (price) => onset('price', price)}
 						class="{INPUT} w-36 tabular-nums"
 					/>
 				</div>

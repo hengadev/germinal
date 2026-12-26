@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, RotateCcw, AlertCircle, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
+	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, RotateCcw, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
-	import { formatCurrency } from '#lib/utils/currency.ts';
+	import AmountField from '#lib/components/AmountField.svelte';
+	import { formatCurrency, writeAmount } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
@@ -120,18 +121,20 @@
 		remainingRefundable > 0
 	);
 
-	let refundAmountInput = $state('');
+	// In major units: null when empty (the whole balance), NaN when it is no amount.
+	let refundAmountInput = $state<number | null>(null);
 	let refundAmountError = $state('');
 
 	function validateRefundAmount(): boolean {
 		refundAmountError = '';
-		const trimmed = refundAmountInput.trim();
-		if (trimmed === '') {
+		const parsed = refundAmountInput;
+		if (parsed === null) {
 			// Empty means "refund the full remaining balance" - always valid.
 			return true;
 		}
-		const parsed = Number(trimmed);
-		if (!Number.isFinite(parsed) || parsed <= 0) {
+		// The field says itself that it holds no amount.
+		if (Number.isNaN(parsed)) return false;
+		if (parsed <= 0) {
 			refundAmountError = 'Le montant doit être supérieur à zéro.';
 			return false;
 		}
@@ -149,20 +152,16 @@
 	// a manual policy (its text is shown instead).
 	let showCancelPanel = $state(false);
 	let cancelledBy = $state<'guest' | 'germinal'>('guest');
-	// A number input's bound value: a number, or null/'' when empty.
-	let cancelAmountInput = $state<string | number | null>('');
+	// In major units: null when empty, NaN when it is no amount.
+	let cancelAmountInput = $state<number | null>(null);
 	let cancelAmountError = $state('');
 
 	let cancellation = $derived(data.cancellation);
 
-	function toMajor(cents: number): string {
-		return (cents / 100).toFixed(2);
-	}
-
 	function openCancelPanel() {
 		cancelledBy = 'guest';
 		cancelAmountInput =
-			cancellation && cancellation.suggestedAmount !== null ? toMajor(cancellation.suggestedAmount) : '';
+			cancellation && cancellation.suggestedAmount !== null ? cancellation.suggestedAmount / 100 : null;
 		cancelAmountError = '';
 		showCancelPanel = true;
 	}
@@ -170,16 +169,13 @@
 	function validateCancelAmount(): boolean {
 		cancelAmountError = '';
 		if (cancelledBy === 'germinal' || !cancellation) return true;
-		const trimmed = String(cancelAmountInput ?? '').trim().replace(',', '.');
-		if (trimmed === '') {
+		const parsed = cancelAmountInput;
+		if (parsed === null) {
 			cancelAmountError = 'Indiquez le montant à rembourser (0 pour aucun remboursement).';
 			return false;
 		}
-		const parsed = Number(trimmed);
-		if (!Number.isFinite(parsed) || parsed < 0) {
-			cancelAmountError = 'Le montant doit être positif ou nul.';
-			return false;
-		}
+		// The field says itself that it holds no amount (nor a negative one).
+		if (Number.isNaN(parsed)) return false;
 		if (Math.round(parsed * 100) > cancellation.refundable) {
 			cancelAmountError = `Le montant dépasse le montant remboursable de ${formatCurrency(cancellation.refundable, data.reservation.currency, 'fr-FR')}.`;
 			return false;
@@ -706,25 +702,15 @@ END:VCALENDAR`;
 										<div class="text-xs text-muted-foreground mb-2">
 											Remboursable : {formatCurrency(cancellation.refundable, data.reservation.currency, 'fr-FR')}
 										</div>
-										<input
+										<AmountField
 											id="cancel-amount"
 											name="amount"
-											type="number"
-											step="0.01"
-											min="0"
-											max={toMajor(cancellation.refundable)}
-											placeholder="0.00"
+											placeholder="0,00"
 											bind:value={cancelAmountInput}
+											refusal={cancelAmountError}
 											oninput={() => { cancelAmountError = ''; }}
 											class="w-full px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
 										/>
-									</div>
-								{/if}
-
-								{#if cancelAmountError}
-									<div class="flex items-center gap-1.5 text-xs text-red-600">
-										<AlertCircle size={14} />
-										<span>{cancelAmountError}</span>
 									</div>
 								{/if}
 
@@ -831,7 +817,7 @@ END:VCALENDAR`;
 								return async ({ result }) => {
 									isSubmitting = false;
 									if (result.type === 'success' && result.data) {
-										refundAmountInput = '';
+										refundAmountInput = null;
 										form = { success: (result.data as { message: string }).message };
 									} else if (result.type === 'failure' && result.data) {
 										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
@@ -844,26 +830,15 @@ END:VCALENDAR`;
 								<div class="text-xs text-muted-foreground mb-2">
 									Solde remboursable : {formatCurrency(remainingRefundable, data.reservation.currency)}
 								</div>
-								<input
+								<AmountField
 									id="refund-amount"
 									name="amount"
-									type="number"
-									step="0.01"
-									min="0.01"
-									max={(remainingRefundable / 100).toFixed(2)}
-									placeholder={(remainingRefundable / 100).toFixed(2)}
+									placeholder={writeAmount(remainingRefundable / 100)}
 									bind:value={refundAmountInput}
+									refusal={refundAmountError}
 									oninput={() => { refundAmountError = ''; }}
 									class="w-full mb-1 px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
 								/>
-								{#if refundAmountError}
-									<div class="flex items-center gap-1.5 text-xs text-red-600 mb-2">
-										<AlertCircle size={14} />
-										<span>{refundAmountError}</span>
-									</div>
-								{:else}
-									<div class="mb-2"></div>
-								{/if}
 								<button
 									type="submit"
 									disabled={isSubmitting}

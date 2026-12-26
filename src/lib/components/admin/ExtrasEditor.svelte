@@ -49,6 +49,7 @@
 
 <script lang="ts">
 	import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
 	let {
@@ -231,15 +232,11 @@
 						</EnglishVersion>
 					</div>
 
-					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-start">
 						<div>
 							<label for="{uid}-extra-{extra.key}-price" class={LABEL_CLASS}>Prix, {currency}</label>
-							<input
+							<AmountField
 								id="{uid}-extra-{extra.key}-price"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								step="0.01"
 								bind:value={extra.price}
 								aria-invalid={!isValidPrice(extra.price) ? 'true' : undefined}
 								class={INPUT_CLASS}
@@ -266,7 +263,7 @@
 								class={INPUT_CLASS}
 							/>
 						</div>
-						<label class="flex items-center gap-2 text-sm text-foreground lg:pb-2 cursor-pointer">
+						<label class="flex items-center gap-2 text-sm text-foreground lg:pt-7 cursor-pointer">
 							<input type="checkbox" bind:checked={extra.active} class="size-4" />
 							En vente
 						</label>

@@ -14,6 +14,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { Ban, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
@@ -39,17 +40,18 @@
 	let error = $state<string | null>(null);
 	// « Annulée par le client » (montant modifiable) ou « Annulée par Germinal ».
 	let cancelledBy = $state<'guest' | 'germinal'>('guest');
-	let amount = $state('');
+	/** In euros; null when the field is empty, NaN when it holds no amount. */
+	let amount = $state<number | null>(null);
 
-	/** Des centimes, comme on les tape dans le champ. */
-	const typed = (cents: number) => (cents / 100).toFixed(2);
+	/** Des centimes, comme le champ les tient. */
+	const typed = (cents: number) => cents / 100;
 
 	$effect(() => {
 		if (cancelRefundForm.kind) {
 			error = null;
 			cancelledBy = 'guest';
 			// Annulation : ce que la politique suggère. Remboursement : rien, il se choisit.
-			amount = cancelRefundForm.kind === 'cancel' ? typed(cancelRefundForm.target?.suggested ?? 0) : '';
+			amount = cancelRefundForm.kind === 'cancel' ? typed(cancelRefundForm.target?.suggested ?? 0) : null;
 			sheetEl?.focus();
 		}
 	});
@@ -83,7 +85,7 @@
 			} else if (answer?.refundable !== undefined && cancelRefundForm.target) {
 				// Rien ne repart sans un nouveau choix : ce qui manque encore, ou rien.
 				cancelRefundForm.target.refundable = answer.refundable;
-				amount = answer.missing ? typed(answer.missing) : '';
+				amount = answer.missing ? typed(answer.missing) : null;
 				await refreshAll();
 			}
 		};
@@ -169,13 +171,9 @@
 					{#if cancelledBy === 'guest'}
 						<div>
 							<label class={LABEL} for="{uid}-amount">Montant remboursé</label>
-							<input
+							<AmountField
 								id="{uid}-amount"
 								name="amount"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								step="0.01"
 								bind:value={amount}
 								required
 								class="{INPUT} mt-1 tabular-nums"
@@ -219,14 +217,12 @@
 					</dl>
 					<div>
 						<label class={LABEL} for="{uid}-refund-amount">Montant à rembourser</label>
-						<input
+						<AmountField
 							id="{uid}-refund-amount"
 							name="amount"
-							type="number"
-							inputmode="decimal"
-							min="0.01"
+							min={0.01}
 							max={target.refundable / 100}
-							step="0.01"
+							currency={target.currency}
 							bind:value={amount}
 							required
 							class="{INPUT} mt-1 tabular-nums"
@@ -246,7 +242,7 @@
 						class="{BTN} w-full border-foreground bg-foreground text-background hover:bg-foreground/90 disabled:opacity-50"
 					>
 						{#if submitting}<LoaderCircle size={16} class="animate-spin" aria-hidden="true" />{/if}
-						Rembourser {amount && Number.isFinite(Number(amount)) ? formatCurrency(Math.round(Number(amount) * 100), target.currency, 'fr-FR') : ''}
+						Rembourser {amount !== null && Number.isFinite(amount) ? formatCurrency(Math.round(amount * 100), target.currency, 'fr-FR') : ''}
 					</button>
 				</fieldset>
 			</form>
