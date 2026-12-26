@@ -4,7 +4,7 @@
  * the Staff Event page while online, read by the Scanner while offline,
  * and cleared at sign-out. Plain indexedDB API, no dependency.
  */
-import { markOffline, markOnline } from './online-state.svelte';
+import { markOffline, markOnline, onlineState } from './online-state.svelte';
 
 export interface SnapshotParty {
 	id: string | null;
@@ -78,6 +78,7 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 		const snapshot = (await res.json()) as StoredSnapshot;
 		await clearSnapshots();
 		await withStore(STORE, 'readwrite', (store) => store.put({ ...snapshot, eventId }));
+		onlineState.copyTakenAt = snapshot.takenAt;
 		return snapshot;
 	} catch (error) {
 		if (error instanceof TypeError) markOffline();
@@ -96,6 +97,7 @@ export async function getSnapshot(eventId: string): Promise<StoredSnapshot | nul
 
 /** Drops every stored snapshot (other Events, other Days, everything). */
 export async function clearSnapshots(): Promise<void> {
+	onlineState.copyTakenAt = null;
 	try {
 		await withStore(STORE, 'readwrite', (store) => store.clear());
 	} catch {

@@ -15,6 +15,8 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { cancelRefundForm, closeCancelRefund } from './cancel-refund.svelte';
 
 	const toast = getToastContext();
@@ -31,12 +33,15 @@
 
 	let sheetEl = $state<HTMLElement | null>(null);
 	let submitting = $state(false);
+	/** Why nothing came back from the server, the last time it was sent. */
+	let failure = $state<string | null>(null);
 	// « Annulée par le client » (montant modifiable) ou « Annulée par Germinal ».
 	let cancelledBy = $state<'guest' | 'germinal'>('guest');
 	let amount = $state('');
 
 	$effect(() => {
 		if (cancelRefundForm.kind) {
+			failure = null;
 			cancelledBy = 'guest';
 			// Pré-rempli : ce que la politique suggère (annulation) ou tout ce
 			// qui reste remboursable (remboursement partiel).
@@ -58,7 +63,7 @@
 		closeCancelRefund();
 	}
 
-	const result = $derived.by(() => {
+	const refusal = $derived.by(() => {
 		const form = page.form as
 			| {
 					error?: string;
@@ -124,9 +129,12 @@
 				action="?/cancelReservation"
 				use:enhance={() => {
 					submitting = true;
-					return async ({ update }) => {
-						await update();
+					failure = null;
+					return async ({ result, update }) => {
+						failure = requestFailure(result);
+						if (!failure) await update();
 						submitting = false;
+						if (failure) return;
 						const form = page.form as
 							| { error?: string; reservationId?: string; message?: string }
 							| null;
@@ -189,7 +197,7 @@
 						</div>
 					{/if}
 
-					{#if result}<p class="text-sm font-medium text-red-600" role="alert">{result}</p>{/if}
+					<SheetMessage message={failure ?? refusal} />
 
 					<button
 						type="submit"
@@ -208,9 +216,13 @@
 				action="?/refundReservation"
 				use:enhance={() => {
 					submitting = true;
-					return async ({ update }) => {
-						await update();
+					failure = null;
+					return async ({ result, update }) => {
+						// The money may have left: trying again would refund twice.
+						failure = requestFailure(result, 'Vérifiez dans la liste avant de recommencer.');
+						if (!failure) await update();
 						submitting = false;
+						if (failure) return;
 						const form = page.form as
 							| { error?: string; reservationId?: string; message?: string }
 							| null;
@@ -241,7 +253,7 @@
 						</p>
 					</div>
 
-					{#if result}<p class="text-sm font-medium text-red-600" role="alert">{result}</p>{/if}
+					<SheetMessage message={failure ?? refusal} />
 
 					<button
 						type="submit"

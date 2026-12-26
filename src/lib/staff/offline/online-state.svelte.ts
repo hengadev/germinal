@@ -6,7 +6,11 @@
  */
 import { browser } from '$app/env';
 
-export const onlineState = $state({ online: browser ? navigator.onLine : true });
+export const onlineState = $state({
+	online: browser ? navigator.onLine : true,
+	/** When the phone's copy of the Day was taken, if it has one. */
+	copyTakenAt: null as string | null
+});
 
 /** A request just failed at the network level: the phone is offline. */
 export function markOffline() {

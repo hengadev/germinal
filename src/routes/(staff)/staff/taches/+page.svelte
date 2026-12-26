@@ -13,6 +13,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { motion, REVEAL, stagger } from '#lib/components/staff/motion.ts';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -53,9 +54,16 @@
 		}
 	}
 
-	function updateStatusEnhance() {
+	function updateStatusEnhance(task: () => { title: string; status: string }) {
 		return ({ formElement }: { formElement: HTMLFormElement }) =>
 			async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
+				const failure = requestFailure(result);
+				if (failure) {
+					// The list says what is recorded, so the same status can be chosen again.
+					formElement.querySelector('select')!.value = task().status;
+					toast.error(task().title, failure, 8000);
+					return;
+				}
 				// Refresh the list so the badge shows the new status.
 				await update();
 				if (result.type === 'success') {
@@ -147,7 +155,7 @@
 								<form
 									method="POST"
 									action="?/updateTaskStatus"
-									use:enhance={updateStatusEnhance()}
+									use:enhance={updateStatusEnhance(() => task)}
 									class="flex items-center gap-2"
 								>
 									<input type="hidden" name="taskId" value={task.id} />

@@ -17,8 +17,7 @@ import { afterNavigate, goto } from '$app/navigation';
 import { refreshAll } from '$app/navigation';
 import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
-import OfflineBanner from '#lib/components/staff/offline/OfflineBanner.svelte';
-import { clearSnapshots, getSnapshot, refreshSnapshot, type StoredSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
 import { replayQueue, type ArrivalEntry, type ArrivalSendResult } from '#lib/staff/offline/replay.ts';
 import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
@@ -128,9 +127,8 @@ import {
 	}
 
 	// Issue 060 : la copie du Jour sur le téléphone — actualisée au
-	// chargement puis toutes les 3 minutes tant qu'il y a du réseau ;
-	// le bandeau « Hors ligne » en montre l'âge.
-	let snapshot = $state<StoredSnapshot | null>(null);
+	// chargement, au retour du réseau, puis toutes les 3 minutes ;
+	// « Hors ligne », sous le nom de l'app, en montre l'âge.
 	const canSnapshot = $derived(
 			Boolean(data.access.day && (data.access.canScan || data.access.canManualCheckIn))
 		);
@@ -139,27 +137,15 @@ import {
 		const day = data.access.day;
 		if (!canSnapshot || !day) return;
 		getSnapshot(id).then((stored) => {
-			if (stored && stored.day === day) snapshot = stored;
+			if (stored && stored.day === day) onlineState.copyTakenAt = stored.takenAt;
 			// Another Day's copy must never answer a scan.
 			else if (stored) clearSnapshots();
 		});
-		// Every 3 minutes online; offline, a try every 30 seconds, which is
-		// also how a weak network that never fired « offline » comes back.
-		let last = 0;
-		const refresh = () => {
-			last = Date.now();
-			refreshSnapshot(id).then((fresh) => (snapshot = fresh ?? snapshot));
-		};
-		refresh();
-		const timer = setInterval(() => {
-			if (Date.now() - last >= (onlineState.online ? 3 * 60_000 : 30_000)) refresh();
-		}, 30_000);
-		const onOnline = () => refresh();
-		addEventListener('online', onOnline);
-		return () => {
-			clearInterval(timer);
-			removeEventListener('online', onOnline);
-		};
+		// The layout notices when the network is back (onlineState).
+		if (!onlineState.online) return;
+		refreshSnapshot(id);
+		const timer = setInterval(() => refreshSnapshot(id), 3 * 60_000);
+		return () => clearInterval(timer);
 	});
 
 	// Issue 061 : le renvoi des arrivées enregistrées hors ligne, une par
@@ -252,9 +238,6 @@ import {
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
-	{#if canSnapshot}
-		<OfflineBanner takenAt={snapshot?.takenAt ?? null} />
-	{/if}
 	<!-- En-tête : l'événement et le jour en cours -->
 	<div class="mb-6">
 		<div class="flex items-center gap-2">

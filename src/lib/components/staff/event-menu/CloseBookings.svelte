@@ -13,6 +13,8 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { StaffBookingSeating } from '#lib/server/services/staff-portal.ts';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { closeBookingsForm, closeCloseBookingsForm } from './close-bookings-form.svelte';
 
 	let {
@@ -110,6 +112,8 @@
 		error = null;
 		try {
 			const result = await callAction(`?/${action}`, data);
+			error = requestFailure(result);
+			if (error) return false;
 			if (result.type !== 'success') {
 				const payload = result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined;
 				error = payload?.error ?? 'Une erreur est survenue.';
@@ -117,9 +121,6 @@
 			}
 			await refreshAll();
 			return true;
-		} catch {
-			error = 'Une erreur est survenue.';
-			return false;
 		} finally {
 			submitting = false;
 		}
@@ -267,9 +268,7 @@
 					{/each}
 				{/if}
 
-				{#if error}
-					<p role="alert" class="text-sm font-medium text-red-600">{error}</p>
-				{/if}
+				<SheetMessage message={error} />
 
 				<button
 					type="submit"

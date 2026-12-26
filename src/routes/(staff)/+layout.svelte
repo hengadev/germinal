@@ -1,7 +1,8 @@
 <script lang="ts">
+    import { beforeNavigate } from "$app/navigation";
     import { page } from "$app/state";
     import { browser } from "$app/env";
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
@@ -15,7 +16,11 @@
     import { markAppOpened } from "#lib/components/launch/session.ts";
     import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
     import { clearSnapshots } from "#lib/staff/offline/snapshot-store.ts";
-    import { clearArrivalData } from "#lib/staff/offline/arrival-queue.svelte.ts";
+    import { clearArrivalData, queueState } from "#lib/staff/offline/arrival-queue.svelte.ts";
+    import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
+    import { getReadyFirst, refreshPage, sayNoNetwork, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
+    import ArrivalConflictsSheet from "#lib/components/staff/offline/ArrivalConflictsSheet.svelte";
     import type { LayoutData } from "./$types";
 
     let {
@@ -31,7 +36,26 @@
     );
 
     // Set up toast context for all staff pages
-    setToastContext();
+    const toast = setToastContext();
+
+    // Without a network, the page on screen stays, with the guest list.
+    beforeNavigate((navigation) => getReadyFirst(navigation, toast));
+
+    // The phone does not always know that the network is back: the server is asked until it
+    // answers. The page is then read again, for what has changed meanwhile. With arrivals to
+    // send, the event page does it once they have left: before, they would count twice.
+    let missed = false;
+    $effect(() => {
+        if (!onlineState.online) {
+            missed = true;
+            const timer = setInterval(serverAnswers, 10_000);
+            return () => clearInterval(timer);
+        }
+        if (missed && untrack(() => queueState.pending) === 0) refreshPage();
+    });
+
+    // The arrivals that the server has refused, once the network was back.
+    let verifying = $state(false);
 
     // The launch screen plays once per opening of the app (root layout).
     onMount(markAppOpened);
@@ -63,7 +87,10 @@
         <!-- En-tête mobile -->
         <header class="flex-shrink-0 bg-background border-b border-border-card z-40">
             <div class="flex items-center justify-between gap-3 px-4 py-1.5">
-                <h1 class="text-lg font-semibold text-foreground">Portail Staff</h1>
+                <div class="min-w-0">
+                    <h1 class="text-lg leading-6 font-semibold text-foreground">Portail Staff</h1>
+                    <OfflineState onverify={() => (verifying = true)} />
+                </div>
                 <HeaderActions targets={data.headerActions} />
             </div>
         </header>
@@ -83,12 +110,14 @@
     <div class="hidden lg:flex min-h-screen bg-muted/25">
         <!-- Barre latérale -->
         <aside class="w-64 bg-background border-r border-border-card flex flex-col">
-            <div class="flex items-start justify-between gap-2 p-6 pr-4 border-b border-border-card">
-                <div class="min-w-0">
+            <div class="py-4.5 pr-4 pl-6 border-b border-border-card">
+                <div class="flex items-center justify-between gap-2">
                     <h1 class="text-xl font-bold text-foreground">Portail Staff</h1>
-                    <p class="text-sm text-muted-foreground mt-1">Germinal Events</p>
+                    <HeaderActions targets={data.headerActions} />
                 </div>
-                <HeaderActions targets={data.headerActions} />
+                <OfflineState onverify={() => (verifying = true)}>
+                    <p class="text-sm text-muted-foreground">Germinal Events</p>
+                </OfflineState>
             </div>
 
             <nav class="flex-1 p-4 space-y-1">
@@ -157,12 +186,14 @@
                 <form
                     method="POST"
                     action="/logout"
-                    onsubmit={(event) => {
-                        // The Day's copy, the arrival queue and its
-                        // conflicts are erased before the session ends.
+                    onsubmit={async (event) => {
                         event.preventDefault();
                         const form = event.currentTarget;
-                        Promise.all([clearSnapshots(), clearArrivalData()]).finally(() => form.submit());
+                        if (!(await serverAnswers())) return sayNoNetwork(toast);
+                        // The Day's copy, the arrival queue and its
+                        // conflicts are erased before the session ends.
+                        await Promise.all([clearSnapshots(), clearArrivalData()]);
+                        form.submit();
                     }}
                 >
                     <button
@@ -191,6 +222,9 @@
 
 <!-- « Pour quel événement ? », des raccourcis de l'en-tête, rendu une seule fois. -->
 <EventPicker />
+
+<!-- Les arrivées à vérifier, ouvertes depuis l'état du réseau, rendues une seule fois. -->
+<ArrivalConflictsSheet open={verifying} onClose={() => (verifying = false)} />
 
 <!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la
      barre mobile (et de son bouton Scanner) ou en bas à droite sur bureau. -->

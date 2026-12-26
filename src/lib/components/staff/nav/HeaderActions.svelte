@@ -12,7 +12,6 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
-	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { adminDarkMode } from '#lib/stores/adminDarkMode.svelte.ts';
 	import { openSpotForm } from '#lib/components/staff/event-menu/spot-form.svelte.ts';
@@ -22,10 +21,13 @@
 	import { pickEvent, type PickableEvent } from './event-picker.svelte';
 	import { clearSnapshots } from '#lib/staff/offline/snapshot-store.ts';
 	import { clearArrivalData } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { openPage, refreshPage, sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { HeaderActionTargets } from '#lib/server/services/staff-portal.ts';
 
 	let { targets }: { targets: HeaderActionTargets } = $props();
 
+	const toast = getToastContext();
 	const isDark = $derived(adminDarkMode.get());
 	const canInstall = $derived(canOfferInstall());
 
@@ -37,8 +39,7 @@
 			return;
 		}
 		const go = async (event: PickableEvent) => {
-			await goto(`/staff/events/${event.eventId}`);
-			open();
+			if (await openPage(`/staff/events/${event.eventId}`, toast)) open();
 		};
 		if (events.length === 1) go(events[0]);
 		else pickEvent(action, events, go);
@@ -50,13 +51,20 @@
 	async function reload() {
 		reloading = true;
 		try {
-			await refreshAll();
+			await refreshPage(toast);
 		} finally {
 			reloading = false;
 		}
 	}
 
 	let logoutForm = $state<HTMLFormElement | null>(null);
+	async function signOut() {
+		if (!(await serverAnswers())) return sayNoNetwork(toast);
+		// Issues 060/061 : la copie du Jour, la file d'arrivées et
+		// leurs refus ne survivent pas à la déconnexion.
+		await Promise.all([clearSnapshots(), clearArrivalData()]);
+		logoutForm?.requestSubmit();
+	}
 
 	/** L'action choisie, jouée une fois le menu fermé (la feuille reçoit le focus). */
 	let chosen: (() => void) | null = null;
@@ -145,16 +153,7 @@
 					{/if}
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-				<DropdownMenu.Item
-					class={ITEM}
-					onSelect={() => {
-						// Issues 060/061 : la copie du Jour, la file d'arrivées et
-						// leurs refus ne survivent pas à la déconnexion.
-						Promise.all([clearSnapshots(), clearArrivalData()]).finally(
-							() => logoutForm?.requestSubmit()
-						);
-					}}
-				>
+				<DropdownMenu.Item class={ITEM} onSelect={signOut}>
 					<LogOut class="size-4" aria-hidden="true" />
 					Se déconnecter
 				</DropdownMenu.Item>

@@ -51,6 +51,8 @@ export type CreateReservationInput = {
  * flow entirely.
  */
 export type CreateCompReservationInput = {
+	/** Its id, when the form gives one: sent twice, it cannot make two. */
+	id?: string;
 	sessionId: string;
 	/** Absent for a Guest who gave a mobile only: the Ticket leaves by text. */
 	email?: string;

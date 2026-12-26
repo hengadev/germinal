@@ -13,6 +13,8 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 	import type { StaffInviteSeating } from '#lib/server/services/staff-portal.ts';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { inviteForm, closeInviteForm } from './invite-form.svelte';
 
 	let { seatings, timeZone }: { seatings: StaffInviteSeating[]; timeZone: string } = $props();
@@ -22,6 +24,9 @@
 	let sheetEl = $state<HTMLElement | null>(null);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
+	// The number of this attempt, until the sheet closes: sent again because no
+	// answer came, the invitation leaves once.
+	let attempt = $state(crypto.randomUUID());
 	let seatingId = $state('');
 	let firstName = $state('');
 	let lastName = $state('');
@@ -98,6 +103,7 @@
 	function close() {
 		closeInviteForm();
 		error = null;
+		attempt = crypto.randomUUID();
 	}
 
 	// L'action invite : un succès ferme la feuille et rafraîchit (la liste
@@ -110,6 +116,8 @@
 		error = null;
 		try {
 			const result = await callAction('?/invite', new FormData(form));
+			error = requestFailure(result);
+			if (error) return;
 			if (result.type !== 'success') {
 				const payload =
 					result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined;
@@ -129,8 +137,6 @@
 			quantity = 1;
 			locale = 'fr';
 			close();
-		} catch {
-			error = 'Une erreur est survenue.';
 		} finally {
 			submitting = false;
 		}
@@ -183,6 +189,7 @@
 			<p class="text-sm text-muted-foreground">Aucune séance à venir pour le moment.</p>
 		{:else}
 			<form method="POST" action="?/invite" class="space-y-4" onsubmit={submitInvite}>
+				<input type="hidden" name="attempt" value={attempt} />
 				<fieldset class="space-y-4">
 					<legend class={LABEL}>Séance</legend>
 					{#each groups as { dayDate, services } (dayDate)}
@@ -283,9 +290,7 @@
 					</div>
 				</fieldset>
 
-				{#if error}
-					<p role="alert" class="text-sm font-medium text-red-600">{error}</p>
-				{/if}
+				<SheetMessage message={error} />
 
 				<button
 					type="submit"

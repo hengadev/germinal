@@ -11,7 +11,7 @@ import type { StaffAccess } from '#lib/staff/access.ts';
 import { createStaffReservation } from './reservations';
 import { recordAuditLog } from './audit-log';
 import { nameFromInput } from '#lib/utils/person-name.ts';
-import { spotPartyError } from './walk-ins';
+import { recordedAttempt, spotPartyError } from './walk-ins';
 
 export type CompResult = { ok: true; reservationId: string } | { ok: false; error: string };
 
@@ -34,8 +34,10 @@ export async function createCompOnTheSpot(input: {
 	email?: string;
 	phone?: string;
 	actorId: string;
+	/** Id of the attempt: sent again, it records nothing more. */
+	clientId?: string;
 }): Promise<CompResult> {
-	const { access, eventId, seatingId, quantity, email, phone, actorId } = input;
+	const { access, eventId, seatingId, quantity, email, phone, actorId, clientId } = input;
 	const { firstName, lastName } = nameFromInput(input);
 
 	if (!access.can('comp')) {
@@ -45,6 +47,9 @@ export async function createCompOnTheSpot(input: {
 	if (invalid) return { ok: false, error: invalid };
 
 	return db.transaction(async (tx: typeof db) => {
+		const recorded = await recordedAttempt(tx, { clientId, actorId, firstName, lastName, seatingId, quantity });
+		if (recorded) return recorded;
+
 		const [seating] = await tx
 			.select({ eventId: eventSessions.eventId, day: eventDays.date })
 			.from(eventSessions)
@@ -68,7 +73,7 @@ export async function createCompOnTheSpot(input: {
 		// by hand, in the same transaction as the Reservation.
 		const [checkIn] = await tx
 			.insert(checkIns)
-			.values({ reservationId: reservation.id, guests: quantity, method: 'manual', checkedInBy: actorId })
+			.values({ reservationId: reservation.id, guests: quantity, method: 'manual', checkedInBy: actorId, clientId })
 			.returning({ id: checkIns.id });
 
 		await recordAuditLog({

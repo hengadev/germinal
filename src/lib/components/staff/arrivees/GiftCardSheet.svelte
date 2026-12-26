@@ -10,9 +10,11 @@
 	import { refreshAll } from '$app/navigation';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { fade, fly } from 'svelte/transition';
-	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
+	import { Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { giftCardForm, closeGiftCard } from './gift-card-form.svelte';
 
 	// The page renders twice (mobile and desktop): ids unique per copy.
@@ -47,24 +49,15 @@
 
 	const eur = (cents: number) => formatCurrency(cents, 'EUR', 'fr-FR');
 
-	async function call(action: string, data: FormData): Promise<
-		| { type: 'success'; data: Record<string, unknown> }
-		| { type: 'failure'; error: string }
-		| { type: 'error' }
-	> {
-		try {
-			const result = await callAction(`?/${action}`, data);
-			if (result.type === 'success') {
-				return { type: 'success', data: result.data as Record<string, unknown> };
-			}
-			if (result.type === 'failure') {
-				const payload = result.data as { error?: string } | undefined;
-				return { type: 'failure', error: payload?.error ?? 'Une erreur est survenue.' };
-			}
-			return { type: 'error' };
-		} catch {
-			return { type: 'error' };
-		}
+	/** What the server gives back, or null: `error` then says why. */
+	async function call(action: string, data: FormData): Promise<Record<string, unknown> | null> {
+		const result = await callAction(`?/${action}`, data);
+		if (result.type === 'success') return result.data ?? {};
+		error =
+			requestFailure(result) ??
+			(result.type === 'failure' ? result.data?.error : null) ??
+			'Une erreur est survenue.';
+		return null;
 	}
 
 	async function check() {
@@ -74,12 +67,8 @@
 		balance = null;
 		const data = new FormData();
 		data.set('code', code);
-		const result = await call('validateGiftCard', data);
-		if (result.type === 'success') {
-			balance = result.data.giftCardBalance as number;
-		} else {
-			error = result.type === 'failure' ? result.error : 'Une erreur est survenue.';
-		}
+		const card = await call('validateGiftCard', data);
+		if (card) balance = card.giftCardBalance as number;
 		checking = false;
 	}
 
@@ -90,13 +79,11 @@
 		const data = new FormData();
 		data.set('reservationId', target.reservationId);
 		data.set('code', code);
-		const result = await call('settleBalanceWithGiftCard', data);
-		if (result.type === 'success' && result.data.giftCardSettlement) {
-			outcome = result.data.giftCardSettlement as NonNullable<typeof outcome>;
-			balance = outcome!.cardBalanceLeft;
+		const paid = await call('settleBalanceWithGiftCard', data);
+		if (paid) {
+			outcome = paid.giftCardSettlement as NonNullable<typeof outcome>;
+			balance = outcome.cardBalanceLeft;
 			await refreshAll();
-		} else {
-			error = result.type === 'failure' ? result.error : 'Une erreur est survenue.';
 		}
 		paying = false;
 	}
@@ -198,12 +185,7 @@
 					</p>
 				{/if}
 
-				{#if error}
-					<p class="flex items-start gap-2 text-sm text-foreground" role="alert">
-						<AlertCircle size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
-						{error}
-					</p>
-				{/if}
+				<SheetMessage message={error} />
 
 				{#if balance === null}
 					<button type="submit" disabled={checking || !code.trim()} aria-busy={checking} class="{BTN} border-foreground bg-foreground text-background hover:opacity-90">

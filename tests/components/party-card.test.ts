@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PartyCard from '../../src/lib/components/staff/arrivees/PartyCard.svelte';
-import { accept, received, refuse } from './app-forms.ts';
+import { accept, answerWith, received, refuse, update } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
@@ -56,6 +56,20 @@ describe('the card of a party, when an action is refused', () => {
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Déplacer Greta Olsen' })).toBeVisible());
 		expect(received.map((form) => form.get('toSeatingId'))).toEqual(['s2', 's3']);
 		expect(toastsShown()).toHaveLength(1);
+	});
+
+	it('stays, with the choice that was open, when nothing comes back', async () => {
+		answerWith({ type: 'error', error: new TypeError('Failed to fetch') as never });
+		drawCard({ canMove: true });
+		await press('Déplacer Greta Olsen');
+		await press(/^21 h 15/);
+		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réseau. Réessayez dans un instant.']));
+
+		expect(screen.getByRole('listitem', { name: 'Greta Olsen' })).toBeVisible();
+		await waitFor(() => expect(screen.getByRole('button', { name: /^21 h 15/ })).toBeEnabled());
+		// SvelteKit would put an error page in place of the list.
+		expect(update).not.toHaveBeenCalled();
+		expect(refreshAll).not.toHaveBeenCalled();
 	});
 
 	it('has nothing to say when the action is accepted', async () => {

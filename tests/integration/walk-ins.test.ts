@@ -190,6 +190,37 @@ describe('walk-ins', () => {
 		expect(seating.availableCapacity).toBe(0);
 	});
 
+	it('sent again because no answer came, is recorded once', async () => {
+		const now = new Date(`${dayOf(new Date(), ZONE)}T19:30:00Z`);
+		const s = await seed(now, 10);
+		const { createWalkIn } = await import('../../src/lib/server/services/walk-ins');
+		const attempt = {
+			access: actorAccess(now, ['walk_in']),
+			eventId: s.event.id,
+			seatingId: s.seating.id,
+			firstName: 'Alma',
+			lastName: 'Costa',
+			quantity: 2,
+			actorId: s.actorId,
+			clientId: crypto.randomUUID(),
+		};
+		const first = await createWalkIn(attempt);
+		expect(first).toMatchObject({ ok: true });
+		expect(await createWalkIn(attempt)).toEqual(first);
+		// What was changed in between is not saved: better to know it.
+		const other = await seed(now, 10);
+		for (const change of [{ quantity: 3 }, { lastName: 'Acosta' }, { seatingId: other.seating.id }]) {
+			expect(await createWalkIn({ ...attempt, ...change })).toEqual({ ok: false, error: 'Ce groupe est déjà enregistré, sans vos derniers changements.' });
+		}
+		expect(await testDb.select().from(reservations)).toMatchObject([{ guestName: 'Alma Costa', quantity: 2 }]);
+		expect(await testDb.select().from(checkIns)).toMatchObject([{ guests: 2, clientId: attempt.clientId }]);
+		expect((await testDb.select().from(eventSessions)).map((seating) => seating.availableCapacity)).toEqual([8, 10]);
+
+		// Another party of the same name has a number of its own.
+		expect(await createWalkIn({ ...attempt, clientId: crypto.randomUUID() })).toMatchObject({ ok: true });
+		expect(await testDb.select().from(reservations)).toHaveLength(2);
+	});
+
 	it('is refused without the walk_in permission', async () => {
 		const now = new Date(`${dayOf(new Date(), ZONE)}T19:30:00Z`);
 		const s = await seed(now);

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminAccount from '../../src/routes/(admin)/admin/change-password/+page.svelte';
 import AdminLink from '../../src/routes/(auth)/admin/reset-password/[token]/+page.svelte';
 import StaffLink from '../../src/routes/(auth)/staff/reset-password/[token]/+page.svelte';
@@ -158,5 +158,28 @@ describe.each([
 		render(WithToasts, { component: Page, data: account.data, form: { problems: { currentPassword: WRONG } } });
 
 		expect(field.current()).toHaveAccessibleDescription(WRONG);
+	});
+});
+
+describe('« Déconnexion », on the account page of Staff', () => {
+	const server = vi.fn<typeof fetch>();
+	const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+	beforeEach(() => vi.stubGlobal('fetch', server));
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('leaves the page once the server has answered: without a network, the page stays', async () => {
+		server.mockRejectedValue(new TypeError('Failed to fetch'));
+		render(WithToasts, { component: StaffAccount, data: account.data, form: null });
+		const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
+
+		await signOut();
+		await waitFor(() => expect(toastsShown()).toEqual(['Réessayez dans un instant.']));
+		expect(submit).not.toHaveBeenCalled();
+
+		server.mockResolvedValue(new Response(null, { status: 204 }));
+		await signOut();
+		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
 	});
 });

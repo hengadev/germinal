@@ -15,6 +15,7 @@
 	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
 	import { currentSeatingId, seatingTime } from '#lib/components/staff/arrivees/helpers.ts';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { spotForm, closeSpotForm } from './spot-form.svelte';
 
 	let {
@@ -39,6 +40,11 @@
 	let quantity = $state(2);
 	let email = $state('');
 	let phone = $state('');
+	/** Why nothing came back from the server, the last time it was sent. */
+	let failure = $state<string | null>(null);
+	// The number of this attempt, until the sheet closes: sent again because no
+	// answer came, the party is recorded once.
+	let attempt = $state(crypto.randomUUID());
 
 	$effect(() => {
 		if (spotForm.kind) {
@@ -63,6 +69,8 @@
 		email = '';
 		phone = '';
 		quantity = 2;
+		failure = null;
+		attempt = crypto.randomUUID();
 	}
 
 	function stepQuantity(delta: number) {
@@ -113,8 +121,10 @@
 			action={isCompForm ? '?/comp' : '?/walkIn'}
 			use:enhance={() => {
 				submitting = true;
+				failure = null;
 				return async ({ result, update }) => {
-					await update();
+					failure = requestFailure(result);
+					if (!failure) await update();
 					submitting = false;
 					if (result.type === 'success') {
 						close();
@@ -123,6 +133,7 @@
 				};
 			}}
 		>
+			<input type="hidden" name="clientId" value={attempt} />
 			<fieldset class="space-y-3" disabled={submitting}>
 				{#if isCompForm}
 					<p class="text-sm text-muted-foreground">Offert : rien à régler, aucun billet envoyé.</p>
@@ -179,12 +190,14 @@
 					</div>
 					<div>
 						<label class={LABEL} for="{uid}-phone">Téléphone (facultatif)</label>
-						<PhoneField id="{uid}-phone" name="phone" bind:value={phone} class={INPUT} />
+						<!-- The line kept under the last field: why the form was not saved comes there. -->
+						<PhoneField id="{uid}-phone" name="phone" bind:value={phone} class={INPUT}>
+							{#if failure ?? error}
+								<span role="alert" class="text-red-700 dark:text-red-300">{failure ?? error}</span>
+							{/if}
+						</PhoneField>
 					</div>
 				</div>
-				{#if error}
-					<p class="text-sm font-medium text-red-600" role="alert">{error}</p>
-				{/if}
 				<button
 					type="submit"
 					disabled={submitting || seatings.length === 0}

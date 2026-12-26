@@ -19,8 +19,8 @@
         }
     });
 
-    // The service worker: it keeps the site's files in the browser and the "You're offline" page
-    // ready. On a new version it takes over and reloads the page by itself (`autoUpdate`).
+    // The service worker: it keeps the site's files in the browser, and the page that says "Pas de
+    // réseau" ready. On a new version it takes over and reloads the page by itself (`autoUpdate`).
     onMount(async () => {
         const { registerSW } = await import('virtual:pwa-register');
         registerSW({ immediate: true });

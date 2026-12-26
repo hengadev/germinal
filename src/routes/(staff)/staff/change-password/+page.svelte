@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PasswordForm from '#lib/components/ui/PasswordForm.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -32,7 +33,17 @@
 		</div>
 
 		<!-- Sur téléphone, la déconnexion vit ici (la barre latérale l'offre sur ordinateur). -->
-		<form method="POST" action="/logout" class="lg:hidden mt-6">
+		<form
+			method="POST"
+			action="/logout"
+			class="lg:hidden mt-6"
+			onsubmit={async (event) => {
+				event.preventDefault();
+				const form = event.currentTarget;
+				if (await serverAnswers()) form.submit();
+				else sayNoNetwork(toast);
+			}}
+		>
 			<button
 				type="submit"
 				class="w-full py-3 px-4 text-sm text-red-600 border border-border-card rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"

@@ -568,6 +568,7 @@ export async function createCompReservation(input: CreateCompReservationInput) {
 		// Payment record (no money is ever collected) and no expiry countdown
 		// (expiresAt only gates cleanup of `pending` reservations).
 		const [reservation] = await tx.insert(reservations).values({
+			id: input.id,
 			eventSessionId: input.sessionId,
 			guestEmail: input.email ?? null,
 			...guestNameColumns(input),

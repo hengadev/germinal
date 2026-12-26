@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { auditLog, events, eventSessions, reservations } from '../../src/lib/server/db/schema';
+import { dayOf } from '../../src/lib/utils/event-time';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -194,6 +195,50 @@ describe('the invite action (issue 040)', () => {
 		expect(entries).toHaveLength(1);
 		expect(entries[0].adminId).toBe(ADMIN.id);
 		expect(entries[0].entityId).toBe(reservation.id);
+	});
+
+	it('sent again because no answer came, is created once, and its ticket leaves once', async () => {
+		const { sendTicketNotifications } = await import('../../src/lib/server/services/ticket-notifications');
+		const event = await seedEvent();
+		const seating = await seedSeating(event.id);
+		const attempt = crypto.randomUUID();
+		const invited = { invited: true, message: 'Invitation créée pour Invité' };
+
+		expect(await inviteViaAction(event.id, seating.id, { attempt })).toMatchObject(invited);
+		expect(await inviteViaAction(event.id, seating.id, { attempt })).toEqual(invited);
+		// What was changed in between has not left: better to know it.
+		const other = await seedSeating(event.id);
+		for (const [field, value] of [['quantity', '3'], ['email', 'autre@example.com'], ['name', 'Autre'], ['seatingId', other.id]]) {
+			expect(await inviteViaAction(event.id, seating.id, { attempt, [field]: value })).toMatchObject({
+				status: 422,
+				data: { error: 'L’invitation est déjà partie, sans vos derniers changements.', invite: true },
+			});
+		}
+		expect(await testDb.select().from(reservations)).toMatchObject([{ guestEmail: 'invite@example.com', quantity: 2 }]);
+		expect((await testDb.select().from(eventSessions)).map((seat) => seat.availableCapacity)).toEqual([8, 10]);
+		expect(sendTicketNotifications).toHaveBeenCalledOnce();
+
+		// Another invitation has a number of its own; a page left open since before has none.
+		await inviteViaAction(event.id, seating.id, { attempt: crypto.randomUUID() });
+		await inviteViaAction(event.id, seating.id);
+		expect(await testDb.select().from(reservations)).toHaveLength(3);
+	});
+
+	it.each(['walkIn', 'comp'] as const)('a party made with « %s », sent again by the phone, is recorded once', async (name) => {
+		const { actions } = await import('../../src/routes/(staff)/staff/events/[id]/+page.server');
+		const today = dayOf(new Date(), 'Europe/Paris');
+		const event = await seedEvent();
+		const seating = await seedSeating(event.id, { startTime: new Date(`${today}T19:00:00Z`), endTime: new Date(`${today}T21:00:00Z`) });
+		const clientId = crypto.randomUUID();
+		const send = () => {
+			const body = new FormData();
+			for (const [k, v] of Object.entries({ seatingId: seating.id, firstName: 'Alma', lastName: 'Costa', quantity: '2', clientId })) body.set(k, v);
+			return actions[name]({ request: new Request(`http://x/staff/events/${event.id}`, { method: 'POST', body }), locals: { user: ADMIN }, params: { id: event.id } } as any);
+		};
+		// Nothing to say: the list shows the party.
+		expect(await send()).toBeUndefined();
+		expect(await send()).toBeUndefined();
+		expect(await testDb.select().from(reservations)).toHaveLength(1);
 	});
 
 	it('keeps the language picked for the Guest: French, unless it is English', async () => {

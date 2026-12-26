@@ -1,0 +1,349 @@
+/**
+ * The staff app without a network, as it is held at the door: the page on screen stays,
+ * with the guest list, whatever is tapped, and the app says why nothing came.
+ */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { createRawSnippet, flushSync } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
+import { closeInviteForm, inviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
+import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
+import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
+import { goto, leaveFor, preloadData, refreshAll } from './app-navigation.ts';
+
+const server = vi.fn<typeof fetch>();
+const noNetwork = () => server.mockRejectedValue(new TypeError('Failed to fetch'));
+const network = () => server.mockImplementation(async () => new Response(null, { status: 204 }));
+/** A page whose data does not come, for lack of a network or because the server fails. */
+const pageFails = () => preloadData.mockResolvedValue({ type: 'error' });
+
+function drawLayout(invite: { eventId: string; title: string }[] = []) {
+	const { container } = render(StaffLayout, {
+		data: {
+			user: { email: 'camille@example.com', role: 'staff' },
+			scanTargets: [],
+			headerActions: { invite, closeBookings: [], walkIn: [] },
+		} as never,
+		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
+	});
+	// Everything is drawn twice, for a phone and for a computer: here the phone.
+	return within(container.querySelector<HTMLElement>('.back-office > div')!);
+}
+/** Long enough for what should not happen to have happened. */
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** What the messages at the bottom of the phone say. */
+const messages = (phone: ReturnType<typeof within>) => phone.queryAllByText('Réessayez dans un instant.').length;
+/** What stands under « Portail Staff ». */
+const state = (phone: ReturnType<typeof within>) => within(phone.getByRole('banner')).getByRole('status').textContent!.trim();
+
+beforeEach(() => {
+	vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+	// The browser of the tests moves nothing: a message that leaves is gone at once.
+	Element.prototype.animate = () => ({ cancel() {}, set onfinish(done: () => void) { queueMicrotask(done); } }) as never;
+	vi.stubGlobal('fetch', server);
+	network();
+	preloadData.mockResolvedValue({ type: 'loaded' });
+	onlineState.online = true;
+	onlineState.copyTakenAt = null;
+	Object.assign(queueState, { pending: 0, sending: false, conflicts: [] });
+});
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+describe('a link', () => {
+	it('opens its page once the page is ready: until then, the one on screen stays', async () => {
+		let come!: (page: { type: string }) => void;
+		preloadData.mockReturnValue(new Promise((resolve) => (come = resolve)));
+		drawLayout();
+
+		expect(leaveFor('/staff/taches')).toBe(false);
+		expect(preloadData).toHaveBeenCalledWith('http://localhost:3000/staff/taches');
+		await Promise.resolve();
+		expect(goto).not.toHaveBeenCalled();
+
+		come({ type: 'loaded' });
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('http://localhost:3000/staff/taches', { replace: false }));
+	});
+
+	it('opens nothing without a network, and says it once, however many taps', async () => {
+		noNetwork();
+		pageFails();
+		const phone = drawLayout();
+
+		leaveFor('/staff/taches');
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		expect(phone.getByText('Pas de réseau')).toBeInTheDocument();
+		expect(state(phone)).toBe('Hors ligne');
+
+		leaveFor('/staff/taches');
+		leaveFor('/staff/change-password');
+		await waitFor(() => expect(server).toHaveBeenCalledTimes(2));
+		await vi.waitFor(() => expect(messages(phone)).toBe(1));
+		expect(goto).not.toHaveBeenCalled();
+		expect(phone.getByText('La liste des invités')).toBeInTheDocument();
+	});
+
+	it('opens a page that the server fails to draw: that page says why', async () => {
+		pageFails();
+		const phone = drawLayout();
+		leaveFor('/staff/taches');
+
+		await waitFor(() => expect(goto).toHaveBeenCalled());
+		expect(messages(phone)).toBe(0);
+		expect(state(phone)).toBe('');
+	});
+
+	it('to the page on screen does not add a step to Back', async () => {
+		drawLayout();
+		leaveFor(location.pathname);
+		await waitFor(() => expect(goto).toHaveBeenCalledWith(location.href, { replace: true }));
+	});
+
+	it('to another site is not held back', () => {
+		drawLayout();
+		expect(leaveFor('https://example.com/')).toBe(true);
+		expect(preloadData).not.toHaveBeenCalled();
+	});
+
+	it('gives way to the one tapped after it', async () => {
+		let slow!: (page: { type: string }) => void;
+		preloadData.mockReturnValueOnce(new Promise((resolve) => (slow = resolve)));
+		drawLayout();
+		leaveFor('/staff/taches');
+		leaveFor('/staff/change-password');
+		await waitFor(() => expect(goto).toHaveBeenCalledOnce());
+
+		slow({ type: 'loaded' });
+		await aMoment();
+		expect(goto.mock.calls.map(([href]) => href)).toEqual(['http://localhost:3000/staff/change-password']);
+	});
+});
+
+describe('Back', () => {
+	/** What SvelteKit does of a Back that is not let through: it returns to the page on screen. */
+	const back = () => {
+		const through = leaveFor('/staff/events/e1', 'popstate');
+		if (!through) dispatchEvent(new PopStateEvent('popstate'));
+		return through;
+	};
+	const go = () => vi.spyOn(history, 'go').mockImplementation(() => {});
+
+	it('goes back once the server has answered', async () => {
+		const went = go();
+		drawLayout();
+		expect(back()).toBe(false);
+		await waitFor(() => expect(went).toHaveBeenCalledExactlyOnceWith(-1));
+		expect(back()).toBe(true);
+
+		// The next one asks again.
+		expect(back()).toBe(false);
+		await waitFor(() => expect(went).toHaveBeenCalledTimes(2));
+		expect(back()).toBe(true);
+	});
+
+	it('waits for SvelteKit to be back on the page on screen before it goes', async () => {
+		const went = go();
+		drawLayout();
+		leaveFor('/staff/events/e1', 'popstate');
+		await aMoment();
+		expect(went).not.toHaveBeenCalled();
+
+		dispatchEvent(new PopStateEvent('popstate'));
+		await waitFor(() => expect(went).toHaveBeenCalledOnce());
+		expect(back()).toBe(true);
+	});
+
+	it('pressed twice before the answer, goes back once', async () => {
+		const went = go();
+		drawLayout();
+		back();
+		back();
+		await waitFor(() => expect(went).toHaveBeenCalled());
+		await aMoment();
+		expect(went).toHaveBeenCalledOnce();
+		expect(back()).toBe(true);
+	});
+
+	it('keeps the page on screen without a network, and says why', async () => {
+		noNetwork();
+		const went = go();
+		const phone = drawLayout();
+		expect(back()).toBe(false);
+
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		expect(went).not.toHaveBeenCalled();
+		// Nothing is let through later either.
+		expect(back()).toBe(false);
+	});
+});
+
+describe('the return of the network', () => {
+	it('is asked for every ten seconds, then the page is read again', async () => {
+		vi.useFakeTimers();
+		noNetwork();
+		const phone = drawLayout();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(server).not.toHaveBeenCalled();
+
+		flushSync(() => (onlineState.online = false));
+		await vi.advanceTimersByTimeAsync(21_000);
+		expect(server.mock.calls).toEqual([
+			// Neither from a copy, nor without an end.
+			['/staff/ping', { cache: 'no-store', signal: expect.any(AbortSignal) }],
+			['/staff/ping', { cache: 'no-store', signal: expect.any(AbortSignal) }],
+		]);
+		expect(state(phone)).toBe('Hors ligne');
+		expect(refreshAll).not.toHaveBeenCalled();
+		// Nobody has tapped anything: nothing to say.
+		expect(messages(phone)).toBe(0);
+
+		network();
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(state(phone)).toBe('');
+		expect(refreshAll).toHaveBeenCalledOnce();
+
+		server.mockClear();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(server).not.toHaveBeenCalled();
+	});
+
+	it('leaves the page to the arrivals to send: read before they have left, it would count them twice', async () => {
+		drawLayout();
+		flushSync(() => {
+			onlineState.online = false;
+			queueState.pending = 1;
+		});
+		flushSync(() => (onlineState.online = true));
+		await aMoment();
+		expect(refreshAll).not.toHaveBeenCalled();
+	});
+
+	it('is not believed from an answer that is not the app’s, a proxy’s for instance', async () => {
+		vi.useFakeTimers();
+		server.mockImplementation(async () => new Response('Bad Gateway', { status: 502 }));
+		const phone = drawLayout();
+		flushSync(() => (onlineState.online = false));
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(state(phone)).toBe('Hors ligne');
+		expect(refreshAll).not.toHaveBeenCalled();
+	});
+});
+
+describe('what stands under the name of the app', () => {
+	it.each([
+		['nothing, while all is well', {}, {}, ''],
+		['the age of the phone’s copy', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, {}, 'Hors ligne · copie de 14 h 36'],
+		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, { pending: 2 }, 'Hors ligne · 2 en attente'],
+		['those that wait although the network is there', {}, { pending: 2 }, '2 en attente'],
+		['that they leave', {}, { pending: 2, sending: true }, 'Envoi…'],
+	])('%s', async (_what, online, queue, shown) => {
+		const phone = drawLayout();
+		flushSync(() => {
+			Object.assign(onlineState, online);
+			Object.assign(queueState, queue);
+		});
+		expect(state(phone).replaceAll('\u00a0', ' ')).toBe(shown);
+	});
+
+	it('opens the arrivals that the server has refused', async () => {
+		const phone = drawLayout();
+		flushSync(() => {
+			queueState.conflicts = [
+				{ clientId: 'c1', eventId: 'e1', reservationId: 'r1', guestName: 'Greta Olsen', guests: 2, method: 'manual', queuedAt: '2026-12-26T19:00:00Z', error: 'Cette réservation n’est pas confirmée.' },
+			];
+		});
+		await fireEvent.click(phone.getByRole('button', { name: /1\sà vérifier/ }));
+		expect(await screen.findByText('Greta Olsen')).toBeInTheDocument();
+		expect(screen.getByText('Cette réservation n’est pas confirmée.')).toBeInTheDocument();
+	});
+});
+
+describe('« Nouvelle réservation », from another page', () => {
+	const invitation = async () => {
+		const phone = drawLayout([{ eventId: 'e1', title: 'Table d’hiver' }]);
+		await fireEvent.click(phone.getByRole('button', { name: 'Nouvelle réservation' }));
+		return phone;
+	};
+	afterEach(closeInviteForm);
+
+	it('opens its sheet on the page of the event', async () => {
+		await invitation();
+		await waitFor(() => expect(inviteForm.open).toBe(true));
+		expect(goto).toHaveBeenCalledWith('/staff/events/e1', { replace: false });
+	});
+
+	it('opens nothing without a network', async () => {
+		noNetwork();
+		pageFails();
+		const phone = await invitation();
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		await aMoment();
+		expect(inviteForm.open).toBe(false);
+		expect(goto).not.toHaveBeenCalled();
+	});
+});
+
+describe('the menu of the app', () => {
+	const choose = async (phone: ReturnType<typeof within>, name: string) => {
+		await fireEvent.keyDown(phone.getByRole('button', { name: 'Menu' }), { key: 'Enter' });
+		await fireEvent.click(await screen.findByRole('menuitem', { name }));
+	};
+
+	it('« Actualiser » reads the page again, or says that there is no network', async () => {
+		const phone = drawLayout();
+		await choose(phone, 'Actualiser');
+		await waitFor(() => expect(refreshAll).toHaveBeenCalledOnce());
+
+		noNetwork();
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+		await choose(phone, 'Actualiser');
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		expect(refreshAll).toHaveBeenCalledOnce();
+	});
+
+	it('« Se déconnecter » keeps the arrivals not sent yet, until there is a network', async () => {
+		noNetwork();
+		const submit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
+		const phone = drawLayout();
+		flushSync(() => (queueState.pending = 2));
+		await choose(phone, 'Se déconnecter');
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		expect(submit).not.toHaveBeenCalled();
+		expect(queueState.pending).toBe(2);
+
+		network();
+		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+		await choose(phone, 'Se déconnecter');
+		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+		expect(queueState.pending).toBe(0);
+	});
+});
+
+describe('signing out', () => {
+	const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
+
+	it('waits for the network: the arrivals not sent yet would be erased for nothing', async () => {
+		noNetwork();
+		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+		const phone = drawLayout();
+		flushSync(() => (queueState.pending = 2));
+		await signOut();
+
+		await waitFor(() => expect(messages(phone)).toBe(1));
+		expect(submit).not.toHaveBeenCalled();
+		expect(queueState.pending).toBe(2);
+	});
+
+	it('erases what the phone keeps, then leaves', async () => {
+		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+		drawLayout();
+		flushSync(() => (queueState.pending = 2));
+		await signOut();
+
+		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+		expect(queueState.pending).toBe(0);
+	});
+});

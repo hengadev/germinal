@@ -5,7 +5,6 @@
 	 * refus en français. Noir et blanc, grandes cibles, comme Arrivées.
 	 */
 	import { tick } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { Ban, Check, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
@@ -13,11 +12,14 @@
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { openPage } from '#lib/staff/offline/pages.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ScanParty } from './types';
 
 	let { eventId }: { eventId: string } = $props();
 
+	const toast = getToastContext();
 
 	type ScanOutcome =
 		| { kind: 'party'; party: ScanParty; offline?: boolean }
@@ -71,8 +73,15 @@
 		try {
 			const action = (await callAction(`/staff/events/${eventId}?/scan`, new URLSearchParams({ token }))) as {
 				type: string;
+				status?: number;
 				data?: { scan?: { party: ScanParty }; scanRefusal?: string };
 			};
+			if (action.type === 'error' && !action.status) {
+				// No answer: the phone's copy of the Day has one.
+				markOffline();
+				await handleOfflineScan(token);
+				return;
+			}
 			markOnline();
 			// The session has ended: the login page is open.
 			if (action.type === 'redirect') return;
@@ -81,9 +90,6 @@
 			} else {
 				result = { kind: 'refusal', message: action.data?.scanRefusal ?? 'Billet inconnu.' };
 			}
-		} catch (error) {
-			if (error instanceof TypeError) markOffline();
-			await handleOfflineScan(token);
 		} finally {
 			scanning = false;
 			simulate = '';
@@ -100,10 +106,9 @@
 
 	async function searchByName() {
 		result = null;
-		// Closing the overlay clears the Event id this prop reads from.
-		const id = eventId;
+		// Without a network, the scanner stays: it reads the phone's copy of the Day.
+		if (!(await openPage(`/staff/events/${eventId}?onglet=arrivees`, toast))) return;
 		closeScanOverlay();
-		await goto(`/staff/events/${id}?onglet=arrivees`);
 		await tick();
 		document.getElementById('arrivees-search')?.focus();
 	}

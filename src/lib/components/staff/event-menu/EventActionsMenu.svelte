@@ -8,7 +8,8 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import { EllipsisVertical, CalendarPlus, Gift, LoaderCircle, Lock, Plus, RefreshCw } from '@lucide/svelte';
-	import { refreshAll } from '$app/navigation';
+	import { refreshPage } from '#lib/staff/offline/pages.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { openSpotForm } from './spot-form.svelte';
 	import { openCloseBookingsForm } from './close-bookings-form.svelte';
 	import { openInviteForm } from './invite-form.svelte';
@@ -26,11 +27,13 @@
 	// en cours, comme avant (issue 020–021).
 	const spots = $derived(duringDay && (canWalkIn || canComp));
 
+	const toast = getToastContext();
+
 	let reloading = $state(false);
 	async function reload() {
 		reloading = true;
 		try {
-			await refreshAll();
+			await refreshPage(toast);
 		} finally {
 			reloading = false;
 		}

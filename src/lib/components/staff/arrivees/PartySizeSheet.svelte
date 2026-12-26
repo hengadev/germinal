@@ -16,6 +16,8 @@
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { partySizeForm, closePartySize } from './party-size.svelte';
 
 	const toast = getToastContext();
@@ -27,6 +29,8 @@
 
 	let sheetEl = $state<HTMLElement | null>(null);
 	let submitting = $state(false);
+	/** Why nothing came back from the server, the last time it was sent. */
+	let failure = $state<string | null>(null);
 	let qty = $state(0);
 	// Le remboursement du trop-perçu, en euros dans le formulaire.
 	let refundAmount = $state(0);
@@ -36,6 +40,7 @@
 		if (t) {
 			qty = t.quantity;
 			refundAmount = 0;
+			failure = null;
 			sheetEl?.focus();
 		}
 	});
@@ -88,7 +93,7 @@
 		refundAmount = suggestion ? suggestion.amount / 100 : 0;
 	});
 
-	const result = $derived.by(() => {
+	const refusal = $derived.by(() => {
 		const form = page.form as
 			| { error?: string; reservationId?: string; changeParty?: boolean; message?: string }
 			| null;
@@ -142,9 +147,12 @@
 			action="?/changeParty"
 			use:enhance={() => {
 				submitting = true;
-				return async ({ update }) => {
-					await update();
+				failure = null;
+				return async ({ result, update }) => {
+					failure = requestFailure(result);
+					if (!failure) await update();
 					submitting = false;
+					if (failure) return;
 					const form = page.form as
 						| { error?: string; reservationId?: string; changeParty?: boolean; message?: string }
 						| null;
@@ -249,7 +257,7 @@
 					</div>
 				{/if}
 
-				{#if result}<p class="text-sm font-medium text-red-600" role="alert">{result}</p>{/if}
+				<SheetMessage message={failure ?? refusal} />
 
 				<button
 					type="submit"

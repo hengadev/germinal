@@ -23,6 +23,7 @@ import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
 import { formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
 import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
 import { phoneProblem } from '#lib/utils/phone.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 
 // The French refusal shown in place of a check-in button.
@@ -192,6 +193,7 @@ export const actions: Actions = {
 		const quantity = Number(formData.get('quantity'));
 		const email = formData.get('email');
 		const phone = formData.get('phone');
+		const clientId = formData.get('clientId');
 
 		if (!access.can('walk_in')) {
 			return fail(403, { error: "Vous n'avez pas la permission d'ajouter un walk-in.", walkIn: true });
@@ -210,6 +212,7 @@ export const actions: Actions = {
 			email: typeof email === 'string' && email.trim() !== '' ? email.trim() : undefined,
 			phone: typeof phone === 'string' && phone.trim() !== '' ? phone.trim() : undefined,
 			actorId: locals.user.id,
+			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
 		});
 		if (!result.ok) return fail(422, { error: result.error, walkIn: true });
 	},
@@ -232,6 +235,7 @@ export const actions: Actions = {
 		const quantity = Number(formData.get('quantity'));
 		const email = formData.get('email');
 		const phone = formData.get('phone');
+		const clientId = formData.get('clientId');
 
 		if (!access.can('comp')) {
 			return fail(403, { error: "Vous n'avez pas la permission d'offrir une invitation.", comp: true });
@@ -250,6 +254,7 @@ export const actions: Actions = {
 			email: typeof email === 'string' && email.trim() !== '' ? email.trim() : undefined,
 			phone: typeof phone === 'string' && phone.trim() !== '' ? phone.trim() : undefined,
 			actorId: locals.user.id,
+			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
 		});
 		if (!result.ok) return fail(422, { error: result.error, comp: true });
 	},
@@ -689,7 +694,7 @@ export const actions: Actions = {
 		// createCompReservation revérifie la publication et l'heure, mais pas
 		// l'événement.
 		const { db } = await import('#lib/server/db/index.ts');
-		const { eventSessions } = await import('#lib/server/db/schema.ts');
+		const { eventSessions, reservations } = await import('#lib/server/db/schema.ts');
 		const { and, eq, gt } = await import('drizzle-orm');
 		const [seating] = await db
 			.select({ id: eventSessions.id })
@@ -706,9 +711,32 @@ export const actions: Actions = {
 			return fail(422, { error: 'Séance introuvable pour cet événement.', invite: true });
 		}
 
+		// Sent again because the first answer never came: the attempt's id is the
+		// invitation's own, so it exists already, and its ticket has left once.
+		const attempt = formData.get('attempt')?.toString();
+		const id = attempt && isUuid(attempt) ? attempt : undefined;
+		const [made] = id
+			? await db
+					.select({
+						sessionId: reservations.eventSessionId,
+						email: reservations.guestEmail,
+						name: reservations.guestName,
+						quantity: reservations.quantity,
+					})
+					.from(reservations)
+					.where(eq(reservations.id, id))
+			: [];
+		if (made) {
+			const same =
+				made.sessionId === seatingId && made.email === email && made.name === name && made.quantity === quantity;
+			if (same) return { invited: true, message: `Invitation créée pour ${name}` };
+			return fail(422, { error: 'L’invitation est déjà partie, sans vos derniers changements.', invite: true });
+		}
+
 		try {
 			const { createCompReservation } = await import('#lib/server/services/reservations.ts');
 			const result = await createCompReservation({
+				id,
 				sessionId: seatingId,
 				email,
 				firstName,

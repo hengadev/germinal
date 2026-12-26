@@ -19,6 +19,7 @@
 	import { visitOrdinalFr } from '#lib/utils/visit-ordinal.ts';
 	import { balanceDue, balanceDueCents, capacityLabel, guests as guestsLabel, seatingTime, settleTimeLabel, type ArriveesFields } from './helpers';
 	import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { addPendingArrival, pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
@@ -117,6 +118,8 @@
 	 * message outside of the card, which may then leave its place.
 	 */
 	async function answered(result: ActionResult, update: () => Promise<void>) {
+		const failure = requestFailure(result);
+		if (failure) return toast.error(party.guestName ?? 'Réservation', failure, 8000);
 		await update();
 		if (result.type !== 'failure') return;
 		toast.error(party.guestName ?? 'Réservation', result.data?.error ?? 'Une erreur est survenue.', 8000);

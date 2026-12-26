@@ -8,6 +8,7 @@
 	 * page est au premier plan.
 	 */
 	import { invalidate } from '$app/navigation';
+	import { serverAnswers } from '#lib/staff/offline/pages.ts';
 
 	type Seating = {
 		id: string;
@@ -42,8 +43,8 @@
 	// Toutes les 30 secondes, et seulement au premier plan : l'onglet
 	// visible se rafraîchit, jamais la page cachée.
 	$effect(() => {
-		const timer = setInterval(() => {
-			if (!document.hidden) invalidate('staff:aujourdhui');
+		const timer = setInterval(async () => {
+			if (!document.hidden && (await serverAnswers())) invalidate('staff:aujourdhui');
 		}, 30_000);
 		return () => clearInterval(timer);
 	});
