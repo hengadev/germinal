@@ -61,6 +61,8 @@
 				return { text: 'Remboursé', class: 'bg-muted text-foreground-alt' };
 			case 'partially_refunded':
 				return { text: 'Partiellement remboursé', class: 'bg-muted text-foreground-alt' };
+			case 'gift_card':
+				return { text: 'Carte cadeau', class: 'bg-green-50 text-green-700' };
 			default:
 				return { text: 'Aucun', class: 'bg-muted text-foreground-alt' };
 		}
