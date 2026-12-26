@@ -5,15 +5,10 @@
  * and cleared at sign-out. Plain indexedDB API, no dependency.
  */
 import { markOffline, markOnline, onlineState } from './online-state.svelte';
+import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import type { ScanParty } from '#lib/components/staff/scanner/types.ts';
 
-export interface SnapshotParty {
-	id: string | null;
-	guestName: string | null;
-	quantity: number | null;
-	arrived: number;
-	balance: string | null;
-	isComp: boolean;
-	dietaryRequirements: string | null;
+export interface SnapshotParty extends ScanParty {
 	/** SHA-256 hex of the ticket code — the code itself never leaves the server. */
 	tokenHash: string;
 }
@@ -22,6 +17,8 @@ export interface StoredSnapshot {
 	eventId: string;
 	day: string;
 	takenAt: string;
+	/** The Event's; missing from a copy taken before it was kept. */
+	timeZone?: string;
 	seatings: { id: string; startTime: string; parties: SnapshotParty[] }[];
 }
 
@@ -120,6 +117,7 @@ export async function applyArrivalToSnapshot(
 			const party = seating.parties.find((party: SnapshotParty) => party.id === reservationId);
 			if (party) {
 				party.arrived += guests;
+				party.enteredAt = settleTimeLabel(new Date(), snapshot.timeZone);
 				found = true;
 				break;
 			}

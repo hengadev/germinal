@@ -47,13 +47,16 @@ export const GET = async ({ locals, params }) => {
 	return Response.json({
 		day: list.day,
 		takenAt: new Date().toISOString(),
+		// The phone says the hour of an arrival it records without a network.
+		timeZone: access.event.timeZone,
 		seatings: list.seatings.map((seating) => ({
 			id: seating.id,
 			startTime: seating.startTime,
 			parties: seating.parties.flatMap((party) => {
 				const tokenHash = party.id ? hashById.get(party.id) : undefined;
 				if (!tokenHash) return [];
-				return [{ ...scanParty(party), tokenHash }];
+				const door = { timeZone: access.event.timeZone, seatings: list.seatings, seatingId: seating.id };
+				return [{ ...scanParty(party, door), tokenHash }];
 			}),
 		})),
 	});

@@ -459,6 +459,23 @@ export async function lookupTicket(
 	return party;
 }
 
+/** The Day's Seatings and the one a Reservation is booked on: what the door is told of a Ticket's meal. */
+export async function getTicketSeating(
+	eventId: string,
+	day: string,
+	reservationId: string
+): Promise<{ seatings: DayGuestSeating[]; seatingId: string }> {
+	const [seatings, [row]] = await Promise.all([
+		daySeatings(eventId, day),
+		db
+			.select({ seatingId: reservations.eventSessionId })
+			.from(reservations)
+			.where(eq(reservations.id, reservationId))
+			.limit(1),
+	]);
+	return { seatings, seatingId: row?.seatingId ?? '' };
+}
+
 /**
  * Add what the party-size sheet's live quote needs (issue 048): each
  * party's total and Deposit actually paid online, and the Event's Refund

@@ -1,3 +1,13 @@
+/** The meal a party is booked for, told to the door. */
+export interface ScanMeal {
+	service: 'lunch' | 'dinner';
+	/** Its hour on the Event's clock: « 19 h 00 ». */
+	time: string;
+	/** The instants between which these Guests are the ones expected; null: any time before. */
+	expectedFrom: string | null;
+	expectedUntil: string;
+}
+
 /** The scan result party, shaped by the `scan` action for the wire. */
 export interface ScanParty {
 	id: string | null;
@@ -8,4 +18,8 @@ export interface ScanParty {
 	balance: string | null;
 	isComp: boolean;
 	dietaryRequirements: string | null;
+	/** The two below are missing from a copy of the Day taken before they were kept in it. */
+	/** When the last Guests came in, « 12 h 21 », or null when none has. */
+	enteredAt?: string | null;
+	meal?: ScanMeal | null;
 }

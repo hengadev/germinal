@@ -19,7 +19,7 @@ import {
 	staffRoles,
 	eventStaff,
 } from '../../src/lib/server/db/schema';
-import { dayOf } from '../../src/lib/utils/event-time';
+import { clockOf, dayOf } from '../../src/lib/utils/event-time';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -176,6 +176,13 @@ describe('the Day snapshot endpoint', () => {
 		expect(party.tokenHash).toBe(createHash('sha256').update(alice.accessToken, 'utf8').digest('hex'));
 		// The code itself never leaves the server.
 		expect(JSON.stringify(snapshot)).not.toContain(alice.accessToken);
+		// The hour of the meal is in the copy, for the scanner without a network.
+		expect(snapshot.timeZone).toBe(ZONE);
+		expect(party.meal).toMatchObject({
+			service: 'dinner',
+			time: clockOf(new Date(`${s.today}T19:00:00Z`), ZONE).replace(':', ' h '),
+		});
+		expect(party.enteredAt).toBeNull();
 	});
 
 	it('says what is really left to pay, for the scanner without a network', async () => {

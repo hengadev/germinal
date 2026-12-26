@@ -7,8 +7,9 @@ import {
 	setSeatingBookingsClosed,
 	upcomingSeatingsForInvitation,
 } from '#lib/server/services/staff-portal.ts';
-import { getDayGuestList, dayGuestFields, lookupTicket, explainTicket } from '#lib/server/services/day-guest-list.ts';
+import { getDayGuestList, dayGuestFields, lookupTicket, explainTicket, getTicketSeating } from '#lib/server/services/day-guest-list.ts';
 import { scanParty } from '#lib/server/services/scan-party.ts';
+import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
 import { recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
 import { createWalkIn } from '#lib/server/services/walk-ins.ts';
 import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
@@ -281,10 +282,14 @@ export const actions: Actions = {
 		// A scan records nothing: it resolves the Ticket, or explains the refusal.
 		const party = await lookupTicket(access, params.id, token);
 		if (party) {
-			if (party.quantity !== undefined && (party.arrived ?? 0) >= party.quantity) {
-				return fail(422, { scanRefusal: 'Tout le groupe est déjà entré.' });
+			// A scanner holds the guest list, so the party has its id and its Day.
+			const seating = await getTicketSeating(params.id, access.day!, party.id!);
+			const wire = scanParty(party, { timeZone: access.event.timeZone, ...seating });
+			if (isAllIn(party)) {
+				const name = access.can('guest_list') ? wire.guestName : null;
+				return fail(422, { scanRefusal: usedTicketMessage(name, wire.quantity, wire.enteredAt) });
 			}
-			return { scan: { party: scanParty(party) } };
+			return { scan: { party: wire } };
 		}
 		const explanation = await explainTicket(params.id, token);
 		return fail(422, { scanRefusal: refusalMessage(explanation) });

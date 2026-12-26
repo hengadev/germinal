@@ -8,6 +8,7 @@
 	import { Ban, Check, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
+	import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
@@ -43,7 +44,9 @@
 	async function handleOfflineScan(token: string) {
 		try {
 			const party = await findPartyByHash(eventId, await sha256Hex(token));
-			if (party) {
+			if (party && isAllIn(party)) {
+				result = { kind: 'refusal', message: usedTicketMessage(party.guestName, party.quantity, party.enteredAt) };
+			} else if (party) {
 				result = { kind: 'party', party, offline: true };
 			} else {
 				result = { kind: 'refusal', message: 'Billet inconnu.' };
