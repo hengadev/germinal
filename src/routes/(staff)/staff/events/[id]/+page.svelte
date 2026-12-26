@@ -396,6 +396,7 @@ import {
 						canMove={data.access.canMove}
 						canCancelRefund={data.access.canCancelRefund}
 					canChangeParty={data.access.canChangeParty}
+						letsInByHand={data.letsInByHand}
 						{upToDate}
 						{onshown}
 					/>

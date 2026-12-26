@@ -7,7 +7,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import { cancelRefundForm, closeCancelRefund, openCancelRefund, type CancelRefundTarget } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
-import PartyActionsMenu from '../../src/lib/components/staff/arrivees/PartyActionsMenu.svelte';
+import PartyCard from '../../src/lib/components/staff/arrivees/PartyCard.svelte';
 import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import Bookings from '../../src/routes/(admin)/admin/reservations/+page.svelte';
 import { formatCurrency } from '../../src/lib/utils/currency.ts';
@@ -35,8 +35,16 @@ afterEach(() => {
 describe('the menu of a guest', () => {
 	const REFUND = 'Rembourser sans annuler';
 	const party = { id: 'r1', guestName: 'Greta Olsen', quantity: 2, arrived: 0, currency: 'EUR', paidOnline: 4000, refundable: 2500, suggestedRefund: 2000 };
+	const drawCard = (props: object) =>
+		render(WithToasts, {
+			component: PartyCard,
+			party,
+			fields: { guestList: true, dietary: false, contact: false },
+			seatingLabel: '19 h 30',
+			...props,
+		});
 	async function openMenu(props: object = {}) {
-		render(PartyActionsMenu, { party, seatingLabel: '19 h 30', canRefund: true, ...props });
+		drawCard({ canCancelRefund: true, ...props });
 		await fireEvent.keyDown(screen.getByRole('button', { name: 'Actions pour Greta Olsen' }), { key: 'Enter' });
 		return (await screen.findAllByRole('menuitem')).map(plain);
 	}
@@ -52,8 +60,9 @@ describe('the menu of a guest', () => {
 		expect(await openMenu({ party: { ...party, refundable: 0 } })).toEqual(['Annuler la réservation']);
 	});
 
-	it('does not offer it to someone who may only change the number of guests', async () => {
-		expect(await openMenu({ canRefund: false, canChangeParty: true, seating: { startTime: '2099-01-22T18:30:00Z' } })).toEqual(['Modifier le nombre']);
+	it('does not offer it to someone who may only change the number of guests', () => {
+		drawCard({ canChangeParty: true, seating: { startTime: '2099-01-22T18:30:00Z' } });
+		expect(screen.getAllByRole('button').map(plain)).toEqual(['Modifier le nombre']);
 	});
 });
 

@@ -98,7 +98,7 @@ export const STARTING_STAFF_ROLES: ReadonlyArray<{
 	},
 	{
 		name: 'Porte',
-		permissions: withImpliedPermissions(['tasks', 'scan_check_in', 'move', 'walk_in']),
+		permissions: withImpliedPermissions(['tasks', 'scan_check_in', 'manual_check_in', 'move', 'walk_in']),
 	},
 	{ name: 'Salle', permissions: withImpliedPermissions(['tasks', 'settle_balance']) },
 	{ name: 'Cuisine', permissions: ['tasks', 'dietary'] },

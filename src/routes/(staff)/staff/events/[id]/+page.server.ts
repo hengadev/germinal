@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { getDayAttendance, type TodaySeatingAttendance } from '#lib/server/services/attendance.ts';
 import type { Actions, PageServerLoad } from './$types';
 import {
+	colleagueWith,
 	getStaffEventAccess,
 	seatingsForBookingClosure,
 	setSeatingBookingsClosed,
@@ -13,7 +14,7 @@ import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpe
 import { recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
 import { createWalkIn } from '#lib/server/services/walk-ins.ts';
 import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
-import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance } from '#lib/server/services/balance.ts';
+import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance, withOwnUndo } from '#lib/server/services/balance.ts';
 import { findUsableGiftCard } from '#lib/server/services/gift-cards.ts';
 import { getEventBrief } from '#lib/server/services/staff-brief.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
@@ -130,16 +131,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		event: access.event,
 		staffRoleName: access.staffRoleName,
 		brief,
-		arrivees: canSeeArrivees ? await loadArrivees(access, params.id) : null,
+		arrivees: canSeeArrivees ? await loadArrivees(access, params.id, locals.user.id) : null,
+		// Whom to send a Guest without a Ticket to, for whoever cannot let them in.
+		letsInByHand:
+			canArrivees && !access.can('manual_check_in') ? await colleagueWith(params.id, 'manual_check_in') : null,
 		// « Aujourd'hui » : les chiffres du Jour en cours, sans aucune donnée
 		// nominative — des compteurs par séance seulement.
 		aujourdhui: canAujourdhui && access.day !== null ? await loadAujourdhui(params.id, access.day) : null,
 	};
 };
 
-/** The Day guest list, with each party's refund figures when the viewer can cancel/refund, and its party-size figures when they can change the party's size. */
-async function loadArrivees(access: Awaited<ReturnType<typeof getStaffEventAccess>>, eventId: string) {
+/** The Day guest list, with each party's refund figures when the viewer can cancel/refund, its party-size figures when they can change the party's size, and how long they may undo what they have just settled. */
+async function loadArrivees(access: Awaited<ReturnType<typeof getStaffEventAccess>>, eventId: string, viewerId: string) {
 	const list = await getDayGuestList(access, eventId);
+	if (list) await withOwnUndo(access, list, viewerId);
 	if (list && access.can('cancel_refund')) await withRefundInfo(access, eventId, list);
 	if (list && access.can('change_party')) await withPartySizeInfo(access, eventId, list);
 	return list;
@@ -475,7 +480,7 @@ export const actions: Actions = {
 			actorId: locals.user.id,
 		});
 		if (!result.ok) return fail(422, { error: result.error, reservationId });
-		return { moved: true };
+		return { moved: true, email: result.email };
 	},
 
 	undoSettleBalance: async ({ request, locals, params }) => {
@@ -485,16 +490,11 @@ export const actions: Actions = {
 
 		const formData = await request.formData();
 		const reservationId = formData.get('reservationId');
-		if (!access.can('correct_mistake')) {
-			return fail(403, {
-				error: "Vous n'avez pas la permission de corriger une erreur.",
-				reservationId
-			});
-		}
 		if (typeof reservationId !== 'string') {
 			return fail(400, { error: 'Requête invalide.' });
 		}
 
+		// The service decides who may: whoever has just settled it has a minute.
 		const result = await undoSettleBalance({
 			access,
 			eventId: params.id,

@@ -67,6 +67,7 @@ describe('staff permissions catalogue', () => {
 			'tasks',
 			'guest_list',
 			'scan_check_in',
+			'manual_check_in',
 			'move',
 			'walk_in',
 		]);

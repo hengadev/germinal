@@ -41,6 +41,11 @@ export interface DayGuestParty {
 	balanceSettledAt?: Date | null;
 	/** Who settled the Balance, "Prénom Nom" — only with the guest list. */
 	balanceSettledByName?: string | null;
+	/** For whoever settled it, until when they may undo it: what is left of their
+	 * minute when the list was read, in ms, 0 once it is over (withOwnUndo). */
+	ownUndoLeft?: number;
+	/** Whether an email can reach the Guest — guest list only, never the address. */
+	hasEmail?: boolean;
 	/** When Staff last Moved this party to another Seating — guest list only. */
 	lastMovedAt?: Date | null;
 	/** Who moved it, "Prénom Nom" — guest list only. */
@@ -162,6 +167,7 @@ function partyColumns(access: StaffAccess): PartyColumns {
 			select u.first_name || ' ' || u.last_name
 			from users u where u.id = ${reservations.balanceSettledBy}
 		)`;
+		columns.hasEmail = sql<boolean>`coalesce(${reservations.guestEmail}, '') <> ''`;
 		columns.lastMovedAt = reservations.lastMovedAt;
 		columns.lastMovedByName = sql<string | null>`(
 			select u.first_name || ' ' || u.last_name

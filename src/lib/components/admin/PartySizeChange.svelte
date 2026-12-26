@@ -33,6 +33,7 @@
 			currency: string;
 			status: string;
 			isComp: boolean;
+			guestEmail?: string | null;
 		};
 		/** What the quote needs beyond the Reservation (issue 046). */
 		party: {
@@ -212,6 +213,7 @@
 			</div>
 		{/if}
 
+		{#if reservation.guestEmail}<p class="text-sm text-foreground-alt">Un email sera envoyé.</p>{/if}
 		<div class="flex gap-2">
 			<button
 				type="button"

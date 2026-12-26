@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteCount, currentSeatingId, servicesOf, covers, seatingGuestTotal, partiesWithNotes } from '#lib/components/staff/arrivees/helpers.ts';
+import { noteCount, currentSeatingId, seatsLeftLabel, servicesOf, covers, seatingGuestTotal, partiesWithNotes } from '#lib/components/staff/arrivees/helpers.ts';
 import type { DayGuestList, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 
 function seating(id: string, overrides: Partial<DayGuestSeating> = {}): DayGuestSeating {
@@ -64,6 +64,19 @@ describe('partiesWithNotes', () => {
 			parties: [withNote, { dietaryRequirements: '   ' }, { dietaryRequirements: null }, { guestName: 'Sans note' }]
 		});
 		expect(partiesWithNotes(s)).toEqual([withNote]);
+	});
+});
+
+describe('seatsLeftLabel', () => {
+	it.each([
+		[13, 24, '11 places libres'],
+		[23, 24, '1 place libre'],
+		[24, 24, 'Complet'],
+		[25, 24, 'Complet, 1 personne de trop'],
+		[26, 24, 'Complet, 2 personnes de trop'],
+		[26, null, ''],
+	])('%s booked of %s: « %s »', (booked, totalCapacity, said) => {
+		expect(seatsLeftLabel(seating('a', { booked, totalCapacity }))).toBe(said);
 	});
 });
 

@@ -335,7 +335,7 @@ describe('balance settled with a gift card', () => {
 		expect(row.balanceSettledAt).toBeNull();
 	});
 
-	it('part gift card, part terminal: only the rest is collected, and the undo gives everything back', async () => {
+	it('part gift card, part terminal: only the rest is collected, and the undo takes back only that', async () => {
 		const now = new Date();
 		const s = await seed(now);
 		const party = await s.reservation('Fanny Lebrun', 13000, 17000);
@@ -367,7 +367,9 @@ describe('balance settled with a gift card', () => {
 		expect(await balance.undoSettleBalance(input)).toEqual({ ok: true });
 		[row] = await testDb.select().from(reservations);
 		expect(row.balanceSettledAmount).toBe(0);
-		expect((await (await giftCards()).getGiftCard(card.id))!.card.balance).toBe(3500);
+		// The gift card had paid before: it is not concerned.
+		expect((await (await giftCards()).getGiftCard(card.id))!.card.balance).toBe(0);
+		expect(balanceDue((await getDayGuestList(input.access, s.event.id))!.seatings[0].parties[0])?.replace(/\s/g, ' ')).toBe('95,00 €');
 	});
 
 	it('an undo that one card refuses credits none of them', async () => {

@@ -35,7 +35,7 @@ The part of a Menu's price a Guest pays online when making a Reservation; the re
 _Avoid_: Acompte (in code/docs), down payment, pre-payment
 
 **Balance**:
-What a Guest still owes at the venue: the price minus the Deposit already paid. Collected on the venue's payment terminal, never through the app. Once collected, a **Staff** member marks it **settled**, attributed to them: this records the amount collected, and still no payment method (the terminal's report is the accounting for money taken on site). What is still owed is the Balance minus that amount and minus what a **Gift Card** paid at the door: a party that grows after paying owes only the difference, and one that shrinks gets it back, first on that Gift Card, the rest on the terminal. Undoing it takes the "correct a mistake" **Staff Permission** or an **Admin**.
+What a Guest still owes at the venue: the price minus the Deposit already paid. Collected on the venue's payment terminal, never through the app. Once collected, a **Staff** member marks it **settled**, attributed to them: this records the amount collected, and still no payment method (the terminal's report is the accounting for money taken on site). What is still owed is the Balance minus that amount and minus what a **Gift Card** paid at the door: a party that grows after paying owes only the difference, and one that shrinks gets it back, first on that Gift Card, the rest on the terminal. Undoing a settlement takes back that last payment only: what was paid on site before it stays paid. Undoing it takes the "correct a mistake" **Staff Permission** or an **Admin**, except for the minute that follows, when whoever settled it may undo it themselves.
 _Avoid_: Remainder, solde (in code/docs)
 
 **Refund Policy**:
@@ -198,9 +198,9 @@ One thing a **Staff** member may do or see at an **Event** (e.g. see the guest l
 - see the Event's **Tasks** and update their status
 - see the guest list (names, party size, **Seating**, **Balance** due)
 - check Guests in by scanning their **Ticket**
-- check Guests in by hand, without a Ticket (found by name)
+- check Guests in by hand, without a Ticket (found by name; among the starting Staff Roles, Responsable and Porte hold it)
 - mark a **Balance** as settled
-- correct a mistake: undo a Check-in or a settled Balance (for trusted people; among the starting Staff Roles, only Responsable holds it)
+- correct a mistake: undo a Check-in or a settled Balance (for trusted people; among the starting Staff Roles, only Responsable holds it). Without it, whoever has just settled a Balance may still undo it themselves, for one minute: a wrong tap is seen at once
 - see **Dietary Requirements** (health data)
 - see Guests' contact details (phone, email)
 - **Move** a Reservation to another Seating of the same Service

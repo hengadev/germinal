@@ -202,3 +202,30 @@ describe('staff portal access', () => {
 		}
 	});
 });
+
+describe('who lets in a Guest without a Ticket', () => {
+	it('is the first person of the team who may, adjustments included, by first name and role only', async () => {
+		const { futureEvent } = await seed();
+		const { colleagueWith } = await import('../../src/lib/server/services/staff-portal');
+		const assign = async (firstName: string, role: string, adjusted: object = {}, account: 'staff' | 'user' = 'staff') => {
+			const [user] = await testDb
+				.insert(users)
+				.values({ email: `${crypto.randomUUID()}@example.com`, firstName, lastName: 'Lindqvist', passwordHash: 'x', role: account })
+				.returning();
+			await testDb
+				.insert(eventStaff)
+				.values({ eventId: futureEvent.id, userId: user.id, staffRoleId: await roleId(role), ...adjusted });
+		};
+		const who = () => colleagueWith(futureEvent.id, 'manual_check_in');
+
+		expect(await who()).toBeNull();
+		await assign('Nora', 'Salle');
+		// Her account is closed.
+		await assign('Ines', 'Responsable', {}, 'user');
+		await assign('Paul', 'Responsable', { withdrawnPermissions: ['manual_check_in'] });
+		expect(await who()).toBeNull();
+		await assign('Zoé', 'Bar', { grantedPermissions: ['manual_check_in'] });
+		await assign('Camille', 'Responsable');
+		expect(await who()).toEqual({ firstName: 'Zoé', staffRoleName: 'Bar' });
+	});
+});

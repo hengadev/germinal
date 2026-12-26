@@ -1,23 +1,59 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PartyCard from '../../src/lib/components/staff/arrivees/PartyCard.svelte';
+import { giftCardForm, closeGiftCard } from '../../src/lib/components/staff/arrivees/gift-card-form.svelte.ts';
+import { effectivePermissions } from '../../src/lib/staff/access.ts';
+import { STAFF_PERMISSIONS, STARTING_STAFF_ROLES, type StaffPermission } from '../../src/lib/staff/permissions.ts';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
-const seating = (id: string, startTime: string) => ({ id, startTime, booked: 13, totalCapacity: 24, parties: [] });
+const seating = (id: string, startTime: string, booked = 13) => ({ id, startTime, booked, totalCapacity: 24, parties: [] });
 
 /** The card of Greta Olsen, at 19 h 00, for someone who has these permissions. */
-function drawCard(permissions: { canSettle?: boolean; canMove?: boolean; canCheckIn?: boolean }, paid: object = {}) {
-	render(WithToasts, {
+function drawCard(permissions: object, party: object = {}) {
+	return render(WithToasts, {
 		component: PartyCard,
-		party: { id: 'r1', guestName: 'Greta Olsen', quantity: 2, arrived: 0, balanceAmount: 13000, balanceSettledAt: null, currency: 'EUR', ...paid },
+		party: { id: 'r1', guestName: 'Greta Olsen', quantity: 2, arrived: 0, balanceAmount: 13000, balanceSettledAt: null, currency: 'EUR', hasEmail: true, ...party },
 		fields: { guestList: true, dietary: false, contact: false },
 		timeZone: 'Europe/Paris',
-		moveTargets: [seating('s2', '2026-12-25T20:15:00Z'), seating('s3', '2026-12-25T21:30:00Z')],
+		seatingLabel: '19 h 00',
+		moveTargets: [seating('s2', '2026-12-25T20:15:00Z'), seating('s3', '2026-12-25T21:30:00Z', 26)],
 		...permissions,
 	});
+}
+
+/** The same card as the event page draws it for someone who holds these permissions. */
+function drawFor(held: readonly StaffPermission[], party: object = {}, letsInByHand: object | null = null) {
+	const can = (permission: StaffPermission) => held.includes(permission);
+	return drawCard(
+		{
+			fields: { guestList: can('guest_list'), dietary: can('dietary'), contact: can('contact') },
+			canCheckIn: can('manual_check_in'),
+			canCorrect: can('correct_mistake'),
+			canSettle: can('settle_balance'),
+			canMove: can('move'),
+			canCancelRefund: can('cancel_refund'),
+			canChangeParty: can('change_party'),
+			seating: seating('s1', '2026-12-25T18:00:00Z'),
+			letsInByHand,
+		},
+		{ guestPhone: can('contact') ? '+33 6 12 34 56 78' : undefined, ...party }
+	);
+}
+const role = (name: string) =>
+	effectivePermissions({ kind: 'assignment', rolePermissions: STARTING_STAFF_ROLES.find((r) => r.name === name)!.permissions });
+
+/** What the card offers without opening its ⋮, in order. */
+const onCard = () =>
+	[...screen.getByRole('article').querySelectorAll('button, a')].map((button) => button.textContent!.trim()).filter(Boolean);
+/** Opens the ⋮, and says what is in it. */
+async function inMenu() {
+	const trigger = screen.getByRole('button', { name: 'Actions pour Greta Olsen' });
+	await fireEvent.keyDown(trigger, { key: 'Enter' });
+	return (await screen.findAllByRole('menuitem')).map((item) => item.textContent!.trim());
 }
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -34,7 +70,7 @@ describe('the card of a party, when an action is refused', () => {
 	it('says why, even to someone who cannot let people in, and reads the list again', async () => {
 		refuse('Le solde de cette réservation est déjà réglé.');
 		drawCard({ canSettle: true });
-		await press('Réglé');
+		await press('Marquer réglé');
 
 		// Next to the card and not in it: the list may have put it elsewhere.
 		await waitFor(() => expect(toastsShown()).toEqual(['Le solde de cette réservation est déjà réglé.']));
@@ -48,14 +84,16 @@ describe('the card of a party, when an action is refused', () => {
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
 		await press(/^21 h 15/);
+		await press('Déplacer');
 		await waitFor(() => expect(toastsShown()).toEqual(['Il ne reste que 1 place à 21 h 15.']));
 
 		accept('');
 		await waitFor(() => expect(screen.getByRole('button', { name: /^22 h 30/ })).toBeEnabled());
 		await press(/^22 h 30/);
+		await press('Déplacer');
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Déplacer Greta Olsen' })).toBeVisible());
 		expect(received.map((form) => form.get('toSeatingId'))).toEqual(['s2', 's3']);
-		expect(toastsShown()).toHaveLength(1);
+		expect(toastsShown().at(-1)).toBe('Greta Olsen est à 22 h 30.');
 	});
 
 	it('stays, with the choice that was open, when nothing comes back', async () => {
@@ -63,10 +101,12 @@ describe('the card of a party, when an action is refused', () => {
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
 		await press(/^21 h 15/);
+		await press('Déplacer');
 		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réseau. Réessayez dans un instant.']));
 
 		expect(screen.getByRole('listitem', { name: 'Greta Olsen' })).toBeVisible();
-		await waitFor(() => expect(screen.getByRole('button', { name: /^21 h 15/ })).toBeEnabled());
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Déplacer' })).toBeEnabled());
+		expect(screen.getByText(/^Déplacer Greta Olsen de 19 h 00 à 21 h 15 \?/)).toBeVisible();
 		// SvelteKit would put an error page in place of the list.
 		expect(update).not.toHaveBeenCalled();
 		expect(refreshAll).not.toHaveBeenCalled();
@@ -75,7 +115,7 @@ describe('the card of a party, when an action is refused', () => {
 	it('has nothing to say when the action is accepted', async () => {
 		accept('');
 		drawCard({ canSettle: true });
-		await press('Réglé');
+		await press('Marquer réglé');
 		await waitFor(() => expect(received).toHaveLength(1));
 
 		expect(toastsShown()).toEqual([]);
@@ -88,19 +128,246 @@ describe('what the card of a party says is left to pay', () => {
 
 	it('leaves out what a gift card paid at the door', () => {
 		drawCard({ canSettle: true }, { giftCardPaidAtDoor: 3500 });
-		expect(screen.getByText(/^Reste sur place 95,00/)).toBeVisible();
-		expect(screen.getByRole('button', { name: 'Réglé' })).toBeVisible();
+		expect(screen.getByText(/^Reste 95,00 € à encaisser$/)).toBeVisible();
+		expect(screen.getByText(/^35,00 € réglés$/)).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Marquer réglé' })).toBeVisible();
 	});
 
 	it('asks for the difference only, after a party that had paid grew', () => {
 		drawCard({ canSettle: true }, { balanceAmount: 34000, balanceSettledAmount: 25500 });
-		expect(screen.getByText(/^Reste sur place 85,00/)).toBeVisible();
+		expect(screen.getByText(/^Reste 85,00 € à encaisser$/)).toBeVisible();
+		expect(screen.getByText(/^255,00 € réglés$/)).toBeVisible();
+	});
+
+	it('says one amount when nothing was paid on site', () => {
+		drawCard({ canSettle: true }, { balanceAmount: 39000 });
+		expect(screen.getByText(/^Reste sur place 390,00 €$/)).toBeVisible();
+		expect(screen.queryByText(/réglés/)).toBeNull();
 	});
 
 	it('says it is settled once nothing is due', () => {
 		drawCard({ canSettle: true }, { balanceSettledAmount: 13000, balanceSettledAt: settledAt, balanceSettledByName: 'Jean Porte' });
 		expect(screen.getByText('Solde réglé')).toBeVisible();
 		expect(screen.queryByText(/Reste sur place/)).toBeNull();
-		expect(screen.queryByRole('button', { name: 'Réglé' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
+	});
+});
+
+describe('what each starting role can do from the card', () => {
+	beforeEach(() => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	});
+	afterEach(() => {
+		flushSync(closeGiftCard);
+		vi.unstubAllGlobals();
+	});
+	const settledAt = new Date('2026-12-25T18:05:00Z');
+	const paidOnline = { balanceAmount: 0 };
+
+	it('Responsable: lets in and settles on the card, the rest is in the ⋮', async () => {
+		drawFor(role('Responsable'));
+		expect(onCard()).toEqual(['Faire entrer', 'Marquer réglé']);
+		expect(await inMenu()).toEqual(['Déplacer', 'Carte cadeau', 'Appeler']);
+		expect(screen.getByRole('menuitem', { name: 'Appeler' })).toHaveAttribute('href', 'tel:+33612345678');
+	});
+
+	it('Responsable: takes back an arrival and a settlement from the ⋮', async () => {
+		drawFor(role('Responsable'), { arrived: 2, balanceSettledAmount: 13000, balanceSettledAt: settledAt });
+		expect(onCard()).toEqual([]);
+		expect(await inMenu()).toEqual(['Déplacer', 'Appeler', 'Annuler l’arrivée', 'Annuler le règlement']);
+	});
+
+	it('Porte: lets in by hand, and moves without opening a menu', () => {
+		drawFor(role('Porte'));
+		expect(onCard()).toEqual(['Faire entrer', 'Déplacer']);
+		expect(screen.queryByText(/^Sans billet/)).toBeNull();
+	});
+
+	it('Salle: settles, and is told who lets in without a ticket', () => {
+		drawFor(role('Salle'), {}, { firstName: 'Camille', staffRoleName: 'Responsable' });
+		expect(onCard()).toEqual(['Marquer réglé', 'Carte cadeau']);
+		expect(screen.getByText('Sans billet : demandez à Camille (Responsable).')).toBeVisible();
+	});
+
+	it('Salle: is sent to an admin when nobody of the team can', () => {
+		drawFor(role('Salle'));
+		expect(screen.getByText('Sans billet : demandez à un administrateur.')).toBeVisible();
+	});
+
+	it('Salle: is told nothing about a party that is in', () => {
+		drawFor(role('Salle'), { arrived: 2 });
+		expect(screen.queryByText(/^Sans billet/)).toBeNull();
+	});
+
+	it.each(['Cuisine', 'Bar', 'Photographe'])('%s: does not see the guest list, so no card', (name) => {
+		expect(role(name)).not.toContain('guest_list');
+	});
+
+	it('someone with every permission finds everything in the ⋮', async () => {
+		drawFor(STAFF_PERMISSIONS, { arrived: 1, refundable: 4000 });
+		expect(onCard()).toEqual(['Faire entrer (1 personne attendue)', 'Marquer réglé']);
+		expect(await inMenu()).toEqual([
+			'Modifier le nombre',
+			'Rembourser sans annuler',
+			'Déplacer',
+			'Carte cadeau',
+			'Appeler',
+			'Annuler l’arrivée',
+			'Annuler la réservation',
+		]);
+	});
+
+	it.each<[string, StaffPermission[], object, string]>([
+		['call', ['guest_list', 'contact'], {}, 'Appeler'],
+		['take back an arrival', ['guest_list', 'correct_mistake'], { arrived: 2 }, 'Annuler l’arrivée'],
+		['take back a settlement', ['guest_list', 'correct_mistake'], { balanceSettledAt: settledAt, balanceSettledAmount: 13000 }, 'Annuler'],
+		['change the number', ['guest_list', 'change_party'], {}, 'Modifier le nombre'],
+	])('someone who can only %s does it on the card', (_what, held, party, label) => {
+		drawFor(held, party);
+		expect(onCard()).toEqual([label]);
+	});
+
+	it.each([
+		['everything paid online', paidOnline],
+		['an offered booking', { isComp: true, balanceAmount: 0 }],
+		['the rest paid with a gift card', { giftCardPaidAtDoor: 13000, balanceSettledAt: settledAt }],
+	])('%s: « Faire entrer » alone', async (_what, party) => {
+		drawFor(role('Responsable'), party);
+		expect(onCard()).toEqual(['Faire entrer']);
+		expect(screen.getByRole('article')).not.toHaveTextContent('€');
+		expect(await inMenu()).not.toContain('Carte cadeau');
+	});
+
+	it.each(['Responsable', 'Porte', 'Salle'])('%s: on an Event paid online, a guest without a booking still has to pay', (name) => {
+		const settles = role(name).includes('settle_balance');
+		const drawn = drawFor(role(name), paidOnline);
+		expect(screen.queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
+		drawn.unmount();
+		drawFor(role(name), { origin: 'walk_in', balanceAmount: 17000, hasEmail: false });
+		expect(screen.getByText(/^Reste sur place 170,00 €$/)).toBeVisible();
+		expect(screen.queryAllByRole('button', { name: 'Marquer réglé' })).toHaveLength(settles ? 1 : 0);
+	});
+
+	it('opens the gift card, and the choice of an hour, from the ⋮', async () => {
+		drawFor(role('Responsable'));
+		await inMenu();
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Carte cadeau' }));
+		await waitFor(() => expect(giftCardForm.target).toMatchObject({ reservationId: 'r1', balance: 13000 }));
+		await inMenu();
+		await fireEvent.click(screen.getByRole('menuitem', { name: 'Déplacer' }));
+		expect(await screen.findByRole('button', { name: /^21 h 15/ })).toBeVisible();
+	});
+});
+
+describe('moving a party', () => {
+	beforeEach(() => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		received.length = 0;
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+	const moved = (email: string | null) =>
+		answerWith({ type: 'success', status: 200, location: '/', data: { moved: true, email } });
+	async function moveTo(time: RegExp) {
+		await press('Déplacer Greta Olsen');
+		await press(time);
+	}
+
+	it('says what is left at each hour', async () => {
+		drawCard({ canMove: true });
+		await press('Déplacer Greta Olsen');
+		expect(screen.getByRole('button', { name: '21 h 15 · 11 places libres' })).toBeVisible();
+		expect(screen.getByRole('button', { name: '22 h 30 · Complet, 2 personnes de trop' })).toBeVisible();
+	});
+
+	it('asks once, says that an email leaves, and sends nothing before', async () => {
+		moved('sent');
+		drawCard({ canMove: true });
+		await moveTo(/^21 h 15/);
+		expect(screen.getByText('Déplacer Greta Olsen de 19 h 00 à 21 h 15 ? Un email lui sera envoyé.')).toBeVisible();
+		await press('Annuler');
+		expect(received).toHaveLength(0);
+
+		await press(/^21 h 15/);
+		await press('Déplacer');
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15. Email envoyé.']));
+		expect(received).toHaveLength(1);
+	});
+
+	it('says when the email did not leave', async () => {
+		moved('failed');
+		drawCard({ canMove: true });
+		await moveTo(/^21 h 15/);
+		await press('Déplacer');
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15. L’email n’est pas parti.']));
+	});
+
+	it('speaks of no email to someone who left no address', async () => {
+		moved(null);
+		drawCard({ canMove: true }, { hasEmail: false });
+		await moveTo(/^21 h 15/);
+		expect(screen.getByText('Déplacer Greta Olsen de 19 h 00 à 21 h 15 ?')).toBeVisible();
+		await press('Déplacer');
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15.']));
+	});
+});
+
+describe('the minute after « Marquer réglé »', () => {
+	const server = vi.fn<typeof fetch>();
+	const settled = { balanceSettledAmount: 13000, balanceSettledAt: new Date('2026-12-25T18:05:00Z'), balanceSettledByName: 'Nora Lindqvist' };
+	const undo = () => screen.queryByRole('button', { name: /^Annuler le règlement/ });
+	const hint = () => screen.queryByText('· à annuler dans la minute');
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		vi.stubGlobal('fetch', server);
+		server.mockReset();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('« Annuler » goes away by itself, its place stays, and one timer serves both copies of the page', async () => {
+		const party = { ...settled, ownUndoLeft: 60_000 };
+		const copies = [drawFor(role('Salle'), party), drawFor(role('Salle'), party)];
+		const buttons = screen.getAllByRole('button', { name: /^Annuler le règlement/ });
+		expect(buttons).toHaveLength(2);
+		expect(vi.getTimerCount()).toBe(1);
+
+		await vi.advanceTimersByTimeAsync(59_000);
+		for (const button of buttons) expect(button).not.toHaveClass('invisible');
+		await vi.advanceTimersByTimeAsync(1_000);
+		for (const button of buttons) expect(button).toHaveClass('invisible');
+		for (const button of buttons) expect(button).toBeInTheDocument();
+		expect(vi.getTimerCount()).toBe(0);
+		copies.forEach((copy) => copy.unmount());
+	});
+
+	it('leaves no timer behind when the card goes first', async () => {
+		const { unmount } = drawFor(role('Salle'), { ...settled, ownUndoLeft: 60_000 });
+		expect(vi.getTimerCount()).toBe(1);
+		unmount();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('is not offered to anyone else, who sees the state alone', () => {
+		drawFor(role('Salle'), settled);
+		expect(screen.getByText('Solde réglé')).toBeVisible();
+		expect(undo()).toBeNull();
+		expect(hint()).toBeNull();
+	});
+
+	it('sends the undo, and says why when the server finds it too late', async () => {
+		server.mockResolvedValue(new Response(JSON.stringify({ type: 'failure', status: 422, data: { error: 'Plus d’une minute a passé.' } })));
+		drawFor(role('Salle'), { ...settled, ownUndoLeft: 60_000 });
+		await fireEvent.click(undo()!);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.mock.calls[0][0]).toBe('?/undoSettleBalance');
+		expect((server.mock.calls[0][1]!.body as FormData).get('reservationId')).toBe('r1');
+		expect(toastsShown()).toEqual(['Plus d’une minute a passé.']);
 	});
 });
