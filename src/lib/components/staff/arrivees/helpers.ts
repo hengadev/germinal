@@ -82,10 +82,15 @@ export function matches(party: DayGuestParty, query: string): boolean {
 	);
 }
 
-/** The Seating under way: the last one already started, or the first before any has. */
+/**
+ * The Seating to work on: the last one started that has not ended, otherwise the next to
+ * come, and after the last one, the last one. A meal that is over leaves the screen to the next.
+ */
 export function currentSeatingId(seatings: DayGuestSeating[], now: Date): string | null {
-	const started = seatings.filter((s) => new Date(s.startTime).getTime() <= now.getTime());
-	return (started.at(-1) ?? seatings[0])?.id ?? null;
+	const at = now.getTime();
+	const started = (s: DayGuestSeating) => new Date(s.startTime).getTime() <= at;
+	const underWay = seatings.filter((s) => started(s) && at < new Date(s.endTime).getTime());
+	return (underWay.at(-1) ?? seatings.find((s) => !started(s)) ?? seatings.at(-1))?.id ?? null;
 }
 
 /** « Déjeuner », « Dîner ». */

@@ -65,7 +65,10 @@ const arrivedExpr = sql<number>`coalesce((
 	where ci.reservation_id = ${reservations.id} and ci.undone_at is null
 ), 0)::int`;
 
-/** A booked Reservation: confirmed, not a Comp, not a Walk-in. */
+/**
+ * What the Event's recap calls booked: confirmed, not a Comp, not a Walk-in, which it keeps
+ * apart to count the No-shows. The figures of a Day under way count everyone instead.
+ */
 const bookedExpr = sql`${reservations.id} is not null and not ${reservations.isComp} and ${reservations.origin} <> 'walk_in'`;
 
 /**
@@ -212,11 +215,14 @@ export async function getEventAttendance(eventId: string): Promise<EventAttendan
 	return { days, totals };
 }
 
-/** Totals of the Day's live attendance (issue 056). */
+/**
+ * Totals of the Day's live attendance (issue 056). Everyone who holds a place is counted,
+ * Walk-ins and Comps included: booked = arrived + stillToCome + noShows.
+ */
 export interface TodayTotals {
 	booked: number;
 	arrived: number;
-	/** Booked guests not in yet, in Seatings that haven't ended. */
+	/** Guests not in yet, in Seatings that haven't ended. */
 	stillToCome: number;
 	/** No-shows of the Seatings that have ended only. */
 	noShows: number;
@@ -238,7 +244,7 @@ export interface TodaySeatingAttendance {
 	walkIns: AttendanceCategory;
 	comps: AttendanceCategory;
 	totalCapacity: number | null;
-	/** Capacity minus booked, Walk-in and Comp guests; null without capacity. */
+	/** Capacity minus booked guests, negative when there are too many; null without capacity. */
 	seatsLeft: number | null;
 }
 
@@ -256,9 +262,11 @@ export interface TodayAttendance {
 
 /**
  * The current Day's live attendance (issue 056): per-Seating rows grouped
- * by Service, with Service and Day totals. Reuses the Event recap's
- * definitions of booked, arrived, Walk-in and Comp, so both always agree.
- * No-shows appear only once a Seating has ended.
+ * by Service, with Service and Day totals. Booked is everyone with a confirmed
+ * Reservation: this page says how many are still coming, unlike the Event's recap
+ * (getEventAttendance), which keeps Walk-ins and Comps out of booked. They are
+ * given here as the origin of part of the total. No-shows appear only once a
+ * Seating has ended.
  */
 export async function getDayAttendance(
 	eventId: string,
@@ -272,11 +280,10 @@ export async function getDayAttendance(
 			endTime: eventSessions.endTime,
 			serviceKind: eventServices.kind,
 			totalCapacity: eventSessions.totalCapacity,
-			booked: sql<number>`coalesce(sum(case when ${bookedExpr} then ${reservations.quantity} else 0 end), 0)::int`,
+			booked: sql<number>`coalesce(sum(${reservations.quantity}), 0)::int`,
 			arrived: sql<number>`coalesce(sum(${arrivedExpr}), 0)::int`,
-			// Booked guests not in yet, party by party: Walk-ins and Comps
-			// coming in never lower it (same rule as the recap's No-shows).
-			missing: sql<number>`coalesce(sum(case when ${bookedExpr} then greatest(${reservations.quantity} - ${arrivedExpr}, 0) else 0 end), 0)::int`,
+			// Guests not in yet, party by party: one party coming in never hides another.
+			missing: sql<number>`coalesce(sum(greatest(${reservations.quantity} - ${arrivedExpr}, 0)), 0)::int`,
 			walkInParties: sql<number>`count(*) filter (where ${reservations.origin} = 'walk_in')::int`,
 			walkInGuests: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.origin} = 'walk_in'), 0)::int`,
 			compParties: sql<number>`count(*) filter (where ${reservations.isComp} and ${reservations.origin} <> 'walk_in')::int`,
@@ -340,10 +347,7 @@ export async function getDayAttendance(
 			walkIns: { parties: row.walkInParties, guests: row.walkInGuests },
 			comps: { parties: row.compParties, guests: row.compGuests },
 			totalCapacity: row.totalCapacity,
-			seatsLeft:
-				row.totalCapacity === null
-					? null
-					: row.totalCapacity - row.booked - row.walkInGuests - row.compGuests
+			seatsLeft: row.totalCapacity === null ? null : row.totalCapacity - row.booked
 		};
 		let service = services.find((s) => s.kind === row.serviceKind);
 		if (!service) {

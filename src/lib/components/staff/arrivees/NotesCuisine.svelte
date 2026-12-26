@@ -4,6 +4,8 @@
 	(Déjeuner, Dîner), opening on the Service under way.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { address } from '#lib/staff/event-view.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ChefHat } from '@lucide/svelte';
@@ -19,28 +21,49 @@
 		servicesOf,
 	} from './helpers';
 
-	let { list, timeZone }: { list: DayGuestList; timeZone: string } = $props();
+	let {
+		list,
+		timeZone,
+		upToDate,
+		onshown
+	}: {
+		list: DayGuestList;
+		timeZone: string;
+		/** « À jour à … », next to the counters. */
+		upToDate?: Snippet;
+		/** The meal on screen: the ⋮ forms open on it. */
+		onshown?: (shown: { serviceId?: string; seatingId: string | null }) => void;
+	} = $props();
 
-	/** The Service shown, kept in the address (`?service=diner`); by default the one under way. */
+	/** The Service shown; once chosen, kept in the address (`?service=diner`). */
 	const SERVICE_PARAM = 'service';
 	const serviceKey = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'dejeuner' : 'diner');
 	const services = $derived(servicesOf(list.seatings));
 	// svelte-ignore state_referenced_locally
 	let serviceId = $state<string | null>(
-		servicesOf(list.seatings).find((s) => serviceKey(s.kind) === page.url.searchParams.get(SERVICE_PARAM))?.id ??
+		servicesOf(list.seatings).find((s) => serviceKey(s.kind) === address().searchParams.get(SERVICE_PARAM))?.id ??
 			list.seatings.find((s) => s.id === currentSeatingId(list.seatings, new Date()))?.serviceId ??
 			null
 	);
-	const service = $derived(services.find((s) => s.id === serviceId) ?? services[0]);
+	// The Service chosen may be of another Day: then the one of the moment.
+	const service = $derived(
+		services.find((s) => s.id === serviceId) ??
+			services.find((s) => s.seatings.some((x) => x.id === currentSeatingId(list.seatings, new Date()))) ??
+			services[0]
+	);
 	const serviceSeatings = $derived(service?.seatings ?? []);
 
 	function showService(id: string) {
+		const url = address();
+		// An hour picked on Arrivées belongs to its meal.
+		if (id !== service?.id) url.searchParams.delete('heure');
 		serviceId = id;
-		const url = new URL(page.url.href);
 		const chosen = services.find((s) => s.id === id);
 		if (chosen) url.searchParams.set(SERVICE_PARAM, serviceKey(chosen.kind));
 		goto(url, { shallow: true, replace: true, state: page.state });
 	}
+
+	$effect(() => onshown?.({ serviceId: service?.id, seatingId: null }));
 </script>
 
 <div class="space-y-4">
@@ -61,6 +84,8 @@
 			{/each}
 		</nav>
 	{/if}
+
+	{@render upToDate?.()}
 
 	{#if list.seatings.length === 0}
 		<div class="rounded-lg border border-border-card bg-background p-8 text-center">

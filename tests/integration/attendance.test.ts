@@ -7,6 +7,7 @@
  * Check-ins never count, cancelled Reservations are ignored.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { events, eventSessions, giftCardLedger, giftCards, reservations, checkIns, payments } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
@@ -302,7 +303,7 @@ describe('getDayAttendance (issue 056)', () => {
 		// An undone Check-in never counts: 2 still to come in the ended lunch.
 		const undone = await seedReservation(lunch.id, { guestName: 'Undone', quantity: 2 });
 		await seedCheckIn(undone.id, 2, true);
-		// A Walk-in and a Comp count in their own columns.
+		// A Walk-in and a Comp hold a place too, and are told apart.
 		await seedReservation(lunch.id, { guestName: 'Walk-in', quantity: 3, origin: 'walk_in' });
 		await seedReservation(lunch.id, { guestName: 'Comp', quantity: 2, isComp: true });
 
@@ -318,15 +319,14 @@ describe('getDayAttendance (issue 056)', () => {
 
 		const lunchSeating = day.services[0].seatings[0];
 		expect(lunchSeating.ended).toBe(true);
-		expect(lunchSeating.booked).toBe(6); // party of four + the undone party
+		expect(lunchSeating.booked).toBe(11); // 4 + 2 + the Walk-in's 3 + the Comp's 2
 		expect(lunchSeating.arrived).toBe(3);
 		// Ended: who hasn't come is a No-show, no longer still to come.
 		expect(lunchSeating.stillToCome).toBe(0);
-		expect(lunchSeating.noShows).toBe(3); // 1 + the 2 undone
+		expect(lunchSeating.noShows).toBe(8); // 1 + 2 undone + 3 + 2
 		expect(lunchSeating.walkIns).toEqual({ parties: 1, guests: 3 });
 		expect(lunchSeating.comps).toEqual({ parties: 1, guests: 2 });
-		// 40 − 6 booked − 3 walk-in − 2 comp guests.
-		expect(lunchSeating.seatsLeft).toBe(29);
+		expect(lunchSeating.seatsLeft).toBe(29); // 40 − 11
 
 		const dinnerSeating = day.services[1].seatings[0];
 		expect(dinnerSeating.ended).toBe(false);
@@ -335,14 +335,14 @@ describe('getDayAttendance (issue 056)', () => {
 		expect(dinnerSeating.seatsLeft).toBe(38);
 
 		expect(day.totals).toEqual({
-			booked: 8,
+			booked: 13,
 			arrived: 5,
 			stillToCome: 0,
-			noShows: 3,
+			noShows: 8,
 			walkIns: { parties: 1, guests: 3 },
 			comps: { parties: 1, guests: 2 }
 		});
-		expect(day.services[0].totals.noShows).toBe(3);
+		expect(day.services[0].totals.noShows).toBe(8);
 		expect(day.services[1].totals.noShows).toBe(0);
 	});
 
@@ -378,7 +378,7 @@ describe('getDayAttendance (issue 056)', () => {
 			})
 			.returning();
 		await seedReservation(seating.id, { guestName: 'Nobody in', quantity: 5 });
-		// A Walk-in coming in never lowers the booked guests still to come.
+		// A Walk-in coming in never lowers the guests of the others still to come.
 		const walkIn = await seedReservation(seating.id, { guestName: 'Walk-in', quantity: 3, origin: 'walk_in' });
 		await seedCheckIn(walkIn.id, 3);
 
@@ -386,7 +386,7 @@ describe('getDayAttendance (issue 056)', () => {
 		// Before the end: no No-shows yet.
 		const before = await getDayAttendance(event.id, '2099-07-01', new Date('2099-07-01T12:30:00Z'));
 		expect(before.services[0].seatings[0]).toMatchObject({
-			booked: 5,
+			booked: 8,
 			arrived: 3,
 			stillToCome: 5,
 			noShows: 0,
@@ -398,5 +398,36 @@ describe('getDayAttendance (issue 056)', () => {
 		const after = await getDayAttendance(event.id, '2099-07-01', new Date('2099-07-01T13:00:00Z'));
 		expect(after.services[0].seatings[0].noShows).toBe(5);
 		expect(after.services[0].seatings[0].ended).toBe(true);
+	});
+
+	it('counts whoever holds a place: booked is those arrived plus those still to come', async () => {
+		const { event, dinner } = await seedEventWithTwoSeatings();
+		await testDb.update(eventSessions).set({ totalCapacity: 10, availableCapacity: 10 }).where(eq(eventSessions.id, dinner.id));
+		const online = await seedReservation(dinner.id, { guestName: 'Online', quantity: 4 });
+		await seedCheckIn(online.id, 3);
+		const walkIn = await seedReservation(dinner.id, { guestName: 'Walk-in', quantity: 2, origin: 'walk_in' });
+		await seedCheckIn(walkIn.id, 2);
+		// A Walk-in whose arrival was undone is expected again.
+		const undone = await seedReservation(dinner.id, { guestName: 'Undone', quantity: 1, origin: 'walk_in' });
+		await seedCheckIn(undone.id, 1, true);
+		// An invitation not arrived yet, and a cancelled party that holds nothing.
+		await seedReservation(dinner.id, { guestName: 'Invited', quantity: 6, isComp: true, origin: 'staff' });
+		await seedReservation(dinner.id, { guestName: 'Cancelled', quantity: 5, status: 'cancelled' });
+
+		const { getDayAttendance } = await import('../../src/lib/server/services/attendance');
+		const day = await getDayAttendance(event.id, '2099-06-10', new Date('2099-06-10T19:30:00Z'));
+
+		const figures = {
+			booked: 13,
+			arrived: 5,
+			stillToCome: 8,
+			noShows: 0,
+			walkIns: { parties: 2, guests: 3 },
+			comps: { parties: 1, guests: 6 },
+		};
+		expect(day.totals).toEqual(figures);
+		expect(day.services[1].totals).toEqual(figures);
+		// Three people too many.
+		expect(day.services[1].seatings[0].seatsLeft).toBe(-3);
 	});
 });

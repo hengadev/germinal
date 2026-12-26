@@ -88,6 +88,7 @@ export interface DayGuestSeating {
 	titleFr: string | null;
 	titleEn: string | null;
 	startTime: string;
+	endTime: string;
 	/** Sum of the confirmed parties' sizes. */
 	booked: number;
 	/** The Seating's capacity, or null when it has none. */
@@ -190,6 +191,7 @@ async function daySeatings(eventId: string, day: string): Promise<DayGuestSeatin
 			titleFr: eventSessions.titleFr,
 			titleEn: eventSessions.titleEn,
 			startTime: eventSessions.startTime,
+			endTime: eventSessions.endTime,
 			totalCapacity: eventSessions.totalCapacity,
 			availableCapacity: eventSessions.availableCapacity,
 			bookingsClosedAt: eventSessions.bookingsClosedAt,
@@ -206,6 +208,7 @@ async function daySeatings(eventId: string, day: string): Promise<DayGuestSeatin
 		titleFr: string | null;
 		titleEn: string | null;
 		startTime: Date;
+		endTime: Date;
 		totalCapacity: number | null;
 		availableCapacity: number | null;
 		bookingsClosedAt: Date | null;
@@ -216,6 +219,7 @@ async function daySeatings(eventId: string, day: string): Promise<DayGuestSeatin
 		titleFr: r.titleFr,
 		titleEn: r.titleEn,
 		startTime: r.startTime.toISOString(),
+		endTime: r.endTime.toISOString(),
 		totalCapacity: r.totalCapacity,
 		availableCapacity: r.availableCapacity,
 		bookingsClosed: r.bookingsClosedAt !== null,

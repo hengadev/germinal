@@ -445,15 +445,17 @@
 							}
 							submitting = true;
 							return async ({ result, update }) => {
-								submitting = false;
 								if (result.type === 'error') {
+									submitting = false;
 									// The request never got an answer: queue it with the same
 									// id — if the server did record it, the replay is a duplicate.
 									markOffline();
 									queueOffline();
 									return;
 								}
+								// Busy until the list is read again: nothing else reads it meanwhile.
 								await answered(result, update);
+								submitting = false;
 								admitting = false;
 								if (result.type === 'success') {
 									flashOnSuccess();

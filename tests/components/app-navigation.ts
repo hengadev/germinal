@@ -10,13 +10,28 @@ export const goto = vi.fn(async (_href: string | URL, _options?: object) => {});
 /** The data of a page asked for ahead: a test says here when it comes, or that it does not. */
 export const preloadData = vi.fn(async (_href: string): Promise<{ type: string }> => ({ type: 'loaded' }));
 
+/** How the next page drawn is arrived at: a first load, a reload, unless a test says otherwise. */
+let arrival: { type: string; from: { url: URL } | null } = { type: 'enter', from: null };
+
+/** The next page drawn is opened from `path`, by a link (`goto`) or with Back (`popstate`). */
+export function arriveFrom(path: string, type: 'goto' | 'popstate') {
+	arrival = { type, from: { url: new URL(path, location.href) } };
+}
+
 /** The pages that asked to be told once another has opened, as long as they are drawn. */
 const arrived = new Set<(navigation: AfterNavigate) => void>();
 
+/** A page is told once it is drawn how it was arrived at, then of the pages opened after it. */
 export function afterNavigate(callback: (navigation: AfterNavigate) => void) {
 	onMount(() => {
+		// SvelteKit says `shallow` of a Back to an address changed without loading a page,
+		// which all those of the tabs are.
+		callback({ ...arrival, shallow: arrival.type === 'popstate' } as unknown as AfterNavigate);
 		arrived.add(callback);
-		return () => arrived.delete(callback);
+		return () => {
+			arrived.delete(callback);
+			arrival = { type: 'enter', from: null };
+		};
 	});
 }
 

@@ -3,8 +3,9 @@
 	 * Le formulaire walk-in / invitation (issues 020–021), dans une feuille
 	 * en bas d'écran (issue 038) ouverte depuis le menu ⋮. Mêmes champs,
 	 * mêmes actions `?/walkIn` et `?/comp`, mêmes retours qu'avant. La
-	 * Seating se choisit parmi celles de tout le Jour ; après un succès la
-	 * feuille se ferme et l'onglet Arrivées s'affiche.
+	 * Seating se choisit parmi celles de tout le Jour, à partir du service et de
+	 * l'heure à l'écran ; après un succès la feuille se ferme et l'onglet
+	 * Arrivées s'affiche.
 	 */
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
@@ -21,10 +22,13 @@
 	let {
 		seatings,
 		timeZone,
+		shown = null,
 		onsaved
 	}: {
 		seatings: DayGuestList['seatings'];
 		timeZone: string;
+		/** Le service à l'écran, et l'heure quand une est choisie. */
+		shown?: { serviceId?: string; seatingId: string | null } | null;
 		/** Appelé après un walk-in ou une invitation enregistré : montre Arrivées. */
 		onsaved?: () => void;
 	} = $props();
@@ -48,10 +52,14 @@
 
 	$effect(() => {
 		if (spotForm.kind) {
-			// La Séance en cours par défaut, sinon la première du Jour. Pas
+			// L'heure à l'écran, sinon celle du moment dans le service à l'écran. Pas
 			// relue quand la liste se recharge : le choix fait reste.
 			untrack(() => {
-				seatingId = currentSeatingId(seatings, new Date()) ?? seatings[0]?.id ?? '';
+				const meal = seatings.filter((s) => s.serviceId === shown?.serviceId);
+				seatingId =
+					meal.find((s) => s.id === shown?.seatingId)?.id ??
+					currentSeatingId(meal.length ? meal : seatings, new Date()) ??
+					'';
 			});
 			sheetEl?.focus();
 		}
