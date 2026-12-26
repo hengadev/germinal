@@ -27,6 +27,11 @@ vi.mock('../../src/lib/server/db', () => ({
 	getQueryStats: vi.fn(),
 }));
 
+vi.mock('../../src/lib/server/rate-limit', () => ({
+	checkRateLimit: vi.fn().mockResolvedValue({ status: 'allowed' }),
+	resetLoginRateLimit: vi.fn(),
+}));
+
 type Session = typeof import('../../src/lib/server/session');
 let store: Session;
 let hashPassword: (password: string) => Promise<string>;
@@ -163,23 +168,46 @@ describe('revocation', () => {
 		expect(await store.validateSession(b)).toBeNull();
 	});
 
+	async function deactivate(target: typeof users.$inferSelect, caller: typeof users.$inferSelect): Promise<Response> {
+		const { POST } = await import(`../../src/routes/api/admin/team/${target.role}/deactivate/+server.ts`);
+		const form = new FormData();
+		form.set(target.role === 'admin' ? 'adminId' : 'staffId', target.id);
+		return POST({
+			request: new Request('http://admin.localhost/api', { method: 'POST', body: form }),
+			locals: { user: { id: caller.id, email: caller.email, role: 'admin' } },
+		} as any);
+	}
+
 	it.each(['admin', 'staff'] as const)('deactivating a %s revokes all their sessions', async (role) => {
 		const target = await seedUser(role);
 		const caller = await seedUser('admin');
 		const token = (await store.createSession(target.id)).id;
 		const callerToken = (await store.createSession(caller.id)).id;
-		const { POST } = await import(`../../src/routes/api/admin/team/${role}/deactivate/+server.ts`);
 
-		const form = new FormData();
-		form.set(role === 'admin' ? 'adminId' : 'staffId', target.id);
-		const response = await POST({
-			request: new Request('http://admin.localhost/api', { method: 'POST', body: form }),
-			locals: { user: { id: caller.id, email: caller.email, role: 'admin' } },
-		} as any);
-
-		expect(response.status).toBe(200);
+		expect((await deactivate(target, caller)).status).toBe(200);
 		expect(await store.validateSession(token)).toBeNull();
 		expect((await store.validateSession(callerToken))?.id).toBe(caller.id);
+	});
+
+	it.each(['admin', 'staff'] as const)('a deactivated %s can no longer sign in', async (role) => {
+		const target = await seedUser(role);
+		await deactivate(target, await seedUser('admin'));
+		const { actions } = await import('../../src/routes/(auth)/login/+page.server');
+
+		const form = new FormData();
+		form.set('email', target.email);
+		form.set('password', 'old-password-123');
+		const url = new URL('http://localhost/login');
+		const answer = await actions.default({
+			request: new Request(url, { method: 'POST', body: form }),
+			cookies: { set: vi.fn() },
+			locals: { isAdminDomain: true, isStaffDomain: true },
+			url,
+			getClientAddress: () => '198.51.100.9',
+		} as any);
+
+		expect(answer).toMatchObject({ status: 403, data: { deactivated: true } });
+		expect(await storedSessionIds(target.id)).toEqual([]);
 	});
 });
 

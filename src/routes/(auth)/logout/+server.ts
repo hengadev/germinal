@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { deleteSession } from '#lib/server/session.ts';
-import { getCookieDomain, getAdminUrl, getSessionCookieName } from '#lib/server/hostname.ts';
+import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ cookies, url }) => {
@@ -19,9 +19,6 @@ export const POST: RequestHandler = async ({ cookies, url }) => {
 		domain: cookieDomain ?? undefined
 	});
 
-	// Redirect to admin login for the current domain environment
-	const adminUrl = getAdminUrl(url.hostname);
-	// From the staff site that login is on another origin: SvelteKit 3
-	// redirects across origins only to the ones it is given.
-	throw redirect(302, `${adminUrl}/login`, adminUrl ? { external: [adminUrl] } : undefined);
+	// The login of the app they were using: each has its own, at the same path.
+	throw redirect(302, '/login');
 };

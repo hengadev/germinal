@@ -106,7 +106,7 @@ export function getCsrfCookieName(hostname: string): string {
 
 /**
  * Get the admin URL for the current domain environment
- * Used for redirects after logout, etc.
+ * Used for redirects, links, etc.
  */
 export function getAdminUrl(hostname: string): string {
 	// Localhost: use relative path

@@ -16,7 +16,7 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest }) => {
 
 	// Block non-staff/non-admin users (both can access staff routes)
 	if (locals.user.role !== 'staff' && locals.user.role !== 'admin') {
-		throw redirect(302, '/');
+		throw redirect(302, '/login');
 	}
 
 	// The floating Scan button (issue 034): the Events whose Day is under

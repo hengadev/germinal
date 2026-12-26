@@ -1,6 +1,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { getStaffUrl } from '#lib/server/hostname.ts';
+import { redirectHome } from '#lib/server/auth-guards.ts';
 import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
@@ -16,9 +17,9 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest }) => 
 		throw redirect(302, '/login');
 	}
 
-	// Block non-admin users
+	// Send non-admin users to their own app
 	if (locals.user.role !== 'admin') {
-		throw redirect(302, '/');
+		redirectHome(locals.user.role, url);
 	}
 
 	// Pass user to admin pages

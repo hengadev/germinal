@@ -1,4 +1,4 @@
-import { redirect, fail, error, type Actions } from '@sveltejs/kit';
+import { fail, error, type Actions } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
@@ -11,25 +11,19 @@ import {
 	resetLoginRateLimit
 } from '#lib/server/rate-limit.ts';
 import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
+import { homeOf, redirectHome } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad } from './$types';
 
-// Where a signed-in user lands. On the staff subdomain everyone goes to the
-// Staff portal: /admin only exists on the admin subdomain, so sending an
-// Admin there would 404. Localhost serves both, so the role decides.
-function landingPath(role: string, locals: App.Locals): '/staff' | '/admin' {
-	if (locals.isStaffDomain && !locals.isAdminDomain) return '/staff';
-	return role === 'staff' ? '/staff' : '/admin';
-}
-
 // Redirect to the user's landing page if already logged in
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	// SECURITY: Login only accessible from admin or staff subdomain
 	if (!locals.isAdminDomain && !locals.isStaffDomain) {
 		throw error(404, 'Not Found');
 	}
 
-	if (locals.user) {
-		throw redirect(302, landingPath(locals.user.role, locals));
+	// A deactivated account opens no app: it stays here.
+	if (locals.user && homeOf(locals.user.role, url.hostname)) {
+		redirectHome(locals.user.role, url);
 	}
 
 	const showMockCredentials = env.USE_MOCK_DATA;
@@ -105,7 +99,7 @@ export const actions: Actions = {
 				maxAge: 60 * 60 * 24 * 7
 			});
 
-			throw redirect(302, landingPath(role, locals));
+			redirectHome(role, url);
 		}
 
 		// Database mode: verify against database
@@ -120,6 +114,14 @@ export const actions: Actions = {
 
 		if (!user || !validPassword) {
 			return fail(400, { error: 'Invalid email or password' });
+		}
+
+		// Said only after the right password: a stranger learns nothing from it.
+		if (!homeOf(user.role, url.hostname)) {
+			return fail(403, {
+				error: 'Ce compte est désactivé. Adressez-vous à un administrateur.',
+				deactivated: true
+			});
 		}
 
 		// Reset only the login rate-limit counter on success
@@ -138,6 +140,6 @@ export const actions: Actions = {
 			maxAge: 60 * 60 * 24 * 7 // 7 days
 		});
 
-		throw redirect(302, landingPath(user.role, locals));
+		redirectHome(user.role, url);
 	}
 };

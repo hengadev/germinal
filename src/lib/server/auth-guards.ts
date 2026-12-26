@@ -1,4 +1,5 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
+import { getStaffUrl, isAdminDomain, isStaffDomain } from '#lib/server/hostname.ts';
 import { logger } from '#lib/server/logger.ts';
 
 type Locals = App.Locals;
@@ -47,4 +48,24 @@ export function requireAuth(locals: Locals) {
 		logger.warn('Unauthorized access attempt to protected route');
 		throw error(401, 'Authentication required');
 	}
+}
+
+/**
+ * Where a signed-in person lands, seen from the address they are on: a path,
+ * or a full address when their app is on the other one. Null for a deactivated
+ * account, which opens neither app.
+ */
+export function homeOf(role: string, hostname: string): string | null {
+	// /admin only exists on the admin address: on the staff one, an Admin gets the Staff app.
+	if (role === 'admin' && isAdminDomain(hostname)) return '/admin';
+	if (role === 'admin' || role === 'staff') {
+		return isStaffDomain(hostname) ? '/staff' : `${getStaffUrl(hostname)}/staff`;
+	}
+	return null;
+}
+
+/** Sends a signed-in person to their app, or to the login page if their account opens none. */
+export function redirectHome(role: string, { hostname }: URL): never {
+	// SvelteKit 3 redirects to another origin only if it is given: the Staff app may be on one.
+	redirect(302, homeOf(role, hostname) ?? '/login', { external: [getStaffUrl(hostname)] });
 }
