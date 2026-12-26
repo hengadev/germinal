@@ -117,7 +117,7 @@
 										<td class="px-4 py-3">{alert.guestName}</td>
 										<td class="px-4 py-3">{alert.eventTitle}</td>
 										<td class="px-4 py-3 whitespace-nowrap">{formatDate(alert.seatingStart)}</td>
-										<td class="px-4 py-3 max-w-md">
+										<td class="px-4 py-3 min-w-64 max-w-md">
 											<span class="line-clamp-2">{alert.detail}</span>
 											{#if alert.guestWasTold}
 												<p class="mt-1">Stripe l’avait d’abord accepté : le client a été prévenu d’un remboursement qui n’est pas venu.</p>

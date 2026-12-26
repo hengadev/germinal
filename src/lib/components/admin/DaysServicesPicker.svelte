@@ -205,7 +205,7 @@
 			side="bottom"
 			align="start"
 			sideOffset={8}
-			class="z-[10000] w-[min(28rem,calc(100vw-2rem))] border border-border-input rounded-lg p-4 bg-background shadow-lg"
+			class="back-office z-[10000] w-[min(28rem,calc(100vw-2rem))] border border-border-input rounded-lg p-4 bg-background shadow-lg"
 		>
 			<div class="flex items-center justify-between mb-3">
 				<button

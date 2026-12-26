@@ -787,8 +787,9 @@
 								side="bottom"
 								align="start"
 								sideOffset={8}
+								collisionPadding={16}
 								aria-label="À vérifier"
-								class="z-[10000] w-[min(32rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto border border-border-input rounded-lg p-4 bg-background shadow-lg"
+								class="back-office z-[10000] w-[min(32rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto border border-border-input rounded-lg p-4 bg-background shadow-lg"
 							>
 								<p class="text-base font-semibold text-foreground mb-1">À vérifier</p>
 								<p class="text-sm text-muted-foreground mb-2">
