@@ -12,6 +12,7 @@ import postgres from 'postgres';
 import { eq, like } from 'drizzle-orm';
 import { users } from '../../src/lib/server/db/schema';
 import { isAdminDomain, isStaffDomain } from '../../src/lib/server/hostname';
+import { generateResetToken } from '../../src/lib/server/utils/password';
 import { getTestDatabase, closeTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -33,9 +34,13 @@ vi.mock('../../src/lib/server/db', () => ({
 const EMAIL_PREFIX = 'reset-tokens-test-';
 const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
 
+type App = 'staff' | 'admin';
+type LinkPage =
+	| typeof import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server')
+	| typeof import('../../src/routes/(auth)/admin/reset-password/[token]/+page.server');
+
 let issueReset: (staffId: string) => Promise<Response>;
-const RESET_PAGE = '(auth)/staff/reset-password/[token]';
-let resetPage: Awaited<typeof import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server')>;
+let pages: Record<App, LinkPage>;
 
 beforeAll(async () => {
 	const { POST } = await import('../../src/routes/api/admin/team/staff/reset-password/+server');
@@ -48,7 +53,10 @@ beforeAll(async () => {
 			}),
 			locals: { user: { id: 'admin-id', email: 'admin@example.com', role: 'admin' } },
 		} as any) as Promise<Response>;
-	resetPage = await import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server');
+	pages = {
+		staff: await import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server'),
+		admin: await import('../../src/routes/(auth)/admin/reset-password/[token]/+page.server'),
+	};
 });
 
 async function cleanUsers() {
@@ -63,7 +71,7 @@ afterAll(async () => {
 	await closeTestDatabase();
 });
 
-async function seedStaff() {
+async function seedUser(values: Partial<typeof users.$inferInsert> = {}) {
 	const [user] = await testDb
 		.insert(users)
 		.values({
@@ -72,6 +80,7 @@ async function seedStaff() {
 			lastName: 'Staff',
 			passwordHash: 'unused',
 			role: 'staff',
+			...values,
 		})
 		.returning();
 	return user;
@@ -82,11 +91,11 @@ async function stored(userId: string) {
 	return row;
 }
 
-function completeReset(token: string) {
+function completeReset(token: string, app: App = 'staff') {
 	const form = new FormData();
 	form.set('newPassword', 'fresh-password-123');
 	form.set('confirmPassword', 'fresh-password-123');
-	return resetPage.actions.default({
+	return pages[app].actions.default({
 		request: new Request('http://staff.localhost/reset', { method: 'POST', body: form }),
 		params: { token },
 		locals: {},
@@ -97,23 +106,23 @@ function completeReset(token: string) {
  * Opens the link as SvelteKit does for someone signed out: the layouts above
  * the page have their say first (a 404, the login page), then the page.
  */
-async function openLink(token: string, host = 'staff.germinalstudio.co') {
+async function openLink(token: string, app: App = 'staff', host = 'germinalstudio.co') {
 	const event = {
-		url: new URL(`https://${host}/staff/reset-password/${token}`),
+		url: new URL(`https://${host}/${app}/reset-password/${token}`),
 		params: { token },
 		locals: { user: null, isAdminDomain: isAdminDomain(host), isStaffDomain: isStaffDomain(host) },
 	} as any;
-	const folders = ['src/routes', ...RESET_PAGE.split('/')];
+	const folders = ['src/routes', '(auth)', app, 'reset-password', '[token]'];
 	for (let depth = 1; depth <= folders.length; depth++) {
 		const layout = path.resolve(...folders.slice(0, depth), '+layout.server.ts');
 		if (existsSync(layout)) await (await import(/* @vite-ignore */ layout)).load(event);
 	}
-	return resetPage.load(event);
+	return pages[app].load(event);
 }
 
 describe('password reset tokens', () => {
 	it('issuing a reset stores only the hash; the email carries the raw token', async () => {
-		const staff = await seedStaff();
+		const staff = await seedUser();
 
 		expect((await issueReset(staff.id)).status).toBe(200);
 
@@ -124,7 +133,7 @@ describe('password reset tokens', () => {
 	});
 
 	it('the raw token from the link opens the reset page and completes the reset', async () => {
-		const staff = await seedStaff();
+		const staff = await seedUser();
 		await issueReset(staff.id);
 		const rawToken = sendStaffPasswordResetEmail.mock.calls[0][0].resetToken as string;
 
@@ -136,28 +145,56 @@ describe('password reset tokens', () => {
 		expect(row.passwordHash).not.toBe('unused');
 	});
 
-	it.each(['staff.germinalstudio.co', 'germinalstudio.co', 'admin.germinalstudio.co'])(
-		'the link opens signed out on %s, and leads to the login of the Staff app',
-		async (host) => {
-			const staff = await seedStaff();
-			await issueReset(staff.id);
-			const rawToken = sendStaffPasswordResetEmail.mock.calls[0][0].resetToken as string;
-
-			expect(await openLink(rawToken, host)).toMatchObject({
-				valid: true,
-				loginUrl: 'https://staff.germinalstudio.co/login',
-			});
-		},
-	);
-
 	it('a stored hash pasted as the token is rejected', async () => {
-		const staff = await seedStaff();
+		const staff = await seedUser();
 		await issueReset(staff.id);
 		const storedHash = (await stored(staff.id)).passwordResetToken!;
 
 		expect(await openLink(storedHash)).toMatchObject({ valid: false });
 		expect(await completeReset(storedHash)).toHaveProperty('error');
 		expect((await stored(staff.id)).passwordHash).toBe('unused');
+	});
+});
+
+describe.each([
+	{ app: 'staff', loginUrl: 'https://staff.germinalstudio.co/login' },
+	{ app: 'admin', loginUrl: 'https://admin.germinalstudio.co/login' },
+] as const)('the page of a password link, $app', ({ app, loginUrl }) => {
+	/** An account of that app, and its link, which works for that many hours more. */
+	async function sendLink(hours: number) {
+		const token = generateResetToken();
+		const user = await seedUser({
+			role: app,
+			passwordResetToken: sha256(token),
+			passwordResetExpires: new Date(Date.now() + hours * 60 * 60 * 1000),
+		});
+		return { token, user };
+	}
+
+	it.each(['staff.germinalstudio.co', 'germinalstudio.co', 'admin.germinalstudio.co'])(
+		'opens signed out on %s, and leads to the login of the app',
+		async (host) => {
+			const { token, user } = await sendLink(24);
+
+			expect(await openLink(token, app, host)).toMatchObject({ valid: true, email: user.email, loginUrl });
+		},
+	);
+
+	it('works until a password is chosen, even if a mail filter opened the link first', async () => {
+		const { token } = await sendLink(24);
+		await openLink(token, app);
+		expect(await openLink(token, app)).toMatchObject({ valid: true });
+
+		expect(await completeReset(token, app)).toHaveProperty('success');
+		expect(await openLink(token, app)).toMatchObject({ valid: false, loginUrl });
+	});
+
+	it('says when the link is too old, and leaves the password as it was', async () => {
+		const { token, user } = await sendLink(-1);
+
+		expect(await openLink(token, app)).toMatchObject({ valid: false, loginUrl });
+		expect(await completeReset(token, app)).toHaveProperty('error');
+		expect((await stored(user.id)).passwordHash).toBe('unused');
 	});
 });
 

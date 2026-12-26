@@ -7,6 +7,9 @@ import type { ActionResult, SubmitFunction } from '$app/forms';
 
 let answer: ActionResult = { type: 'success', status: 200, location: '/' };
 
+/** The forms that have reached the server: a test empties it before it starts. */
+export const received: FormData[] = [];
+
 /** From now on, the server accepts the forms and says `success`. */
 export function accept(success: string) {
 	answer = { type: 'success', status: 200, location: '/', data: { success } };
@@ -33,6 +36,7 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 			cancel: () => (cancelled = true),
 		});
 		if (cancelled) return;
+		received.push(sent.formData);
 		await onanswer?.({ ...sent, result: answer, update: async () => {} });
 	};
 

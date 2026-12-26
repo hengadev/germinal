@@ -5,9 +5,12 @@ import { eq, and, gt } from 'drizzle-orm';
 import { hashPassword } from '#lib/server/auth.ts';
 import { hashResetToken } from '#lib/server/utils/password.ts';
 import { revokeUserSessions } from '#lib/server/session.ts';
+import { getAdminUrl } from '#lib/server/hostname.ts';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, url, locals }) => {
     const { token } = params;
+    // This page opens on every address of Germinal, the login only on those of the apps.
+    const loginUrl = `${getAdminUrl(url.hostname)}/login`;
 
     // Verify token exists and is not expired
     const [user] = await db
@@ -29,6 +32,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     if (!user) {
         return {
             valid: false,
+            loginUrl,
             csrfToken: locals.csrfToken,
         };
     }
@@ -38,6 +42,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        loginUrl,
         csrfToken: locals.csrfToken,
     };
 };
