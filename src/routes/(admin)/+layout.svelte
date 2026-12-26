@@ -15,6 +15,7 @@
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import InstallCard from "#lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { releaseNumberField } from '#lib/utils/number-wheel.ts';
     import { markAppOpened } from "#lib/components/launch/session.ts";
 
     let {
@@ -80,6 +81,8 @@
         };
     });
 </script>
+
+<svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
 <!-- Mobile Layout -->
