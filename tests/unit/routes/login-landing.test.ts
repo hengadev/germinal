@@ -41,6 +41,7 @@ import * as staffEvent from '../../../src/routes/(staff)/staff/events/[id]/+page
 
 const STAFF_DOMAIN = { host: 'staff-staging.germinalstudio.co', locals: { isAdminDomain: false, isStaffDomain: true } };
 const ADMIN_DOMAIN = { host: 'admin-staging.germinalstudio.co', locals: { isAdminDomain: true, isStaffDomain: false } };
+const PUBLIC_SITE = { host: 'staging.germinalstudio.co', locals: { isAdminDomain: false, isStaffDomain: false } };
 // One address for both apps, as on the demo.
 const LOCALHOST = { host: 'localhost', locals: { isAdminDomain: true, isStaffDomain: true } };
 const STAFF_APP = 'https://staff-staging.germinalstudio.co/staff';
@@ -112,9 +113,28 @@ describe('where a login lands', () => {
 	});
 });
 
-describe('an app opened with an account it is not for', () => {
-	const adminLayouts = [adminLayout, adminPagesLayout];
+const adminLayouts = [adminLayout, adminPagesLayout];
 
+describe('an app opened at an address that is not its own', () => {
+	// The emails and texts sent before the Staff app had its address lead to the public one.
+	it.each(['/staff', '/staff/taches', '/staff/events/e1?onglet=brief'])('the Staff app: the same page, at its address: %s', async (path) => {
+		for (const domain of [PUBLIC_SITE, ADMIN_DOMAIN]) {
+			for (const user of [null, { role: 'staff' }]) {
+				expect(await open(user, staffLayout, domain, path)).toBe(`https://${STAFF_DOMAIN.host}${path}`);
+			}
+		}
+	});
+
+	it('the back office: nothing, not even where it is', async () => {
+		for (const layout of adminLayouts) {
+			for (const user of [null, { role: 'admin' }]) {
+				await expect(open(user, layout, PUBLIC_SITE, '/admin')).rejects.toMatchObject({ status: 404 });
+			}
+		}
+	});
+});
+
+describe('an app opened with an account it is not for', () => {
 	it('takes a staff member from the back office to the Staff portal, at its own address', async () => {
 		for (const layout of adminLayouts) {
 			expect(await openSignedInAs('staff', layout, ADMIN_DOMAIN, '/admin/reservations')).toBe(STAFF_APP);

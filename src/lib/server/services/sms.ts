@@ -4,6 +4,7 @@ import { staffLink } from '../app-urls.ts';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
+import type { NotifiedEvent } from './staff-notifications';
 
 let twilioClient: any = null;
 
@@ -417,16 +418,17 @@ Si vous n'avez rien demandé, prévenez un administrateur.`;
 export async function sendStaffAssignmentSMS(options: {
     phone: string;
     firstName: string;
-    eventTitle: string;
-    roleName?: string | null;
+    event: NotifiedEvent;
+    roleName: string;
 }): Promise<void> {
-    const roleText = options.roleName ? ` as ${options.roleName}` : '';
+    const { firstName, event, roleName } = options;
 
-    const message = `📋 New Assignment
+    const message = `Germinal : bonjour ${firstName}, vous êtes dans l’équipe de cet événement.
 
-Hi ${options.firstName}! You've been assigned to "${options.eventTitle}"${roleText}.
+${[event.title, event.dates].filter(Boolean).join(', ')}
+Rôle : ${roleName}
 
-View details: ${env.PUBLIC_URL}/staff`;
+${staffLink(`/staff/events/${event.id}`)}`;
 
     await sendSMS({
         to: formatPhoneNumber(options.phone),
@@ -440,19 +442,17 @@ View details: ${env.PUBLIC_URL}/staff`;
 export async function sendTaskAssignmentSMS(options: {
     phone: string;
     firstName: string;
+    event: NotifiedEvent;
     taskTitle: string;
-    eventTitle: string;
-    dueDate?: Date | null;
+    deadline: string | null;
 }): Promise<void> {
-    const dueText = options.dueDate
-        ? ` (due ${options.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`
-        : '';
+    const { firstName, event, taskTitle, deadline } = options;
 
-    const message = `✅ New Task
+    const message = `Germinal : bonjour ${firstName}, vous avez une nouvelle tâche pour ${event.title}.
 
-Hi ${options.firstName}! You've been given a new task for "${options.eventTitle}": "${options.taskTitle}"${dueText}.
+${taskTitle}${deadline ? `\nÀ faire pour le ${deadline}` : ''}
 
-View your tasks: ${env.PUBLIC_URL}/staff`;
+${staffLink('/staff/taches')}`;
 
     await sendSMS({
         to: formatPhoneNumber(options.phone),

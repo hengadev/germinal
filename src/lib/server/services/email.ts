@@ -4,6 +4,7 @@ import { adminLink, staffLink } from '../app-urls.ts';
 import { sendBrevoEmail } from './brevo';
 import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
+import type { NotifiedEvent } from './staff-notifications';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -2066,76 +2067,49 @@ export async function sendDisputeAlertEmail(data: DisputeAlertEmailData): Promis
 }
 
 // ============================================
-// STAFF INVITE EMAIL
+// EMAILS TO THE TEAM
+// Accounts, Assignments and Tasks: in French, like the Staff app and the Admin app.
 // ============================================
 
-interface StaffInviteEmailData {
-	firstName: string;
-	lastName: string;
-	email: string;
-	resetToken: string;
-}
-
-function generateStaffInviteTextTemplate(data: StaffInviteEmailData): string {
-	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
-
-	return `
-Bienvenue dans l’équipe de Germinal
-
-Bonjour ${data.firstName},
-
-Votre compte est prêt sur le portail staff : vous y trouverez les événements où vous travaillez et vos tâches. Il vous reste à choisir votre mot de passe.
-
-CHOISIR MON MOT DE PASSE :
-${resetUrl}
-
-Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur.
-
-Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :
-${staffLink('/staff')}
-
----
-Ceci est une notification automatique de Germinal.
-	`.trim();
-}
-
-function generateStaffInviteHtmlTemplate(data: StaffInviteEmailData): string {
-	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
-
+/**
+ * The frame these emails share: a heading, the text, a button, and the
+ * button's address in full. `before` and `after` are HTML, already escaped.
+ */
+function teamEmailHtml(email: {
+	title: string;
+	heading: string;
+	subheading: string;
+	before: string;
+	button: string;
+	url: string;
+	after?: string;
+}): string {
 	return `
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bienvenue dans l’équipe de Germinal</title>
+  <title>${escapeHtml(email.title)}</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Bienvenue dans l’équipe</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le portail staff de Germinal</p>
+    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">${escapeHtml(email.heading)}</h2>
+    <p style="margin: 0; color: #6c757d; font-size: 14px;">${escapeHtml(email.subheading)}</p>
   </div>
 
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour ${escapeHtml(data.firstName)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Votre compte est prêt sur le <strong>portail staff</strong> : vous y trouverez les événements où vous travaillez et vos tâches. Il vous reste à choisir votre mot de passe.</p>
+    ${email.before.trim()}
 
     <div style="margin: 24px 0; text-align: center;">
-      <a href="${escapeHtmlAttr(resetUrl)}"
+      <a href="${escapeHtmlAttr(email.url)}"
          style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
-        Choisir mon mot de passe
+        ${email.button}
       </a>
     </div>
 
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur.</p>
-
-    <p style="margin: 24px 0 0 0; font-size: 14px;">
-      Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :<br>
-      <a href="${staffLink('/staff')}" style="color: #1a1a1a;">${staffLink()}</a>
-    </p>
-
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
-      Le bouton ne fonctionne pas ? Copiez ce lien : ${resetUrl}
+    ${email.after ? `${email.after.trim()}\n\n    ` : ''}<p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
+      Le bouton ne fonctionne pas ? Copiez ce lien : ${email.url}
     </p>
   </div>
 
@@ -2149,34 +2123,118 @@ function generateStaffInviteHtmlTemplate(data: StaffInviteEmailData): string {
 	`.trim();
 }
 
-export async function sendStaffInviteEmail(data: StaffInviteEmailData): Promise<void> {
-	const textBody = generateStaffInviteTextTemplate(data);
-	const htmlBody = generateStaffInviteHtmlTemplate(data);
+interface InviteEmailData {
+	firstName: string;
+	lastName: string;
+	email: string;
+	resetToken: string;
+}
 
+/** The same invitation for both apps: the account is ready, its password is still to choose. */
+interface InviteApp {
+	type: 'staff_invite' | 'admin_invite';
+	/** As it reads after « sur le ». */
+	name: string;
+	/** As it reads after « vous y trouverez ». */
+	contents: string;
+	/** Who sends another link, as it reads after « à ». */
+	helper: string;
+	resetUrl: string;
+	/** The app's address, as it is shown, and the page it opens on. */
+	address: string;
+	homeUrl: string;
+}
+
+function generateInviteTextTemplate(firstName: string, app: InviteApp): string {
+	return `
+Bienvenue dans l’équipe de Germinal
+
+Bonjour ${firstName},
+
+Votre compte est prêt sur le ${app.name} : vous y trouverez ${app.contents}. Il vous reste à choisir votre mot de passe.
+
+CHOISIR MON MOT DE PASSE :
+${app.resetUrl}
+
+Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à ${app.helper}.
+
+Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :
+${app.homeUrl}
+
+---
+Ceci est une notification automatique de Germinal.
+	`.trim();
+}
+
+function generateInviteHtmlTemplate(firstName: string, app: InviteApp): string {
+	return teamEmailHtml({
+		title: 'Bienvenue dans l’équipe de Germinal',
+		heading: 'Bienvenue dans l’équipe',
+		subheading: `Votre compte sur le ${app.name} de Germinal`,
+		before: `
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour ${escapeHtml(firstName)},</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Votre compte est prêt sur le <strong>${app.name}</strong> : vous y trouverez ${app.contents}. Il vous reste à choisir votre mot de passe.</p>`,
+		button: 'Choisir mon mot de passe',
+		url: app.resetUrl,
+		after: `
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à ${app.helper}.</p>
+
+    <p style="margin: 24px 0 0 0; font-size: 14px;">
+      Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :<br>
+      <a href="${app.homeUrl}" style="color: #1a1a1a;">${app.address}</a>
+    </p>`,
+	});
+}
+
+export async function sendStaffInviteEmail(data: InviteEmailData): Promise<void> {
+	await sendInviteEmail(data, {
+		type: 'staff_invite',
+		name: 'portail staff',
+		contents: 'les événements où vous travaillez et vos tâches',
+		helper: 'un administrateur',
+		resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
+		address: staffLink(),
+		homeUrl: staffLink('/staff'),
+	});
+}
+
+export async function sendAdminInviteEmail(data: InviteEmailData): Promise<void> {
+	await sendInviteEmail(data, {
+		type: 'admin_invite',
+		name: 'back-office admin',
+		contents: 'les événements, les réservations et l’équipe',
+		helper: 'un autre administrateur',
+		resetUrl: adminLink(`/admin/reset-password/${data.resetToken}`),
+		address: adminLink(),
+		homeUrl: adminLink('/admin'),
+	});
+}
+
+async function sendInviteEmail(data: InviteEmailData, app: InviteApp): Promise<void> {
 	if (!isBrevoConfigured()) {
 		logger.info({
 			to: data.email,
 			resetToken: data.resetToken,
-			resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
-		}, '📧 Brevo not configured - staff invite email would have been sent');
+			resetUrl: app.resetUrl,
+		}, '📧 Brevo not configured - invite email would have been sent');
 		return;
 	}
 
 	// Always queue for delivery with automatic retry
 	const { queueEmail } = await import('../jobs/process-email-queue');
 	await queueEmail({
-		type: 'staff_invite',
+		type: app.type,
 		recipient: data.email,
-		subject: 'Votre compte sur le portail staff de Germinal',
-		textBody,
-		htmlBody,
+		subject: `Votre compte sur le ${app.name} de Germinal`,
+		textBody: generateInviteTextTemplate(data.firstName, app),
+		htmlBody: generateInviteHtmlTemplate(data.firstName, app),
 		metadata: {
-			staffEmail: data.email,
-			staffName: `${data.firstName} ${data.lastName}`,
+			email: data.email,
+			name: `${data.firstName} ${data.lastName}`,
 			resetToken: data.resetToken,
 		},
 	});
-	logger.info({ to: data.email }, '📋 Staff invite email queued');
+	logger.info({ to: data.email }, '📋 Invite email queued');
 }
 
 interface PasswordResetEmailData {
@@ -2211,46 +2269,18 @@ Ceci est une notification automatique de Germinal.
 }
 
 function generatePasswordResetHtmlTemplate({ name, resetUrl }: PasswordResetApp): string {
-	return `
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Choisissez votre mot de passe</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Choisissez votre mot de passe</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le ${name} de Germinal</p>
-  </div>
-
-  <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
+	return teamEmailHtml({
+		title: 'Choisissez votre mot de passe',
+		heading: 'Choisissez votre mot de passe',
+		subheading: `Votre compte sur le ${name} de Germinal`,
+		before: `
     <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour,</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Voici un nouveau lien pour choisir votre mot de passe sur le <strong>${name}</strong>. Si vous en avez déjà un, il reste valable d’ici là.</p>
-
-    <div style="margin: 24px 0; text-align: center;">
-      <a href="${escapeHtmlAttr(resetUrl)}"
-         style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
-        Choisir mon mot de passe
-      </a>
-    </div>
-
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>
-
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
-      Le bouton ne fonctionne pas ? Copiez ce lien : ${resetUrl}
-    </p>
-  </div>
-
-  <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
-    <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      Ceci est une notification automatique de Germinal.
-    </p>
-  </div>
-</body>
-</html>
-	`.trim();
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Voici un nouveau lien pour choisir votre mot de passe sur le <strong>${name}</strong>. Si vous en avez déjà un, il reste valable d’ici là.</p>`,
+		button: 'Choisir mon mot de passe',
+		url: resetUrl,
+		after: `
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>`,
+	});
 }
 
 export async function sendStaffPasswordResetEmail(data: PasswordResetEmailData): Promise<void> {
@@ -2298,209 +2328,51 @@ async function sendPasswordResetEmail(data: PasswordResetEmailData, app: Passwor
 	logger.info({ to: data.email }, '📋 Password reset email queued');
 }
 
-// ============================================
-// ADMIN INVITE EMAIL
-// ============================================
-
-interface AdminInviteEmailData {
-	firstName: string;
-	lastName: string;
-	email: string;
-	resetToken: string;
-}
-
-function generateAdminInviteTextTemplate(data: AdminInviteEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/admin/reset-password/${data.resetToken}`;
-
-	return `
-Welcome to the Germinal Admin Team!
-
-Hi ${data.firstName},
-
-You have been invited to join the Germinal admin back office. Your account has been created and you can now set your password to get started.
-
-SET YOUR PASSWORD:
-${resetUrl}
-
-This link will expire in 24 hours. If you need a new link, please contact another administrator.
-
-Once you've set your password, you can access the admin back office at:
-${env.PUBLIC_URL}/admin
-
-We're excited to have you on the team!
-
----
-This is an automated invitation from Germinal.
-	`.trim();
-}
-
-function generateAdminInviteHtmlTemplate(data: AdminInviteEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/admin/reset-password/${data.resetToken}`;
-
-	return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome to the Germinal Admin Team</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Welcome to the Team!</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">You've been invited to join the Germinal admin back office</p>
-  </div>
-
-  <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi ${escapeHtml(data.firstName)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">You have been invited to join the <strong>Germinal admin back office</strong>. Your account has been created and you can now set your password to get started.</p>
-
-    <h3 style="margin: 24px 0 12px 0; color: #495057; font-size: 16px; font-weight: 600;">Set Your Password</h3>
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Click the button below to create your password. This link will expire in 24 hours.</p>
-
-    <div style="margin: 24px 0; text-align: center;">
-      <a href="${escapeHtmlAttr(resetUrl)}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        Set Your Password
-      </a>
-    </div>
-
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; text-align: center;">
-      Or copy this link: ${resetUrl}
-    </p>
-
-    <p style="margin: 24px 0 0 0; font-size: 14px;">
-      Once you've set your password, you can access the admin back office at:<br>
-      <a href="${env.PUBLIC_URL}/admin" style="color: #007bff; text-decoration: none;">${env.PUBLIC_URL}/admin</a>
-    </p>
-
-    <p style="margin: 24px 0 0 0; font-size: 14px;">
-      If you need a new link, please contact another administrator.
-    </p>
-  </div>
-
-  <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
-    <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      We're excited to have you on the team!<br>
-      This is an automated invitation from Germinal.
-    </p>
-  </div>
-</body>
-</html>
-	`.trim();
-}
-
-export async function sendAdminInviteEmail(data: AdminInviteEmailData): Promise<void> {
-	const textBody = generateAdminInviteTextTemplate(data);
-	const htmlBody = generateAdminInviteHtmlTemplate(data);
-
-	if (!isBrevoConfigured()) {
-		logger.info({
-			to: data.email,
-			resetToken: data.resetToken,
-			resetUrl: `${env.PUBLIC_URL}/admin/reset-password/${data.resetToken}`,
-		}, '📧 Brevo not configured - admin invite email would have been sent');
-		return;
-	}
-
-	// Always queue for delivery with automatic retry
-	const { queueEmail } = await import('../jobs/process-email-queue');
-	await queueEmail({
-		type: 'admin_invite',
-		recipient: data.email,
-		subject: `Welcome to the Germinal Admin Team`,
-		textBody,
-		htmlBody,
-		metadata: {
-			adminEmail: data.email,
-			adminName: `${data.firstName} ${data.lastName}`,
-			resetToken: data.resetToken,
-		},
-	});
-	logger.info({ to: data.email }, '📋 Admin invite email queued');
-}
-
-// ============================================
-// STAFF ASSIGNMENT EMAIL
-// ============================================
-
 interface StaffAssignmentEmailData {
 	firstName: string;
 	lastName: string;
 	email: string;
-	eventTitle: string;
-	roleName?: string | null;
+	event: NotifiedEvent;
+	roleName: string;
 }
 
-function generateStaffAssignmentTextTemplate(data: StaffAssignmentEmailData): string {
-	const portalUrl = `${env.PUBLIC_URL}/staff`;
-
+function generateStaffAssignmentTextTemplate({ firstName, event, roleName }: StaffAssignmentEmailData, url: string): string {
 	return `
-You've Been Assigned to an Event
+${[event.title, event.dates].filter(Boolean).join('\n')}
 
-Hi ${data.firstName},
+Bonjour ${firstName},
 
-You have been assigned to "${data.eventTitle}"${data.roleName ? ` as ${data.roleName}` : ''} on the Germinal staff portal.
+Vous êtes dans l’équipe de cet événement. Votre rôle : ${roleName}.
 
-View the event and your tasks:
-${portalUrl}
+VOIR L’ÉVÉNEMENT :
+${url}
 
 ---
-This is an automated notification from Germinal.
+Ceci est une notification automatique de Germinal.
 	`.trim();
 }
 
-function generateStaffAssignmentHtmlTemplate(data: StaffAssignmentEmailData): string {
-	const portalUrl = `${env.PUBLIC_URL}/staff`;
-
-	return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>You've Been Assigned to an Event</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">You've Been Assigned to an Event</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Germinal Staff Portal</p>
-  </div>
-
-  <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi ${escapeHtml(data.firstName)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">You have been assigned to <strong>${escapeHtml(data.eventTitle)}</strong>${data.roleName ? ` as <strong>${escapeHtml(data.roleName)}</strong>` : ''} on the Germinal staff portal.</p>
-
-    <div style="margin: 24px 0; text-align: center;">
-      <a href="${escapeHtmlAttr(portalUrl)}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        View Event Details
-      </a>
-    </div>
-
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; text-align: center;">
-      Or copy this link: ${portalUrl}
-    </p>
-  </div>
-
-  <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
-    <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      This is an automated notification from Germinal.
-    </p>
-  </div>
-</body>
-</html>
-	`.trim();
+function generateStaffAssignmentHtmlTemplate({ firstName, event, roleName }: StaffAssignmentEmailData, url: string): string {
+	return teamEmailHtml({
+		title: event.title,
+		heading: event.title,
+		subheading: event.dates || 'Portail staff de Germinal',
+		before: `
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour ${escapeHtml(firstName)},</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Vous êtes dans l’équipe de cet événement. Votre rôle : <strong>${escapeHtml(roleName)}</strong>.</p>`,
+		button: 'Voir l’événement',
+		url,
+	});
 }
 
 export async function sendStaffAssignmentEmail(data: StaffAssignmentEmailData): Promise<void> {
-	const textBody = generateStaffAssignmentTextTemplate(data);
-	const htmlBody = generateStaffAssignmentHtmlTemplate(data);
+	const eventUrl = staffLink(`/staff/events/${data.event.id}`);
 
 	if (!isBrevoConfigured()) {
 		logger.info({
 			to: data.email,
-			eventTitle: data.eventTitle,
+			eventTitle: data.event.title,
+			eventUrl,
 		}, '📧 Brevo not configured - staff assignment email would have been sent');
 		return;
 	}
@@ -2509,114 +2381,73 @@ export async function sendStaffAssignmentEmail(data: StaffAssignmentEmailData): 
 	await queueEmail({
 		type: 'staff_assignment',
 		recipient: data.email,
-		subject: `You've been assigned to ${data.eventTitle}`,
-		textBody,
-		htmlBody,
+		subject: `Vous êtes dans l’équipe : ${data.event.title}`,
+		textBody: generateStaffAssignmentTextTemplate(data, eventUrl),
+		htmlBody: generateStaffAssignmentHtmlTemplate(data, eventUrl),
 		metadata: {
 			staffEmail: data.email,
 			staffName: `${data.firstName} ${data.lastName}`,
-			eventTitle: data.eventTitle,
+			eventTitle: data.event.title,
 		},
 	});
 	logger.info({ to: data.email }, '📋 Staff assignment email queued');
 }
 
-// ============================================
-// TASK ASSIGNMENT EMAIL
-// ============================================
-
 interface TaskAssignmentEmailData {
 	firstName: string;
 	lastName: string;
 	email: string;
+	event: NotifiedEvent;
 	taskTitle: string;
-	eventTitle: string;
-	dueDate?: Date | null;
+	/** « vendredi 25 décembre 2026 à 14:00 » */
+	deadline: string | null;
 }
 
-function generateTaskAssignmentTextTemplate(data: TaskAssignmentEmailData): string {
-	const portalUrl = `${env.PUBLIC_URL}/staff`;
-	const dueDatePhrase = data.dueDate
-		? `Due: ${data.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-		: '';
-
+function generateTaskAssignmentTextTemplate(data: TaskAssignmentEmailData, url: string): string {
 	return `
-You've Been Given a New Task
+Nouvelle tâche
+${[data.event.title, data.event.dates].filter(Boolean).join(', ')}
 
-Hi ${data.firstName},
+Bonjour ${data.firstName},
 
-You have been assigned a new task for "${data.eventTitle}":
+Cette tâche vous est confiée :
 
-"${data.taskTitle}"
-${dueDatePhrase}
+${data.taskTitle}${data.deadline ? `\nÀ faire pour le ${data.deadline}` : ''}
 
-View your tasks:
-${portalUrl}
+VOIR MES TÂCHES :
+${url}
 
 ---
-This is an automated notification from Germinal.
+Ceci est une notification automatique de Germinal.
 	`.trim();
 }
 
-function generateTaskAssignmentHtmlTemplate(data: TaskAssignmentEmailData): string {
-	const portalUrl = `${env.PUBLIC_URL}/staff`;
-	const dueDatePhrase = data.dueDate
-		? data.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-		: null;
-
-	return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>You've Been Given a New Task</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">You've Been Given a New Task</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Germinal Staff Portal</p>
-  </div>
-
-  <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi ${escapeHtml(data.firstName)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">You have been assigned a new task for <strong>${escapeHtml(data.eventTitle)}</strong>:</p>
+function generateTaskAssignmentHtmlTemplate(data: TaskAssignmentEmailData, url: string): string {
+	return teamEmailHtml({
+		title: 'Nouvelle tâche',
+		heading: 'Nouvelle tâche',
+		subheading: [data.event.title, data.event.dates].filter(Boolean).join(', '),
+		before: `
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour ${escapeHtml(data.firstName)},</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Cette tâche vous est confiée :</p>
 
     <div style="background-color: #f8f9fa; border-radius: 6px; padding: 16px; margin: 0 0 16px 0;">
       <p style="margin: 0; font-size: 16px; font-weight: 600;">${escapeHtml(data.taskTitle)}</p>
-      ${dueDatePhrase ? `<p style="margin: 8px 0 0 0; font-size: 14px; color: #6c757d;">Due: ${dueDatePhrase}</p>` : ''}
-    </div>
-
-    <div style="margin: 24px 0; text-align: center;">
-      <a href="${escapeHtmlAttr(portalUrl)}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        View Your Tasks
-      </a>
-    </div>
-
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; text-align: center;">
-      Or copy this link: ${portalUrl}
-    </p>
-  </div>
-
-  <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
-    <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      This is an automated notification from Germinal.
-    </p>
-  </div>
-</body>
-</html>
-	`.trim();
+      ${data.deadline ? `<p style="margin: 8px 0 0 0; font-size: 14px; color: #6c757d;">À faire pour le ${data.deadline}</p>` : ''}
+    </div>`,
+		button: 'Voir mes tâches',
+		url,
+	});
 }
 
 export async function sendTaskAssignmentEmail(data: TaskAssignmentEmailData): Promise<void> {
-	const textBody = generateTaskAssignmentTextTemplate(data);
-	const htmlBody = generateTaskAssignmentHtmlTemplate(data);
+	const tasksUrl = staffLink('/staff/taches');
 
 	if (!isBrevoConfigured()) {
 		logger.info({
 			to: data.email,
 			taskTitle: data.taskTitle,
+			tasksUrl,
 		}, '📧 Brevo not configured - task assignment email would have been sent');
 		return;
 	}
@@ -2625,14 +2456,14 @@ export async function sendTaskAssignmentEmail(data: TaskAssignmentEmailData): Pr
 	await queueEmail({
 		type: 'task_assignment',
 		recipient: data.email,
-		subject: `New task: ${data.taskTitle}`,
-		textBody,
-		htmlBody,
+		subject: `Nouvelle tâche : ${data.taskTitle}`,
+		textBody: generateTaskAssignmentTextTemplate(data, tasksUrl),
+		htmlBody: generateTaskAssignmentHtmlTemplate(data, tasksUrl),
 		metadata: {
 			staffEmail: data.email,
 			staffName: `${data.firstName} ${data.lastName}`,
 			taskTitle: data.taskTitle,
-			eventTitle: data.eventTitle,
+			eventTitle: data.event.title,
 		},
 	});
 	logger.info({ to: data.email }, '📋 Task assignment email queued');

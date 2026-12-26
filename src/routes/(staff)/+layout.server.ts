@@ -1,13 +1,16 @@
-import { redirect, error } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import { getStaffUrl } from '#lib/server/hostname.ts';
 import { headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals, isDataRequest, url }) => {
-	// Staff routes only accessible from staff subdomain
+	// The Staff app answers on its own address only: take there whoever comes by
+	// another one, as the links of older emails and texts do.
 	if (!locals.isStaffDomain) {
-		throw error(404, 'Not Found');
+		const staffApp = getStaffUrl(url.hostname);
+		throw redirect(302, staffApp + url.pathname + url.search, { external: [staffApp] });
 	}
 
 	// Block unauthenticated users

@@ -1,7 +1,8 @@
 import { db } from '../db';
-import { tasks, users, events } from '../db/schema';
+import { tasks, users } from '../db/schema';
 import { eq, and, desc, sql, count } from 'drizzle-orm';
 import { logger } from '#lib/server/logger.ts';
+import { notifyTask } from './staff-notifications';
 
 export type TaskStatus = 'pending' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
@@ -91,7 +92,7 @@ export async function createTask(data: CreateTaskInput): Promise<TaskWithUser> {
 
 		// Notify the assigned staff member, if any (non-blocking — must not fail task creation)
 		if (fullTask.assignedToUser) {
-			notifyStaffOfTaskAssignment(fullTask.assignedToUser, fullTask.eventId, fullTask.title, fullTask.dueDate).catch((err) => {
+			notifyTask(fullTask.assignedToUser, fullTask).catch((err) => {
 				logger.error({ err }, 'Failed to send task assignment notification');
 			});
 		}
@@ -287,50 +288,4 @@ export async function getTaskSummary(eventId: string): Promise<{
 		logger.error({ err: error }, 'Failed to get task summary');
 		throw error;
 	}
-}
-
-/**
- * Notify a staff member that they've been given a new task.
- * Always sends email; sends SMS too if the staff member has a phone on file.
- * Non-fatal by design — callers should catch and log, never let this block task creation.
- */
-async function notifyStaffOfTaskAssignment(
-	assignedToUser: { email: string; firstName: string; lastName: string; phone: string | null },
-	eventId: string,
-	taskTitle: string,
-	dueDate: Date | null
-): Promise<void> {
-	const [event] = await db
-		.select({ titleEn: events.titleEn })
-		.from(events)
-		.where(eq(events.id, eventId))
-		.limit(1);
-
-	const eventTitle = event?.titleEn ?? 'an event';
-
-	const { sendTaskAssignmentEmail } = await import('./email');
-	const emailPromise = sendTaskAssignmentEmail({
-		firstName: assignedToUser.firstName,
-		lastName: assignedToUser.lastName,
-		email: assignedToUser.email,
-		taskTitle,
-		eventTitle,
-		dueDate,
-	}).catch((err) => logger.error({ err }, 'Failed to send task assignment email'));
-
-	const smsPromise = assignedToUser.phone
-		? import('./sms')
-				.then(({ sendTaskAssignmentSMS }) =>
-					sendTaskAssignmentSMS({
-						phone: assignedToUser.phone as string,
-						firstName: assignedToUser.firstName,
-						taskTitle,
-						eventTitle,
-						dueDate,
-					})
-				)
-				.catch((err) => logger.error({ err }, 'Failed to send task assignment SMS'))
-		: Promise.resolve();
-
-	await Promise.all([emailPromise, smsPromise]);
 }
