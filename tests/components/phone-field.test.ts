@@ -1,9 +1,10 @@
+import { createRawSnippet, type Snippet } from 'svelte';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PhoneField from '../../src/lib/components/ui/PhoneField.svelte';
 
 /** The field in a form, as on every page. `sent` sees what leaves. */
-function draw(props: { value?: string; forTexts?: boolean } = {}) {
+function draw(props: { value?: string; forTexts?: boolean; children?: Snippet } = {}) {
 	const form = document.body.appendChild(document.createElement('form'));
 	const sent = vi.fn((event: Event) => event.preventDefault());
 	form.addEventListener('submit', sent);
@@ -68,6 +69,17 @@ describe('PhoneField', () => {
 		expect(reason()).toBe('Un fixe ne reçoit pas de SMS : il faut un mobile.');
 		form.requestSubmit();
 		expect(sent).not.toHaveBeenCalled();
+	});
+
+	it('gives the place of the reason to what is written inside, as long as nothing is wrong', async () => {
+		const children = createRawSnippet(() => ({ render: () => '<span>Le billet part à ce numéro.</span>' }));
+		const { field } = draw({ value: '06 12 34 56 78', children });
+		expect(field).toHaveAccessibleDescription('Le billet part à ce numéro.');
+
+		await fireEvent.input(field, { target: { value: '06 12' } });
+		await fireEvent.change(field);
+		expect(field).toHaveAccessibleDescription(/^Numéro non valide\./);
+		expect(screen.queryByText('Le billet part à ce numéro.')).toBeNull();
 	});
 
 	it('keeps the place of the reason while there is none, so that nothing moves when it comes', () => {

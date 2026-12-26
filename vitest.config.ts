@@ -36,6 +36,8 @@ export default defineConfig({
 					conditions: ['browser'],
 					alias: {
 						'$app/forms': fileURLToPath(new URL('./tests/components/app-forms.ts', import.meta.url)),
+						// Before `$app/env`, which would take its place.
+						'$app/env/public': fileURLToPath(new URL('./tests/components/app-env-public.ts', import.meta.url)),
 						'$app/env': fileURLToPath(new URL('./tests/components/app-env.ts', import.meta.url)),
 						'$app/state': fileURLToPath(new URL('./tests/components/app-state.ts', import.meta.url)),
 						'$app/navigation': fileURLToPath(new URL('./tests/components/app-navigation.ts', import.meta.url)),

@@ -9,6 +9,7 @@ import { createCheckoutSession } from './stripe';
 import { events } from '../db/schema';
 import { env } from '../env';
 import type { CreateReservationInput, CreateCompReservationInput, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
+import type { TicketDelivery } from './ticket-notifications';
 import { validatePromoCode, incrementRedemption } from './promo-codes';
 import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '#lib/utils/pricing.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -162,7 +163,7 @@ export async function lockAndDecrementSeatingAllowingOverflow(
 		.for('update');
 
 	if (!session) {
-		throw new Error('Session not found');
+		throw new Error('Cette séance n’existe plus.');
 	}
 
 	await tx
@@ -500,19 +501,20 @@ export async function createReservation(input: CreateReservationInput): Promise<
 	return result;
 }
 
-/** Load a committed, confirmed Reservation with its Seating and Event and
- * send its Ticket. Never throws. */
-async function sendConfirmedTicket(reservationId: string) {
+/** Load a committed, confirmed Reservation with its Seating and Event, send its
+ * Ticket, and tell how it left. Never throws: nothing left, then. */
+async function sendConfirmedTicket(reservationId: string): Promise<TicketDelivery> {
 	try {
 		const reservation = await db.query.reservations.findFirst({
 			where: eq(reservations.id, reservationId),
 			with: { eventSession: { with: { event: true } } },
 		});
-		if (!reservation) return;
+		if (!reservation) return {};
 		const { sendTicketNotifications } = await import('./ticket-notifications');
-		await sendTicketNotifications(reservation);
+		return await sendTicketNotifications(reservation);
 	} catch (error) {
-		logger.error({ err: error, reservationId }, 'Failed to send the Ticket for a booking with no Deposit');
+		logger.error({ err: error, reservationId }, 'Failed to send the Ticket of a booking confirmed without a payment');
+		return {};
 	}
 }
 
@@ -544,10 +546,10 @@ export async function createCompReservation(input: CreateCompReservationInput) {
 		// throw rolls the decrement back), unlike a Walk-in.
 		const session = await lockAndDecrementSeatingAllowingOverflow(tx, input.sessionId, input.quantity);
 		if (!session.published) {
-			throw new Error('Session not found or not published');
+			throw new Error('Cette séance n’est plus publiée.');
 		}
 		if (session.startTime <= new Date()) {
-			throw new Error('Cannot book tickets for a session that has already started');
+			throw new Error('Cette séance a déjà commencé.');
 		}
 		// Seats beyond the available count, 0 when within or without a limit.
 		const overflowSeats =
@@ -567,10 +569,11 @@ export async function createCompReservation(input: CreateCompReservationInput) {
 		// (expiresAt only gates cleanup of `pending` reservations).
 		const [reservation] = await tx.insert(reservations).values({
 			eventSessionId: input.sessionId,
-			guestEmail: input.email,
+			guestEmail: input.email ?? null,
 			...guestNameColumns(input),
 			guestPhone: input.phone ?? null,
 			notificationPreference: input.notificationPreference ?? 'both',
+			locale: input.locale ?? 'fr',
 			quantity: input.quantity,
 			// Nothing to collect: no Deposit, no Balance.
 			totalAmount: 0,
@@ -584,74 +587,14 @@ export async function createCompReservation(input: CreateCompReservationInput) {
 			isComp: true,
 		}).returning();
 
-		const [event] = await tx
-			.select({
-				titleEn: events.titleEn,
-				titleFr: events.titleFr,
-				id: events.id,
-				locationEn: events.locationEn,
-				locationFr: events.locationFr,
-				timeZone: events.timeZone,
-				venueNameEn: events.venueNameEn,
-				venueNameFr: events.venueNameFr,
-				streetAddressEn: events.streetAddressEn,
-				streetAddressFr: events.streetAddressFr,
-				cityEn: events.cityEn,
-				cityFr: events.cityFr,
-				countryEn: events.countryEn,
-				countryFr: events.countryFr,
-				postalCode: events.postalCode,
-				// Practical Info (issue 040): Ticket holders only.
-				practicalInfoEn: events.practicalInfoEn,
-				practicalInfoFr: events.practicalInfoFr,
-			})
-			.from(events)
-			.where(eq(events.id, session.eventId));
-
-		return { reservation, session, event, overflowSeats };
+		return { reservation, overflowSeats };
 	});
 
-	// Issue the Ticket the same way a paying Guest's checkout success webhook
-	// does — reusing the same email/QR-code path (handleCheckoutSuccess /
-	// handlePaymentSuccess in ./payments.ts call this exact function).
-	try {
-		const { sendTicketConfirmationEmail } = await import('./email');
-		await sendTicketConfirmationEmail({
-			guestEmail: created.reservation.guestEmail,
-			guestName: created.reservation.guestName,
-			accessToken: created.reservation.accessToken,
-			reservation: created.reservation,
-			session: created.session,
-			event: {
-				titleEn: created.event?.titleEn ?? '',
-				titleFr: created.event?.titleFr ?? '',
-				id: created.event?.id ?? '',
-				locationEn: created.event?.locationEn ?? '',
-				locationFr: created.event?.locationFr ?? null,
-				timeZone: created.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
-				venueNameEn: created.event?.venueNameEn ?? null,
-				venueNameFr: created.event?.venueNameFr ?? null,
-				streetAddressEn: created.event?.streetAddressEn ?? null,
-				streetAddressFr: created.event?.streetAddressFr ?? null,
-				cityEn: created.event?.cityEn ?? null,
-				cityFr: created.event?.cityFr ?? null,
-				countryEn: created.event?.countryEn ?? null,
-				countryFr: created.event?.countryFr ?? null,
-				postalCode: created.event?.postalCode ?? null,
-				// Practical Info (issue 040): Ticket holders only.
-				practicalInfoEn: created.event?.practicalInfoEn ?? null,
-				practicalInfoFr: created.event?.practicalInfoFr ?? null,
-			},
-			// Issue 026: the email is written in the Guest's language.
-			locale: (created.reservation.locale as 'fr' | 'en' | null) ?? null,
-		});
-	} catch (error) {
-		logger.error({ err: error }, 'Failed to send comp ticket confirmation email');
-		// Don't throw - the reservation was created successfully; the ticket
-		// is still reachable via its access token even if the email failed.
-	}
+	// The Ticket leaves the way a paying Guest's does. When it does not, the
+	// invitation stands: whoever made it is told, and can send it again.
+	const ticket = await sendConfirmedTicket(created.reservation.id);
 
-	return { reservation: created.reservation, overflowSeats: created.overflowSeats };
+	return { ...created, ticket };
 }
 
 export type CreateStaffReservationInput = {
@@ -1184,15 +1127,18 @@ export async function sendReservationReminder(reservationId: string) {
 	});
 
 	// Send SMS if phone number exists and preference is not email-only
+	let texted = false;
 	if (reservation.guestPhone && reservation.notificationPreference !== 'email') {
 		try {
 			const { sendTicketReminderSMS } = await import('./sms');
-			await sendTicketReminderSMS({
+			texted = await sendTicketReminderSMS({
 				phone: reservation.guestPhone,
 				name: reservation.guestName,
 				event: reservation.eventSession.event,
 				eventTime: reservation.eventSession.startTime,
 				timeZone: reservation.eventSession.event.timeZone,
+				// Without an email, the text is what brings the Ticket again.
+				accessToken: reservation.guestEmail ? undefined : reservation.accessToken,
 				// Issue 027: the SMS is written in the Guest's language.
 				locale: (reservation.locale as 'fr' | 'en' | null) ?? null,
 			});
@@ -1200,6 +1146,9 @@ export async function sendReservationReminder(reservationId: string) {
 			logger.error({ err: error }, 'Failed to send reminder SMS');
 			// Don't throw - email might have been sent
 		}
+	}
+	if (!reservation.guestEmail && !texted) {
+		throw new Error('Rien n’est parti : pas d’email, et aucun SMS n’a pu partir.');
 	}
 
 	return { success: true };

@@ -39,7 +39,7 @@ vi.mock('../../src/lib/server/services/stripe', () => ({
 // The Ticket notifications (email + SMS) sent when a booking is confirmed
 // without Stripe — mocked so the zero-Deposit tests can count the sends.
 vi.mock('../../src/lib/server/services/ticket-notifications', () => ({
-	sendTicketNotifications: vi.fn().mockResolvedValue(undefined),
+	sendTicketNotifications: vi.fn().mockResolvedValue({ email: true }),
 }));
 
 vi.mock('../../src/lib/server/env', () => ({
@@ -568,7 +568,7 @@ describe('createReservation — Deposit', () => {
 		});
 
 		expect((await storedRows(result.reservation.id)).reservation)
-			.toMatchObject({ isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0 });
+			.toMatchObject({ isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0, locale: 'fr' });
 	});
 
 	it('a comp Reservation overflows a full Seating and reports it (issue 045)', async () => {

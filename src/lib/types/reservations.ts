@@ -52,7 +52,8 @@ export type CreateReservationInput = {
  */
 export type CreateCompReservationInput = {
 	sessionId: string;
-	email: string;
+	/** Absent for a Guest who gave a mobile only: the Ticket leaves by text. */
+	email?: string;
 	firstName?: string;
 	lastName?: string;
 	/** @deprecated One name, split at its first space. */
@@ -60,6 +61,8 @@ export type CreateCompReservationInput = {
 	phone?: string;
 	quantity: number;
 	notificationPreference?: 'email' | 'sms' | 'both';
+	/** The language of the Ticket, picked by whoever invites. French by default. */
+	locale?: 'fr' | 'en';
 };
 
 export type ReservationWithDetails = Reservation & {

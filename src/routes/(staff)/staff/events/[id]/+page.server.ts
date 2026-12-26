@@ -716,7 +716,8 @@ export const actions: Actions = {
 				phone: phone || undefined,
 				quantity,
 				// Le billet part par email ; pas d'option SMS depuis le portail.
-				notificationPreference: 'email'
+				notificationPreference: 'email',
+				locale: formData.get('locale') === 'en' ? 'en' : 'fr'
 			});
 			await recordAuditLog({
 				adminId: locals.user.id,

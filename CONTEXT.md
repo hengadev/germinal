@@ -135,7 +135,7 @@ A **Reservation** a **Staff** member or **Admin** makes on the spot, during a **
 _Avoid_: Drop-in, sur place (in code/docs)
 
 **Comp**:
-A **Reservation** offered for free: no Deposit, no **Balance**. Made by an **Admin** or by a **Staff** member with the "create an invitation" **Staff Permission**, on any upcoming Seating of the Event, with a **Ticket** sent to the Guest; or on the spot by a **Staff** member whose **Assignment** grants the "offer a Comp" **Staff Permission** (never in a starting Staff Role; an Admin grants it to people they trust). A Comp made on the spot behaves like a **Walk-in** otherwise: no Ticket, checked in at once, attributed, may exceed capacity.
+A **Reservation** offered for free: no Deposit, no **Balance**. Made by an **Admin** or by a **Staff** member with the "create an invitation" **Staff Permission**, on any upcoming Seating of the Event, with a **Ticket** sent to the Guest by email, or by text when all they gave an Admin is a mobile; or on the spot by a **Staff** member whose **Assignment** grants the "offer a Comp" **Staff Permission** (never in a starting Staff Role; an Admin grants it to people they trust). A Comp made on the spot behaves like a **Walk-in** otherwise: no Ticket, checked in at once, attributed, may exceed capacity.
 In the French UI: « Invitation ».
 _Avoid_: Invitation, free ticket, offert (in code/docs)
 
@@ -156,7 +156,7 @@ The record that some of a **Reservation**'s **Guests** have arrived: how many, w
 _Avoid_: Scan, entry, admission, arrival (as a noun for the record)
 
 **Guest**:
-A person who makes a Reservation, identified by email and name (a **Walk-in** or a **Comp** made on the spot may have no email). Does not require an account — Reservations are guest-first and accessed via token, not login.
+A person who makes a Reservation, identified by email and name (a **Walk-in** or a **Comp** may have no email). Does not require an account — Reservations are guest-first and accessed via token, not login.
 _Avoid_: Customer, user, attendee
 
 **Booking Window**:

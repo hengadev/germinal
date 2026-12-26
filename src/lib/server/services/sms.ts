@@ -52,16 +52,17 @@ export function isTwilioEnabled(): boolean {
 }
 
 /**
- * Send SMS via Twilio
+ * Send SMS via Twilio. True once Twilio has it, false where texts are off; a
+ * text that Twilio refuses throws.
  */
 export async function sendSMS(options: {
 	to: string; // Phone number in E.164 format (e.g., +1234567890)
 	message: string;
-}): Promise<void> {
+}): Promise<boolean> {
 	if (!isTwilioEnabled()) {
 		logger.info({ to: options.to }, '📱 SMS would be sent (Twilio not configured)');
 		logger.info({ message: options.message }, 'SMS message content');
-		return;
+		return false;
 	}
 
 	try {
@@ -74,6 +75,7 @@ export async function sendSMS(options: {
 		});
 
 		logger.info(`📱 SMS sent successfully to ${options.to}`);
+		return true;
 	} catch (error) {
 		logger.error({ err: error }, '❌ Failed to send SMS');
 		throw error;
@@ -108,15 +110,15 @@ export function plainLetters(message: string): string {
 
 /**
  * Send a message to a number as it was typed. When no text can reach it,
- * nothing leaves and the log says so: an email says the same.
+ * nothing leaves (false) and the log says so: an email says the same.
  */
-async function sendText(phone: string, message: string): Promise<void> {
+async function sendText(phone: string, message: string): Promise<boolean> {
 	const to = textablePhone(phone);
 	if (!to) {
 		logger.warn('SMS not sent: the phone number on file cannot receive one');
-		return;
+		return false;
 	}
-	await sendSMS({ to, message: plainLetters(message) });
+	return sendSMS({ to, message: plainLetters(message) });
 }
 
 /**
@@ -146,7 +148,7 @@ function dateAndTime(start: Date, timeZone: string, lang: 'fr' | 'en'): string {
 // who is writing. Their words have none of the letters `plainLetters` changes.
 
 /**
- * Send ticket confirmation SMS
+ * Send ticket confirmation SMS. False when no text could leave.
  */
 export async function sendTicketConfirmationSMS(options: {
 	phone: string;
@@ -158,12 +160,12 @@ export async function sendTicketConfirmationSMS(options: {
 	accessToken: string;
 	/** Issue 027: the SMS is written in the Guest's language. */
 	locale?: SmsLocale;
-}): Promise<void> {
+}): Promise<boolean> {
 	const lang = options.locale ?? 'en';
 	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.sessionStartTime, options.timeZone, lang)}`;
 	const ticketUrl = `${env.PUBLIC_URL}/tickets/${options.accessToken}`;
 
-	await sendText(
+	return sendText(
 		options.phone,
 		lang === 'fr'
 			? `Germinal : bonjour ${options.guestName}, votre réservation est confirmée.
@@ -241,7 +243,8 @@ ${env.PUBLIC_URL}/events/${options.event.id}`
 
 /**
  * Send ticket reminder SMS, with the email that brings the Ticket again:
- * « Envoyer un Rappel » on a Reservation.
+ * « Envoyer un Rappel » on a Reservation. A Guest without an email gets the
+ * Ticket's link in the text. False when no text could leave.
  */
 export async function sendTicketReminderSMS(options: {
 	phone: string;
@@ -250,25 +253,28 @@ export async function sendTicketReminderSMS(options: {
 	eventTime: Date;
 	/** The Event's Time Zone. */
 	timeZone: string;
+	/** The Ticket to link to, when no email brings it. */
+	accessToken?: string;
 	/** Issue 027: the SMS is written in the Guest's language. */
 	locale?: SmsLocale;
-}): Promise<void> {
+}): Promise<boolean> {
 	const lang = options.locale ?? 'en';
 	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.eventTime, options.timeZone, lang)}`;
+	const ticketUrl = options.accessToken && `${env.PUBLIC_URL}/tickets/${options.accessToken}`;
 
-	await sendText(
+	return sendText(
 		options.phone,
 		lang === 'fr'
 			? `Germinal : bonjour ${options.name}, un rappel de votre réservation.
 
 ${seating}
 
-Votre billet vient de repartir par email.`
+${ticketUrl ? `Votre billet : ${ticketUrl}` : 'Votre billet vient de repartir par email.'}`
 			: `Germinal: hello ${options.name}, a reminder of your booking.
 
 ${seating}
 
-We have just sent your ticket again by email.`
+${ticketUrl ? `Your ticket: ${ticketUrl}` : 'We have just sent your ticket again by email.'}`
 	);
 }
 

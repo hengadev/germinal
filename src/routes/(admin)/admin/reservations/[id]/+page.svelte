@@ -314,15 +314,17 @@ END:VCALENDAR`;
 							<div class="font-medium text-foreground">{data.reservation.guestName}</div>
 						</div>
 					</div>
-					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-							<Mail size={18} class="text-muted-foreground" />
+					{#if data.reservation.guestEmail}
+						<div class="flex items-center gap-3">
+							<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
+								<Mail size={18} class="text-muted-foreground" />
+							</div>
+							<div>
+								<div class="text-sm text-muted-foreground">Email</div>
+								<div class="font-medium text-foreground">{data.reservation.guestEmail}</div>
+							</div>
 						</div>
-						<div>
-							<div class="text-sm text-muted-foreground">Email</div>
-							<div class="font-medium text-foreground">{data.reservation.guestEmail}</div>
-						</div>
-					</div>
+					{/if}
 					{#if data.reservation.guestPhone}
 						<div class="flex items-center gap-3">
 							<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">

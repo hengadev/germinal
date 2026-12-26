@@ -1,36 +1,29 @@
 <script lang="ts">
 	import { ArrowLeft, Gift, User, Mail, Phone, Ticket } from '@lucide/svelte';
-	import type { PageData, ActionData } from './$types';
+	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { textablePhone } from '#lib/utils/phone.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
 
 	const toast = getToastContext();
 
 	let isSubmitting = $state(false);
 	let selectedSessionId = $state('');
 	let quantity = $state(1);
+	let firstName = $state('');
+	let lastName = $state('');
+	let email = $state('');
 	let phone = $state('');
+	let alsoByText = $state(true);
 
 	let selectedSession = $derived(
 		data.sessions.find((s: (typeof data.sessions)[number]) => s.id === selectedSessionId)
 	);
-
-	function formatSessionLabel(session: (typeof data.sessions)[number]): string {
-		const date = new Date(session.startTime).toLocaleString('fr-FR', {
-			day: '2-digit',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-		const seats = session.availableCapacity === null ? 'sans limite' : session.availableCapacity === 0 ? 'complet' : `${session.availableCapacity} place(s) restante(s)`;
-		return `${session.eventTitle} — ${session.titleEn} (${date}) · ${seats}`;
-	}
 
 	// Issue 045 : places au-delà de la capacité (0 quand la séance a de la
 	// place ou n'a pas de limite) — une invitation passe quand même.
@@ -39,11 +32,21 @@
 			? Math.max(quantity - selectedSession.availableCapacity, 0)
 			: 0
 	);
+
+	// The Ticket leaves for what is typed: the address, the mobile, or both.
+	const byEmail = $derived(email.trim() !== '');
+	const byText = $derived(data.textMessages && textablePhone(phone) !== null);
+
+	const LABEL = 'block text-sm font-medium text-foreground-alt mb-1';
+	const FIELD =
+		'w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 </script>
 
 <svelte:head>
 	<title>Nouvelle invitation | Tableau de bord Admin</title>
 </svelte:head>
+
+{#snippet star()}<span class="text-red-600">*</span>{/snippet}
 
 <div class="container mx-auto px-4 py-8 lg:py-12 max-w-2xl">
 	<div class="flex items-start gap-3 mb-8">
@@ -61,9 +64,7 @@
 				Nouvelle invitation
 			</h1>
 			<p class="text-muted-foreground">
-				Créez une réservation confirmée pour un invité sans passer par le paiement. La capacité de la
-				session est verrouillée et décrémentée exactement comme pour une réservation payante, et
-				l'invité reçoit son billet de la même façon.
+				L’invité reçoit son billet, sans payer. Ses places sont retirées de la vente.
 			</p>
 		</div>
 	</div>
@@ -76,65 +77,58 @@
 			return async ({ result, update }) => {
 				isSubmitting = false;
 				if (result.type === 'success' && result.data?.success) {
-					toast.success('Succès', (result.data as { message: string }).message);
-					const reservationId = (result.data as { reservationId?: string | null }).reservationId;
+					const { message, warning, reservationId } = result.data as {
+						message: string;
+						warning?: string;
+						reservationId: string | null;
+					};
+					if (warning) toast.warning(warning, message, 12_000);
+					else toast.success('Invitation créée', message, 8_000);
 					if (reservationId) {
 						await goto(`/admin/reservations/${reservationId}`);
 						return;
 					}
 				} else if (result.type === 'failure' && result.data) {
-					toast.error('Erreur', (result.data as { error?: string }).error || 'Action échouée');
+					toast.error('L’invitation n’est pas créée', (result.data as { error?: string }).error || 'Action échouée', 12_000);
 				}
 				await update();
 			};
 		}}
 		class="bg-background rounded-lg border border-border-card p-6 space-y-6"
 	>
-		{#if form?.error}
-			<div class="px-4 py-3 rounded-lg bg-red-50 text-red-700 text-sm">{form.error}</div>
-		{/if}
-
 		<div>
-			<label for="sessionId" class="block text-sm font-medium text-foreground-alt mb-1">
-				Session <span class="text-red-600">*</span>
+			<label for="sessionId" class={LABEL}>
+				Séance {@render star()}
 			</label>
-			<select
-				id="sessionId"
-				name="sessionId"
-				required
-				bind:value={selectedSessionId}
-				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-			>
-				<option value="" disabled selected>Sélectionner une session…</option>
-				{#each data.sessions as session}
-					<option value={session.id}>{formatSessionLabel(session)}</option>
+			<select id="sessionId" name="sessionId" required bind:value={selectedSessionId} class={FIELD}>
+				<option value="" disabled selected>Choisir une séance…</option>
+				{#each data.sessions as session (session.id)}
+					<option value={session.id}>{session.label}</option>
 				{/each}
 			</select>
-			{#if data.sessions.length === 0}
-				<p class="text-sm text-muted-foreground mt-2">
-					Aucune session publiée à venir.
-				</p>
-			{/if}
-			{#if selectedSession && overflowSeats > 0}
-				<p class="text-sm font-medium text-amber-600 mt-2" role="alert">
-					Cette séance est complète : {overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité
-				</p>
-			{/if}
-			{#if selectedSession}
-				<p class="text-sm text-muted-foreground mt-2">
-					Prix normal : {selectedSession.priceAmount === null
-						? 'non défini (tarif du repas à renseigner)'
-						: formatCurrency(selectedSession.priceAmount, selectedSession.currency)} — sera
-					offert (0 {selectedSession.currency}) pour cette invitation.
-				</p>
-			{/if}
+			<!-- It keeps its place, even empty: choosing a seating moves nothing. -->
+			<p class="mt-2 min-h-10 sm:min-h-5 max-[359px]:min-h-12 text-sm max-[359px]:text-xs text-foreground-alt">
+				{#if data.sessions.length === 0}
+					Aucune séance publiée à venir.
+				{:else if selectedSession}
+					{#if overflowSeats > 0}
+						<span class="font-medium text-amber-700 dark:text-amber-400" role="alert">
+							{overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité.
+						</span>
+					{/if}
+					{selectedSession.priceAmount === null
+						? 'Offert. Ce repas n’a pas encore de prix.'
+						: `Offert, au lieu de ${formatCurrency(selectedSession.priceAmount, selectedSession.currency, 'fr-FR')} par personne.`}
+				{/if}
+			</p>
 		</div>
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+			<!-- One of the two names is enough: the star of the other then goes. -->
 			<div>
-				<label for="firstName" class="block text-sm font-medium text-foreground-alt mb-1">
+				<label for="firstName" class={LABEL}>
 					<User size={14} class="inline mr-1" />
-					Prénom
+					Prénom {#if !lastName.trim()}{@render star()}{/if}
 				</label>
 				<input
 					id="firstName"
@@ -142,12 +136,14 @@
 					type="text"
 					autocomplete="off"
 					maxlength="100"
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					required={!lastName.trim()}
+					bind:value={firstName}
+					class={FIELD}
 				/>
 			</div>
 			<div>
-				<label for="lastName" class="block text-sm font-medium text-foreground-alt mb-1">
-					Nom
+				<label for="lastName" class={LABEL}>
+					Nom {#if !firstName.trim()}{@render star()}{/if}
 				</label>
 				<input
 					id="lastName"
@@ -155,67 +151,72 @@
 					type="text"
 					autocomplete="off"
 					maxlength="100"
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					required={!firstName.trim()}
+					bind:value={lastName}
+					class={FIELD}
 				/>
 			</div>
+			<!-- Where the Ticket goes: the address, or a mobile where texts are on. -->
 			<div>
-				<label for="email" class="block text-sm font-medium text-foreground-alt mb-1">
+				<label for="email" class={LABEL}>
 					<Mail size={14} class="inline mr-1" />
-					Email de l'invité <span class="text-red-600">*</span>
+					Email de l'invité {#if !byText}{@render star()}{/if}
 				</label>
 				<input
 					id="email"
 					name="email"
 					type="email"
-					required
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					autocomplete="off"
+					required={!byText}
+					bind:value={email}
+					aria-describedby="email-line"
+					class={FIELD}
 				/>
+				<p id="email-line" class="mt-1 min-h-4 text-sm leading-4 text-foreground-alt">
+					{#if byEmail || !data.textMessages}
+						Le billet part à cette adresse.
+					{:else if !byText}
+						Pas d’email ? Un mobile suffit.
+					{/if}
+				</p>
 			</div>
-		</div>
-
-		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<div>
-				<label for="phone" class="block text-sm font-medium text-foreground-alt mb-1">
+				<label for="phone" class={LABEL}>
 					<Phone size={14} class="inline mr-1" />
-					Téléphone (optionnel)
+					Téléphone
 				</label>
 				<PhoneField
 					id="phone"
 					name="phone"
+					autocomplete="off"
 					bind:value={phone}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				/>
+					forTexts={data.textMessages && !byEmail && phone.trim() !== ''}
+					class={FIELD}
+				>
+					{#if byText && byEmail}
+						<label class="flex items-start gap-2">
+							<input type="checkbox" name="alsoByText" class="mt-px" bind:checked={alsoByText} />
+							Envoyer aussi le billet par SMS
+						</label>
+					{:else if byText}
+						<span class="text-foreground-alt">Le billet part à ce numéro, par SMS.</span>
+					{/if}
+				</PhoneField>
 			</div>
 			<div>
-				<label for="quantity" class="block text-sm font-medium text-foreground-alt mb-1">
+				<label for="quantity" class={LABEL}>
 					<Ticket size={14} class="inline mr-1" />
-					Quantité <span class="text-red-600">*</span>
+					Quantité {@render star()}
 				</label>
-				<input
-					id="quantity"
-					name="quantity"
-					type="number"
-					min="1"
-					bind:value={quantity}
-					required
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				/>
+				<input id="quantity" name="quantity" type="number" min="1" bind:value={quantity} required class={FIELD} />
 			</div>
-		</div>
-
-		<div>
-			<label for="notificationPreference" class="block text-sm font-medium text-foreground-alt mb-1">
-				Préférence de notification
-			</label>
-			<select
-				id="notificationPreference"
-				name="notificationPreference"
-				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-			>
-				<option value="both" selected>Email et SMS</option>
-				<option value="email">Email uniquement</option>
-				<option value="sms">SMS uniquement</option>
-			</select>
+			<div>
+				<label for="locale" class={LABEL}>Langue du billet</label>
+				<select id="locale" name="locale" class={FIELD}>
+					<option value="fr" selected>Français</option>
+					<option value="en">Anglais</option>
+				</select>
+			</div>
 		</div>
 
 		<div class="pt-2">

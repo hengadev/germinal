@@ -152,6 +152,14 @@ Monday 1 June at 19:00
 We have just sent your ticket again by email.`);
 		}
 	});
+
+	it('brings the ticket itself to a Guest without an email', async () => {
+		await sendTicketReminderSMS({ ...base, accessToken: 'tok', locale: 'fr' });
+		expect(sentMessage()).toMatch(/19:00\n\nVotre billet : http:\/\/localhost:5173\/tickets\/tok$/);
+
+		await sendTicketReminderSMS({ ...base, accessToken: 'tok', locale: 'en' });
+		expect(sentMessage()).toMatch(/19:00\n\nYour ticket: http:\/\/localhost:5173\/tickets\/tok$/);
+	});
 });
 
 describe('sendCancellationSMS', () => {

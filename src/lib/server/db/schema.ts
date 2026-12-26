@@ -963,7 +963,8 @@ export const reservations = pgTable('reservations', {
     eventSessionId: uuid('event_session_id')
         .notNull()
         .references(() => eventSessions.id, { onDelete: 'restrict' }),
-    // Issue 020: absent for Walk-ins, who may have no email at all.
+    // Issue 020: absent for Walk-ins, who may have no email at all, and for a
+    // Comp whose Guest gave a mobile only: their Ticket leaves by text.
     guestEmail: varchar('guest_email', { length: 255 }),
     // The Guest's name in two parts (first name, last name), so each can be
     // set apart (a ticket, Stripe, the arrivals sorted by last name).
@@ -1010,8 +1011,9 @@ export const reservations = pgTable('reservations', {
     depositAmount: integer('deposit_amount').notNull(),
     balanceAmount: integer('balance_amount').notNull(),
     // Issue 025: the language the Guest booked the site in, so guest
-    // emails can be written in it. Null: unknown (older Reservations,
-    // Walk-ins and Comps) — emails stay in English.
+    // emails can be written in it. On a Comp made ahead, the one picked by
+    // whoever invites. Null: unknown (older Reservations, Walk-ins and Comps
+    // made on the spot) — emails stay in English.
     locale: varchar('locale', { length: 2 }),
     // Issue 022: when Staff last Moved this Reservation to another
     // Seating of its Service, and who did. The Token, Check-ins and

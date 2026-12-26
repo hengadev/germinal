@@ -36,7 +36,7 @@ vi.mock('../../src/lib/server/services/stripe', () => ({
 }));
 
 vi.mock('../../src/lib/server/services/ticket-notifications', () => ({
-	sendTicketNotifications: vi.fn().mockResolvedValue(undefined),
+	sendTicketNotifications: vi.fn().mockResolvedValue({ email: true }),
 }));
 
 vi.mock('../../src/lib/server/csrf', () => ({
@@ -194,6 +194,18 @@ describe('the invite action (issue 040)', () => {
 		expect(entries).toHaveLength(1);
 		expect(entries[0].adminId).toBe(ADMIN.id);
 		expect(entries[0].entityId).toBe(reservation.id);
+	});
+
+	it('keeps the language picked for the Guest: French, unless it is English', async () => {
+		const event = await seedEvent();
+		const seating = await seedSeating(event.id);
+		await inviteViaAction(event.id, seating.id, { name: 'Alice', locale: 'en' });
+		await inviteViaAction(event.id, seating.id, { name: 'Bruno', locale: 'fr' });
+		// A page left open since before the choice was there.
+		await inviteViaAction(event.id, seating.id, { name: 'Chloé' });
+
+		const rows = await testDb.select({ name: reservations.guestName, locale: reservations.locale }).from(reservations);
+		expect(Object.fromEntries(rows.map(({ name, locale }) => [name, locale]))).toEqual({ Alice: 'en', Bruno: 'fr', Chloé: 'fr' });
 	});
 
 	it('refuses a Staff member without the invite permission', async () => {

@@ -30,6 +30,7 @@
 	let email = $state('');
 	let phone = $state('');
 	let quantity = $state(1);
+	let locale = $state('fr');
 
 	// Le jour en cours sur l'horloge de l'événement, pour le mettre en avant.
 	const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
@@ -126,6 +127,7 @@
 			email = '';
 			phone = '';
 			quantity = 1;
+			locale = 'fr';
 			close();
 		} catch {
 			error = 'Une erreur est survenue.';
@@ -268,6 +270,18 @@
 						</button>
 					</div>
 				</div>
+
+				<fieldset>
+					<legend class={LABEL}>Langue du billet</legend>
+					<div class="mt-1 grid grid-cols-2 gap-3">
+						{#each [['fr', 'Français'], ['en', 'Anglais']] as [value, label] (value)}
+							<label class={ROW + (locale === value ? ' border-foreground font-semibold' : '')}>
+								<input type="radio" name="locale" {value} bind:group={locale} class="size-5 accent-foreground" />
+								{label}
+							</label>
+						{/each}
+					</div>
+				</fieldset>
 
 				{#if error}
 					<p role="alert" class="text-sm font-medium text-red-600">{error}</p>

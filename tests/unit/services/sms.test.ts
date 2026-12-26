@@ -38,11 +38,12 @@ const refund = { name: 'François Núñez', event, amount: 7200, currency: 'EUR'
 const work = { firstName: 'Théo', event: { id: event.id, title: 'Dîner d’été — Germinal', dates: '22–24 janvier 2027' } };
 
 type Lang = 'fr' | 'en';
-/** The ten texts of the app, the refund in two of its forms, with names and titles as people write them. */
-const TEXTS: [string, (phone: string, locale?: Lang) => Promise<void>][] = [
+/** The ten texts of the app, two of them in both their forms, with names and titles as people write them. */
+const TEXTS: [string, (phone: string, locale?: Lang) => Promise<unknown>][] = [
 	['ticket', (phone, locale) => sms.sendTicketConfirmationSMS({ ...seating, phone, locale, guestName: 'François Núñez', accessToken: token })],
 	['reminder', (phone, locale) => sms.sendEventReminderSMS({ ...seating, phone, locale, guestName: 'François Núñez', accessToken: token, daysUntil: 7 })],
 	['ticket sent again', (phone, locale) => sms.sendTicketReminderSMS({ ...seating, phone, locale, name: 'François Núñez', eventTime: seating.sessionStartTime })],
+	['ticket sent again without an email', (phone, locale) => sms.sendTicketReminderSMS({ ...seating, phone, locale, name: 'François Núñez', eventTime: seating.sessionStartTime, accessToken: token })],
 	['cancellation', (phone, locale) => sms.sendCancellationSMS({ ...seating, phone, locale, name: 'François Núñez' })],
 	['refund', (phone, locale) => sms.sendRefundSMS({ ...refund, phone, locale })],
 	['refund of a booking that stays', (phone, locale) => sms.sendRefundSMS({ ...refund, phone, locale, reservationState: 'valid' })],
@@ -98,6 +99,11 @@ describe.each(TEXTS)('the text « %s »', (_name, send) => {
 		create.mockRejectedValueOnce(new Error('21408: country not opened'));
 		await expect(send('06 12 34 56 78')).rejects.toThrow('21408');
 	});
+});
+
+it.each(TEXTS.filter(([name]) => name.startsWith('ticket')))('the text « %s » says whether it left', async (_name, send) => {
+	expect(await send('06 12 34 56 78')).toBe(true);
+	expect(await send('01 42 68 53 00')).toBe(false);
 });
 
 it('gives Twilio ten seconds to answer, not its own thirty: an admin may be waiting', async () => {

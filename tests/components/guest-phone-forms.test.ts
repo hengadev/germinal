@@ -43,9 +43,9 @@ const FORMS: [string, string, () => void][] = [
 			render(WithToasts, {
 				component: NewReservation,
 				form: null,
-				data: { sessions: [{ id: 's1', titleEn: 'Dinner', eventTitle: 'Winter table', startTime: start, availableCapacity: 20, priceAmount: null, currency: 'EUR' }] },
+				data: { textMessages: true, sessions: [{ id: 's1', label: 'jeu. 22 janv., 19:30', availableCapacity: 20, priceAmount: null, currency: 'EUR' }] },
 			});
-			fireEvent.change(screen.getByLabelText(/^Session/), { target: { value: 's1' } });
+			fireEvent.change(screen.getByLabelText(/^Séance/), { target: { value: 's1' } });
 		},
 	],
 ];
