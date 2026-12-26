@@ -215,7 +215,7 @@ Every permission but the Tasks and the create-an-invitation ones concerns Guests
 
 Acting on parties (scanning, checking in by hand, settling a Balance, a Move, a Walk-in, a Comp, a cancellation or refund, changing a party's size) requires seeing the guest list, so granting one grants that too. Seeing Dietary Requirements shows each party's name and size with them, not the whole guest list.
 
-Never a Staff Permission, whatever the trust: cancelling or refunding a Reservation, and seeing **Internal Notes**. Those stay with Admins.
+Never a Staff Permission, whatever the trust: seeing **Internal Notes**. Those stay with Admins.
 _Avoid_: Right, access, capability
 
 **Task**:
