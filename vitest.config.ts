@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -22,6 +23,22 @@ export default defineConfig({
 		// causes TRUNCATE races.  Unit tests are fast enough that sequential
 		// execution is not a meaningful slowdown.
 		fileParallelism: false,
+
+		projects: [
+			{ extends: true, test: { name: 'unit', exclude: ['tests/components/**'] } },
+			{
+				// Tests that draw a component and use it. They need Svelte's build for
+				// the browser: in the one the unit tests load, nothing can be drawn and
+				// effects never run. Kept apart, so that server code is still tested
+				// with the packages a server loads.
+				extends: true,
+				resolve: {
+					conditions: ['browser'],
+					alias: { '$app/forms': fileURLToPath(new URL('./tests/components/app-forms.ts', import.meta.url)) },
+				},
+				test: { name: 'components', include: ['tests/components/**/*.test.ts'] },
+			},
+		],
 
 		coverage: {
 			provider: 'v8',

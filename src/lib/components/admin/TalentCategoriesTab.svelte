@@ -70,26 +70,36 @@
     let editSortOrder = $state("0");
     let editPublished = $state(true);
 
+    // Why the server refused the open window: written in it until the next try,
+    // because a toast would be gone before the mistake is corrected.
+    let refused = $state<string | null>(null);
+
+    $effect(() => {
+        if (createDialogOpen || editDialogOpen) refused = null;
+    });
+
     function createCatEnhance() {
+        refused = null;
         return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 createDialogOpen = false;
                 resetCreateForm();
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie créée');
             } else if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
+                refused = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
             }
             await update({ reset: false });
         };
     }
 
     function editCatEnhance() {
+        refused = null;
         return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
             if (result.type === 'success') {
                 editDialogOpen = false;
                 toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie mise à jour');
             } else if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
+                refused = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
             }
             await update({ reset: false });
         };
@@ -201,6 +211,12 @@
  <input id="editTCatSortOrder" name="sortOrder" type="number" bind:value={editSortOrder} min="0"
  class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  {/if}
+{/snippet}
+
+{#snippet refusal(spacing = "")}
+    {#if refused}
+        <p role="alert" class="{spacing} bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm font-medium">{refused}</p>
+    {/if}
 {/snippet}
 
 {#snippet field(name: string, label: string, inputSnippet: InputSnippet, error: string | null)}
@@ -390,6 +406,7 @@
  </div>
  </div>
  </div>
+ {@render refusal()}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (createDialogOpen = false)}
  class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
@@ -419,6 +436,7 @@
  <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
  </div>
  </div>
+ {@render refusal("mt-4")}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (createDialogOpen = false)}
  class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
@@ -461,6 +479,7 @@
  </div>
  </div>
  </div>
+ {@render refusal()}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (editDialogOpen = false)}
  class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
@@ -491,6 +510,7 @@
  <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
  </div>
  </div>
+ {@render refusal("mt-4")}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (editDialogOpen = false)}
  class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>

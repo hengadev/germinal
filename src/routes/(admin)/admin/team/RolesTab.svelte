@@ -3,6 +3,7 @@
     import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2, Loader2 } from "@lucide/svelte";
     import type { SubmitFunction } from "$app/forms";
     import type { ActionData } from "./$types";
+    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
@@ -24,6 +25,8 @@
     }
 
     let { form, roles }: Props = $props();
+
+    const toast = getToastContext();
 
     const activeRoles = $derived(roles.filter((r) => !r.archivedAt));
     const archivedRoles = $derived(roles.filter((r) => r.archivedAt));
@@ -61,9 +64,15 @@
     // The form being submitted, to disable its button and show a spinner.
     let pending = $state<string | null>(null);
 
+    // The form the server refused, and why: written in that form until the next
+    // try, because a toast would be gone before the mistake is corrected.
+    let refused = $state<{ key: string; reason: string } | null>(null);
+
     // Close the open form once the server accepted it; errors keep it open.
     const closeOnSuccess: SubmitFunction = ({ formElement }) => {
-        pending = formElement.dataset.key ?? null;
+        const key = formElement.dataset.key ?? '';
+        pending = key;
+        refused = null;
         return async ({ result, update }) => {
             await update({ reset: false });
             pending = null;
@@ -72,6 +81,9 @@
                 newName = '';
                 newPermissions = [];
                 editingId = null;
+                toast.success('Succès', result.data?.success ?? 'Rôle enregistré');
+            } else if (result.type === 'failure') {
+                refused = { key, reason: result.data?.error ?? 'Une erreur est survenue' };
             }
         };
     };
@@ -83,18 +95,32 @@
             return;
         }
         pending = formElement.dataset.key ?? null;
-        return async ({ update }) => {
+        return async ({ result, update }) => {
             await update();
             pending = null;
+            if (result.type === 'success') {
+                toast.success('Succès', result.data?.success ?? 'Rôle mis à jour');
+            } else if (result.type === 'failure') {
+                toast.error('Erreur', result.data?.error ?? 'Une erreur est survenue');
+            }
         };
     };
 
     function startEdit(role: StaffRoleRow) {
+        refused = null;
         editingId = role.id;
         editName = role.name;
         editPermissions = [...role.permissions];
     }
 </script>
+
+{#snippet refusal(key: string)}
+    {#if refused?.key === key}
+        <p role="alert" class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm font-medium">
+            {refused.reason}
+        </p>
+    {/if}
+{/snippet}
 
 <div class="space-y-6">
     <div class="flex items-center justify-between">
@@ -105,7 +131,7 @@
             </p>
         </div>
         <button
-            onclick={() => { showCreateForm = !showCreateForm; editingId = null; }}
+            onclick={() => { showCreateForm = !showCreateForm; editingId = null; refused = null; }}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
@@ -153,6 +179,7 @@
                     Cocher une permission agissant sur les groupes coche aussi la liste des invités.
                 </p>
             </div>
+            {@render refusal('create')}
             <div class="flex items-center gap-3">
                 <button type="submit" disabled={pending === 'create'} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors disabled:opacity-50">
                     {#if pending === 'create'}<Loader2 size={16} class="animate-spin" />{:else}<CheckCircle2 size={16} />{/if}
@@ -215,6 +242,7 @@
                                             </label>
                                         {/each}
                                     </div>
+                                    {@render refusal(`update-${role.id}`)}
                                     <div class="flex items-center gap-2">
                                         <button type="submit" disabled={pending === `update-${role.id}`} class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 disabled:opacity-50">
                                             {#if pending === `update-${role.id}`}<Loader2 size={14} class="animate-spin" />{:else}<CheckCircle2 size={14} />{/if}

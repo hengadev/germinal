@@ -1,4 +1,4 @@
-import { getContext, onDestroy, setContext } from "svelte";
+import { getContext, onDestroy, setContext, untrack } from "svelte";
 import type { Toast, ToastLevel } from "./types";
 
 export class ToastState {
@@ -16,12 +16,14 @@ export class ToastState {
 
 	add(level: ToastLevel, title: string, message: string, durationMs: number = 4000) {
 		const id = crypto.randomUUID();
-		this.toasts.push({
+		// Untracked, because adding to the list also reads it: an effect that asks
+		// for a toast would depend on the list it changes, and run again for ever.
+		untrack(() => this.toasts.push({
 			id,
 			level,
 			title,
 			message
-		});
+		}));
 		this.toastToTimeoutMap.set(
 			id,
 			window.setTimeout(() => {
