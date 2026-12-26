@@ -92,10 +92,13 @@ async function stored(userId: string) {
 	return row;
 }
 
-function completeReset(token: string, app: App = 'staff') {
+/** What the page gets when its link no longer works by the time the password is sent. */
+const REFUSED = { status: 410, data: { expired: true } };
+
+function completeReset(token: string, app: App = 'staff', confirmPassword = 'fresh-password-123') {
 	const form = new FormData();
 	form.set('newPassword', 'fresh-password-123');
-	form.set('confirmPassword', 'fresh-password-123');
+	form.set('confirmPassword', confirmPassword);
 	return pages[app].actions.default({
 		request: new Request('http://staff.localhost/reset', { method: 'POST', body: form }),
 		params: { token },
@@ -138,7 +141,7 @@ describe('password reset tokens', () => {
 		await issueReset(staff.id);
 		const rawToken = sendStaffPasswordResetEmail.mock.calls[0][0].resetToken as string;
 
-		expect(await openLink(rawToken)).toMatchObject({ valid: true, email: staff.email });
+		expect(await openLink(rawToken)).toMatchObject({ valid: true });
 
 		expect(await completeReset(rawToken)).toHaveProperty('success');
 		const row = await stored(staff.id);
@@ -152,7 +155,7 @@ describe('password reset tokens', () => {
 		const storedHash = (await stored(staff.id)).passwordResetToken!;
 
 		expect(await openLink(storedHash)).toMatchObject({ valid: false });
-		expect(await completeReset(storedHash)).toHaveProperty('error');
+		expect(await completeReset(storedHash)).toMatchObject(REFUSED);
 		expect((await stored(staff.id)).passwordHash).toBe('unused');
 	});
 });
@@ -175,9 +178,9 @@ describe.each([
 	it.each(['staff.germinalstudio.co', 'germinalstudio.co', 'admin.germinalstudio.co'])(
 		'opens signed out on %s, and leads to the login of the app',
 		async (host) => {
-			const { token, user } = await sendLink(24);
+			const { token } = await sendLink(24);
 
-			expect(await openLink(token, app, host)).toMatchObject({ valid: true, email: user.email, loginUrl });
+			expect(await openLink(token, app, host)).toMatchObject({ valid: true, loginUrl });
 		},
 	);
 
@@ -190,11 +193,22 @@ describe.each([
 		expect(await openLink(token, app)).toMatchObject({ valid: false, loginUrl });
 	});
 
+	it('refuses two different passwords, and the link still works', async () => {
+		const { token, user } = await sendLink(24);
+
+		expect(await completeReset(token, app, 'fresh-pasword-123')).toMatchObject({
+			status: 400,
+			data: { problems: { confirmPassword: 'Les deux mots de passe sont différents.' } },
+		});
+		expect((await stored(user.id)).passwordHash).toBe('unused');
+		expect(await openLink(token, app)).toMatchObject({ valid: true });
+	});
+
 	it('says when the link is too old, and leaves the password as it was', async () => {
 		const { token, user } = await sendLink(-1);
 
 		expect(await openLink(token, app)).toMatchObject({ valid: false, loginUrl });
-		expect(await completeReset(token, app)).toHaveProperty('error');
+		expect(await completeReset(token, app)).toMatchObject(REFUSED);
 		expect((await stored(user.id)).passwordHash).toBe('unused');
 	});
 });
@@ -226,7 +240,7 @@ describe('an admin sends another admin a new link', () => {
 
 		const { email, resetToken } = sendAdminPasswordResetEmail.mock.calls[0][0];
 		expect(email).toBe(noe.email);
-		expect(await openLink(resetToken, 'admin')).toMatchObject({ valid: true, email: noe.email });
+		expect(await openLink(resetToken, 'admin')).toMatchObject({ valid: true });
 		expect(await openLink('older-link', 'admin')).toMatchObject({ valid: false });
 		expect((await stored(noe.id)).passwordHash).toBe('unused');
 	});

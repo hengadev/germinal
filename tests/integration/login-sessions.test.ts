@@ -158,26 +158,55 @@ describe('how long a session lasts', () => {
 });
 
 describe('revocation', () => {
-	it('a password change revokes the user’s other sessions and keeps the current one', async () => {
-		const user = await seedUser('admin');
-		const current = (await store.createSession(user.id)).id;
-		const stolen = (await store.createSession(user.id)).id;
-		const { actions } = await import('../../src/routes/(admin)/admin/change-password/+page.server');
+	describe.each([
+		['admin', '../../src/routes/(admin)/admin/change-password/+page.server'],
+		['staff', '../../src/routes/(staff)/staff/change-password/+page.server'],
+	] as const)('« Changer le mot de passe », %s', (role, modulePath) => {
+		/** Sends the form of the app, with this current password, as this user or signed out. */
+		async function change(currentPassword: string, user: typeof users.$inferSelect | null, session?: string) {
+			const { actions } = await import(/* @vite-ignore */ modulePath);
+			const form = new FormData();
+			form.set('currentPassword', currentPassword);
+			form.set('newPassword', 'new-password-456');
+			form.set('confirmPassword', 'new-password-456');
+			const url = new URL(`http://${role}.localhost/${role}/change-password`);
+			return actions.default({
+				request: new Request(url, { method: 'POST', body: form }),
+				locals: { user: user && { id: user.id, email: user.email, role } },
+				cookies: { get: (name: string) => (name === 'session' ? session : undefined) },
+				url,
+			} as any);
+		}
 
-		const form = new FormData();
-		form.set('currentPassword', 'old-password-123');
-		form.set('newPassword', 'new-password-456');
-		form.set('confirmPassword', 'new-password-456');
-		const result = await actions.default({
-			request: new Request('http://admin.localhost/admin/change-password', { method: 'POST', body: form }),
-			locals: { user: { id: user.id, email: user.email, role: 'admin' } },
-			cookies: { get: (name: string) => (name === 'session' ? current : undefined) },
-			url: new URL('http://admin.localhost/admin/change-password'),
-		} as any);
+		it('revokes the user’s other sessions and keeps the current one', async () => {
+			const user = await seedUser(role);
+			const current = (await store.createSession(user.id)).id;
+			const stolen = (await store.createSession(user.id)).id;
 
-		expect(result).toMatchObject({ success: true });
-		expect((await store.validateSession(current))?.id).toBe(user.id);
-		expect(await store.validateSession(stolen)).toBeNull();
+			expect(await change('old-password-123', user, current)).toMatchObject({ success: true });
+			expect((await store.validateSession(current))?.id).toBe(user.id);
+			expect(await store.validateSession(stolen)).toBeNull();
+		});
+
+		it('refuses a wrong current password, and changes nothing', async () => {
+			const user = await seedUser(role);
+			const other = (await store.createSession(user.id)).id;
+
+			expect(await change('not-the-one', user)).toMatchObject({
+				status: 400,
+				data: { problems: { currentPassword: 'Le mot de passe actuel n’est pas le bon.' } },
+			});
+			const [row] = await testDb.select().from(users).where(eq(users.id, user.id));
+			expect(row.passwordHash).toBe(user.passwordHash);
+			expect((await store.validateSession(other))?.id).toBe(user.id);
+		});
+
+		it('leads to the login page once the session has ended', async () => {
+			await expect(change('old-password-123', null)).rejects.toMatchObject({
+				status: 303,
+				location: `/login?retour=/${role}/change-password&a-refaire=`,
+			});
+		});
 	});
 
 	it.each([
