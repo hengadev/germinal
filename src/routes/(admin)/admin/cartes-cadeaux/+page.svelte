@@ -6,6 +6,7 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
+	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
 
@@ -44,15 +45,27 @@
 	let issueOpen = $state(false);
 	let issuing = $state(false);
 	let issueError = $state<string | null>(null);
-	let issueForm = $state<HTMLFormElement | null>(null);
 
-	let issueAmount = $state<number | null>(null);
+	// Kept when the window is closed by accident: a personal message is not typed twice.
+	const DRAFT = 'gift-card:new';
+	const draft = keptText(DRAFT, () => ({
+		amount: null as number | null,
+		amountTyped: null as string | null,
+		expiresAt: '',
+		recipientFirstName: '',
+		recipientLastName: '',
+		recipientEmail: '',
+		message: ''
+	}));
 
 	function openIssue() {
-		issueForm?.reset();
-		issueAmount = null;
 		issueError = null;
 		issueOpen = true;
+	}
+
+	function cancelIssue() {
+		emptyKeptText(DRAFT);
+		issueOpen = false;
 	}
 
 	const issueEnhance = () => {
@@ -63,6 +76,7 @@
 			if (result.type === 'success') {
 				const code = (result.data as { issuedCode?: string } | undefined)?.issuedCode;
 				issueOpen = false;
+				emptyKeptText(DRAFT);
 				toast.success('Carte émise', code ? `Carte ${code} : l'email de la carte a été mis en file d'attente.` : "L'email de la carte a été mis en file d'attente.");
 				await refreshAll();
 			} else if (result.type === 'failure') {
@@ -191,7 +205,7 @@
 </div>
 
 <Modal bind:isOpen={issueOpen} title="Émettre une carte" description="L'email de la carte part au destinataire dès l'émission." wide>
-	<form action="?/issue" method="post" bind:this={issueForm} use:enhance={issueEnhance}>
+	<form action="?/issue" method="post" use:enhance={issueEnhance}>
 		{#if issueError}
 			<p class="mb-3 rounded-lg border border-border-card bg-muted/50 px-4 py-3 text-sm text-foreground" role="alert">{issueError}</p>
 		{/if}
@@ -202,7 +216,8 @@
 					id="{uid}-amount"
 					name="amount"
 					min={1}
-					bind:value={issueAmount}
+					bind:value={draft.amount}
+					bind:typed={draft.amountTyped}
 					required
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
@@ -213,6 +228,7 @@
 					id="{uid}-expiresAt"
 					type="date"
 					name="expiresAt"
+					bind:value={draft.expiresAt}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
 				<p class="mt-1 text-xs text-muted-foreground">Un an par défaut.</p>
@@ -220,11 +236,11 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div>
 					<label for="{uid}-recipientFirstName" class="block text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire</label>
-					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" required maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 				<div>
 					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom <span class="text-muted-foreground font-normal">(facultatif)</span></label>
-					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" bind:value={draft.recipientLastName} maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 			</div>
 			<div>
@@ -233,6 +249,7 @@
 					id="{uid}-recipientEmail"
 					type="email"
 					name="recipientEmail"
+					bind:value={draft.recipientEmail}
 					required
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
@@ -243,6 +260,7 @@
 			<textarea
 				id="{uid}-message"
 				name="message"
+				bind:value={draft.message}
 				rows="3"
 				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 			></textarea>
@@ -250,7 +268,7 @@
 		<div class="flex justify-end gap-3 pt-4">
 			<button
 				type="button"
-				onclick={() => (issueOpen = false)}
+				onclick={cancelIssue}
 				class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
 			>
 				Annuler

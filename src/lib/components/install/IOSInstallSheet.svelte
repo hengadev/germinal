@@ -7,6 +7,7 @@
 	import { Share, SquarePlus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { installOffer } from './install-prompt.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { app }: { app: 'staff' | 'admin' } = $props();
 	const appLabel = $derived(app === 'admin' ? "l'app Admin" : "l'app Staff");
@@ -28,11 +29,13 @@
 		data-no-swipe
 	></div>
 	<div
+		{@attach holdTab}
+		{@attach (node: HTMLElement) => node.focus()}
 		role="dialog"
 		aria-modal="true"
 		aria-label="Installer l'app sur l'écran d'accueil"
 		tabindex="-1"
-		class="back-office fixed inset-x-0 bottom-0 z-[60] mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border-card bg-background p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg"
+		class="back-office fixed inset-x-0 bottom-0 z-[60] mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border-card bg-background p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-lg outline-none"
 		transition:fly={{ y: 320, duration: motion(250), easing: cubicOut }}
 		onkeydown={(event) => event.key === 'Escape' && close()}
 		data-no-swipe

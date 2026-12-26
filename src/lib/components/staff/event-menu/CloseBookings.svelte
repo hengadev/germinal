@@ -16,6 +16,7 @@
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { closeBookingsForm, closeCloseBookingsForm } from './close-bookings-form.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let {
 		seatings,
@@ -167,6 +168,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label="Fermer aux réservations"

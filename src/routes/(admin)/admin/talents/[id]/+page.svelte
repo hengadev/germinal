@@ -3,6 +3,8 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
+	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import type { Media } from '#lib/types/media.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -22,8 +24,10 @@
 	const englishAuto = data.englishAuto ?? false;
 
 	function updateTalentEnhance() {
+		const sent = entered();
 		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			if (result.type === 'success') {
+				saved = sent;
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Talent mis à jour');
 				goto('/admin/team');
 			} else if (result.type === 'failure') {
@@ -76,6 +80,20 @@
 			newMediaId = null;
 		}
 	}
+
+	/** What the form would save, a textarea's ends of line aside. */
+	function entered() {
+		return JSON.stringify(
+			[
+				firstName, lastName, roleFr, roleEn, bioFr, bioEn, city, country, quoteFr, quoteEn,
+				specializationsFr.filter((s) => s.trim()), specializationsEn.filter((s) => s.trim()),
+				instagram, linkedin, twitter, website, categoryId, published, mediaAction, newMediaId
+			],
+			(_, value) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : value)
+		);
+	}
+	let saved = $state.raw(entered());
+	const guard = guardForm(() => entered() !== saved);
 </script>
 
 <svelte:head>
@@ -101,7 +119,8 @@
 		</div>
 
 		<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-			<form method="POST" use:enhance={updateTalentEnhance} class="space-y-6">
+			<!-- Under the sticky button, a field reached by the keyboard is scrolled clear of it. -->
+			<form method="POST" use:enhance={updateTalentEnhance} class="space-y-6 max-lg:[&_:is(input,textarea,select)]:scroll-mb-24">
 				<!-- Photo de Profil Section -->
 				<div class="form-section">
 					<label class="block text-sm font-medium text-foreground-alt mb-2">
@@ -535,17 +554,19 @@
 					</div>
 				</div>
 
-				<!-- Submit Buttons -->
-				<div class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border-card">
-					<button
-						type="submit"
-						class="flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
-					>
-						Mettre à jour le Talent
-					</button>
+				<!-- Submit Buttons: on a phone, the save stays at the bottom of the screen. -->
+				<div class="contents lg:flex lg:gap-3 lg:pt-4 lg:border-t lg:border-border-card">
+					<div class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
+						<button
+							type="submit"
+							class="w-full lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
+						>
+							Mettre à jour le Talent
+						</button>
+					</div>
 					<a
 						href="/admin/team"
-						class="flex-1 px-6 py-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium text-center"
+						class="block lg:flex-1 px-6 py-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium text-center"
 					>
 						Annuler
 					</a>
@@ -553,3 +574,5 @@
 			</form>
 		</div>
 	</div>
+
+<LeaveDialog {guard} />

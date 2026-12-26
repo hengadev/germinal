@@ -4,6 +4,7 @@
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { DEFAULT_EVENT_TIME_ZONE, formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 	import { readPercent } from '#lib/utils/promo-code.ts';
@@ -23,39 +24,44 @@
 
 	let createDialogOpen = $state(false);
 
-	// Form state
-	let createName = $state('');
-	let createCode = $state('');
-	let createDiscountType = $state<'percent' | 'amount'>('percent');
-	/** In the Event's currency, major units: null when empty, NaN when it is no amount. */
-	let createAmount = $state<number | null>(null);
-	let createPercent = $state('');
+	// Kept when the window is closed by accident, for this Event only: an amount is in its currency.
+	const draftKey = $derived(`promo-code:${data.event.id}`);
+	const draft = $derived(
+		keptText(draftKey, () => ({
+			name: '',
+			code: '',
+			discountType: 'percent' as 'percent' | 'amount',
+			/** In the Event's currency, major units: null when empty, NaN when it is no amount. */
+			amount: null as number | null,
+			amountTyped: null as string | null,
+			percent: '',
+			maxRedemptions: '' as string | number | null,
+			expiresAt: ''
+		}))
+	);
 	/** Why the reduction was refused, said under its field. */
 	let valueRefusal = $state('');
 	/** A percentage is judged once its field is left, not as it is typed. */
 	let percentLeft = $state(false);
-	const percentRead = $derived(readPercent(createPercent));
+	const percentRead = $derived(readPercent(draft.percent));
 	const percentRefusal = $derived(
-		valueRefusal || (percentLeft && createPercent.trim() !== '' && 'error' in percentRead ? percentRead.error : '')
+		valueRefusal || (percentLeft && draft.percent.trim() !== '' && 'error' in percentRead ? percentRead.error : '')
 	);
-	let createMaxRedemptions = $state('');
-	let createExpiresAt = $state('');
 
-	function resetCreateForm() {
-		createName = '';
-		createCode = '';
-		createDiscountType = 'percent';
-		createAmount = null;
-		createPercent = '';
+	function openCreate() {
 		valueRefusal = '';
 		percentLeft = false;
-		createMaxRedemptions = '';
-		createExpiresAt = '';
+		createDialogOpen = true;
+	}
+
+	function cancelCreate() {
+		emptyKeptText(draftKey);
+		createDialogOpen = false;
 	}
 
 	const createPromoCodeEnhance: import('$app/forms').SubmitFunction = ({ cancel }) => {
 		valueRefusal = '';
-		if (createDiscountType === 'percent' && 'error' in percentRead) {
+		if (draft.discountType === 'percent' && 'error' in percentRead) {
 			valueRefusal = percentRead.error;
 			cancel();
 			return;
@@ -63,7 +69,7 @@
 		return async ({ result }) => {
 			if (result.type === 'success') {
 				createDialogOpen = false;
-				resetCreateForm();
+				emptyKeptText(draftKey);
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code promo créé');
 				await refreshAll();
 			} else if (result.type === 'failure') {
@@ -124,7 +130,7 @@
 			</p>
 		</div>
 		<button
-			onclick={() => { resetCreateForm(); createDialogOpen = true; }}
+			onclick={openCreate}
 			class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium"
 		>
 			<Plus size={16} />
@@ -253,7 +259,7 @@
 				id="promo-name"
 				name="name"
 				type="text"
-				bind:value={createName}
+				bind:value={draft.name}
 				required
 				placeholder="Ex: Lancement ouverture"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
@@ -270,11 +276,11 @@
 				id="promo-code"
 				name="code"
 				type="text"
-				bind:value={createCode}
+				bind:value={draft.code}
 				required
 				placeholder="Ex: SUMMER20"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm font-mono uppercase"
-				oninput={(e) => createCode = (e.target as HTMLInputElement).value.toUpperCase()}
+				oninput={(e) => draft.code = (e.target as HTMLInputElement).value.toUpperCase()}
 			/>
 			<p class="text-xs text-muted-foreground mt-1">Lettres, chiffres, tirets et underscores uniquement</p>
 		</div>
@@ -287,35 +293,36 @@
 			<div class="grid grid-cols-2 gap-2">
 				<button
 					type="button"
-					onclick={() => { createDiscountType = 'percent'; valueRefusal = ''; }}
-					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {createDiscountType === 'percent' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
+					onclick={() => { draft.discountType = 'percent'; valueRefusal = ''; }}
+					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {draft.discountType === 'percent' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
 				>
 					<Percent size={14} />
 					Pourcentage
 				</button>
 				<button
 					type="button"
-					onclick={() => { createDiscountType = 'amount'; valueRefusal = ''; }}
-					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {createDiscountType === 'amount' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
+					onclick={() => { draft.discountType = 'amount'; valueRefusal = ''; }}
+					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {draft.discountType === 'amount' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
 				>
 					<DollarSign size={14} />
 					Montant fixe
 				</button>
 			</div>
-			<input type="hidden" name="discountType" value={createDiscountType} />
+			<input type="hidden" name="discountType" value={draft.discountType} />
 		</div>
 
 		<!-- Discount value -->
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="promo-value" class="block text-sm font-medium text-foreground-alt mb-1">
-					{createDiscountType === 'percent' ? 'Pourcentage (%)' : `Montant (${eventCurrency})`} <span class="text-red-500">*</span>
+					{draft.discountType === 'percent' ? 'Pourcentage (%)' : `Montant (${eventCurrency})`} <span class="text-red-500">*</span>
 				</label>
-				{#if createDiscountType === 'amount'}
+				{#if draft.discountType === 'amount'}
 					<AmountField
 						id="promo-value"
 						name="discountValue"
-						bind:value={createAmount}
+						bind:value={draft.amount}
+						bind:typed={draft.amountTyped}
 						required
 						min={0.01}
 						currency={eventCurrency}
@@ -331,7 +338,7 @@
 						type="text"
 						inputmode="numeric"
 						autocomplete="off"
-						bind:value={createPercent}
+						bind:value={draft.percent}
 						oninput={() => { valueRefusal = ''; percentLeft = false; }}
 						onblur={() => (percentLeft = true)}
 						aria-invalid={percentRefusal ? 'true' : undefined}
@@ -343,7 +350,7 @@
 					<span id="promo-value-refusal" aria-live="polite" class="block min-h-9 pt-1 text-xs leading-4 text-red-700 dark:text-red-300">{percentRefusal}</span>
 				{/if}
 			</div>
-			{#if createDiscountType === 'amount'}
+			{#if draft.discountType === 'amount'}
 				<p class="self-start pt-8 text-xs text-muted-foreground">
 					En {eventCurrency}, la devise de l’événement (onglet « Menus &amp; tarifs »).
 				</p>
@@ -359,7 +366,7 @@
 				id="promo-max"
 				name="maxRedemptions"
 				type="number"
-				bind:value={createMaxRedemptions}
+				bind:value={draft.maxRedemptions}
 				min="1"
 				placeholder="Illimité"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
@@ -375,7 +382,7 @@
 				id="promo-expires"
 				name="expiresAt"
 				type="datetime-local"
-				bind:value={createExpiresAt}
+				bind:value={draft.expiresAt}
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
 			/>
 		</div>
@@ -384,7 +391,7 @@
 		<div class="flex justify-end gap-3 pt-2">
 			<button
 				type="button"
-				onclick={() => createDialogOpen = false}
+				onclick={cancelCreate}
 				class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
 			>
 				Annuler

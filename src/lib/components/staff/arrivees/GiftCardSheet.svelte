@@ -16,14 +16,18 @@
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { giftCardForm, closeGiftCard } from './gift-card-form.svelte';
+	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	// The page renders twice (mobile and desktop): ids unique per copy.
 	const uid = $props.id();
 
 	const target = $derived(giftCardForm.target);
+	// The code typed is kept when the sheet is closed by accident, for this Reservation only.
+	const codeKey = $derived(`gift-card:${target?.reservationId}`);
+	const typed = $derived(keptText(codeKey, () => ({ code: '' })));
 
 	let sheetEl = $state<HTMLElement | null>(null);
-	let code = $state('');
 	let checking = $state(false);
 	let paying = $state(false);
 	let error = $state<string | null>(null);
@@ -39,7 +43,6 @@
 
 	$effect(() => {
 		if (giftCardForm.target) {
-			code = '';
 			error = null;
 			balance = null;
 			outcome = null;
@@ -61,31 +64,38 @@
 	}
 
 	async function check() {
-		if (!target || !code.trim()) return;
+		if (!target || !typed.code.trim()) return;
 		checking = true;
 		error = null;
 		balance = null;
 		const data = new FormData();
-		data.set('code', code);
+		data.set('code', typed.code);
 		const card = await call('validateGiftCard', data);
 		if (card) balance = card.giftCardBalance as number;
 		checking = false;
 	}
 
 	async function pay() {
-		if (!target || !code.trim()) return;
+		if (!target || !typed.code.trim()) return;
+		const key = codeKey;
 		paying = true;
 		error = null;
 		const data = new FormData();
 		data.set('reservationId', target.reservationId);
-		data.set('code', code);
+		data.set('code', typed.code);
 		const paid = await call('settleBalanceWithGiftCard', data);
 		if (paid) {
+			emptyKeptText(key);
 			outcome = paid.giftCardSettlement as NonNullable<typeof outcome>;
 			balance = outcome.cardBalanceLeft;
 			await refreshAll();
 		}
 		paying = false;
+	}
+
+	function cancel() {
+		emptyKeptText(codeKey);
+		closeGiftCard();
 	}
 
 	const BTN =
@@ -104,6 +114,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label="Régler avec une carte cadeau"
@@ -165,7 +176,7 @@
 					<input
 						id="gift-card-code-{uid}"
 						name="code"
-						bind:value={code}
+						bind:value={typed.code}
 						inputmode="text"
 						autocomplete="off"
 						spellcheck="false"
@@ -188,7 +199,7 @@
 				<SheetMessage message={error} />
 
 				{#if balance === null}
-					<button type="submit" disabled={checking || !code.trim()} aria-busy={checking} class="{BTN} border-foreground bg-foreground text-background hover:opacity-90">
+					<button type="submit" disabled={checking || !typed.code.trim()} aria-busy={checking} class="{BTN} border-foreground bg-foreground text-background hover:opacity-90">
 						{#if checking}<LoaderCircle size={16} class="animate-spin" aria-hidden="true" />{/if}
 						Vérifier
 					</button>
@@ -201,6 +212,9 @@
 						Changer de carte
 					</button>
 				{/if}
+				<button type="button" onclick={cancel} class="{BTN} border-border-card bg-background text-foreground-alt hover:bg-muted">
+					Annuler
+				</button>
 			</form>
 		{/if}
 	</div>

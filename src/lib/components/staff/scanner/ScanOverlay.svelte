@@ -10,6 +10,7 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import Scanner from './Scanner.svelte';
 	import { scanOverlay, closeScanOverlay } from './scan-overlay.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { targets }: { targets: { eventId: string; title: string }[] } = $props();
 
@@ -24,9 +25,12 @@
 
 {#if scanOverlay.picking || scanOverlay.eventId}
 	<div
-		class="back-office fixed inset-0 z-[60] bg-background flex flex-col"
+		class="back-office fixed inset-0 z-[60] bg-background flex flex-col outline-none"
 		transition:fade={{ duration: motion(150) }}
+		{@attach holdTab}
+		{@attach (node: HTMLElement) => node.focus()}
 		role="dialog"
+		tabindex="-1"
 		aria-modal="true"
 		aria-label="Scanner"
 		data-no-swipe

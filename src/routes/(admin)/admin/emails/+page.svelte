@@ -3,6 +3,7 @@
 	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -460,7 +461,16 @@
 <!-- Email Content Modal -->
 {#if viewingEmail}
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50" onclick={closeModal}>
-		<div class="bg-background rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden" onclick={(e) => e.stopPropagation()}>
+		<div
+			class="bg-background rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden outline-none"
+			onclick={(e) => e.stopPropagation()}
+			{@attach holdTab}
+			{@attach (node: HTMLElement) => node.focus()}
+			role="dialog"
+			aria-modal="true"
+			aria-label="Contenu de l'Email"
+			tabindex="-1"
+		>
 			<div class="flex items-center justify-between p-6 border-b border-border-card">
 				<h2 class="text-xl font-semibold text-foreground">Contenu de l'Email</h2>
 				<button
@@ -497,7 +507,7 @@
 					<div>
 						<div class="text-sm font-medium text-foreground-alt mb-2">Aperçu HTML</div>
 						<div class="bg-muted rounded-lg p-4 border border-border-card">
-							<iframe class="w-full h-64 border-0" srcdoc={viewingEmail.htmlBody}></iframe>
+							<iframe class="w-full h-64 border-0" title="Aperçu de l’email" tabindex="-1" srcdoc={viewingEmail.htmlBody}></iframe>
 						</div>
 					</div>
 					<div>

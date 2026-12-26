@@ -9,6 +9,7 @@
 	import { AlertTriangle, Check, UserCheck } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { queueState, dismissConflict } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let {
 		open = false,
@@ -41,6 +42,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label="Arrivées à vérifier"
