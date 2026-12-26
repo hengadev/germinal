@@ -242,6 +242,7 @@
 									max={overPaid / 100}
 									currency={target.currency}
 									bind:value={refundAmount}
+									messageClass="min-h-5 w-0 min-w-full pt-1 text-xs leading-4"
 									class="min-h-11 w-full rounded-md border border-border-input bg-background px-3 py-2 text-sm tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
 								/>
 							</label>

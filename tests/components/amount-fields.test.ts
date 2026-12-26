@@ -62,10 +62,14 @@ describe('an amount to give back', () => {
 		expect(field()).toHaveAttribute('aria-invalid', 'true');
 	});
 
-	it('is not sent above what can be given back', async () => {
-		await give('400');
+	it('says the most that can be given back, then refuses more in the same place', async () => {
+		render(WithToasts, { component: CancelRefundSheet });
+		flushSync(() => openCancelRefund('refund', target));
+		expect(field()).toHaveAccessibleDescription(/^maximum\s: 40,00\s€$/);
+		await fireEvent.input(field(), { target: { value: '400' } });
+		await fireEvent.click(screen.getByRole('button', { name: /^Rembourser/ }));
 		expect(received).toEqual([]);
-		expect(text()).toContain('Le maximum est de 40,00 €.');
+		expect(field()).toHaveAccessibleDescription(/^Le maximum est de 40,00\s€\.$/);
 	});
 });
 

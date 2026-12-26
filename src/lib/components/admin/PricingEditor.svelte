@@ -967,9 +967,9 @@
 						id="deposit-fixed"
 						bind:value={deposit.fixed}
 						aria-invalid={!depositRule ? 'true' : undefined}
+						hint="Jamais plus que le prix du repas."
 						class={INPUT_CLASS}
 					/>
-					<p class="mt-1 text-xs text-muted-foreground">Jamais plus que le prix du repas.</p>
 				</div>
 			{/if}
 			<label class="flex items-start gap-3 text-sm text-foreground">

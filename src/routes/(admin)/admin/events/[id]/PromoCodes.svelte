@@ -340,7 +340,7 @@
 						class={VALUE_INPUT}
 					/>
 					<!-- Its place is kept from the start, as under an amount. -->
-					<span id="promo-value-refusal" aria-live="polite" class="block min-h-8 text-xs leading-4 text-red-700 dark:text-red-300">{percentRefusal}</span>
+					<span id="promo-value-refusal" aria-live="polite" class="block min-h-9 pt-1 text-xs leading-4 text-red-700 dark:text-red-300">{percentRefusal}</span>
 				{/if}
 			</div>
 			{#if createDiscountType === 'amount'}

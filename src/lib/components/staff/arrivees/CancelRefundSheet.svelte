@@ -95,6 +95,8 @@
 		'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none';
 	const INPUT =
 		'min-h-11 w-full rounded-md border border-border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none';
+	// The sheet is as wide as the phone: what is said under an amount holds in one line.
+	const ONE_LINE = 'min-h-5 w-0 min-w-full pt-1 text-xs leading-4';
 	const LABEL = 'block text-sm font-medium text-foreground';
 	const CHOICE =
 		'flex min-h-11 w-full cursor-default items-center gap-2.5 rounded-md border px-3 text-sm font-medium outline-none select-none';
@@ -176,13 +178,12 @@
 								name="amount"
 								bind:value={amount}
 								required
+								hint={target.suggested === null
+									? ''
+									: `selon la politique\u00a0: ${formatCurrency(target.suggested, target.currency, 'fr-FR')}`}
+								messageClass={ONE_LINE}
 								class="{INPUT} mt-1 tabular-nums"
 							/>
-							{#if target.suggested !== null}
-								<p class="mt-1 text-xs text-muted-foreground tabular-nums">
-									selon la politique&nbsp;: {formatCurrency(target.suggested, target.currency, 'fr-FR')}
-								</p>
-							{/if}
 						</div>
 					{/if}
 
@@ -225,11 +226,10 @@
 							currency={target.currency}
 							bind:value={amount}
 							required
+							hint={`maximum\u00a0: ${refundableLabel}`}
+							messageClass={ONE_LINE}
 							class="{INPUT} mt-1 tabular-nums"
 						/>
-						<p class="mt-1 text-xs text-foreground-alt tabular-nums">
-							maximum&nbsp;: {refundableLabel}
-						</p>
 					</div>
 
 					<SheetMessage message={error}>

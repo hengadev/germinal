@@ -11,7 +11,8 @@
 		max,
 		currency = 'EUR',
 		refusal = '',
-		messageClass = 'min-h-8 w-0 min-w-full text-xs leading-4',
+		hint = '',
+		messageClass = 'min-h-9 w-0 min-w-full pt-1 text-xs leading-4',
 		oninput,
 		onblur,
 		'aria-invalid': ariaInvalid,
@@ -26,6 +27,8 @@
 		currency?: string;
 		/** A refusal of the host's own, written where the field writes its own. */
 		refusal?: string;
+		/** Said in the same place, as long as nothing is refused. */
+		hint?: string;
 		/** The size of the place kept for a refusal, where the default does not fit. */
 		messageClass?: string;
 	} = $props();
@@ -63,7 +66,7 @@
 	{...rest}
 	value={shown}
 	aria-invalid={message ? 'true' : ariaInvalid}
-	aria-describedby={[describedBy, message ? `${uid}-refusal` : ''].filter(Boolean).join(' ') || undefined}
+	aria-describedby={[describedBy, message || hint ? `${uid}-refusal` : ''].filter(Boolean).join(' ') || undefined}
 	oninput={(event) => {
 		typing = true;
 		typed = event.currentTarget.value;
@@ -87,4 +90,4 @@
 	}}
 />
 <!-- Its place is kept from the start: a refusal moves nothing. -->
-<span id="{uid}-refusal" aria-live="polite" class="block text-red-700 dark:text-red-300 {messageClass}">{message}</span>
+<span id="{uid}-refusal" aria-live="polite" class="block {message ? 'text-red-700 dark:text-red-300' : 'text-foreground-alt tabular-nums'} {messageClass}">{message || hint}</span>
