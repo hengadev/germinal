@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
-	 * Le menu ⋮ de la carte d'une partie (issue 041) : annuler sa
-	 * réservation, ou rembourser une partie de ce qui a été payé en ligne.
-	 * Uniquement pour qui a la permission « Annuler et rembourser » ; le
-	 * remboursement n'est pas offert quand rien n'est remboursable (walk-ins
-	 * et invitations offertes n'ont rien payé en ligne). Le menu est
-	 * portallé hors du layout : la classe `back-office` y suit les styles.
+	 * Le menu ⋮ de la carte d'une partie (issue 041) : modifier son nombre
+	 * de personnes, ou annuler sa réservation en choisissant le montant rendu
+	 * (permission « Annuler et rembourser »). « Rembourser » n'est pas offert
+	 * tant que `refundParty` annule la réservation au lieu de la garder : la
+	 * feuille `CancelRefundSheet` et l'action du serveur l'attendent. Le menu
+	 * est portallé hors du layout : la classe `back-office` y suit les styles.
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { Ban, EllipsisVertical, Undo2, Users } from '@lucide/svelte';
+	import { Ban, EllipsisVertical, Users } from '@lucide/svelte';
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openPartySize } from './party-size.svelte';
 	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
@@ -88,27 +88,6 @@
 				>
 					<Users class="size-4" aria-hidden="true" />
 					Modifier le nombre
-				</DropdownMenu.Item>
-			{/if}
-			{#if canRefund && refundable > 0 && party.id}
-				<DropdownMenu.Item
-					class={ITEM}
-					onSelect={() =>
-						(chosen = () =>
-							party.id &&
-							openCancelRefund('refund', {
-								reservationId: party.id,
-								guestName: party.guestName ?? null,
-								quantity: party.quantity,
-								seatingLabel,
-								paidOnline: party.paidOnline ?? 0,
-								refundable,
-								suggested: party.suggestedRefund ?? null,
-								currency: party.currency ?? 'EUR'
-							}))}
-				>
-					<Undo2 class="size-4" aria-hidden="true" />
-					Rembourser
 				</DropdownMenu.Item>
 			{/if}
 			{#if canRefund && party.id}
