@@ -26,6 +26,12 @@
 				"Stripe a refusé le remboursement (annulation ou personnes en moins). Ouvrez la réservation et remboursez le montant dû à la main, ici ou dans Stripe."
 		},
 		{
+			kind: 'gift_card_lost',
+			title: 'À rendre autrement que sur la carte cadeau',
+			whatToDo:
+				'La carte cadeau qui a payé l’acompte est annulée ou n’est plus valable : rien n’y est retourné, et le client n’a pas été prévenu de ce montant. Contactez-le et rendez-le par un autre moyen.'
+		},
+		{
 			kind: 'paid_without_seat',
 			title: 'Payés sans place',
 			whatToDo:
@@ -77,7 +83,7 @@
 				<section class="mb-8">
 					<div class="mb-3">
 						<h2 class="text-lg font-semibold text-foreground flex items-center gap-2">
-							{#if group.kind === 'refund_failed' || group.kind === 'dispute_open'}
+							{#if group.kind === 'refund_failed' || group.kind === 'gift_card_lost' || group.kind === 'dispute_open'}
 								<AlertTriangle size={17} class="text-red-600" />
 							{:else}
 								<CircleAlert size={17} class="text-amber-500" />

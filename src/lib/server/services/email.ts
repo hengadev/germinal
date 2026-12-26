@@ -6,6 +6,7 @@ import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
@@ -827,6 +828,8 @@ export interface RefundEmailData {
 	timeZone: string;
 	reservationId: string;
 	amount: number;
+	/** The part of it that went back on a gift card, not through the bank. */
+	giftCardAmount?: number;
 	currency: string;
 	isPartialRefund: boolean;
 	/** What becomes of the Reservation. Absent, it was cancelled. */
@@ -970,7 +973,20 @@ export interface ModifiedEmailData {
 		/** Issue 047: refunded when the removal went past the Balance into
 		 * the Deposit already paid. */
 		refundedAmount?: number;
+		/** The part of it that went back on a gift card, not through the bank. */
+		giftCardAmount?: number;
 	};
+}
+
+/** When the Guest finds what a smaller party gives back. */
+function modifiedRefundArrival(change: NonNullable<ModifiedEmailData['partyChange']>, lang: 'fr' | 'en'): string {
+	return refundArrival(
+		{ amount: change.refundedAmount ?? 0, giftCardAmount: change.giftCardAmount, currency: change.currency },
+		lang,
+		lang === 'fr'
+			? 'Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.'
+			: 'It typically appears on your statement within 5-10 business days, depending on your bank.'
+	);
 }
 
 export function generateModifiedTextTemplate(data: ModifiedEmailData): string {
@@ -990,7 +1006,7 @@ ${data.partyChange.balanceDue > 0
 			: 'Il ne reste rien à payer sur place.'}
 ${data.partyChange.refundedAmount
 			? `Montant remboursé : ${money(data.partyChange.refundedAmount)}
-Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.`
+${modifiedRefundArrival(data.partyChange, lang)}`
 			: ''}
 
 SÉANCE :
@@ -1024,7 +1040,7 @@ ${data.partyChange.balanceDue > 0
 			: 'There is nothing left to pay on site.'}
 ${data.partyChange.refundedAmount
 			? `Amount refunded: ${money(data.partyChange.refundedAmount)}
-It typically appears on your statement within 5-10 business days, depending on your bank.`
+${modifiedRefundArrival(data.partyChange, lang)}`
 			: ''}
 
 SEATING:
@@ -1081,7 +1097,7 @@ function generateModifiedHtmlTemplate(data: ModifiedEmailData): string {
         <strong>${lang === 'fr' ? 'Montant remboursé :' : 'Amount refunded:'}</strong> ${money(data.partyChange.refundedAmount)}
       </p>
       <p style="margin: 4px 0 0 0; font-size: 14px; color: #6c757d;">
-        ${lang === 'fr' ? 'Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.' : 'It typically appears on your statement within 5-10 business days, depending on your bank.'}
+        ${modifiedRefundArrival(data.partyChange, lang)}
       </p>`
 		: ''}
     </div>
@@ -1767,14 +1783,14 @@ function generateRefundTextTemplate(data: RefundEmailData): string {
 		details: 'DÉTAILS DE LA RÉSERVATION :',
 		id: 'Numéro de réservation : ',
 		refundAmount: 'Montant remboursé : ',
-		timeline: 'Le remboursement apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.',
+		timeline: refundArrival(data, lang, 'Le remboursement apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.'),
 		footer: 'Ceci est une notification automatique de Germinal.',
 	} : {
 		greeting: `Hi ${data.guestName},`,
 		details: 'RESERVATION DETAILS:',
 		id: 'Reservation ID: ',
 		refundAmount: 'Refund Amount: ',
-		timeline: 'Refunds typically appear on your statement within 5-10 business days, depending on your bank.',
+		timeline: refundArrival(data, lang, 'Refunds typically appear on your statement within 5-10 business days, depending on your bank.'),
 		footer: 'This is an automated notification from Germinal.',
 	};
 
@@ -1810,14 +1826,14 @@ function generateRefundHtmlTemplate(data: RefundEmailData): string {
 		greeting: `Bonjour ${escapeHtml(data.guestName)},`,
 		details: 'Détails de la réservation',
 		refundAmount: 'Montant remboursé',
-		timeline: 'Le remboursement apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.',
+		timeline: refundArrival(data, lang, 'Le remboursement apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.'),
 		footer: 'Ceci est une notification automatique de Germinal.',
 	} : {
 		order: 'Reservation #',
 		greeting: `Hi ${escapeHtml(data.guestName)},`,
 		details: 'Reservation Details',
 		refundAmount: 'Refund Amount',
-		timeline: 'Refunds typically appear on your statement within 5-10 business days, depending on your bank.',
+		timeline: refundArrival(data, lang, 'Refunds typically appear on your statement within 5-10 business days, depending on your bank.'),
 		footer: 'This is an automated notification from Germinal.',
 	};
 

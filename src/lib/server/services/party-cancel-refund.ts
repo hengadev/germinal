@@ -6,21 +6,21 @@
  * this Event's current Day. Also carries the refund figures each party card shows
  * (what was paid online, what remains refundable, the policy's suggestion).
  */
-import { eq, inArray, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, events, giftCardLedger, payments, reservations } from '../db/schema';
+import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import type { DayGuestList } from './day-guest-list';
 import { CancellationError, cancelWithRefund } from './cancellation';
+import { depositsPaid } from './deposit';
 import { refundWithoutCancelling, type RefundResult } from './refunds';
 import { recordAuditLog } from './audit-log';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
 	cancellationPreFill,
-	refundableAmount,
 	type CancelledBy,
 } from '#lib/utils/cancellation-refund.ts';
-import { formatCurrency } from '#lib/utils/currency.ts';
+import { cancelledFr, heldTotal } from '#lib/utils/deposit-refund.ts';
 import { logger } from '../logger';
 
 export type PartyActionResult = { ok: true; message: string } | { ok: false; error: string };
@@ -75,7 +75,7 @@ export async function cancelParty(input: {
 	try {
 		const result = await cancelWithRefund(
 			input.reservationId,
-			{ cancelledBy: input.cancelledBy, amount: input.amount, now: input.now }
+			{ cancelledBy: input.cancelledBy, amount: input.amount, actorId: input.actorId, now: input.now }
 		);
 		await recordAuditLog({
 			adminId: input.actorId,
@@ -86,15 +86,13 @@ export async function cancelParty(input: {
 				cancelledBy: result.cancelledBy,
 				suggestedAmount: result.suggestedAmount,
 				appliedAmount: result.appliedAmount,
+				...(result.owedOtherwise > 0 ? { owedOtherwise: result.owedOtherwise } : {}),
 				refundable: result.refundable,
 			},
 		});
 		return {
 			ok: true,
-			message:
-				result.appliedAmount > 0
-					? `Réservation annulée, ${formatCurrency(result.appliedAmount, result.currency, 'fr-FR')} remboursés`
-					: 'Réservation annulée, sans remboursement',
+			message: cancelledFr(result),
 		};
 	} catch (err) {
 		if (err instanceof CancellationError) return { ok: false, error: err.message };
@@ -125,8 +123,8 @@ export async function refundParty(input: {
 
 /**
  * Fill each party's refund figures (`paidOnline`, `refundable`,
- * `suggestedRefund`) for a viewer who can cancel/refund: one query for the
- * parties' payments, the Event's Refund Policy applied in memory. Parties
+ * `suggestedRefund`) for a viewer who can cancel/refund: the parties'
+ * Deposits read at once, the Event's Refund Policy applied in memory. Parties
  * that paid nothing online (walk-ins, comps) get 0s: cancelling them
  * refunds nothing and « Rembourser » is not offered.
  */
@@ -139,44 +137,7 @@ export async function withRefundInfo(
 	if (!access.can('cancel_refund')) return list;
 
 	const ids = list.seatings.flatMap((s) => s.parties).map((p) => p.id).filter((id): id is string => Boolean(id));
-	const paymentByReservation = new Map<string, { amount: number; refundedAmount: number; status: string }>();
-	// The gift card's share of each Deposit (issue 065): what the card paid
-	// (its `booking` row, negative) and what was already credited back
-	// (`refund`, positive) — both count toward what was paid online.
-	const cardShareByReservation = new Map<string, { paid: number; creditable: number }>();
-	if (ids.length > 0) {
-		const cardRows = await db
-			.select({
-				reservationId: giftCardLedger.reservationId,
-				amount: giftCardLedger.amount,
-				reason: giftCardLedger.reason,
-			})
-			.from(giftCardLedger)
-			.where(and(inArray(giftCardLedger.reservationId, ids), inArray(giftCardLedger.reason, ['booking', 'refund'])));
-		for (const row of cardRows) {
-			if (!row.reservationId) continue;
-			const entry = cardShareByReservation.get(row.reservationId) ?? { paid: 0, creditable: 0 };
-			if (row.reason === 'booking') {
-				entry.paid -= row.amount;
-				entry.creditable -= row.amount;
-			} else {
-				entry.creditable += row.amount;
-			}
-			cardShareByReservation.set(row.reservationId, entry);
-		}
-	}
-	if (ids.length > 0) {
-		const rows = await db
-			.select({
-				reservationId: payments.reservationId,
-				amount: payments.amount,
-				refundedAmount: payments.refundedAmount,
-				status: payments.status,
-			})
-			.from(payments)
-			.where(inArray(payments.reservationId, ids));
-		for (const row of rows) paymentByReservation.set(row.reservationId, row);
-	}
+	const deposits = await depositsPaid(db, ids);
 	const [event] = await db
 		.select({
 			refundPolicyType: events.refundPolicyType,
@@ -192,11 +153,10 @@ export async function withRefundInfo(
 	for (const seating of list.seatings) {
 		for (const party of seating.parties) {
 			if (!party.id) continue;
-			const payment = paymentByReservation.get(party.id);
-			const cardShare = cardShareByReservation.get(party.id);
-			party.paidOnline =
-				(payment ? refundableAmount(payment) + (payment.refundedAmount ?? 0) : 0) + (cardShare?.paid ?? 0);
-			party.refundable = refundableAmount(payment) + Math.max(0, cardShare?.creditable ?? 0);
+			const deposit = deposits.get(party.id);
+			party.paidOnline = deposit?.paid ?? 0;
+			party.refundable = deposit ? heldTotal(deposit.held) : 0;
+			party.depositHeld = deposit?.held;
 			party.suggestedRefund =
 				party.refundable > 0
 					? cancellationPreFill({

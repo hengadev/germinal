@@ -44,6 +44,7 @@
 	}
 	const alertKindLabels: Record<string, (n: number) => string> = {
 	refund_failed: (n) => `${n} remboursement${n > 1 ? 's' : ''} refusé${n > 1 ? 's' : ''}`,
+	gift_card_lost: (n) => `${n} carte${n > 1 ? 's' : ''} cadeau à rendre autrement`,
 	paid_without_seat: (n) => `${n} paiement${n > 1 ? 's' : ''} sans place`,
 	refunded_but_active: (n) => `${n} réservation${n > 1 ? 's' : ''} remboursée${n > 1 ? 's' : ''} mais active${n > 1 ? 's' : ''}`,
 	dispute_open: (n) => `${n} litige${n > 1 ? 's' : ''} à répondre`,

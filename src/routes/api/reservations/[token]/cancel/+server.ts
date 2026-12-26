@@ -59,7 +59,9 @@ export const GET: RequestHandler = async ({ params }) => {
 			canCancel: terms.canCancel,
 			reason: terms.canCancel ? null : terms.reason,
 			// The refund the guest would get if they cancel now (minor units).
-			refund: terms.canCancel ? { amount: terms.refundAmount, currency: terms.currency } : null,
+			// Nothing at all when their gift card can take none of it: neither
+			// a promise, nor « no refund », since Germinal gives it otherwise.
+			refund: terms.canCancel && !(terms.refundAmount === 0 && terms.owedOtherwise > 0) ? { amount: terms.refundAmount, currency: terms.currency } : null,
 			reservation: {
 				id: reservation.id,
 				status: reservation.status,

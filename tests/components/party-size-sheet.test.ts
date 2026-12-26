@@ -122,3 +122,58 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Déjà réglé sur place 255,00 €', 'À encaisser en plus 85,00 €']);
 	});
 });
+
+describe('« Modifier le nombre », once a gift card paid the Deposit', () => {
+	beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+	afterEach(() => {
+		flushSync(closePartySize);
+		vi.unstubAllGlobals();
+	});
+
+	const deposit = (lost: boolean) => ({
+		depositPaid: 6000,
+		depositHeld: { giftCard: lost ? 0 : 6000, bankCard: 0, lost: lost ? 6000 : 0, giftCardRefusal: lost ? ('cancelled' as const) : null },
+		refundPolicy: { type: 'rules' as const, tiers: [{ hoursBefore: 0, percent: 100 }], textFr: null, textEn: null },
+		seatingStart: '2099-12-25T18:00:00Z',
+	});
+	const seats = { checkedIn: 0, availableCapacity: 10 };
+	const owed = () => screen.queryByText(/à rendre autrement/);
+
+	/** 6 people at 25,00 €, 60,00 € paid online: down to 1, 35,00 € is over-paid. */
+	async function toOne(app: 'staff' | 'admin', lost: boolean) {
+		if (app === 'staff') {
+			render(WithToasts, { component: PartySizeSheet });
+			flushSync(() =>
+				openPartySize({
+					reservationId: 'r1', guestName: 'Greta Olsen', seatingLabel: '19 h 00', currency: 'EUR', quantity: 6, total: 15000, balance: 9000,
+					balanceSettledAmount: 0, giftCardPaidAtDoor: 0, isComp: false, canRefund: true, ...seats, ...deposit(lost),
+				})
+			);
+		} else {
+			render(PartySizeChange, {
+				reservation: {
+					quantity: 6, totalAmount: 15000, balanceAmount: 9000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, currency: 'EUR', status: 'confirmed', isComp: false,
+				},
+				party: { ...seats, totalCapacity: 20, ...deposit(lost) },
+				onsuccess: vi.fn(),
+				onerror: vi.fn(),
+			} as never);
+			await press('Modifier le nombre');
+		}
+		for (let i = 0; i < 5; i++) await press(app === 'staff' ? 'Une personne de moins' : '−');
+	}
+	const amount = () => screen.getByLabelText<HTMLInputElement>(/^Remboursement/);
+
+	it.each(['staff', 'admin'] as const)('offers what is over-paid, as for a bank card (%s)', async (app) => {
+		await toOne(app, false);
+		expect(amount()).toHaveValue('35');
+		expect(owed()).toBeNull();
+	});
+
+	it.each(['staff', 'admin'] as const)('says that a cancelled card takes nothing back, and keeps the place of it (%s)', async (app) => {
+		await toOne(app, true);
+		expect(owed()!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Carte cadeau annulée : 35,00 € à rendre autrement.');
+		await fireEvent.input(amount(), { target: { value: '' } });
+		expect(owed()).toHaveClass('invisible');
+	});
+});

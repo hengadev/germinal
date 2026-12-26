@@ -4,6 +4,7 @@
  * passe donc par ce module plutôt que par des props. `target` null =
  * fermée. Le formulaire vit dans la carte de chaque partie.
  */
+import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
 import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 export interface PartySizeTarget {
@@ -23,6 +24,8 @@ export interface PartySizeTarget {
 	giftCardPaidAtDoor: number;
 	/** L'acompte payé en ligne, remboursements déduits, en centimes. */
 	depositPaid: number;
+	/** Où il retournerait ; absent sans la permission de rembourser. */
+	depositHeld?: DepositHeld;
 	/** Personnes déjà arrivées. */
 	checkedIn: number;
 	isComp: boolean;

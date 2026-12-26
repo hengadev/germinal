@@ -30,7 +30,9 @@
 	let refundPreview = $state<number | null>(null);
 
 	// What was paid online is the Deposit (issue 023) — all a refund covers.
-	let hasPayment = $derived(data.reservation.payment !== null && data.reservation.depositAmount > 0);
+	let hasPayment = $derived(
+		(data.reservation.payment !== null || data.reservation.giftCardAmount > 0) && data.reservation.depositAmount > 0
+	);
 
 	// The backend only returns a reason once the confirmed-status check has already passed,
 	// so in practice the remaining failure case is the 24h window — but fall back to a

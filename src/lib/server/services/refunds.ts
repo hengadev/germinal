@@ -8,11 +8,11 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { payments, reservations } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
-import { refundableAmount } from '#lib/utils/cancellation-refund.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { heldTotal, owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 import { recordAuditLog } from './audit-log';
 import { notifyGuestOfCancellation, refundPayment } from './cancellation-effects';
-import { creditReservationGiftCardShare, creditableGiftCardShare } from './gift-cards';
+import { depositPaid, startRefund } from './deposit';
 
 export type RefundResult =
 	| { ok: true; message: string }
@@ -37,7 +37,8 @@ function journalId(idempotencyKey: string): string {
 
 /**
  * Give back `amount` (minor units) of what was paid online for a confirmed
- * Reservation: on its gift card first, then through Stripe.
+ * Reservation: on its gift card first, then through Stripe. What the gift
+ * card can no longer take goes to À traiter, to be given back by hand.
  *
  * It is never paid twice. `refundableShown` is what could still be given back
  * on the screen of whoever asks: if less is left, someone was faster, or the
@@ -59,17 +60,20 @@ export async function refundWithoutCancelling(input: {
 		await tx.select({ id: reservations.id }).from(reservations).where(eq(reservations.id, reservationId)).for('update');
 		const reservation = await tx.query.reservations.findFirst({
 			where: eq(reservations.id, reservationId),
-			with: { payment: true, eventSession: { with: { event: true } } },
+			with: { eventSession: { with: { event: true } } },
 		});
 		if (!reservation) return { ok: false as const, error: 'Réservation introuvable.' };
 		if (reservation.status === 'cancelled') return { ok: false as const, error: 'Cette réservation est déjà annulée.' };
 		if (reservation.status !== 'confirmed') return { ok: false as const, error: 'Cette réservation n’est pas confirmée.' };
 
 		const money = (cents: number) => formatCurrency(cents, reservation.currency, 'fr-FR');
-		const refundable = refundableAmount(reservation.payment) + (await creditableGiftCardShare(tx, reservationId));
+		const { held, payment, owedOtherwise } = await depositPaid(tx, reservationId);
+		const refundable = heldTotal(held);
 		const since = refundableShown - refundable;
 		if (since === amount) {
-			return { ok: true as const, message: `Ce remboursement de ${money(amount)} était déjà fait. La réservation reste valable.` };
+			// Whoever did not get the answer still has to read what is given back by hand.
+			const done = owedOtherwise > 0 ? `enregistré. ${owedOtherwiseFr(held.giftCardRefusal, owedOtherwise, reservation.currency)}` : 'fait.';
+			return { ok: true as const, message: `Ce remboursement de ${money(amount)} était déjà ${done} La réservation reste valable.` };
 		}
 		if (since > 0) {
 			const rest = refundable > 0 ? `Il reste ${money(refundable)} : vérifiez avant de recommencer.` : 'Il ne reste rien à rembourser.';
@@ -77,14 +81,13 @@ export async function refundWithoutCancelling(input: {
 		}
 		if (amount > refundable) return { ok: false as const, error: `Le maximum est de ${money(refundable)}.` };
 
-		const onCard = await creditReservationGiftCardShare(tx, reservationId, amount);
-		return { ok: null, reservation, money, refundable, onCard };
+		const shares = await startRefund(tx, { reservationId, amount, actorId });
+		return { ok: null, reservation, payment, money, refundable, shares };
 	});
 	if (start.ok !== null) return start;
 
-	const { reservation, money, refundable, onCard } = start;
-	const { payment } = reservation;
-	const byStripe = Math.min(amount - onCard, refundableAmount(payment));
+	const { reservation, payment, money, refundable, shares } = start;
+	const { giftCard: onCard, bankCard: byStripe, otherwise } = shares;
 	let refund: Awaited<ReturnType<typeof refundPayment>> | null = null;
 	let refundLine: string | undefined;
 	let failure: unknown = null;
@@ -103,50 +106,52 @@ export async function refundWithoutCancelling(input: {
 	}
 
 	const given = onCard + (refund?.amount ?? 0);
-	const missing = amount - given;
-	await recordAuditLog({
-		id: refundLine,
-		adminId: actorId,
-		action: missing ? 'reservation.refund_failed' : 'reservation.refund',
-		entityType: 'reservation',
-		entityId: reservationId,
-		metadata: {
-			amount: given,
-			...(onCard ? { giftCardAmount: onCard } : {}),
-			...(missing ? { missing, reason: failure instanceof Error ? failure.message : 'The gift card cannot be credited' } : {}),
-		},
-	});
+	const missing = amount - given - otherwise;
+	// What is to be given back otherwise has its own line already.
+	if (given > 0 || missing > 0) {
+		await recordAuditLog({
+			id: refundLine,
+			adminId: actorId,
+			action: missing ? 'reservation.refund_failed' : 'reservation.refund',
+			entityType: 'reservation',
+			entityId: reservationId,
+			metadata: {
+				amount: given,
+				...(onCard ? { giftCardAmount: onCard } : {}),
+				...(missing ? { missing, reason: failure instanceof Error ? failure.message : String(failure) } : {}),
+			},
+		});
+	}
 
 	// What the Guest has not been told yet.
 	const news = onCard + (refund?.recorded ? refund.amount : 0);
 	if (news > 0) {
 		await notifyGuestOfCancellation(
 			reservation,
-			{ amount: news, currency: reservation.currency },
+			{ amount: news, giftCardAmount: onCard, currency: reservation.currency },
 			{ isPartialRefund: given < refundable, reservationState: reservation.eventSession.endTime <= now ? 'unmentioned' : 'valid' }
 		);
 	}
 
-	if (!missing) return { ok: true, message: `${money(amount)} remboursés. La réservation reste valable.` };
+	const owed = otherwise > 0 ? `${owedOtherwiseFr(shares.giftCardRefusal, otherwise, reservation.currency)} ` : '';
+	if (!missing) {
+		return { ok: true, message: `${given > 0 ? `${money(given)} remboursés. ` : ''}${owed}La réservation reste valable.` };
+	}
 	const ASK = 'prévenez un administrateur.';
 	if (!given) {
-		if (!failure) return { ok: false, error: `La carte cadeau ne peut plus être créditée. Rien n’a été rendu : ${ASK}` };
-		return {
-			ok: false,
-			error: isRefusal(failure)
-				? `Stripe a refusé le remboursement. Rien n’a été rendu : ${ASK}`
-				: 'Stripe n’a pas répondu. Réessayez avec le même montant : il ne partira pas deux fois.',
-		};
+		const error = isRefusal(failure)
+			? `Stripe a refusé le remboursement. Rien n’a été rendu : ${ASK}`
+			: 'Stripe n’a pas répondu. Réessayez avec le même montant : il ne partira pas deux fois.';
+		// The amount that is still possible changed only if a part went to À traiter.
+		return owed ? { ok: false, error: `${owed}${error}`, refundable: refundable - otherwise, missing } : { ok: false, error };
 	}
-	const rest = !failure
-		? `La carte cadeau ne peut pas recevoir ${money(missing)} : ${ASK}`
-		: isRefusal(failure)
-			? `Stripe a refusé ${money(missing)} : ${ASK}`
-			: `Stripe n’a pas répondu pour ${money(missing)} : réessayez.`;
+	const rest = isRefusal(failure)
+		? `Stripe a refusé ${money(missing)} : ${ASK}`
+		: `Stripe n’a pas répondu pour ${money(missing)} : réessayez.`;
 	return {
 		ok: false,
-		error: `${money(given)} sont rendus${given === onCard ? ' sur la carte cadeau' : ''}. ${rest}`,
-		refundable: refundable - given,
+		error: `${owed}${money(given)} sont rendus${given === onCard ? ' sur la carte cadeau' : ''}. ${rest}`,
+		refundable: refundable - given - otherwise,
 		missing,
 	};
 }

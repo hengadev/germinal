@@ -2,8 +2,10 @@
 	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, RotateCcw, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import { formatCurrency, writeAmount } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
 	import { enhance } from '$app/forms';
@@ -105,21 +107,11 @@
 		['succeeded', 'partially_refunded', 'refunded'].includes(data.reservation.payment?.status ?? '')
 	);
 
-	// Remaining refundable balance, in cents. Used to default/limit the
-	// partial refund amount input and to decide whether the refund action
-	// should still be offered (payment can be "succeeded" or already
-	// "partially_refunded" with balance left).
-	let remainingRefundable = $derived(
-		data.reservation.payment
-			? data.reservation.payment.amount - (data.reservation.payment.refundedAmount || 0)
-			: 0
-	);
-
-	let canRefund = $derived(
-		!!data.reservation.payment &&
-		(data.reservation.payment.status === 'succeeded' || data.reservation.payment.status === 'partially_refunded') &&
-		remainingRefundable > 0
-	);
+	// Remaining refundable balance, in cents, on the gift card and on the bank
+	// card. Used to default/limit the partial refund amount input and to
+	// decide whether the refund action should still be offered.
+	let remainingRefundable = $derived(data.party.depositPaid);
+	let canRefund = $derived(remainingRefundable > 0);
 
 	// In major units: null when empty (the whole balance), NaN when it is no amount.
 	let refundAmountInput = $state<number | null>(null);
@@ -409,40 +401,60 @@ END:VCALENDAR`;
 							<div class="text-sm text-purple-700/80">Cette réservation a été créée directement par un Admin, sans passer par le paiement.</div>
 						</div>
 					</div>
-				{:else if data.reservation.payment}
+				{:else if data.reservation.payment || data.reservation.giftCardAmount > 0}
 					<div class="space-y-3">
-						<div class="flex items-center justify-between">
-							<span class="text-foreground-alt">Statut</span>
-							<span class="font-medium text-foreground">{getPaymentStatusLabel(data.reservation.payment.status)}</span>
-						</div>
-						<div class="flex items-center justify-between">
-							<span class="text-foreground-alt">Montant payé en ligne (acompte)</span>
-							<span class="font-semibold text-foreground">
-								{formatCurrency(data.reservation.payment.amount, data.reservation.currency)}
-							</span>
-						</div>
-						{#if data.reservation.payment.refundedAmount}
+						{#if data.reservation.giftCardAmount > 0}
+							<p class="font-medium text-foreground">
+								Payé par carte cadeau : {formatCurrency(data.reservation.giftCardAmount, data.reservation.currency, 'fr-FR')}
+							</p>
+							{#if data.reservation.giftCardRefunded > 0}
+								<div class="flex items-center justify-between">
+									<span class="text-foreground-alt">Recrédité sur la carte cadeau</span>
+									<span class="font-medium text-foreground">
+										{formatCurrency(data.reservation.giftCardRefunded, data.reservation.currency, 'fr-FR')}
+									</span>
+								</div>
+							{/if}
+							{#if data.reservation.giftCardOwedOtherwise > 0}
+								<p class="font-medium text-red-700 dark:text-red-300">
+									{owedOtherwiseFr(data.party.depositHeld.giftCardRefusal, data.reservation.giftCardOwedOtherwise, data.reservation.currency)}
+								</p>
+							{/if}
+						{/if}
+						{#if data.reservation.payment}
 							<div class="flex items-center justify-between">
-								<span class="text-foreground-alt">Montant Remboursé</span>
-								<span class="font-medium text-red-600">
-									-{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency)}
+								<span class="text-foreground-alt">Statut</span>
+								<span class="font-medium text-foreground">{getPaymentStatusLabel(data.reservation.payment.status)}</span>
+							</div>
+							<div class="flex items-center justify-between">
+								<span class="text-foreground-alt">Montant payé en ligne (acompte)</span>
+								<span class="font-semibold text-foreground">
+									{formatCurrency(data.reservation.payment.amount, data.reservation.currency)}
 								</span>
 							</div>
-						{/if}
-						<div class="flex items-center justify-between">
-							<span class="text-foreground-alt">Stripe Payment Intent</span>
-							<span class="text-sm text-muted-foreground font-mono">{data.reservation.payment.stripePaymentIntentId}</span>
-						</div>
-						{#if data.reservation.payment.receiptUrl}
-							<a
-								href={data.reservation.payment.receiptUrl}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="inline-flex items-center gap-2 text-foreground-alt hover:text-foreground transition-colors"
-							>
-								<ExternalLink size={16} />
-								Voir le Reçu Stripe
-							</a>
+							{#if data.reservation.payment.refundedAmount}
+								<div class="flex items-center justify-between">
+									<span class="text-foreground-alt">Montant Remboursé</span>
+									<span class="font-medium text-red-600">
+										-{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency)}
+									</span>
+								</div>
+							{/if}
+							<div class="flex items-center justify-between">
+								<span class="text-foreground-alt">Stripe Payment Intent</span>
+								<span class="text-sm text-muted-foreground font-mono">{data.reservation.payment.stripePaymentIntentId}</span>
+							</div>
+							{#if data.reservation.payment.receiptUrl}
+								<a
+									href={data.reservation.payment.receiptUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="inline-flex items-center gap-2 text-foreground-alt hover:text-foreground transition-colors"
+								>
+									<ExternalLink size={16} />
+									Voir le Reçu Stripe
+								</a>
+							{/if}
 						{/if}
 					</div>
 				{:else}
@@ -713,6 +725,11 @@ END:VCALENDAR`;
 										/>
 									</div>
 								{/if}
+								<GiftCardOwed
+									held={data.party.depositHeld}
+									amount={cancelledBy === 'germinal' ? cancellation.germinalAmount / 100 : cancelAmountInput}
+									currency={data.reservation.currency}
+								/>
 
 								<div class="flex gap-2">
 									<button
@@ -814,11 +831,13 @@ END:VCALENDAR`;
 									return;
 								}
 								isSubmitting = true;
-								return async ({ result }) => {
+								return async ({ result, update }) => {
 									isSubmitting = false;
 									if (result.type === 'success' && result.data) {
 										refundAmountInput = null;
 										form = { success: (result.data as { message: string }).message };
+										// What is left has changed: sent again, it would go further.
+										await update();
 									} else if (result.type === 'failure' && result.data) {
 										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
 									}
@@ -838,6 +857,11 @@ END:VCALENDAR`;
 									refusal={refundAmountError}
 									oninput={() => { refundAmountError = ''; }}
 									class="w-full mb-1 px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
+								/>
+								<GiftCardOwed
+									held={data.party.depositHeld}
+									amount={refundAmountInput ?? remainingRefundable / 100}
+									currency={data.reservation.currency}
 								/>
 								<button
 									type="submit"

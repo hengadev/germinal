@@ -15,6 +15,8 @@
 	import { Ban, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
@@ -64,6 +66,8 @@
 	interface Answer {
 		message: string;
 		error: string;
+		/** Où retournerait ce qui peut encore l'être. */
+		depositHeld?: DepositHeld;
 		/** What can still be given back, when it is no longer what the sheet shows. */
 		refundable?: number;
 		/** What is still owed, when only a part of the amount was given back. */
@@ -85,6 +89,7 @@
 			} else if (answer?.refundable !== undefined && cancelRefundForm.target) {
 				// Rien ne repart sans un nouveau choix : ce qui manque encore, ou rien.
 				cancelRefundForm.target.refundable = answer.refundable;
+				cancelRefundForm.target.depositHeld = answer.depositHeld;
 				amount = answer.missing ? typed(answer.missing) : null;
 				await refreshAll();
 			}
@@ -186,6 +191,11 @@
 							/>
 						</div>
 					{/if}
+					<GiftCardOwed
+						held={target.depositHeld}
+						amount={cancelledBy === 'germinal' ? target.refundable / 100 : amount}
+						currency={target.currency}
+					/>
 
 					<SheetMessage message={error} />
 
@@ -231,6 +241,7 @@
 							class="{INPUT} mt-1 tabular-nums"
 						/>
 					</div>
+					<GiftCardOwed held={target.depositHeld} {amount} currency={target.currency} />
 
 					<SheetMessage message={error}>
 						La réservation reste valable. Le remboursement est définitif et le client reçoit un email.

@@ -4,6 +4,7 @@ import { env } from '../env';
 import { staffLink } from '../app-urls.ts';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { textablePhone } from '#lib/utils/phone.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
@@ -320,6 +321,8 @@ export async function sendRefundSMS(options: {
 	name: string;
 	event: { titleEn?: string | null; titleFr?: string | null };
 	amount: number;
+	/** The part of it that went back on a gift card, not through the bank. */
+	giftCardAmount?: number;
 	currency: string;
 	/** What becomes of the Reservation. Absent, it was cancelled. */
 	reservationState?: RefundedReservationState;
@@ -349,12 +352,12 @@ export async function sendRefundSMS(options: {
 
 ${eventTitleOf(options.event, lang)}
 
-Comptez 5 à 10 jours ouvrables pour le voir sur votre relevé.`
+${refundArrival(options, lang, 'Comptez 5 à 10 jours ouvrables pour le voir sur votre relevé.')}`
 			: `Germinal: hello ${options.name}, ${body}
 
 ${eventTitleOf(options.event, lang)}
 
-It may take 5-10 business days to appear on your statement.`
+${refundArrival(options, lang, 'It may take 5-10 business days to appear on your statement.')}`
 	);
 }
 

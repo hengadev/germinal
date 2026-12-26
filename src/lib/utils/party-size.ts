@@ -21,6 +21,7 @@ import {
 } from './cancellation-refund';
 import type { RefundPolicy } from './refund-policy';
 import { formatCurrency } from './currency.ts';
+import { owedOtherwiseFr, type GiftCardRefusal } from './deposit-refund.ts';
 import {
 	describeBalanceRevisionFr,
 	reviseBalance,
@@ -36,7 +37,8 @@ export interface PartySizeInput extends PaidOnSite {
 	/** The Extras' share of `total` (issue 068): kept as it is when the
 	 * party changes size — only the meal scales. Defaults to 0. */
 	extrasTotal?: number;
-	/** The Deposit actually paid online, minus refunds, in cents. */
+	/** The Deposit actually paid online, by bank card and by gift card,
+	 * minus refunds, in cents. */
 	depositPaid: number;
 	/** balance_amount, in cents. */
 	balance: number;
@@ -181,14 +183,18 @@ export function partySizeChangedFr(change: {
 	currency: string;
 	/** Refunded on the Deposit, in cents. */
 	refunded: number;
+	/** What a gift card could not take back, in cents. */
+	owedOtherwise?: number;
+	giftCardRefusal?: GiftCardRefusal | null;
 	/** Seats taken beyond the Seating's capacity. */
 	overflow: number;
 }): string {
-	const { quantity, onSite, currency, refunded, overflow } = change;
+	const { quantity, onSite, currency, refunded, owedOtherwise = 0, giftCardRefusal = null, overflow } = change;
 	return (
 		`Nombre modifié : ${quantity} personne${quantity > 1 ? 's' : ''}. ` +
 		describeBalanceRevisionFr(onSite, currency) +
 		(refunded > 0 ? ` · ${formatCurrency(refunded, currency, 'fr-FR')} remboursés` : '') +
+		(owedOtherwise > 0 ? ` · ${owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)}` : '') +
 		(overflow > 0
 			? ` — ${overflow} place${overflow > 1 ? 's' : ''} au-delà de la capacité`
 			: '')

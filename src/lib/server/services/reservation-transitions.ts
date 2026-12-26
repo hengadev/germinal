@@ -59,6 +59,8 @@ export async function confirmReservationForPayment(input: {
 				status: 'confirmed',
 				confirmedAt: now,
 				updatedAt: now,
+				// The screens find what the bank card paid through this link.
+				paymentId: input.paymentId,
 			})
 			.where(and(
 				eq(reservations.id, input.reservationId),

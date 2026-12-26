@@ -120,7 +120,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			seatingId: r.eventSessionId,
 			sessionTitle: seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }),
 			sessionStartTime: r.eventSession.startTime.toISOString(),
-			paymentStatus: r.payment?.status || 'none',
+			paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
 			isComp: r.isComp,
 			origin: r.origin,
 			balanceSettledAt: r.balanceSettledAt?.toISOString() ?? null,
