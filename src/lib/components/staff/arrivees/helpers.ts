@@ -90,6 +90,9 @@ export function settleTimeLabel(at: Date, timeZone?: string): string {
 	return `${Number(hour)} h ${minute}`;
 }
 
+/** A sentence to show with its hours whole: a line never ends in the middle of « 19 h 00 ». */
+export const wholeHours = (text: string): string => text.replace(/(\d) h (?=\d)/g, '$1\u00a0h\u00a0');
+
 /** What the search box matches: the name, plus phone and e-mail when they may be seen. */
 export function matches(party: DayGuestParty, query: string): boolean {
 	const terms = searchTerms(query);

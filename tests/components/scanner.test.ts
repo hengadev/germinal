@@ -78,7 +78,7 @@ const draw = () => render(WithToasts, { component: Scanner as never, eventId: 'e
 const pictures = (count: number) => vi.advanceTimersByTimeAsync(count * 400);
 /** The one place where the scanner says things. */
 const place = () => screen.getAllByRole('status')[0];
-const said = () => place().textContent!.trim();
+const said = () => place().textContent!.replace(/\s+/g, ' ').trim();
 const enter = () => screen.queryByRole('button', { name: 'Faire entrer' });
 
 describe('the meal of a party', () => {

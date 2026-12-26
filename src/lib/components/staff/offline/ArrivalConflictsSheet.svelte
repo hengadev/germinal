@@ -9,6 +9,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { AlertTriangle, Check, LoaderCircle, RotateCw, UserCheck } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { guests, settleTimeLabel, wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { queueState, dismissConflict } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { resendConflict } from '#lib/staff/offline/send-arrivals.ts';
@@ -54,12 +55,6 @@
 
 	const BUTTON =
 		'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-border-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60';
-
-	function timeLabel(queuedAt: string): string {
-		return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
-			new Date(queuedAt)
-		);
-	}
 </script>
 
 {#if open}
@@ -93,7 +88,7 @@
 			>Fermer</button
 			>
 		</div>
-		<p class="mb-4 text-sm text-muted-foreground">
+		<p class="mb-4 text-sm text-foreground-alt">
 			Le serveur a refusé ces entrées enregistrées hors ligne.
 		</p>
 		<ul class="space-y-3">
@@ -102,11 +97,10 @@
 					<p class="font-semibold break-words text-foreground">
 						{conflict.guestName ?? 'Groupe'}
 					</p>
-					<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+					<p class="mt-1 flex items-center gap-1.5 text-sm text-foreground-alt tabular-nums">
 						<UserCheck size={14} aria-hidden="true" />
-						{conflict.guests}
-						{conflict.guests === 1 ? 'personne' : 'personnes'}
-						à {timeLabel(conflict.queuedAt)} par {conflict.method === 'scan' ? 'scan' : 'la main'}
+						{guests(conflict.guests)} à {wholeHours(settleTimeLabel(new Date(conflict.queuedAt)))},
+						{conflict.method === 'scan' ? 'par scan' : 'à la main'}
 					</p>
 					<p class="mt-2 flex gap-2 rounded-md border border-foreground/80 px-3 py-2 text-sm text-foreground">
 						<AlertTriangle size={16} class="mt-0.5 shrink-0" aria-hidden="true" />

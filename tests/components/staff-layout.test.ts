@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
+import { settleTimeLabel } from '../../src/lib/components/staff/arrivees/helpers.ts';
 import { closeInviteForm, inviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
@@ -302,6 +303,8 @@ describe('what stands under the name of the app', () => {
 		await fireEvent.click(phone.getByRole('button', { name: /1\sà vérifier/ }));
 		expect(await screen.findByText('Greta Olsen')).toBeInTheDocument();
 		expect(screen.getByText('Cette réservation n’est pas confirmée.')).toBeInTheDocument();
+		const hour = settleTimeLabel(new Date('2026-12-26T19:00:00Z'));
+		expect(screen.getByText(`2 personnes à ${hour}, à la main`)).toBeInTheDocument();
 	});
 });
 

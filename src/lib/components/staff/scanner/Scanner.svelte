@@ -8,7 +8,7 @@
 	import { Ban, Check, LoaderCircle, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
-	import { isAllIn, settleTimeLabel, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
+	import { isAllIn, settleTimeLabel, usedTicketMessage, wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, getSnapshot, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
@@ -150,8 +150,8 @@
 			<p class="flex min-h-full items-center gap-2 rounded-lg border-2 border-foreground bg-background px-4 py-1 text-base leading-5 font-semibold text-foreground">
 				<Ban size={18} class="shrink-0" aria-hidden="true" />
 				<span class="min-w-0 break-words">
-					{notice.message}
-					{#if notice.detail}<span class="block text-sm leading-5 font-medium">{notice.detail}</span>{/if}
+					{wholeHours(notice.message)}
+					{#if notice.detail}<span class="block text-sm leading-5 font-medium">{wholeHours(notice.detail)}</span>{/if}
 				</span>
 			</p>
 		{:else if notice}

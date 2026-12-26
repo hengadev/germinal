@@ -121,7 +121,7 @@
 					class="{PILL} relative shrink-0 before:absolute before:inset-x-0 before:-top-6 before:bottom-0"
 				>
 					<AlertTriangle size={12} aria-hidden="true" />
-					<span>{conflicts}&nbsp;<span class="max-[344px]:sr-only">à vérifier</span></span>
+					<span>{conflicts}&nbsp;<span class={waits ? 'max-[344px]:sr-only' : ''}>à vérifier</span></span>
 				</button>
 			{/if}
 		</div>

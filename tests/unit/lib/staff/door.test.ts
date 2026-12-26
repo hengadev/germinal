@@ -4,6 +4,7 @@ import {
 	isMealExpected,
 	scanMeal,
 	usedTicketMessage,
+	wholeHours,
 } from '../../../../src/lib/components/staff/arrivees/helpers';
 
 const at = (hour: string) => new Date(`2099-01-22T${hour}:00Z`);
@@ -51,4 +52,9 @@ describe('a Ticket already used', () => {
 	it('does without the hour a copy of the Day taken before did not keep', () => {
 		expect(usedTicketMessage('Paul Martin', 3, undefined)).toBe('Tout le groupe est déjà entré.');
 	});
+});
+
+it('an hour is never cut at the end of a line', () => {
+	expect(wholeHours('Copie de 9 h 05, dîner de 19 h 00.')).toBe('Copie de 9\u00a0h\u00a005, dîner de 19\u00a0h\u00a000.');
+	expect(wholeHours('Billet introuvable. Attendez 2 h.')).toBe('Billet introuvable. Attendez 2 h.');
 });
