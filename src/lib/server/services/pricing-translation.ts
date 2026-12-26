@@ -8,7 +8,9 @@ import {
 	MAX_DRINK_NAME,
 	MAX_DRINK_SECTION_LABEL,
 	type EditorDrinkCard,
+	type EditorEventExtra,
 	type EditorMenu,
+	type EventExtraPayload,
 	type PricingPayload,
 } from '#lib/types/pricing-editor.ts';
 import { MAX_REFUND_POLICY_TEXT } from '#lib/utils/refund-policy.ts';
@@ -19,8 +21,8 @@ import type { Translator } from './translator';
  * The English of « Menus & tarifs » — Menu names, Courses (label and
  * dishes, each matched to the saved one at the same place) and notes, the
  * manual Refund Policy text — generated from the French on save, by the
- * same rule as the Event's own fields (event-translation.ts). A Menu's
- * English name is required: without a translation it takes the French.
+ * same rule as the Event's own fields (event-translation.ts). A name
+ * without its English stays blank: « À vérifier » lists it.
  */
 
 /** What is saved of the Event's pricing texts; null for a new Event. */
@@ -207,4 +209,42 @@ export async function translatePricing(
 		}));
 	}
 	return { ...english, value };
+}
+
+/** The names and descriptions of the Event's Extras, by the same rule. */
+export async function translateExtras(
+	extras: readonly EventExtraPayload[],
+	stored: readonly Pick<EditorEventExtra, 'id' | 'nameEn' | 'nameFr' | 'descriptionEn' | 'descriptionFr'>[],
+	translator: Translator | null
+): Promise<EnglishResult<EventExtraPayload[]>> {
+	const english = await followFrench(
+		extras.flatMap((extra): FrenchEnglishPair[] => {
+			const saved = extra.id ? stored.find((s) => s.id === extra.id) : undefined;
+			return [
+				{
+					fr: norm(extra.nameFr),
+					en: norm(extra.nameEn),
+					storedFr: norm(saved?.nameFr),
+					storedEn: norm(saved?.nameEn),
+					retryCopy: true,
+					maxLength: 255,
+				},
+				{
+					fr: norm(extra.descriptionFr),
+					en: norm(extra.descriptionEn),
+					storedFr: norm(saved?.descriptionFr),
+					storedEn: norm(saved?.descriptionEn),
+				},
+			];
+		}),
+		translator
+	);
+	return {
+		...english,
+		value: extras.map((extra, i) => ({
+			...extra,
+			nameEn: english.value[2 * i] ?? '',
+			descriptionEn: english.value[2 * i + 1],
+		})),
+	};
 }

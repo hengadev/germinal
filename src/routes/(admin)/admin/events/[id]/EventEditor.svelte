@@ -811,7 +811,7 @@
 											>
 												<span>
 													{warning.message}
-													{#if warning.detail}<span class="text-muted-foreground">· {warning.detail}</span>{/if}
+													{#if warning.detail}· {warning.detail}{/if}
 												</span>
 												<span class="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground whitespace-nowrap">
 													{tabs.find((tab) => tab.id === warning.tab)?.title}

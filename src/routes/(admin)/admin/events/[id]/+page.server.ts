@@ -39,7 +39,7 @@ import {
 import { fillEnglish } from '#lib/server/services/event-translation.ts';
 import { isPortfolioOnly } from '#lib/utils/event-access.ts';
 import { fillProgrammeEnglish } from '#lib/server/services/programme-translation.ts';
-import { translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
+import { translateExtras, translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
 import { translateSeatings } from '#lib/server/services/seating-translation.ts';
 import { isTwilioEnabled } from '#lib/server/services/sms.ts';
 import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
@@ -1067,7 +1067,7 @@ const editorActions: Actions = {
 		// The tab's extras section (issue 067) saves with the same action;
 		// absent (the new-event form), the extras are left as they are —
 		// and skipped entirely for a Portfolio-only Event (issue 082).
-		const { parseExtrasPayload, extrasPayloadErrorMessage, saveExtras } = await import(
+		const { parseExtrasPayload, extrasPayloadErrorMessage, loadExtrasEditor, saveExtras } = await import(
 			'#lib/server/services/event-extras.ts'
 		);
 		const extrasRaw = formData.get('extras');
@@ -1086,19 +1086,26 @@ const editorActions: Actions = {
 		try {
 			const english = await englishPricing(payload, stored, id);
 			const { menuIds, drinkCardIds } = await savePricing(id, english.value);
-			const { extraIds } = extrasParsed
-				? await saveExtras(id, extrasParsed.payload)
+			const englishExtras = extrasParsed
+				? await translateExtras(extrasParsed.payload.extras, await loadExtrasEditor(id), getTranslator())
+				: null;
+			if (englishExtras?.translationFailed) {
+				logger.error({ err: englishExtras.error, eventId: id }, 'Extras English translation failed');
+			}
+			const translationFailed = english.translationFailed || (englishExtras?.translationFailed ?? false);
+			const { extraIds } = englishExtras
+				? await saveExtras(id, { extras: englishExtras.value })
 				: { extraIds: undefined };
 			// The new Menus' and extras' ids, for the editor's drafts (issue 019); a
 			// Draft's autosave shows no success toast, except for this warning.
 			return {
-				success: english.translationFailed
+				success: translationFailed
 					? 'Menus et tarifs enregistrés, mais la traduction anglaise a échoué : elle sera retentée au prochain enregistrement.'
 					: 'Menus et tarifs enregistrés.',
 				menuIds,
 				drinkCardIds,
 				extraIds,
-				...(english.translationFailed ? { translationFailed: true as const } : {}),
+				...(translationFailed ? { translationFailed: true as const } : {}),
 			};
 		} catch (err) {
 			if (err instanceof ScheduleSaveRefusedError) {

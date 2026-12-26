@@ -114,7 +114,7 @@
 	const OTHER = 'other';
 	const LINE_FIELD =
 		'flex-1 min-w-40 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm bg-background';
-	const REMOVE = 'px-3 py-2 text-red-700 dark:text-red-300 hover:bg-red-50 rounded-lg transition-colors cursor-pointer';
+	const REMOVE = 'px-3 py-2 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors cursor-pointer';
 	const ADD = 'text-sm text-foreground-alt hover:text-foreground font-medium cursor-pointer';
 </script>
 

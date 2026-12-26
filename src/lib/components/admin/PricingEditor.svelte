@@ -612,6 +612,8 @@
 	}
 
 	function openDrinks() {
+		// No card yet: straight to the name of the first one.
+		if (drinkCards.length === 0) return createDrinkCard(() => {});
 		drinksRefused = false;
 		if (!drinkCards.some((card) => card.key === shownDrinkCard)) shownDrinkCard = drinkCards[0]?.key ?? null;
 		drinksOpen = true;

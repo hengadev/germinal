@@ -16,7 +16,7 @@
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { reportSave } from '#lib/utils/editor-save-form.ts';
-	import { adoptSavedDrinkCards, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
+	import { adoptSavedDrinkCards, adoptSavedExtras, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
@@ -202,6 +202,7 @@
 		const sent = {
 			menus: $state.snapshot(menus),
 			drinkCards: $state.snapshot(drinkCards),
+			extras: $state.snapshot(extras),
 			refundTextEn: refund.textEn,
 			clearing: new Set(services.filter((service) => service.clearLegacyPrices).map((service) => service.serviceId)),
 		};
@@ -218,25 +219,18 @@
 
 	/**
 	 * Take what a save made into the drafts, keeping what was typed since it
-	 * started (issue 019): new Menus take their ids, and the English
+	 * started (issue 019): new Menus and Extras take their ids, and the English
 	 * generated from the French is taken where not edited meanwhile.
 	 */
 	function adoptSaved(
-		sent: { menus: DraftMenu[]; drinkCards: DraftDrinkCard[]; refundTextEn: string; clearing: Set<string> },
+		sent: { menus: DraftMenu[]; drinkCards: DraftDrinkCard[]; extras: DraftExtra[]; refundTextEn: string; clearing: Set<string> },
 		menuIds: Record<string, string> | undefined,
 		drinkCardIds: Record<string, string> | undefined,
 		extraIds: Record<string, string> | undefined
 	) {
 		adoptSavedMenus(menus, sent.menus, toDraftMenus(data.pricing), menuIds);
 		adoptSavedDrinkCards(drinkCards, sent.drinkCards, toDraftDrinkCards(data.pricing), drinkCardIds);
-		// The new extras take their ids, keeping what was typed since the
-		// save started (issue 019).
-		if (extraIds) {
-			for (const extra of extras) {
-				const id = extraIds[extra.key];
-				if (id) extra.id = id;
-			}
-		}
+		adoptSavedExtras(extras, sent.extras, toDraftExtras(data.pricing), extraIds);
 		({ textEn: refund.textEn } = keepEdits(
 			{ textEn: sent.refundTextEn },
 			{ textEn: refund.textEn },
