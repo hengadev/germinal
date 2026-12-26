@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quotePartySize } from '../../../../src/lib/utils/party-size';
+import { partySizeChangedFr, quotePartySize } from '../../../../src/lib/utils/party-size';
 
 // A standard party: 4 Guests at 25.00, Deposit 50.00 paid, Balance 50.00.
 const base = {
@@ -7,17 +7,28 @@ const base = {
 	total: 10000,
 	depositPaid: 5000,
 	balance: 5000,
+	balanceSettledAmount: 0,
+	giftCardPaidAtDoor: 0,
 	isComp: false,
 	checkedIn: 0,
 	status: 'confirmed',
 };
+
+/** Nothing was paid on site: the whole new Balance is to collect. */
+const nothingPaid = (toCollect: number) => ({
+	alreadyPaid: 0,
+	toCollect,
+	giftCardCredit: 0,
+	toGiveBack: 0,
+	balanceSettledAmount: 0,
+});
 
 describe('quotePartySize', () => {
 	it('adds Guests: total and Balance grow, the Deposit is unchanged', () => {
 		const r = quotePartySize(base, 6);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 6, total: 15000, balance: 10000, overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
+			quote: { quantity: 6, total: 15000, balance: 10000, onSite: nothingPaid(10000), overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
 		});
 	});
 
@@ -25,7 +36,7 @@ describe('quotePartySize', () => {
 		const r = quotePartySize(base, 3);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 3, total: 7500, balance: 2500, overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
+			quote: { quantity: 3, total: 7500, balance: 2500, onSite: nothingPaid(2500), overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
 		});
 	});
 
@@ -41,7 +52,7 @@ describe('quotePartySize', () => {
 		const r = quotePartySize(base, 1);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 1, total: 2500, balance: 0, overPaid: 2500, pricePerGuest: 2500, overPaidRefund: null },
+			quote: { quantity: 1, total: 2500, balance: 0, onSite: nothingPaid(0), overPaid: 2500, pricePerGuest: 2500, overPaidRefund: null },
 		});
 	});
 
@@ -52,7 +63,7 @@ describe('quotePartySize', () => {
 		);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 7, total: 0, balance: 0, overPaid: 0, pricePerGuest: 0, overPaidRefund: null },
+			quote: { quantity: 7, total: 0, balance: 0, onSite: nothingPaid(0), overPaid: 0, pricePerGuest: 0, overPaidRefund: null },
 		});
 	});
 
@@ -61,7 +72,7 @@ describe('quotePartySize', () => {
 		const r = quotePartySize({ ...base, total: 8000, balance: 0 }, 5);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 5, total: 10000, balance: 2000, overPaid: 0, pricePerGuest: 2000, overPaidRefund: null },
+			quote: { quantity: 5, total: 10000, balance: 2000, onSite: nothingPaid(2000), overPaid: 0, pricePerGuest: 2000, overPaidRefund: null },
 		});
 	});
 
@@ -86,7 +97,7 @@ describe('quotePartySize', () => {
 		const r = quotePartySize(base, 4);
 		expect(r).toEqual({
 			ok: true,
-			quote: { quantity: 4, total: 10000, balance: 5000, overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
+			quote: { quantity: 4, total: 10000, balance: 5000, onSite: nothingPaid(5000), overPaid: 0, pricePerGuest: 2500, overPaidRefund: null },
 		});
 	});
 });
@@ -162,5 +173,60 @@ describe('quotePartySize allowOverPay (048)', () => {
 	it('still allows a removal within the Balance, and additions', () => {
 		expect(quotePartySize({ ...base, allowOverPay: false }, 2).ok).toBe(true);
 		expect(quotePartySize({ ...base, allowOverPay: false }, 6).ok).toBe(true);
+	});
+});
+
+describe('quotePartySize next to what was already paid on site', () => {
+	// 85.00 a Guest, everything on site.
+	const party = (quantity: number, paid: { balanceSettledAmount?: number; giftCardPaidAtDoor?: number }) => ({
+		...base,
+		quantity,
+		total: quantity * 8500,
+		depositPaid: 0,
+		balance: quantity * 8500,
+		...paid,
+	});
+	const onSite = (r: ReturnType<typeof quotePartySize>) => (r.ok ? r.quote.onSite : null);
+
+	it('a settled party that grows owes the difference', () => {
+		const r = quotePartySize(party(3, { balanceSettledAmount: 25500 }), 4);
+		expect(r.ok && r.quote.balance).toBe(34000);
+		expect(onSite(r)).toMatchObject({ alreadyPaid: 25500, toCollect: 8500, toGiveBack: 0 });
+	});
+
+	it('a settled party that shrinks gets the difference back', () => {
+		const r = quotePartySize(party(4, { balanceSettledAmount: 34000 }), 2);
+		expect(onSite(r)).toMatchObject({ alreadyPaid: 34000, toCollect: 0, toGiveBack: 17000, balanceSettledAmount: 17000 });
+	});
+
+	it('a party settled with a gift card gets the difference back on the card', () => {
+		const r = quotePartySize(party(4, { giftCardPaidAtDoor: 34000 }), 2);
+		expect(onSite(r)).toMatchObject({ toCollect: 0, giftCardCredit: 17000, toGiveBack: 0 });
+	});
+
+	it('a part paid with a gift card is taken off what a bigger party owes', () => {
+		// 2 Guests, 130.00 due, 35.00 paid with a card; a third Guest at 85.00.
+		const r = quotePartySize(
+			{ ...base, quantity: 2, total: 17000, depositPaid: 4000, balance: 13000, giftCardPaidAtDoor: 3500 },
+			3
+		);
+		expect(r.ok && r.quote.balance).toBe(21500);
+		expect(onSite(r)).toMatchObject({ alreadyPaid: 3500, toCollect: 18000 });
+	});
+
+	it('going past the Balance gives back all of it, and the Deposit over-paid is apart', () => {
+		const r = quotePartySize({ ...base, balanceSettledAmount: 5000 }, 1);
+		expect(r.ok && r.quote.overPaid).toBe(2500);
+		expect(onSite(r)).toMatchObject({ toCollect: 0, toGiveBack: 5000, balanceSettledAmount: 0 });
+	});
+});
+
+describe('partySizeChangedFr', () => {
+	it('repeats what the sheet said, then the refund and the seats beyond capacity', () => {
+		const onSite = { alreadyPaid: 25500, toCollect: 8500, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 25500 };
+		const text = partySizeChangedFr({ quantity: 4, onSite, currency: 'EUR', refunded: 2500, overflow: 1 });
+		expect(text.replace(/[\u00a0\u202f]/g, ' ')).toBe(
+			'Nombre modifié : 4 personnes. Déjà réglé : 255,00 € · À encaisser en plus : 85,00 € · 25,00 € remboursés — 1 place au-delà de la capacité'
+		);
 	});
 });

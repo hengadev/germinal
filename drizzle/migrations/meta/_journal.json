@@ -442,6 +442,13 @@
       "when": 1793987167921,
       "tag": "0062_gift_cards_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798319569897,
+      "tag": "0063_balance_settled_amount",
+      "breakpoints": true
     }
   ]
 }

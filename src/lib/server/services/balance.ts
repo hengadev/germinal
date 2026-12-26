@@ -1,15 +1,17 @@
 /**
  * Balance settlement (issue 019): Staff mark a party's Balance as settled
  * once it has been collected on the venue's terminal. Settling records
- * who and when only — no amount, no payment method: the terminal's own
- * report is the accounting for money taken on site. Every change is
- * checked against Staff access on the server, and safe under concurrency:
- * the Reservation's row is locked before it is read.
+ * who, when and how much, so a party that changes afterwards only owes the
+ * difference — never a payment method: the terminal's own report is the
+ * accounting for money taken on site. Every change is checked against
+ * Staff access on the server, and safe under concurrency: the
+ * Reservation's row is locked before it is read.
  */
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
+import { balanceToCollect, type BalanceRevision, type PaidOnSite } from '#lib/utils/balance-due.ts';
 import { recordAuditLog } from './audit-log';
 import { creditGiftCard, findUsableGiftCard, redeemGiftCard } from './gift-cards';
 
@@ -22,6 +24,170 @@ const GIFT_CARD_REFUSALS: Record<string, string> = {
 	expired: 'Carte cadeau expirée.',
 	empty: 'Carte cadeau sans solde.'
 };
+
+/**
+ * What gift cards paid at the door for one Reservation, net of what was
+ * credited back. Read it once the Reservation's row is locked, in a query
+ * of its own: a subquery of the locking one would show the ledger as it
+ * was before waiting for the lock.
+ */
+async function doorPaidSoFar(reservationId: string, tx: typeof db): Promise<number> {
+	const [row] = await tx
+		.select({ total: sql<string>`coalesce(-sum(${giftCardLedger.amount}), 0)` })
+		.from(giftCardLedger)
+		.where(
+			sql`${giftCardLedger.reservationId} = ${reservationId} and ${giftCardLedger.reason} = 'door'`
+		);
+	return Number(row?.total ?? 0);
+}
+
+/** Record that what is due right now was collected on the terminal, on a
+ * Reservation whose row the caller locked and checked. */
+async function collectOnTerminal(
+	tx: typeof db,
+	input: {
+		reservationId: string;
+		actorId: string;
+		party: {
+			status: string;
+			isComp: boolean;
+			balanceAmount: number;
+			balanceSettledAmount: number;
+		};
+	}
+): Promise<BalanceResult> {
+	const { reservationId, actorId, party } = input;
+	const due = balanceToCollect({
+		...party,
+		giftCardPaidAtDoor: await doorPaidSoFar(reservationId, tx),
+	});
+	if (!due) {
+		return { ok: false, error: 'Le solde de cette réservation est déjà réglé.' };
+	}
+	await tx
+		.update(reservations)
+		.set({
+			balanceSettledAt: new Date(),
+			balanceSettledBy: actorId,
+			balanceSettledAmount: party.balanceSettledAmount + due,
+			updatedAt: new Date(),
+		})
+		.where(eq(reservations.id, reservationId));
+
+	await recordAuditLog({
+		adminId: actorId,
+		action: 'reservation.balance_settled',
+		entityType: 'reservation',
+		entityId: reservationId,
+		metadata: { reservationId, collected: due },
+	});
+
+	return { ok: true };
+}
+
+/** A gift card that cannot take back what it paid. Thrown, so the whole
+ * transaction is undone: nothing is credited by halves. */
+class GiftCardCreditRefused extends Error {}
+
+/** For the transaction's `catch`: that refusal, in words. */
+export function giftCardCreditRefusal(err: unknown): { ok: false; error: string } {
+	if (err instanceof GiftCardCreditRefused) {
+		return {
+			ok: false,
+			error: `La carte cadeau utilisée sur place ne peut pas être recréditée : ${err.message}`,
+		};
+	}
+	throw err;
+}
+
+/**
+ * Give back on the gift cards used at the door for a Reservation, up to
+ * `amount`, in the caller's transaction and under the Reservation's lock.
+ * The credit is a positive 'door' line: the 'door' lines of a card add up
+ * to what it still paid, so nothing can be credited twice.
+ */
+async function creditDoorGiftCards(
+	tx: typeof db,
+	input: { reservationId: string; actorId: string; amount: number }
+): Promise<void> {
+	const { reservationId, actorId } = input;
+	const doorCards: { code: string; net: string }[] = await tx
+		.select({
+			code: giftCards.code,
+			net: sql<string>`coalesce(sum(${giftCardLedger.amount}), 0)`
+		})
+		.from(giftCardLedger)
+		.innerJoin(giftCards, eq(giftCardLedger.giftCardId, giftCards.id))
+		.where(
+			sql`${giftCardLedger.reservationId} = ${reservationId} and ${giftCardLedger.reason} = 'door'`
+		)
+		.groupBy(giftCards.code)
+		.orderBy(asc(giftCards.code));
+	let left = input.amount;
+	for (const card of doorCards) {
+		const credit = Math.min(left, -Number(card.net));
+		if (credit <= 0) continue;
+		const credited = await creditGiftCard(card.code, {
+			amount: credit,
+			reason: 'door',
+			reservationId,
+			actorId,
+			tx
+		});
+		if (!credited.ok) throw new GiftCardCreditRefused(credited.error);
+		left -= credit;
+	}
+}
+
+/**
+ * Bring what was paid on site in line with a new Balance: the gift cards
+ * get back what they over-paid, and the returned columns go in the same
+ * update as the new Balance. The caller holds the Reservation's lock, and
+ * catches a refused card outside its transaction (giftCardCreditRefusal).
+ */
+export async function applyBalanceRevision(
+	tx: typeof db,
+	input: {
+		reservationId: string;
+		actorId: string;
+		revision: BalanceRevision;
+		balanceSettledAt: Date | null;
+		now: Date;
+	}
+): Promise<{
+	balanceSettledAmount: number;
+	balanceSettledAt?: Date | null;
+	balanceSettledBy?: string | null;
+}> {
+	const { reservationId, actorId, revision, balanceSettledAt, now } = input;
+	if (revision.giftCardCredit > 0) {
+		await creditDoorGiftCards(tx, { reservationId, actorId, amount: revision.giftCardCredit });
+	}
+	const { balanceSettledAmount } = revision;
+	// Something is owed again: no longer settled, but the amount stays.
+	if (revision.toCollect > 0) {
+		return { balanceSettledAmount, balanceSettledAt: null, balanceSettledBy: null };
+	}
+	// What was paid now covers the whole Balance: settled, by whoever made
+	// the change. Without it, nobody could undo it any more.
+	const stillPaid = revision.alreadyPaid - revision.giftCardCredit - revision.toGiveBack;
+	if (balanceSettledAt === null && stillPaid > 0) {
+		return { balanceSettledAmount, balanceSettledAt: now, balanceSettledBy: actorId };
+	}
+	return { balanceSettledAmount };
+}
+
+/** What was paid on site for a Reservation whose row the caller locked. */
+export async function paidOnSiteOf(
+	tx: typeof db,
+	reservationId: string,
+	party: { balanceSettledAmount: number }
+): Promise<PaidOnSite> {
+	return {
+		balanceSettledAmount: party.balanceSettledAmount,
+		giftCardPaidAtDoor: await doorPaidSoFar(reservationId, tx),
+	};
+}
 
 /**
  * Mark a Reservation's Balance as settled, attributed to the actor.
@@ -49,7 +215,7 @@ export async function settleBalance(input: {
 				status: reservations.status,
 				isComp: reservations.isComp,
 				balanceAmount: reservations.balanceAmount,
-				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
 				eventId: eventSessions.eventId,
 				day: eventDays.date,
 			})
@@ -78,25 +244,8 @@ export async function settleBalance(input: {
 				error: 'Cette réservation n’a pas de solde à régler.',
 			};
 		}
-		if (party.balanceSettledAt !== null) {
-			return { ok: false as const, error: 'Le solde de cette réservation est déjà réglé.' };
-		}
 
-		// Who and when only: no amount, no payment method anywhere.
-		await tx
-			.update(reservations)
-			.set({ balanceSettledAt: new Date(), balanceSettledBy: actorId, updatedAt: new Date() })
-			.where(eq(reservations.id, reservationId));
-
-		await recordAuditLog({
-			adminId: actorId,
-			action: 'reservation.balance_settled',
-			entityType: 'reservation',
-			entityId: reservationId,
-			metadata: { reservationId },
-		});
-
-		return { ok: true as const };
+		return collectOnTerminal(tx, { reservationId, actorId, party });
 	});
 }
 
@@ -118,7 +267,7 @@ export async function settleBalanceAsAdmin(input: {
 				status: reservations.status,
 				isComp: reservations.isComp,
 				balanceAmount: reservations.balanceAmount,
-				balanceSettledAt: reservations.balanceSettledAt
+				balanceSettledAmount: reservations.balanceSettledAmount
 			})
 			.from(reservations)
 			.where(eq(reservations.id, reservationId))
@@ -133,24 +282,8 @@ export async function settleBalanceAsAdmin(input: {
 		if (party.isComp || party.balanceAmount <= 0) {
 			return { ok: false as const, error: 'Cette réservation n’a pas de solde à régler.' };
 		}
-		if (party.balanceSettledAt !== null) {
-			return { ok: false as const, error: 'Le solde de cette réservation est déjà réglé.' };
-		}
 
-		await tx
-			.update(reservations)
-			.set({ balanceSettledAt: new Date(), balanceSettledBy: actorId, updatedAt: new Date() })
-			.where(eq(reservations.id, reservationId));
-
-		await recordAuditLog({
-			adminId: actorId,
-			action: 'reservation.balance_settled',
-			entityType: 'reservation',
-			entityId: reservationId,
-			metadata: { reservationId },
-		});
-
-		return { ok: true as const };
+		return collectOnTerminal(tx, { reservationId, actorId, party });
 	});
 }
 
@@ -170,19 +303,6 @@ export type GiftCardSettlementResult =
 			settled: boolean;
 	  }
 	| { ok: false; error: string };
-
-/** The net amount already redeemed at the door for a Reservation: the
- * 'door' ledger rows are negative (positive when an undo credited the
- * card back), so adding them back to the Balance gives what is still owed. */
-async function doorRedeemedSoFar(reservationId: string, tx: typeof db): Promise<number> {
-	const [row] = await tx
-		.select({ total: sql<string>`coalesce(sum(${giftCardLedger.amount}), 0)` })
-		.from(giftCardLedger)
-		.where(
-			sql`${giftCardLedger.reservationId} = ${reservationId} and ${giftCardLedger.reason} = 'door'`
-		);
-	return Number(row?.total ?? 0);
-}
 
 /**
  * Settle a Balance — or part of it — with a gift card at the door (issue
@@ -214,7 +334,7 @@ export async function settleBalanceWithGiftCard(input: {
 				isComp: reservations.isComp,
 				balanceAmount: reservations.balanceAmount,
 				currency: reservations.currency,
-				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
 				eventId: eventSessions.eventId,
 				day: eventDays.date
 			})
@@ -243,9 +363,6 @@ export async function settleBalanceWithGiftCard(input: {
 				error: 'Cette réservation n’a pas de solde à régler.'
 			};
 		}
-		if (party.balanceSettledAt !== null) {
-			return { ok: false as const, error: 'Le solde de cette réservation est déjà réglé.' };
-		}
 		if (party.currency !== 'EUR') {
 			return {
 				ok: false as const,
@@ -253,10 +370,11 @@ export async function settleBalanceWithGiftCard(input: {
 			};
 		}
 
-		// What is still owed: the Balance minus the net of the door
-		// redemptions already recorded for this Reservation.
-		const owed = party.balanceAmount + (await doorRedeemedSoFar(reservationId, tx));
-		if (owed <= 0) {
+		const owed = balanceToCollect({
+			...party,
+			giftCardPaidAtDoor: await doorPaidSoFar(reservationId, tx),
+		});
+		if (!owed) {
 			return { ok: false as const, error: 'Le solde de cette réservation est déjà réglé.' };
 		}
 
@@ -307,9 +425,9 @@ export async function settleBalanceWithGiftCard(input: {
 }
 
 /**
- * Undo a settlement: both fields are cleared. Requires the "correct a
- * mistake" permission (Admins hold every permission). Every gift card
- * redeemed at the door for this Reservation is credited back — net of
+ * Undo a settlement: who, when and how much are cleared. Requires the
+ * "correct a mistake" permission (Admins hold every permission). Every gift
+ * card redeemed at the door for this Reservation is credited back — net of
  * earlier credits, once — in the same transaction (issue 066).
  */
 export async function undoSettleBalance(input: {
@@ -330,6 +448,7 @@ export async function undoSettleBalance(input: {
 				eventId: eventSessions.eventId,
 				day: eventDays.date,
 				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
 			})
 			.from(reservations)
 			.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
@@ -349,42 +468,18 @@ export async function undoSettleBalance(input: {
 			return { ok: false as const, error: 'Le solde de cette réservation n’est pas réglé.' };
 		}
 
-		// Issue 066 : chaque carte cadeau utilisée à la porte pour cette
-		// Réservation est recréditée une seule fois. Le recrédit est une
-		// ligne « door » positive : les lignes « door » d'une carte se
-		// compensent, ce qui reste négatif lui est encore dû, et le calcul
-		// du restant dû (doorRedeemedSoFar) repart de zéro.
-		const doorCards = await tx
-			.select({
-				code: giftCards.code,
-				net: sql<string>`coalesce(sum(${giftCardLedger.amount}), 0)`
-			})
-			.from(giftCardLedger)
-			.innerJoin(giftCards, eq(giftCardLedger.giftCardId, giftCards.id))
-			.where(
-				sql`${giftCardLedger.reservationId} = ${reservationId} and ${giftCardLedger.reason} = 'door'`
-			)
-			.groupBy(giftCards.code);
-		let creditedBack = 0;
-		for (const card of doorCards) {
-			const net = Number(card.net);
-			if (net >= 0) continue;
-			const credited = await creditGiftCard(card.code, {
-				amount: -net,
-				reason: 'door',
-				reservationId,
-				actorId,
-				tx
-			});
-			if (!credited.ok) {
-				return { ok: false as const, error: credited.error };
-			}
-			creditedBack += -net;
-		}
+		// Every gift card used at the door gets back what it still paid, once.
+		const creditedBack = await doorPaidSoFar(reservationId, tx);
+		await creditDoorGiftCards(tx, { reservationId, actorId, amount: creditedBack });
 
 		await tx
 			.update(reservations)
-			.set({ balanceSettledAt: null, balanceSettledBy: null, updatedAt: new Date() })
+			.set({
+				balanceSettledAt: null,
+				balanceSettledBy: null,
+				balanceSettledAmount: 0,
+				updatedAt: new Date(),
+			})
 			.where(eq(reservations.id, reservationId));
 
 		await recordAuditLog({
@@ -392,9 +487,13 @@ export async function undoSettleBalance(input: {
 			action: 'reservation.balance_settled_undo',
 			entityType: 'reservation',
 			entityId: reservationId,
-			metadata: { reservationId, giftCardCreditedBack: creditedBack },
+			metadata: {
+				reservationId,
+				collected: party.balanceSettledAmount,
+				giftCardCreditedBack: creditedBack,
+			},
 		});
 
 		return { ok: true as const };
-	});
+	}).catch(giftCardCreditRefusal);
 }

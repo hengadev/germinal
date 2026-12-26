@@ -8,6 +8,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, payments, reservations } from '../db/schema';
 import type { BilanSeatingRow } from '#lib/utils/bilan.ts';
+import { giftCardPaidAtDoor } from './door-payments';
 
 /** Party and guest counts for Walk-ins and Comps. */
 export interface AttendanceCategory {
@@ -69,9 +70,10 @@ const bookedExpr = sql`${reservations.id} is not null and not ${reservations.isC
 
 /**
  * The Event's money, grouped by currency (issue 057): deposits kept
- * (succeeded Payment amounts minus refunded amounts), refunds, and
- * Balances of confirmed Reservations marked settled. Cancelled
- * Reservations never contribute, even a settled Balance.
+ * (succeeded Payment amounts minus refunded amounts), refunds, and what
+ * confirmed Reservations paid on site — on the terminal and with gift
+ * cards — even when they owe a difference again. Cancelled Reservations
+ * never contribute, even a settled Balance.
  */
 export interface CurrencyMoney {
 	currency: string;
@@ -101,15 +103,14 @@ export async function getEventMoney(eventId: string): Promise<CurrencyMoney[]> {
 		db
 			.select({
 				currency: reservations.currency,
-				collected: sql<number>`coalesce(sum(${reservations.balanceAmount}), 0)::int`
+				collected: sql<number>`coalesce(sum(${reservations.balanceSettledAmount} + ${giftCardPaidAtDoor}), 0)::int`
 			})
 			.from(reservations)
 			.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
 			.where(
 				and(
 					eq(eventSessions.eventId, eventId),
-				eq(reservations.status, 'confirmed'),
-				sql`${reservations.balanceSettledAt} is not null`
+				eq(reservations.status, 'confirmed')
 			)
 			)
 			.groupBy(reservations.currency)
@@ -129,7 +130,9 @@ export async function getEventMoney(eventId: string): Promise<CurrencyMoney[]> {
 		entry.depositsKept += p.kept;
 		entry.refunds += p.refunded;
 	}
-	for (const b of balanceRows) row(b.currency).balancesCollected += b.collected;
+	for (const b of balanceRows) {
+		if (b.collected > 0) row(b.currency).balancesCollected += b.collected;
+	}
 	return [...byCurrency.values()].sort((a, b) => a.currency.localeCompare(b.currency));
 }
 

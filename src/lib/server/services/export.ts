@@ -2,6 +2,7 @@ import { db } from '../db';
 import { reservations, payments, eventSessions, events, waitlist, users, subscribers } from '../db/schema';
 import { eq, and, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { arrivedByReservation } from './check-ins';
+import { giftCardPaidAtDoor } from './door-payments';
 import { env } from '../env';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
@@ -94,6 +95,7 @@ export async function exportReservationsToCSV(options: {
 			},
 			payment: true,
 		},
+		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
 		orderBy: [desc(reservations.createdAt)],
 		limit,
 	});
@@ -149,6 +151,7 @@ export async function exportReservationsToCSV(options: {
 			'Quantity': r.quantity,
 			'Total Amount': r.totalAmount / 100,
 			'Deposit Paid': amounts.deposit / 100,
+			'Balance': amounts.balance / 100,
 			// Blank when cancelled/expired: nothing to collect at the venue.
 			'Balance Due': balanceDue === null ? '' : balanceDue / 100,
 			'Currency': r.currency,
@@ -183,6 +186,7 @@ export async function exportReservationsToCSV(options: {
 		'Quantity',
 		'Total Amount',
 		'Deposit Paid',
+		'Balance',
 		'Balance Due',
 		'Currency',
 		'Status',

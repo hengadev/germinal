@@ -1,4 +1,4 @@
-import { formatCurrency } from '#lib/utils/currency.ts';
+import { balanceDue } from '#lib/components/staff/arrivees/helpers.ts';
 import type { DayGuestParty } from './day-guest-list';
 
 /**
@@ -7,16 +7,13 @@ import type { DayGuestParty } from './day-guest-list';
  * 018) and the offline Day snapshot (issue 060).
  */
 export function scanParty(party: DayGuestParty) {
-	const balance =
-		party.isComp || !party.balanceAmount || !party.currency || party.balanceSettledAt
-			? null
-			: formatCurrency(party.balanceAmount, party.currency, 'fr-FR');
 	return {
 		id: party.id ?? null,
 		guestName: party.guestName ?? null,
 		quantity: party.quantity ?? null,
 		arrived: party.arrived ?? 0,
-		balance,
+		// The words of the party's card, so the scan and the list agree.
+		balance: balanceDue(party),
 		isComp: party.isComp ?? false,
 		dietaryRequirements: party.dietaryRequirements ?? null,
 	};

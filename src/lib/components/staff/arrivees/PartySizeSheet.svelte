@@ -14,6 +14,7 @@
 	import { AlertCircle, LoaderCircle, Users, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
@@ -63,6 +64,8 @@
 				extrasTotal: t.extrasTotal ?? 0,
 				depositPaid: t.depositPaid,
 				balance: t.balance,
+				balanceSettledAmount: t.balanceSettledAmount,
+				giftCardPaidAtDoor: t.giftCardPaidAtDoor,
 				isComp: t.isComp,
 				checkedIn: t.checkedIn,
 				status: 'confirmed',
@@ -210,12 +213,14 @@
 								{formatCurrency(quote.quote.total, target.currency, 'fr-FR')}
 							</span>
 						</div>
-						<div class="flex items-center justify-between">
-							<span class="text-muted-foreground">Reste à payer sur place</span>
-							<span class="font-semibold text-foreground tabular-nums">
-								{formatCurrency(quote.quote.balance, target.currency, 'fr-FR')}
-							</span>
-						</div>
+						{#each balanceRevisionLinesFr(quote.quote.onSite) as [label, cents] (label)}
+							<div class="flex items-center justify-between">
+								<span class="text-muted-foreground">{label}</span>
+								<span class="font-semibold text-foreground tabular-nums">
+									{formatCurrency(cents, target.currency, 'fr-FR')}
+								</span>
+							</div>
+						{/each}
 					</div>
 					{#if overPaid > 0}
 						<div class="space-y-1 text-sm">

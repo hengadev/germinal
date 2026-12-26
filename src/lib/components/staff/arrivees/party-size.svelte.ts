@@ -18,6 +18,9 @@ export interface PartySizeTarget {
 	extrasTotal?: number;
 	/** balance_amount, en centimes. */
 	balance: number;
+	/** Déjà payé sur place, en centimes : sur le terminal, et par carte cadeau. */
+	balanceSettledAmount: number;
+	giftCardPaidAtDoor: number;
 	/** L'acompte payé en ligne, remboursements déduits, en centimes. */
 	depositPaid: number;
 	/** Personnes déjà arrivées. */

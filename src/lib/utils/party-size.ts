@@ -11,7 +11,8 @@
  * and the quote suggests refunding it under the Event's Refund Policy
  * (issue 047): the same rule a Guest's cancellation follows, applied to
  * the over-paid amount. A Comp changes only its quantity: every amount
- * stays 0.
+ * stays 0. What was already paid on site is compared with the new Balance:
+ * the quote says the difference to collect, or to give back.
  */
 
 import {
@@ -19,8 +20,15 @@ import {
 	suggestCancellationRefund,
 } from './cancellation-refund';
 import type { RefundPolicy } from './refund-policy';
+import { formatCurrency } from './currency.ts';
+import {
+	describeBalanceRevisionFr,
+	reviseBalance,
+	type BalanceRevision,
+	type PaidOnSite,
+} from './balance-due.ts';
 
-export interface PartySizeInput {
+export interface PartySizeInput extends PaidOnSite {
 	/** The Reservation's current number of Guests. */
 	quantity: number;
 	/** total_amount, in cents. */
@@ -55,8 +63,10 @@ export interface PartySizeQuote {
 	quantity: number;
 	/** The new total, in cents. */
 	total: number;
-	/** The new Balance to collect on site, in cents. */
+	/** The new Balance, in cents. */
 	balance: number;
+	/** That Balance next to what was already paid on site. */
+	onSite: BalanceRevision;
 	/** What the Guest would be over-paid by this change, in cents: the
 	 * removal goes past the Balance into the Deposit already paid. */
 	overPaid: number;
@@ -91,6 +101,7 @@ export function quotePartySize(input: PartySizeInput, newQuantity: number): Part
 				quantity: input.quantity,
 				total: input.total,
 				balance: input.balance,
+				onSite: reviseBalance(input, input.balance),
 				overPaid: 0,
 				pricePerGuest: input.isComp ? 0 : Math.round((input.total - (input.extrasTotal ?? 0)) / input.quantity),
 				overPaidRefund: null,
@@ -102,7 +113,15 @@ export function quotePartySize(input: PartySizeInput, newQuantity: number): Part
 	if (input.isComp) {
 		return {
 			ok: true,
-			quote: { quantity: newQuantity, total: 0, balance: 0, overPaid: 0, pricePerGuest: 0, overPaidRefund: null },
+			quote: {
+				quantity: newQuantity,
+				total: 0,
+				balance: 0,
+				onSite: reviseBalance(input, 0),
+				overPaid: 0,
+				pricePerGuest: 0,
+				overPaidRefund: null,
+			},
 		};
 	}
 
@@ -143,6 +162,35 @@ export function quotePartySize(input: PartySizeInput, newQuantity: number): Part
 	}
 	return {
 		ok: true,
-		quote: { quantity: newQuantity, total, balance, overPaid, pricePerGuest, overPaidRefund },
+		quote: {
+			quantity: newQuantity,
+			total,
+			balance,
+			onSite: reviseBalance(input, balance),
+			overPaid,
+			pricePerGuest,
+			overPaidRefund,
+		},
 	};
+}
+
+/** What the Admin and the Staff read once the change is made. */
+export function partySizeChangedFr(change: {
+	quantity: number;
+	onSite: BalanceRevision;
+	currency: string;
+	/** Refunded on the Deposit, in cents. */
+	refunded: number;
+	/** Seats taken beyond the Seating's capacity. */
+	overflow: number;
+}): string {
+	const { quantity, onSite, currency, refunded, overflow } = change;
+	return (
+		`Nombre modifié : ${quantity} personne${quantity > 1 ? 's' : ''}. ` +
+		describeBalanceRevisionFr(onSite, currency) +
+		(refunded > 0 ? ` · ${formatCurrency(refunded, currency, 'fr-FR')} remboursés` : '') +
+		(overflow > 0
+			? ` — ${overflow} place${overflow > 1 ? 's' : ''} au-delà de la capacité`
+			: '')
+	);
 }

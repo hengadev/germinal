@@ -35,7 +35,7 @@ The part of a Menu's price a Guest pays online when making a Reservation; the re
 _Avoid_: Acompte (in code/docs), down payment, pre-payment
 
 **Balance**:
-What a Guest still owes at the venue: the price minus the Deposit already paid. Collected on the venue's payment terminal, never through the app. Once collected, a **Staff** member marks it **settled**, attributed to them: this records no amount and no payment method (the terminal's report is the accounting for money taken on site); it only tells the team the party owes nothing more. Undoing it takes the "correct a mistake" **Staff Permission** or an **Admin**.
+What a Guest still owes at the venue: the price minus the Deposit already paid. Collected on the venue's payment terminal, never through the app. Once collected, a **Staff** member marks it **settled**, attributed to them: this records the amount collected, and still no payment method (the terminal's report is the accounting for money taken on site). What is still owed is the Balance minus that amount and minus what a **Gift Card** paid at the door: a party that grows after paying owes only the difference, and one that shrinks gets it back, first on that Gift Card, the rest on the terminal. Undoing it takes the "correct a mistake" **Staff Permission** or an **Admin**.
 _Avoid_: Remainder, solde (in code/docs)
 
 **Refund Policy**:

@@ -118,7 +118,7 @@ const SHEETS: [string, Open, RegExp][] = [
 		'« Modifier le nombre »',
 		async () => {
 			draw(PartySizeSheet);
-			const open = () => openPartySize({ ...party, total: 17000, balance: 13000, depositPaid: 4000, checkedIn: 0, isComp: false, availableCapacity: 10, refundPolicy: null, seatingStart: startTime, canRefund: false });
+			const open = () => openPartySize({ ...party, total: 17000, balance: 13000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, depositPaid: 4000, checkedIn: 0, isComp: false, availableCapacity: 10, refundPolicy: null, seatingStart: startTime, canRefund: false });
 			flushSync(open);
 			await press('Une personne de plus');
 			return open;

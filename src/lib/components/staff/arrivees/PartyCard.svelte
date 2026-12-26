@@ -177,7 +177,7 @@
 					{#if party.origin === 'walk_in'}
 						<span class={PILL}><Footprints size={14} aria-hidden="true" /> Walk-in</span>
 					{/if}
-					{#if !party.isComp && balance && !party.balanceSettledAt}
+					{#if balance}
 						<span class="{PILL} tabular-nums">Reste sur place {balance}</span>
 					{/if}
 					{#if party.quantity !== undefined && arrived > 0}
@@ -222,8 +222,8 @@
 		</div>
 	</header>
 
-	{#if balance && party.balanceSettledAt !== undefined}
-		{#if party.balanceSettledAt}
+	{#if balance || (party.balanceSettledAt && party.balanceAmount)}
+		{#if !balance && party.balanceSettledAt}
 			<!-- Settled: a solid black pill, and who and when — no amount, no method. -->
 			<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 				<span

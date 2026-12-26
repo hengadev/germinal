@@ -47,6 +47,7 @@ import { depositRuleOf } from '#lib/utils/pricing.ts';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
 import { canBeSpotlight, canJoinPortfolio, parseVisibility } from '#lib/utils/event-access.ts';
 
 const SPOTLIGHT_REQUIRES_PUBLIC_MESSAGE = 'Seul un événement Public peut être mis en avant (Spotlight).';
@@ -223,6 +224,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					isComp: (r as { isComp?: boolean }).isComp ?? false,
 					origin: ((r as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
 					balanceSettledAt: null as string | null,
+					balanceSettledAmount: 0,
+					giftCardPaidAtDoor: 0,
 					arrived: 0,
 					dietaryRequirements: (r as { dietaryRequirements?: string | null }).dietaryRequirements ?? null
 				};
@@ -333,6 +336,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			? await db.query.reservations.findMany({
 				where: inArray(reservations.eventSessionId, sessionIds),
 				orderBy: [desc(reservations.createdAt)],
+				extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
 				with: {
 					eventSession: {
 						columns: {
@@ -451,6 +455,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				isComp: r.isComp,
 				origin: r.origin,
 				balanceSettledAt: r.balanceSettledAt?.toISOString() ?? null,
+				balanceSettledAmount: r.balanceSettledAmount,
+				giftCardPaidAtDoor: r.giftCardPaidAtDoor,
 				arrived: arrived.get(r.id) ?? 0,
 				// Dietary Requirements (issue 041): Admins only.
 				dietaryRequirements: r.dietaryRequirements

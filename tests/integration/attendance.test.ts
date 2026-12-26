@@ -7,7 +7,7 @@
  * Check-ins never count, cancelled Reservations are ignored.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
-import { events, eventSessions, reservations, checkIns, payments } from '../../src/lib/server/db/schema';
+import { events, eventSessions, giftCardLedger, giftCards, reservations, checkIns, payments } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -89,6 +89,8 @@ async function seedReservation(
 		currency?: string;
 		balanceAmount?: number;
 		balanceSettledAt?: Date;
+		/** By default the whole Balance of a settled one. */
+		balanceSettledAmount?: number;
 	}
 ) {
 	seq += 1;
@@ -102,6 +104,7 @@ async function seedReservation(
 		balanceAmount: values.balanceAmount ?? 0,
 		currency: values.currency ?? 'EUR',
 		balanceSettledAt: values.balanceSettledAt ?? null,
+		balanceSettledAmount: values.balanceSettledAmount ?? (values.balanceSettledAt ? values.balanceAmount : 0),
 		status: values.status ?? 'confirmed',
 		isComp: values.isComp ?? false,
 		origin: values.origin ?? 'online',
@@ -224,6 +227,21 @@ describe('attendance', () => {
 		await seedReservation(lunch.id, { guestName: 'Settled', balanceAmount: 4000, balanceSettledAt: new Date() });
 		await seedReservation(lunch.id, { guestName: 'Unsettled', balanceAmount: 7000 });
 
+		// Grown after paying: a difference is owed again, what was paid counts.
+		await seedReservation(lunch.id, { guestName: 'Grown', balanceAmount: 9000, balanceSettledAmount: 6000 });
+
+		// Settled at the door: 15.00 with a gift card, credited back 5.00 since,
+		// and 20.00 on the terminal.
+		const mixed = await seedReservation(lunch.id, { guestName: 'Mixed', balanceAmount: 3000, balanceSettledAt: new Date(), balanceSettledAmount: 2000 });
+		const [card] = await testDb
+			.insert(giftCards)
+			.values({ code: 'GERM-MONE-YYYY', initialAmount: 5000, balance: 4000, expiresAt: new Date('2199-01-01') })
+			.returning();
+		await testDb.insert(giftCardLedger).values([
+			{ giftCardId: card.id, amount: -1500, reason: 'door', reservationId: mixed.id },
+			{ giftCardId: card.id, amount: 500, reason: 'door', reservationId: mixed.id },
+		]);
+
 		// A cancelled Reservation's settled Balance is ignored.
 		await seedReservation(lunch.id, { guestName: 'Cancelled settled', status: 'cancelled', balanceAmount: 6000, balanceSettledAt: new Date() });
 
@@ -236,7 +254,7 @@ describe('attendance', () => {
 		expect(eur).toBeDefined();
 		expect(eur!.depositsKept).toBe(8000); // 5000 + 3000 + 0
 		expect(eur!.refunds).toBe(5000); // 2000 + 3000
-		expect(eur!.balancesCollected).toBe(4000);
+		expect(eur!.balancesCollected).toBe(13000); // 4000 + 6000 + 1000 + 2000
 	});
 
 	it('getEventMoney splits two currencies and returns none for an Event without money', async () => {

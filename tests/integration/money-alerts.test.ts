@@ -288,7 +288,7 @@ describe('a successful refund clears the recorded failure', () => {
 // balance_unsettled (issue 044)
 // ---------------------------------------------------------------------------
 
-import { checkIns, users } from '../../src/lib/server/db/schema';
+import { checkIns, giftCardLedger, giftCards, users } from '../../src/lib/server/db/schema';
 import { dayOf, wallClockToInstant } from '../../src/lib/utils/event-time';
 
 /** A Day ends at 6 a.m. the next morning (see staff access). */
@@ -306,6 +306,8 @@ async function seedParty(options: {
 	isComp?: boolean;
 	balanceAmount?: number;
 	settled?: boolean;
+	/** Collected on the terminal so far; by default the whole Balance once settled. */
+	settledAmount?: number;
 } = {}) {
 	const timeZone = options.timeZone ?? 'America/New_York';
 	const hoursAgo = options.hoursAgo ?? 48;
@@ -358,6 +360,7 @@ async function seedParty(options: {
 			expiresAt: new Date(NOW.getTime() + 15 * 60_000),
 			confirmedAt: NOW,
 			balanceSettledAt: options.settled ? NOW : null,
+			balanceSettledAmount: options.settledAmount ?? (options.settled ? balance : 0),
 		})
 		.returning();
 
@@ -412,6 +415,25 @@ describe('balance_unsettled alerts', () => {
 		expect(await alerts()).toHaveLength(0);
 	});
 
+	it('lists what is still due, not the whole Balance, and nothing when nothing is due', async () => {
+		// Grown after paying 20.00 on the terminal.
+		await seedParty({ settledAmount: 2000 });
+		expect((await alerts()).map((alert) => alert.amount)).toEqual([1000]);
+
+		// 8.00 more paid with a gift card at the door, then the last 2.00.
+		const [{ id: reservationId }] = await testDb.select({ id: reservations.id }).from(reservations);
+		const [card] = await testDb
+			.insert(giftCards)
+			.values({ code: 'GERM-ALER-TTTT', initialAmount: 5000, balance: 4000, expiresAt: new Date('2199-01-01') })
+			.returning();
+		const pay = (amount: number) =>
+			testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -amount, reason: 'door', reservationId });
+		await pay(800);
+		expect((await alerts()).map((alert) => alert.amount)).toEqual([200]);
+		await pay(200);
+		expect(await alerts()).toHaveLength(0);
+	});
+
 	it('an undone Check-in alone does not count as arrived', async () => {
 		const { reservation } = await seedParty();
 		await testDb
@@ -448,7 +470,7 @@ describe('balance_unsettled alerts', () => {
 		// Undo, then settle from Admin (issue 044).
 		await testDb
 			.update(reservations)
-			.set({ balanceSettledAt: null, balanceSettledBy: null })
+			.set({ balanceSettledAt: null, balanceSettledBy: null, balanceSettledAmount: 0 })
 			.where(eq(reservations.id, reservation.id));
 		expect(await alerts()).toHaveLength(1);
 		const adminResult = await balance.settleBalanceAsAdmin({

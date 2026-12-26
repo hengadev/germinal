@@ -3,6 +3,7 @@ import { eventExtras, reservationExtras, reservations } from '../db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { EditorEventExtra, EventExtraPayload, ExtrasPayload } from '#lib/types/pricing-editor.ts';
 import { ScheduleSaveRefusedError } from './event-schedule';
+import { reviseBalance, type BalanceRevision } from '#lib/utils/balance-due.ts';
 
 /**
  * Event extras (issue 067): what an Event offers alongside its meals — a
@@ -471,8 +472,9 @@ export async function loadBookableExtras(eventId: string): Promise<BookableExtra
  * every other Reservation still holding seats. Only the Balance is
  * re-priced: the Deposit already paid never changes, and the Balance is
  * the new total minus it (floored at 0, which then shrinks the Deposit —
- * the constraint wants Deposit + Balance = Total). The settled mark is
- * cleared when the Balance grows, as a party-size change does.
+ * the constraint wants Deposit + Balance = Total). What was already paid on
+ * site counts, as in a party-size change: only the difference is owed, or
+ * given back.
  */
 export async function changeReservationExtras(input: {
 	reservationId: string;
@@ -482,11 +484,12 @@ export async function changeReservationExtras(input: {
 	actorId: string;
 	now?: Date;
 }): Promise<
-	| { ok: true; total: number; balance: number; currency: string }
+	| { ok: true; total: number; balance: number; onSite: BalanceRevision; currency: string }
 	| { ok: false; error: string }
 > {
 	const { reservationId, quantities, actorId } = input;
 	const now = input.now ?? new Date();
+	const { applyBalanceRevision, giftCardCreditRefusal, paidOnSiteOf } = await import('./balance');
 
 	return db.transaction(async (tx: typeof db) => {
 		const [party] = await tx
@@ -497,6 +500,7 @@ export async function changeReservationExtras(input: {
 				depositAmount: reservations.depositAmount,
 				balanceAmount: reservations.balanceAmount,
 				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
 				currency: reservations.currency,
 			})
 			.from(reservations)
@@ -519,7 +523,16 @@ export async function changeReservationExtras(input: {
 			}
 			if (byExtra.has(change.extraId)) asked.set(change.extraId, change.quantity);
 		}
-		if (asked.size === 0) return { ok: true as const, total: party.totalAmount, balance: party.balanceAmount, currency: party.currency };
+		const paid = await paidOnSiteOf(tx, reservationId, party);
+		if (asked.size === 0) {
+			return {
+				ok: true as const,
+				total: party.totalAmount,
+				balance: party.balanceAmount,
+				onSite: reviseBalance(paid, party.balanceAmount),
+				currency: party.currency,
+			};
+		}
 
 		// Stock: what every other seat-holding Reservation has booked.
 		const changedIds = [...asked.keys()];
@@ -572,9 +585,14 @@ export async function changeReservationExtras(input: {
 		const total = party.totalAmount - oldExtrasTotal + newExtrasTotal;
 		const deposit = Math.min(party.depositAmount, total);
 		const balance = total - deposit;
-		const settled = balance > party.balanceAmount
-			? { balanceSettledAt: null, balanceSettledBy: null }
-			: {};
+		const onSite = reviseBalance(paid, balance);
+		const settled = await applyBalanceRevision(tx, {
+			reservationId,
+			actorId,
+			revision: onSite,
+			balanceSettledAt: party.balanceSettledAt,
+			now,
+		});
 		await tx
 			.update(reservations)
 			.set({ totalAmount: total, depositAmount: deposit, balanceAmount: balance, updatedAt: now, ...settled })
@@ -590,10 +608,12 @@ export async function changeReservationExtras(input: {
 				reservationId,
 				before: { total: party.totalAmount, balance: party.balanceAmount },
 				after: { total, balance },
+				...(onSite.giftCardCredit > 0 ? { giftCardCreditedBack: onSite.giftCardCredit } : {}),
+				...(onSite.toGiveBack > 0 ? { givenBackOnSite: onSite.toGiveBack } : {}),
 				quantities: Object.fromEntries(asked),
 			},
 		});
 
-		return { ok: true as const, total, balance, currency: party.currency };
-	});
+		return { ok: true as const, total, balance, onSite, currency: party.currency };
+	}).catch(giftCardCreditRefusal);
 }

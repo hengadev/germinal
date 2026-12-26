@@ -12,6 +12,8 @@ import {
 	eventDays,
 	eventServices,
 	eventSessions,
+	giftCardLedger,
+	giftCards,
 	reservations,
 	users,
 	staffRoles,
@@ -106,7 +108,7 @@ async function seed(now: Date) {
 	async function reservation(
 		seatingId: string,
 		name: string,
-		opts: { quantity?: number; status?: 'pending' | 'confirmed' | 'cancelled' } = {}
+		opts: { quantity?: number; status?: 'pending' | 'confirmed' | 'cancelled'; balance?: number; settledAmount?: number } = {}
 	) {
 		const [row] = await testDb
 			.insert(reservations)
@@ -116,8 +118,9 @@ async function seed(now: Date) {
 				guestName: name,
 				quantity: opts.quantity ?? 4,
 				totalAmount: 10000,
-				depositAmount: 10000,
-				balanceAmount: 0,
+				depositAmount: 10000 - (opts.balance ?? 0),
+				balanceAmount: opts.balance ?? 0,
+				balanceSettledAmount: opts.settledAmount ?? 0,
 				currency: 'EUR',
 				status: opts.status ?? 'confirmed',
 				accessToken: crypto.randomUUID().replace(/-/g, ''),
@@ -173,6 +176,28 @@ describe('the Day snapshot endpoint', () => {
 		expect(party.tokenHash).toBe(createHash('sha256').update(alice.accessToken, 'utf8').digest('hex'));
 		// The code itself never leaves the server.
 		expect(JSON.stringify(snapshot)).not.toContain(alice.accessToken);
+	});
+
+	it('says what is really left to pay, for the scanner without a network', async () => {
+		const s = await seed(new Date());
+		const card = await s.reservation(s.seating.id, 'Carte', { balance: 9500 });
+		await s.reservation(s.seating.id, 'Agrandie', { balance: 9500, settledAmount: 1000 });
+		await s.reservation(s.seating.id, 'Réglée', { balance: 9500, settledAmount: 9500 });
+		const [giftCard] = await testDb
+			.insert(giftCards)
+			.values({ code: 'GERM-SNAP-SSSS', initialAmount: 5000, balance: 1500, expiresAt: new Date('2199-01-01') })
+			.returning();
+		await testDb
+			.insert(giftCardLedger)
+			.values({ giftCardId: giftCard.id, amount: -3500, reason: 'door', reservationId: card.id });
+
+		const GET = await snapshotGet();
+		const snapshot = await (await GET(ctx(s.admin, s.event.id))).json();
+		const balances = snapshot.seatings[0].parties.map((party: { guestName: string; balance: string | null }) => [
+			party.guestName,
+			party.balance?.replace(/\s/g, ' ') ?? null,
+		]);
+		expect(Object.fromEntries(balances)).toEqual({ Carte: '60,00 €', Agrandie: '85,00 €', Réglée: null });
 	});
 
 	it('refuses without the scan or manual Check-in permission', async () => {

@@ -2,6 +2,7 @@
 	import { AlertCircle, Users } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
 	import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
@@ -24,6 +25,8 @@
 			/** The Extras' share of the total (issue 068). */
 			extrasAmount?: number;
 			balanceAmount: number | null;
+			balanceSettledAmount: number;
+			giftCardPaidAtDoor: number;
 			currency: string;
 			status: string;
 			isComp: boolean;
@@ -67,6 +70,8 @@
 				extrasTotal: reservation.extrasAmount ?? 0,
 				depositPaid: party.depositPaid,
 				balance: reservation.balanceAmount ?? 0,
+				balanceSettledAmount: reservation.balanceSettledAmount,
+				giftCardPaidAtDoor: reservation.giftCardPaidAtDoor,
 				isComp: reservation.isComp,
 				checkedIn: party.checkedIn,
 				status: reservation.status,
@@ -159,10 +164,12 @@
 					<span class="text-foreground-alt">Nouveau total</span>
 					<span class="font-semibold text-foreground">{formatCurrency(quote.quote.total, reservation.currency, 'fr-FR')}</span>
 				</div>
-				<div class="flex items-center justify-between">
-					<span class="text-foreground-alt">Reste à payer sur place</span>
-					<span class="font-semibold text-foreground">{formatCurrency(quote.quote.balance, reservation.currency, 'fr-FR')}</span>
-				</div>
+				{#each balanceRevisionLinesFr(quote.quote.onSite) as [label, cents] (label)}
+					<div class="flex items-center justify-between">
+						<span class="text-foreground-alt">{label}</span>
+						<span class="font-semibold text-foreground">{formatCurrency(cents, reservation.currency, 'fr-FR')}</span>
+					</div>
+				{/each}
 			</div>
 			{#if overPaid > 0}
 				<div class="space-y-1 text-sm">

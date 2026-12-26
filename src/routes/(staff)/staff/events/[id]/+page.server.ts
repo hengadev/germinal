@@ -20,8 +20,9 @@ import { moveReservation } from '#lib/server/services/moves.ts';
 import { cancelParty, refundParty, withRefundInfo } from '#lib/server/services/party-cancel-refund.ts';
 import { changeParty } from '#lib/server/services/party-size.ts';
 import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
-import { formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
+import { parseAmountInput } from '#lib/utils/currency.ts';
 import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
+import { partySizeChangedFr } from '#lib/utils/party-size.ts';
 import { phoneProblem } from '#lib/utils/phone.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { loginFor } from '#lib/server/login-return.ts';
@@ -640,15 +641,7 @@ export const actions: Actions = {
 		return {
 			changeParty: true,
 			reservationId,
-			message:
-				`Nombre modifié : ${result.quantity} personne${result.quantity > 1 ? 's' : ''}, ` +
-				`reste à payer sur place ${formatCurrency(result.balance, result.currency, 'fr-FR')}` +
-				(result.refunded > 0
-					? `, ${formatCurrency(result.refunded, result.currency, 'fr-FR')} remboursés`
-					: '') +
-				(result.overflow > 0
-					? ` — ${result.overflow} place${result.overflow > 1 ? 's' : ''} au-delà de la capacité`
-					: '')
+			message: partySizeChangedFr(result)
 		};
 	},
 
