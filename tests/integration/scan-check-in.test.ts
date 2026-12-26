@@ -18,7 +18,7 @@ import {
 	staffRoles,
 	eventStaff,
 } from '../../src/lib/server/db/schema';
-import { dayOf } from '../../src/lib/utils/event-time';
+import { clockOf, dayOf } from '../../src/lib/utils/event-time';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -173,10 +173,28 @@ describe('scan check-in', () => {
 		expect(rows).toHaveLength(2);
 		expect(rows.every((r) => r.method === 'scan')).toBe(true);
 
-		// And now the party is complete: a new scan refuses.
+		// And now the party is complete: a new scan refuses, and says who came in and when.
+		await testDb.update(checkIns).set({ checkedInAt: new Date(`${s.today}T10:21:00Z`) });
 		const third = (await a.scan(ctx(s.actor, s.event.id, { token: party.accessToken }))) as any;
 		expect(isActionFailure(third)).toBe(true);
-		expect(third.data.scanRefusal).toBe('Tout le groupe est déjà entré.');
+		const hour = clockOf(new Date(`${s.today}T10:21:00Z`), ZONE).replace(':', ' h ');
+		expect(third.data.scanRefusal).toBe(`Alice Martin, 4 personnes : déjà entrés à ${hour}.`);
+	});
+
+	it('a scan tells the meal and its hour on the Event’s clock', async () => {
+		const s = await seed(new Date());
+		const party = await s.reservation(s.seating.id, 'Alice Martin');
+		const a = await pageActions();
+
+		const scanned = (await a.scan(ctx(s.actor, s.event.id, { token: party.accessToken }))) as any;
+		const start = new Date(`${s.today}T19:00:00Z`);
+		expect(scanned.scan.party.meal).toEqual({
+			service: 'dinner',
+			time: clockOf(start, ZONE).replace(':', ' h '),
+			expectedFrom: null,
+			expectedUntil: new Date(`${s.today}T21:00:00Z`).toISOString(),
+		});
+		expect(scanned.scan.party.enteredAt).toBeNull();
 	});
 
 	it('each refusal reason returns its own French message and records nothing', async () => {

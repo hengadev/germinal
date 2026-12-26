@@ -1,12 +1,15 @@
-import { balanceDue } from '#lib/components/staff/arrivees/helpers.ts';
-import type { DayGuestParty } from './day-guest-list';
+import { balanceDue, scanMeal, settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import type { DayGuestParty, DayGuestSeating } from './day-guest-list';
 
 /**
  * The scan result party, shaped once for the wire: only what the Scanner
  * shows — no Date, no contact details. Shared by the scan action (issue
  * 018) and the offline Day snapshot (issue 060).
  */
-export function scanParty(party: DayGuestParty) {
+export function scanParty(
+	party: DayGuestParty,
+	door: { timeZone: string; seatings: DayGuestSeating[]; seatingId: string }
+) {
 	return {
 		id: party.id ?? null,
 		guestName: party.guestName ?? null,
@@ -16,6 +19,8 @@ export function scanParty(party: DayGuestParty) {
 		balance: balanceDue(party),
 		isComp: party.isComp ?? false,
 		dietaryRequirements: party.dietaryRequirements ?? null,
+		enteredAt: party.lastCheckInAt ? settleTimeLabel(party.lastCheckInAt, door.timeZone) : null,
+		meal: scanMeal(door.seatings, door.seatingId, door.timeZone),
 	};
 }
 

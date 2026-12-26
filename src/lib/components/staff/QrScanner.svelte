@@ -3,20 +3,50 @@
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
 	import { ticketReader } from '#lib/staff/ticket-reader.ts';
 
-	let { onScan }: { onScan: (token: string) => void } = $props();
+	let {
+		onScan,
+		onUnrecognized,
+		paused = false
+	}: {
+		onScan: (token: string) => void;
+		/** A QR code that is no Ticket is in front of the camera. */
+		onUnrecognized?: () => void;
+		/** No Ticket is taken for now: one that is shown meanwhile is read once this ends. */
+		paused?: boolean;
+	} = $props();
 
 	let videoEl = $state<HTMLVideoElement | null>(null);
 	let error = $state<'permission' | 'no-camera' | 'insecure' | 'unknown' | null>(null);
-	let unrecognized = $state('');
 	/** Without its reader, the camera shows the tickets and reads none of them. */
 	let detector = $state.raw<Awaited<ReturnType<typeof ticketReader>> | null>(null);
 
 	let stream: MediaStream | null = null;
 	let timer: ReturnType<typeof setInterval> | null = null;
-	let lastToken = '';
-	let lastTokenAt = 0;
 
-	const DEBOUNCE_MS = 2000;
+	// The Tickets already read that are still in front of the camera, each with the number
+	// of pictures it has been missing from: a glare or a shake does not take it away.
+	const inFront = new Map<string, number>();
+	const GONE_AFTER = 4;
+
+	/** A Ticket is read once, for as long as it stays there. */
+	function read(codes: { rawValue: string }[]) {
+		const seen = new Set<string>();
+		for (const code of codes) {
+			const token = parseTicketToken(code.rawValue);
+			if (token === null) onUnrecognized?.();
+			else seen.add(token);
+		}
+		for (const [token, missed] of inFront) {
+			if (seen.has(token)) inFront.set(token, 0);
+			else if (missed + 1 < GONE_AFTER) inFront.set(token, missed + 1);
+			else inFront.delete(token);
+		}
+		for (const token of seen) {
+			if (inFront.has(token) || paused) continue;
+			inFront.set(token, 0);
+			onScan(token);
+		}
+	}
 
 	function stopCamera() {
 		if (timer !== null) {
@@ -64,20 +94,7 @@
 					timer = setInterval(async () => {
 						if (!detector || document.hidden || cam.readyState < 2) return;
 						try {
-							const codes = await detector.detect(cam);
-							for (const code of codes) {
-								const token = parseTicketToken(code.rawValue);
-								if (token === null) {
-									unrecognized = 'QR non reconnu';
-									continue;
-								}
-								const now = Date.now();
-								if (token === lastToken && now - lastTokenAt < DEBOUNCE_MS) continue;
-								lastToken = token;
-								lastTokenAt = now;
-								unrecognized = '';
-								onScan(token);
-							}
+							read(await detector.detect(cam));
 						} catch {
 							// Transient decode errors are ignored; the loop keeps running.
 						}
@@ -152,7 +169,4 @@
 			{/if}
 		</div>
 	</div>
-	{#if unrecognized}
-		<p class="mt-2 text-center text-sm text-amber-600">{unrecognized}</p>
-	{/if}
 {/if}

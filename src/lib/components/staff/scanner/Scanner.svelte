@@ -5,9 +5,10 @@
 	 * refus en français. Noir et blanc, grandes cibles, comme Arrivées.
 	 */
 	import { tick } from 'svelte';
-	import { Ban, Check, Search } from '@lucide/svelte';
+	import { Ban, Check, LoaderCircle, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
+	import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
@@ -22,91 +23,97 @@
 
 	const toast = getToastContext();
 
-	type ScanOutcome =
-		| { kind: 'party'; party: ScanParty; offline?: boolean }
-		| { kind: 'refusal'; message: string };
+	/** What the scanner says, besides the party it has found. */
+	type Notice = { kind: 'refusal' | 'entered' | 'unrecognized'; message: string };
 
-	let result = $state<ScanOutcome | null>(null);
+	let result = $state<{ party: ScanParty; offline?: boolean } | null>(null);
+	let notice = $state<Notice | null>(null);
 	let scanning = $state(false);
-	let flash = $state('');
 	let simulate = $state('');
 	let flashTimer: ReturnType<typeof setTimeout> | null = null;
 
-	// The camera keeps reading the Ticket still in front of it: the same one
-	// is ignored for a few seconds, so a party just let in is not refused
-	// as « déjà entré » the instant after.
-	let lastToken = '';
-	let lastAt = 0;
+	/** How long the server has to answer before the phone's copy does. */
+	const PATIENCE_MS = 5000;
+
+	const refuse = (message: string) => (notice = { kind: 'refusal', message });
 
 	// Issue 060 : hors ligne, le scan cherche le groupe dans la copie du
 	// Jour stockée sur le téléphone (hachage Web Crypto, jamais le jeton).
 	async function handleOfflineScan(token: string) {
 		try {
 			const party = await findPartyByHash(eventId, await sha256Hex(token));
-			if (party) {
-				result = { kind: 'party', party, offline: true };
+			if (party && isAllIn(party)) {
+				refuse(usedTicketMessage(party.guestName, party.quantity, party.enteredAt));
+			} else if (party) {
+				result = { party, offline: true };
 			} else {
-				result = { kind: 'refusal', message: 'Billet inconnu.' };
+				refuse('Billet inconnu.');
 			}
 		} catch {
-			result = { kind: 'refusal', message: 'Billet inconnu.' };
+			refuse('Billet inconnu.');
+		}
+	}
+
+	async function handleOnlineScan(token: string) {
+		const patience = new AbortController();
+		const timer = setTimeout(() => patience.abort(), PATIENCE_MS);
+		const action = (await callAction(
+			`/staff/events/${eventId}?/scan`,
+			new URLSearchParams({ token }),
+			patience.signal
+		)) as {
+			type: string;
+			status?: number;
+			data?: { scan?: { party: ScanParty }; scanRefusal?: string };
+		};
+		clearTimeout(timer);
+		if (action.type === 'error' && !action.status) {
+			// No answer, or none in time: the phone's copy of the Day has one.
+			markOffline();
+			await handleOfflineScan(token);
+			return;
+		}
+		markOnline();
+		// The session has ended: the login page is open.
+		if (action.type === 'redirect') return;
+		if (action.type === 'success' && action.data?.scan) {
+			result = { party: action.data.scan.party };
+		} else {
+			refuse(action.data?.scanRefusal ?? 'Billet inconnu.');
 		}
 	}
 
 	async function handleScan(rawToken: string) {
 		const token = parseTicketToken(rawToken) ?? rawToken.trim();
 		// A party on screen waits for its answer; a refusal gives way to the next Ticket.
-		if (!token || scanning || result?.kind === 'party') return;
-		if (token === lastToken && Date.now() - lastAt < 4000) return;
-		lastToken = token;
-		lastAt = Date.now();
-		if (!onlineState.online) {
-			scanning = true;
-			try {
-				await handleOfflineScan(token);
-			} finally {
-				scanning = false;
-				simulate = '';
-			}
-			return;
-		}
+		if (!token || scanning || result) return;
+		notice = null;
 		scanning = true;
 		try {
-			const action = (await callAction(`/staff/events/${eventId}?/scan`, new URLSearchParams({ token }))) as {
-				type: string;
-				status?: number;
-				data?: { scan?: { party: ScanParty }; scanRefusal?: string };
-			};
-			if (action.type === 'error' && !action.status) {
-				// No answer: the phone's copy of the Day has one.
-				markOffline();
-				await handleOfflineScan(token);
-				return;
-			}
-			markOnline();
-			// The session has ended: the login page is open.
-			if (action.type === 'redirect') return;
-			if (action.type === 'success' && action.data?.scan) {
-				result = { kind: 'party', party: action.data.scan.party };
-			} else {
-				result = { kind: 'refusal', message: action.data?.scanRefusal ?? 'Billet inconnu.' };
-			}
+			if (onlineState.online) await handleOnlineScan(token);
+			else await handleOfflineScan(token);
 		} finally {
 			scanning = false;
 			simulate = '';
 		}
 	}
 
+	function unrecognized() {
+		if (!scanning && !result) notice = { kind: 'unrecognized', message: 'QR non reconnu' };
+	}
+
 	function checkedIn(guests: number) {
 		result = null;
-		lastAt = Date.now();
-		flash = `${guests} ${guests === 1 ? 'personne entrée' : 'personnes entrées'}.`;
+		notice = { kind: 'entered', message: `${guests} ${guests === 1 ? 'personne entrée' : 'personnes entrées'}.` };
 		if (flashTimer !== null) clearTimeout(flashTimer);
-		flashTimer = setTimeout(() => (flash = ''), 2000);
+		flashTimer = setTimeout(() => {
+			if (notice?.kind === 'entered') notice = null;
+		}, 2000);
 	}
 
 	async function searchByName() {
 		result = null;
+		notice = null;
 		// Without a network, the scanner stays: it reads the phone's copy of the Day.
 		if (!(await withoutReload(() => openPage(`/staff/events/${eventId}?onglet=arrivees`, toast)))) return;
 		closeScanOverlay();
@@ -116,29 +123,35 @@
 </script>
 
 <div class="mx-auto max-w-lg">
-	{#if flash}
-		<p
-			class="mb-3 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background"
-			role="status"
-		>
-			<Check size={18} aria-hidden="true" />
-			{flash}
-		</p>
-	{/if}
-
-	{#if result?.kind === 'refusal'}
-		<div class="mb-3 rounded-lg border-2 border-foreground bg-background p-4" role="status">
-			<p class="flex items-center gap-2 text-base font-semibold text-foreground">
-				<Ban size={18} aria-hidden="true" />
-				{result.message}
+	<!-- One place for all that the scanner says, kept from the start and tall enough for
+	     its longest refusal: the camera never moves. -->
+	<div class="mb-3 h-24 overflow-y-auto" role="status">
+		{#if scanning}
+			<p class="flex h-full items-center justify-center gap-2 text-base font-semibold text-foreground">
+				<LoaderCircle size={18} class="shrink-0 animate-spin" aria-hidden="true" />
+				Billet lu, vérification…
 			</p>
-		</div>
-	{/if}
+		{:else if notice?.kind === 'entered'}
+			<p class="flex min-h-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background">
+				<Check size={18} class="shrink-0" aria-hidden="true" />
+				{notice.message}
+			</p>
+		{:else if notice?.kind === 'refusal'}
+			<p class="flex min-h-full items-center gap-2 rounded-lg border-2 border-foreground bg-background px-4 py-2 text-base leading-snug font-semibold text-foreground">
+				<Ban size={18} class="shrink-0" aria-hidden="true" />
+				<span class="min-w-0 break-words">{notice.message}</span>
+			</p>
+		{:else if notice}
+			<p class="flex h-full items-center justify-center text-base font-medium text-amber-700 dark:text-amber-300">
+				{notice.message}
+			</p>
+		{/if}
+	</div>
 
-	<QrScanner onScan={handleScan} />
+	<QrScanner onScan={handleScan} onUnrecognized={unrecognized} paused={scanning || result !== null} />
 
 	<!-- The party slides up over the camera, within thumb's reach. -->
-	{#if result?.kind === 'party'}
+	{#if result}
 		<ScanResult eventId={eventId} party={result.party} offline={result.offline ?? false} onDone={checkedIn} onDismiss={() => (result = null)} />
 	{/if}
 
@@ -169,7 +182,7 @@
 				/>
 				<button
 					type="submit"
-					disabled={scanning || result?.kind === 'party'}
+					disabled={scanning || result !== null}
 					class="min-h-11 rounded-lg border border-border-card px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-60"
 				>
 					Simuler

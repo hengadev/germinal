@@ -4,7 +4,9 @@
  */
 import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { searchScore, searchTerms } from '#lib/utils/fuzzy-search.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
+import type { ScanMeal } from '#lib/components/staff/scanner/types.ts';
 
 export type ArriveesFields = { guestList: boolean; dietary: boolean; contact: boolean };
 
@@ -72,12 +74,11 @@ export function settleTimeLabel(at: Date, timeZone?: string): string {
 
 /** What the search box matches: the name, plus phone and e-mail when they may be seen. */
 export function matches(party: DayGuestParty, query: string): boolean {
-	const q = query.trim().toLowerCase();
-	if (!q) return true;
-	const digits = q.replace(/\D/g, '');
+	const terms = searchTerms(query);
+	if (terms.length === 0) return true;
+	const digits = query.replace(/\D/g, '');
 	return (
-		(party.guestName ?? '').toLowerCase().includes(q) ||
-		(party.guestEmail ?? '').toLowerCase().includes(q) ||
+		searchScore(terms, [party.guestName, party.guestEmail]) > 0 ||
 		(digits.length >= 3 && (party.guestPhone ?? '').replace(/\D/g, '').includes(digits))
 	);
 }
@@ -91,6 +92,51 @@ export function currentSeatingId(seatings: DayGuestSeating[], now: Date): string
 	const started = (s: DayGuestSeating) => new Date(s.startTime).getTime() <= at;
 	const underWay = seatings.filter((s) => started(s) && at < new Date(s.endTime).getTime());
 	return (underWay.at(-1) ?? seatings.find((s) => !started(s)) ?? seatings.at(-1))?.id ?? null;
+}
+
+/**
+ * What the door is told of a party's meal. Its Seating is the one expected while it is under
+ * way, and before that once nothing that started earlier still is: the next one to come.
+ */
+export function scanMeal(seatings: DayGuestSeating[], seatingId: string, timeZone: string): ScanMeal | null {
+	const seating = seatings.find((s) => s.id === seatingId);
+	if (!seating) return null;
+	const at = (instant: string) => new Date(instant).getTime();
+	const earlierEnds = seatings.filter((s) => at(s.startTime) < at(seating.startTime)).map((s) => at(s.endTime));
+	return {
+		service: seating.serviceKind,
+		time: seatingTime(seating, timeZone),
+		expectedFrom: earlierEnds.length
+			? new Date(Math.min(at(seating.startTime), Math.max(...earlierEnds))).toISOString()
+			: null,
+		expectedUntil: seating.endTime,
+	};
+}
+
+/** Asked when the sheet opens, not when the phone's copy of the Day was taken. */
+export function isMealExpected(meal: ScanMeal, now: Date): boolean {
+	const at = now.getTime();
+	return (
+		(meal.expectedFrom === null || at >= new Date(meal.expectedFrom).getTime()) &&
+		at < new Date(meal.expectedUntil).getTime()
+	);
+}
+
+/** Whether every Guest of the party is already in: its Ticket has nothing left to open. */
+export function isAllIn(party: { quantity?: number | null; arrived?: number | null }): boolean {
+	return party.quantity != null && (party.arrived ?? 0) >= party.quantity;
+}
+
+/** The refusal of a Ticket already used. The name only for who may see the guest list. */
+export function usedTicketMessage(
+	name: string | null | undefined,
+	quantity: number | null | undefined,
+	time: string | null | undefined
+): string {
+	// A copy of the Day taken before the hour was kept in it.
+	if (!time) return 'Tout le groupe est déjà entré.';
+	if (!name || !quantity) return `Billet déjà utilisé à ${time}.`;
+	return `${name}, ${guests(quantity)} : déjà ${quantity === 1 ? 'entré' : 'entrés'} à ${time}.`;
 }
 
 /** « Déjeuner », « Dîner ». */

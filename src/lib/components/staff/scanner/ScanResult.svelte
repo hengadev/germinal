@@ -5,9 +5,11 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
-	import { ChefHat, Gift, LoaderCircle, Smartphone, UserCheck, X } from '@lucide/svelte';
+	import { ChefHat, Gift, LoaderCircle, Smartphone, TriangleAlert, UserCheck, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import type { ScanParty } from './types';
+	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
+	import { isMealExpected, serviceLabel } from '#lib/components/staff/arrivees/helpers.ts';
 	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { markOffline } from '#lib/staff/offline/online-state.svelte.ts';
@@ -30,6 +32,7 @@
 
 	const arrived = $derived(party.arrived);
 	const expected = $derived((party.quantity ?? 1) - arrived);
+	const mealExpected = $derived(party.meal ? isMealExpected(party.meal, new Date()) : true);
 
 	let stepper = $state(Math.max(1, expected));
 	let submitting = $state(false);
@@ -80,6 +83,16 @@
 				<h2 class="text-xl leading-snug font-semibold break-words text-foreground">
 					{party.guestName}
 				</h2>
+				{#if party.meal && mealExpected}
+					<p class="mt-1 text-2xl leading-snug font-semibold text-foreground tabular-nums">
+						{serviceLabel(party.meal.service)} · {party.meal.time}
+					</p>
+				{:else if party.meal}
+					<p class="mt-1.5 flex items-start gap-2 rounded-md border-2 border-amber-600 bg-amber-50 px-3 py-2 text-xl leading-snug font-semibold text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200">
+						<TriangleAlert size={20} class="mt-1 shrink-0" aria-hidden="true" />
+						Attendus au {serviceLabel(party.meal.service).toLowerCase()} de {party.meal.time}
+					</p>
+				{/if}
 				<p class="mt-1 text-sm text-muted-foreground tabular-nums">
 					{arrived} / {party.quantity} arrivé{arrived === 1 ? '' : 's'}
 				</p>
@@ -173,12 +186,16 @@
 					</p>
 			{/if}
 		{:else}
+		<div class="mt-3">
+			<SheetMessage message={failure} />
+		</div>
 		<form
 			method="POST"
 			action={`/staff/events/${eventId}?/scanCheckIn`}
-			class="mt-4 flex items-center gap-2"
+			class="flex items-center gap-2"
 			use:enhance={({ formData }) => {
 				submitting = true;
+				failure = null;
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
@@ -244,7 +261,6 @@
 				Faire entrer
 			</button>
 		</form>
-			{#if failure}<p class="mt-2 text-center text-sm font-semibold text-red-600" role="alert">{failure}</p>{/if}
 		{/if}
 	</div>
 </div>

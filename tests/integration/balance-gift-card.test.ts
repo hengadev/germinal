@@ -355,13 +355,14 @@ describe('balance settled with a gift card', () => {
 		const { balanceDue } = await import('../../src/lib/components/staff/arrivees/helpers');
 		const listed = (await getDayGuestList(input.access, s.event.id))!.seatings[0].parties[0];
 		expect(balanceDue(listed)?.replace(/\s/g, ' ')).toBe('95,00 €');
-		expect(scanParty(listed).balance).toBe(balanceDue(listed));
+		const door = { timeZone: 'Europe/Paris', seatings: [], seatingId: '' };
+		expect(scanParty(listed, door).balance).toBe(balanceDue(listed));
 
 		expect(await balance.settleBalance(input)).toEqual({ ok: true });
 		let [row] = await testDb.select().from(reservations);
 		expect(row.balanceSettledAmount).toBe(9500);
 		const settled = (await getDayGuestList(input.access, s.event.id))!.seatings[0].parties[0];
-		expect(scanParty(settled).balance).toBeNull();
+		expect(scanParty(settled, door).balance).toBeNull();
 
 		expect(await balance.undoSettleBalance(input)).toEqual({ ok: true });
 		[row] = await testDb.select().from(reservations);
