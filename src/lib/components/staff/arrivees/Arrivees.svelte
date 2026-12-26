@@ -11,7 +11,9 @@
 	 * (issue 028); the badge on each PartyCard stays.
 	 *
 	 * Parties fully arrived fold into one line under their Seating, last in
-	 * first, so the list shrinks as the Day goes (issue 017).
+	 * first, so the list shrinks as the Day goes (issue 017). The line says
+	 * what they still owe. For whoever settles a Balance, « À régler » shows
+	 * only the parties that owe something, nothing folded.
 	 */
 	import { untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -25,7 +27,9 @@
 	import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
 	import PartyCard from './PartyCard.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import {
+		balanceDueCents,
 		capacityLabel,
 		currentSeatingId,
 		guests,
@@ -109,6 +113,11 @@
 			?.id ?? null
 	);
 
+	const dueOnly = $derived(canSettle && eventView.due);
+	// A party just settled by this person stays in its place while the server offers them
+	// « Annuler »: it leaves when the list is next read after that minute, which moves nothing.
+	const owes = (party: DayGuestParty) => balanceDueCents(party) > 0 || (party.ownUndoLeft ?? 0) > 0;
+
 	const serviceSeatings = $derived(service?.seatings ?? []);
 	const shownId = $derived(
 		eventView.query.trim() || serviceSeatings.length < 2 || !serviceSeatings.some((s) => s.id === filterId)
@@ -145,12 +154,14 @@
 		return party.quantity === undefined || (party.arrived ?? 0) < party.quantity;
 	}
 
+	const isInside = (party: DayGuestParty) => (party.arrived ?? 0) > 0;
+
 	// A search covers the whole Day; otherwise the Service shown, or one of its times.
 	const seatings = $derived(
 		(eventView.query.trim() ? list.seatings : serviceSeatings)
 			.filter((s) => shownId === null || s.id === shownId)
-			.map((s) => ({ ...s, parties: s.parties.filter((p) => matches(p, eventView.query)) }))
-			.filter((s) => !eventView.query.trim() || s.parties.length > 0)
+			.map((s) => ({ ...s, parties: s.parties.filter((p) => matches(p, eventView.query) && (!dueOnly || owes(p))) }))
+			.filter((s) => (!eventView.query.trim() && !dueOnly) || s.parties.length > 0)
 	);
 	const found = $derived(seatings.reduce((n, s) => n + s.parties.length, 0));
 	// The chips count the parties still expected: those fully in fold away.
@@ -167,6 +178,20 @@
 		}
 		return sum;
 	});
+	/** Where nobody owes anything: the hour or the meal on screen. */
+	const scope = $derived.by(() => {
+		const seating = serviceSeatings.find((s) => s.id === shownId);
+		if (seating) return ` à ${seatingTime(seating, timeZone)}`;
+		return services.length > 1 && service ? ` au ${serviceLabel(service.kind).toLocaleLowerCase('fr-FR')}` : '';
+	});
+
+	/** What a folded line's parties still owe, or null: only who sees amounts is sent them. */
+	function stillDue(parties: DayGuestParty[]): string | null {
+		const cents = parties.reduce((sum, p) => sum + balanceDueCents(p), 0);
+		const currency = parties.find((p) => p.currency)?.currency;
+		return cents > 0 && currency ? formatCurrency(cents, currency, 'fr-FR') : null;
+	}
+
 	const CHIP =
 		'inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none pointer-fine:h-9';
 	const SELECTED = 'border-foreground bg-foreground text-background';
@@ -229,7 +254,8 @@
 
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
 	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar}>
-		<div class="relative" role="search">
+		<div class="flex gap-1.5">
+		<div class="relative min-w-0 flex-1" role="search">
 			<label for="arrivees-search" class="sr-only">
 				{fields.contact ? 'Rechercher par nom, e-mail ou téléphone' : 'Rechercher par nom'}
 			</label>
@@ -247,6 +273,19 @@
 				enterkeyhint="search"
 				class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
 			/>
+		</div>
+		{#if canSettle}
+			<button
+				type="button"
+				onclick={() => (eventView.due = !eventView.due)}
+				aria-pressed={dueOnly}
+				class="h-12 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none {dueOnly
+					? SELECTED
+					: IDLE}"
+			>
+				À régler
+			</button>
+		{/if}
 		</div>
 
 		{#if !eventView.query.trim() && serviceSeatings.length > 1}
@@ -309,8 +348,8 @@
 	{#if eventView.query.trim()}
 		<p class="text-sm text-muted-foreground" aria-live="polite">
 			{found === 0
-				? `Aucune réservation ne correspond à « ${eventView.query.trim()} ».`
-				: `${found} réservation${found === 1 ? '' : 's'} pour « ${eventView.query.trim()} ».`}
+				? `Aucune réservation ${dueOnly ? 'à régler ' : ''}ne correspond à « ${eventView.query.trim()} ».`
+				: `${found} réservation${found === 1 ? '' : 's'}${dueOnly ? ' à régler' : ''} pour « ${eventView.query.trim()} ».`}
 			<button
 				type="button"
 				onclick={() => (eventView.query = '')}
@@ -325,13 +364,20 @@
 		<div class="rounded-lg border border-border-card bg-background p-8 text-center">
 			<p class="text-muted-foreground">Aucun service ce jour.</p>
 		</div>
+	{:else if dueOnly && found === 0 && !eventView.query.trim()}
+		<div class="rounded-lg border border-border-card bg-background p-8 text-center">
+			<p class="text-foreground-alt" aria-live="polite">Aucune réservation à régler{scope}.</p>
+		</div>
 	{/if}
 
 	{#each seatings as seating (seating.id)}
 		{@const capacity = capacityLabel(seating)}
 		{@const time = seatingTime(seating, timeZone)}
-		{@const stillExpected = seating.parties.filter(isExpected)}
-			{@const folded = seating.parties
+		<!-- « À régler » folds nothing away: those already inside come first. -->
+			{@const groups = dueOnly
+				? [seating.parties.filter(isInside), seating.parties.filter((p) => !isInside(p))]
+				: [seating.parties.filter(isExpected)]}
+			{@const folded = (dueOnly ? [] : seating.parties)
 				.filter((p) => !isExpected(p))
 				.slice()
 				.sort(
@@ -365,6 +411,9 @@
 			</div>
 
 				{#if folded.length > 0}
+				{@const due = stillDue(folded)}
+				{@const arrivals = folded.length === 1 ? '1 arrivée' : `${folded.length} arrivées`}
+				{@const people = guests(folded.reduce((n, p) => n + (p.quantity ?? 0), 0))}
 				<!-- The arrivals fold into one line under the Seating header, last in
 				     first, so the list shrinks as the Day goes. -->
 				<details class="group">
@@ -372,15 +421,20 @@
 						class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border-card bg-muted/40 px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden"
 					>
 						<Check class="size-4 shrink-0" aria-hidden="true" />
-						<span class="shrink-0 font-semibold tabular-nums">
-							{folded.length === 1 ? '1 arrivée' : `${folded.length} arrivées`}
-						</span>
-						<span class="shrink-0 text-muted-foreground tabular-nums">
-							· {guests(folded.reduce((n, p) => n + (p.quantity ?? 0), 0))}
-						</span>
-						<span class="min-w-0 flex-1 truncate text-muted-foreground">
-							· {folded.map((p) => p.guestName).join(', ')}
-						</span>
+						{#if due}
+							<!-- The money takes the place of the names, and wraps rather than being cut off. -->
+							<span class="min-w-0 flex-1 tabular-nums">
+								<span class="font-semibold">{arrivals}</span>
+								<span class="text-muted-foreground">· {people}</span>
+								<span class="font-semibold">· <span class="whitespace-nowrap">{due} à encaisser</span></span>
+							</span>
+						{:else}
+							<span class="shrink-0 font-semibold tabular-nums">{arrivals}</span>
+							<span class="shrink-0 text-muted-foreground tabular-nums">· {people}</span>
+							<span class="min-w-0 flex-1 truncate text-muted-foreground">
+								· {folded.map((p) => p.guestName).join(', ')}
+							</span>
+						{/if}
 						<ChevronDown
 							class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
 							aria-hidden="true"
@@ -395,19 +449,23 @@
 					</ul>
 				</details>
 			{/if}
-			{#if stillExpected.length > 0}
+			{#if groups.some((group) => group.length > 0)}
 				<ul class={CARDS}>
-					{#each stillExpected as party, i (party.id ?? i)}
-						<!-- A fully arrived party collapses into the folded line
-						     instead of vanishing, and the list closes the gap
-						     with flip (issue 033). -->
-						<li
-							data-party
-							animate:flip={{ duration: motion(200) }}
-							out:slide={{ duration: motion(200), easing: cubicOut }}
-						>
-							{@render card(party, seating, time)}
-						</li>
+					<!-- A party that changes group is drawn anew: what holds the place under the
+					     thumb does not follow it to the top. -->
+					{#each groups as group, g (g)}
+						{#each group as party, i (party.id ?? i)}
+							<!-- A fully arrived party collapses into the folded line
+							     instead of vanishing, and the list closes the gap
+							     with flip (issue 033). -->
+							<li
+								data-party
+								animate:flip={{ duration: motion(200) }}
+								out:slide={{ duration: motion(200), easing: cubicOut }}
+							>
+								{@render card(party, seating, time)}
+							</li>
+						{/each}
 					{/each}
 				</ul>
 			{/if}
