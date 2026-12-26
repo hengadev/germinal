@@ -1,0 +1,187 @@
+<script lang="ts">
+	/**
+	 * Every refund of the admin that cancels nothing: what a Reservation is
+	 * owed and why, then a panel that gives it back. Nothing leaves before its
+	 * second button. What it sends is made not to leave twice
+	 * (refundWithoutCancelling).
+	 */
+	import { onDestroy } from 'svelte';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
+	import { RotateCcw } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
+	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { heldTotal, refundSharesFr, splitRefund, type DepositHeld } from '#lib/utils/deposit-refund.ts';
+	import { closeRefundPanel, forgetRefund, openRefundPanel, refundPanel } from './refund-panel.svelte.ts';
+
+	let {
+		reservation,
+		held,
+		owed
+	}: {
+		reservation: { id: string; status: string; currency: string; guestEmail: string | null };
+		/** What can still be given back, and where it goes. */
+		held: DepositHeld;
+		/** What À traiter says that is owed; null when nothing is. */
+		owed: {
+			kind: string;
+			amount: number;
+			detail: string;
+			stripeSays: string | null;
+			guestWasTold: boolean;
+			unanswered: boolean;
+		} | null;
+	} = $props();
+
+	const toast = getToastContext();
+	// The page is drawn twice: ids unique per copy.
+	const uid = $props.id();
+
+	const money = (cents: number) => formatCurrency(cents, reservation.currency, 'fr-FR');
+	const refundable = $derived(heldTotal(held));
+	// The Deposit of a cancelled Reservation can be given back as a gesture; any
+	// other one keeps it, unless something is owed.
+	const offered = $derived(refundable > 0 && (owed !== null || reservation.status === 'cancelled'));
+	const isOpen = $derived(
+		refundPanel.isOpen && refundPanel.reservationId === reservation.id && refundPanel.status === reservation.status
+	);
+	const alert = $derived(owed && (!isOpen || refundPanel.hadAlert) ? owed : null);
+	const problem = $derived.by(() => {
+		if (!alert) return '';
+		const amount = money(alert.amount);
+		if (alert.kind === 'paid_without_seat') return `Payé sans place : ${amount} à rendre. ${alert.detail}.`;
+		if (alert.unanswered) {
+			return `Remboursement de ${amount} sans réponse de Stripe : l’argent est peut-être parti. Redemandez le même montant, il ne partira pas deux fois.`;
+		}
+		return `Remboursement de ${amount} refusé par Stripe : ${alert.stripeSays ? 'voir le détail.' : alert.detail}`;
+	});
+
+	const cents = $derived(Math.round((refundPanel.amount || 0) * 100));
+	const shares = $derived(splitRefund(held, cents));
+	const consequence = $derived.by(() => {
+		const stays = reservation.status === 'confirmed' ? 'La réservation reste valable. ' : '';
+		if (shares.otherwise > 0 && shares.giftCard + shares.bankCard === 0) {
+			return `${stays}Rien ne part d’ici : ce montant sera à rendre autrement, et le client n’est pas prévenu.`;
+		}
+		return `${stays}${
+			reservation.guestEmail
+				? 'Le remboursement est définitif et le client reçoit un email.'
+				: 'Le remboursement est définitif. Le client n’a pas d’email : prévenez-le.'
+		}`;
+	});
+
+	const open = () =>
+		openRefundPanel({ reservationId: reservation.id, status: reservation.status, refundable, owed: owed?.amount ?? null });
+
+	const send: SubmitFunction = () => {
+		refundPanel.submitting = true;
+		refundPanel.error = null;
+		return async ({ result, update }) => {
+			const answer =
+				'data' in result
+					? (result.data as { message?: string; error?: string; refundable?: number; missing?: number } | undefined)
+					: undefined;
+			const failure =
+				requestFailure(result, 'Réessayez avec le même montant : il ne partira pas deux fois.') ??
+				(result.type === 'failure' ? (answer?.error ?? 'Le remboursement n’a pas abouti.') : null);
+			if (!failure) {
+				await update();
+				if (result.type === 'success') {
+					forgetRefund();
+					toast.success('Remboursement', answer?.message ?? '');
+				}
+			} else {
+				if (result.type === 'failure') await refreshAll();
+				if (answer?.refundable !== undefined) {
+					// Nothing leaves again without a new choice: what is still owed, or nothing.
+					const rest = answer.missing ?? owed?.amount ?? null;
+					refundPanel.refundable = answer.refundable;
+					refundPanel.amount = rest === null ? null : Math.min(rest, answer.refundable) / 100;
+				}
+				if (offered && isOpen) {
+					refundPanel.error = failure;
+				} else {
+					// The panel goes away with what it was about: said elsewhere.
+					forgetRefund();
+					toast.warning('Remboursement', failure, 10_000);
+				}
+			}
+			refundPanel.submitting = false;
+		};
+	};
+
+	onDestroy(closeRefundPanel);
+
+	const BTN =
+		'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+</script>
+
+{#if alert}
+	<div class="text-sm text-red-700 dark:text-red-300">
+		<p class="font-medium">{problem}</p>
+		{#if alert.guestWasTold}
+			<p class="mt-1">Stripe l’avait d’abord accepté : le client a été prévenu d’un remboursement qui n’est pas venu.</p>
+		{/if}
+		{#if alert.stripeSays}
+			<details class="text-foreground-alt">
+				<summary class="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 lg:min-h-8">Détail</summary>
+				<p class="break-words" lang="en">{alert.stripeSays}</p>
+			</details>
+		{/if}
+	</div>
+{/if}
+
+{#if offered && !isOpen}
+	<button
+		type="button"
+		onclick={open}
+		class="{BTN} w-full border border-border-input text-foreground hover:bg-muted"
+	>
+		<RotateCcw size={18} aria-hidden="true" />
+		Traiter le remboursement
+	</button>
+{:else if offered}
+	<form method="POST" action="?/refund" class="rounded-lg border border-border-input p-4" use:enhance={send}>
+		<fieldset disabled={refundPanel.submitting} class="space-y-2">
+			<input type="hidden" name="refundableShown" value={refundPanel.refundable} />
+			<input type="hidden" name="statusShown" value={refundPanel.status} />
+			<h3 class="text-sm font-semibold text-foreground">Traiter le remboursement</h3>
+			<div>
+				<label for="{uid}-amount" class="mb-1 block text-sm text-foreground-alt">Montant à rembourser</label>
+				<AmountField
+					id="{uid}-amount"
+					name="amount"
+					min={0.01}
+					max={refundPanel.refundable / 100}
+					currency={reservation.currency}
+					bind:value={refundPanel.amount}
+					required
+					hint={`maximum\u00a0: ${money(refundPanel.refundable)}`}
+					class="min-h-11 w-full rounded-lg border border-border-input bg-background px-3 py-2 text-sm text-foreground tabular-nums"
+				/>
+			</div>
+			{#if held.giftCard > 0}
+				<!-- Its place is kept while the amount changes. -->
+				<p class="min-h-8 text-xs leading-4 text-foreground-alt tabular-nums">{refundSharesFr(held, cents, reservation.currency)}</p>
+			{/if}
+			<GiftCardOwed {held} amount={refundPanel.amount} currency={reservation.currency} />
+
+			<!-- A refusal takes the place of what the button does: nothing moves. -->
+			<p class="min-h-20 text-sm leading-5 {refundPanel.error ? 'font-medium text-red-700 dark:text-red-300' : 'text-foreground-alt'}" aria-live="polite">
+				{refundPanel.error ?? consequence}
+			</p>
+
+			<div class="flex gap-2">
+				<button type="button" onclick={closeRefundPanel} class="{BTN} border border-border-input text-foreground-alt hover:bg-muted">
+					Retour
+				</button>
+				<button type="submit" class="{BTN} flex-1 bg-foreground text-background hover:opacity-90">
+					Rembourser {cents > 0 ? money(cents) : ''}
+				</button>
+			</div>
+		</fieldset>
+	</form>
+{/if}

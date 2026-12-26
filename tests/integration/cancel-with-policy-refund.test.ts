@@ -673,9 +673,9 @@ describe('a cancellation whose refund Stripe refuses', () => {
 		]);
 
 		// Refused again, from the same page.
-		const again = await send('refund', reservation.id, anne.id, { amount: '40' });
-		expect(again.status).toBe(400);
-		expect(plain(again.data!.error)).toBe('Stripe a refusé le remboursement de 40,00 € : il est à refaire dans À traiter.');
+		const again = await send('refund', reservation.id, anne.id, { amount: '40', refundableShown: '4000', statusShown: 'cancelled' });
+		expect(again.status).toBe(422);
+		expect(plain(again.data!.error)).toBe('Stripe a refusé le remboursement. Rien n’a été rendu : paiement déjà remboursé.');
 		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
 	});
 
@@ -702,7 +702,16 @@ describe('a cancellation whose refund Stripe refuses', () => {
 		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
 		expect(await testDb.select().from(auditLog).where(eq(auditLog.entityId, reservation.id))).toMatchObject([
 			{ action: 'reservation.refund_failed', adminId: null, metadata: { missing: 4000, by: 'guest' } },
+			{ action: 'reservation.cancel', adminId: null, metadata: { appliedAmount: 0, missing: 4000, by: 'guest' } },
 		]);
+	});
+
+	it('a Guest who cancels too late leaves nothing to do in À traiter', async () => {
+		const { session } = await seedSeating({ policy: 'rules', hoursAhead: 2 }); // 0 %
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		expect(await cancellation.cancelByGuest(reservation.id, NOW)).toEqual({ refundAmount: 0, currency: 'EUR' });
+		expect(createRefund).not.toHaveBeenCalled();
+		expect(await moneyAlerts()).toEqual([]);
 	});
 
 	it('the Admin API answers that it is cancelled, and what is missing', async () => {

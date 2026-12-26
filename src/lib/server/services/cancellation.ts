@@ -19,6 +19,7 @@ import { reservations } from '../db/schema';
 import { cancelReservationTransition } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
 import { depositPaid } from './deposit';
+import { recordAuditLog } from './audit-log';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
 	cancellationPreFill,
@@ -212,6 +213,22 @@ export async function cancelByGuest(
 		terms.refundAmount > 0
 			? await applyRefundWithGiftCard(reservation, deposit.payment, terms.refundAmount, `guest-cancel-refund-${reservationId}`)
 			: null;
+
+	// What is left of the Deposit is kept on purpose: À traiter does not ask for it.
+	await recordAuditLog({
+		adminId: null,
+		action: 'reservation.cancel',
+		entityType: 'reservation',
+		entityId: reservationId,
+		metadata: {
+			by: 'guest',
+			cancelledBy: 'guest',
+			appliedAmount: refund?.amount ?? 0,
+			...(refund?.owedOtherwise ? { owedOtherwise: refund.owedOtherwise } : {}),
+			...(refund?.missing ? { missing: refund.missing.amount } : {}),
+			refundable: heldTotal(deposit.held),
+		},
+	});
 
 	await notifyGuestOfCancellation(reservation, refund);
 

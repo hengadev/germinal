@@ -9,7 +9,15 @@ import { cancellationPreFill, refundableAmount, type CancellationPreFill } from 
 import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { extrasTotalOf, loadReservationExtras } from '#lib/server/services/event-extras.ts';
 import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
+import type { MoneyAlert } from '#lib/server/services/money-alerts.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+
+/** What À traiter says that this Reservation is owed. */
+type RefundOwed = Pick<MoneyAlert, 'kind' | 'amount' | 'detail'> & {
+	stripeSays: string | null;
+	guestWasTold: boolean;
+	unanswered: boolean;
+};
 
 /** Only an active Reservation gets the cancel screen's pre-fill. */
 function isCancellable(status: string): boolean {
@@ -58,6 +66,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		return {
 			cancellation,
+			refundOwed: null as RefundOwed | null,
 			party: {
 				depositPaid: refundableAmount(mockPayment),
 				depositHeld: { giftCard: 0, bankCard: refundableAmount(mockPayment), lost: 0, giftCardRefusal: null } as DepositHeld,
@@ -102,6 +111,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				origin: ((reservation as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
 				balanceSettledAt: null as string | null,
 				balanceSettledAmount: 0,
+				lastSettlement: { collected: 0, giftCard: 0 },
 				giftCardPaidAtDoor: 0,
 				balanceSettledByName: null as string | null,
 				lastMovedAt: null as string | null,
@@ -209,6 +219,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const { heldTotal } = await import('#lib/utils/deposit-refund.ts');
 		const deposit = await depositPaid(db, params.id);
 
+		const { refundOwed: findRefundOwed } = await import('#lib/server/services/money-alerts.ts');
+		const alert = await findRefundOwed(params.id);
+		const refundOwed: RefundOwed | null = alert && {
+			kind: alert.kind,
+			amount: alert.amount,
+			detail: alert.detail,
+			stripeSays: alert.stripeSays ?? null,
+			guestWasTold: alert.guestWasTold ?? false,
+			unanswered: alert.unanswered ?? false,
+		};
+		const giftCardPaidAtDoor = doorRedemptions.reduce((paid: number, row: { amount: number }) => paid - row.amount, 0);
+
 		// The cancel screen's pre-fill from the Event's Refund Policy (issue 028).
 		let cancellation: CancellationPreFill | null = null;
 		if (isCancellable(reservation.status)) {
@@ -227,6 +249,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		return {
 			cancellation,
+			refundOwed,
 			party: {
 				depositPaid: heldTotal(deposit.held),
 				depositHeld: deposit.held,
@@ -279,10 +302,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				origin: reservation.origin,
 				balanceSettledAt: reservation.balanceSettledAt?.toISOString() ?? null,
 				balanceSettledAmount: reservation.balanceSettledAmount,
-				giftCardPaidAtDoor: doorRedemptions.reduce(
-					(paid: number, row: { amount: number }) => paid - row.amount,
-					0
-				),
+				giftCardPaidAtDoor,
+				// What undoing the settlement would put back.
+				lastSettlement: {
+					collected: reservation.balanceSettledAmount - reservation.balanceKeptAmount,
+					giftCard: Math.max(0, giftCardPaidAtDoor - reservation.balanceKeptGiftCardAmount)
+				},
 				balanceSettledByName,
 				lastMovedAt: reservation.lastMovedAt?.toISOString() ?? null,
 				lastMovedByName,
@@ -384,84 +409,46 @@ export const actions: Actions = {
 		}
 	},
 
+	/**
+	 * Give money back for a Reservation that stays as it is: still confirmed,
+	 * already cancelled, or expired. The amount is in major units; what the
+	 * panel showed comes with it, so that it is never given back twice.
+	 */
 	refund: async ({ params, request, locals }) => {
 		requireAdmin(locals);
 
-		// Optional partial refund amount, submitted as major currency units
-		// (e.g. "25.00") and converted to cents. Omitted/blank means "refund
-		// the full remaining balance" — the existing full-refund behavior.
 		const formData = await request.formData();
-		const amountRaw = formData.get('amount');
-
-		let amount: number | undefined;
-		if (typeof amountRaw === 'string' && amountRaw.trim() !== '') {
-			const { AMOUNT_REFUSAL, parseAmountInput } = await import('#lib/utils/currency.ts');
-			const parsed = parseAmountInput(amountRaw);
-			if ('error' in parsed) {
-				return fail(400, { error: AMOUNT_REFUSAL });
-			}
-			amount = parsed.cents;
-			if (!Number.isFinite(amount) || amount <= 0) {
-				return fail(400, { error: 'Refund amount must be greater than zero' });
-			}
+		const { AMOUNT_REFUSAL, parseAmountInput } = await import('#lib/utils/currency.ts');
+		const parsed = parseAmountInput(formData.get('amount'));
+		if ('error' in parsed) {
+			return fail(400, { error: parsed.error === 'blank' ? 'Indiquez le montant à rembourser.' : AMOUNT_REFUSAL });
+		}
+		const { refundWithoutCancelling, REFUNDABLE_STATUSES } = await import('#lib/server/services/refunds.ts');
+		const refundableShown = Number(formData.get('refundableShown') || NaN);
+		const statusShown = REFUNDABLE_STATUSES.find((status) => status === formData.get('statusShown'));
+		if (!Number.isInteger(refundableShown) || !statusShown) {
+			return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la avant de rembourser.' });
 		}
 
 		if (env.USE_MOCK_DATA) {
-			// Mock mode - just return success
-			return { success: true, message: 'Refund processed (mock)' };
+			return { success: true, message: 'Remboursement fait (données fictives)' };
 		}
 
 		try {
-			const { processRefund } = await import('#lib/server/services/reservations.ts');
-			const { refund, cancelledNow } = await processRefund(params.id, amount, { actorId: locals.user!.id });
-
-			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-			// What is to be given back otherwise, and what Stripe did not give, have their own line already.
-			if (refund.amount > 0) {
-				await recordAuditLog({
-					adminId: locals.user!.id,
-					action: 'reservation.refund',
-					entityType: 'reservation',
-					entityId: params.id,
-					metadata: {
-						amount: refund.amount,
-						...(refund.giftCardAmount > 0 ? { giftCardAmount: refund.giftCardAmount } : {}),
-					},
-				});
-			}
-
-			if (refund.missing) {
-				const { cancelledFr, missingRefundFr, owedOtherwiseFr } = await import('#lib/utils/deposit-refund.ts');
-				if (cancelledNow) {
-					return { success: true, message: cancelledFr({ ...refund, appliedAmount: refund.amount }, 'admin'), unfinished: true };
-				}
-				const { formatCurrency } = await import('#lib/utils/currency.ts');
-				const said = [
-					...(refund.amount > 0 ? [`${formatCurrency(refund.amount, refund.currency, 'fr-FR')} remboursés.`] : []),
-					...(refund.owedOtherwise > 0 ? [owedOtherwiseFr(refund.giftCardRefusal, refund.owedOtherwise, refund.currency)] : []),
-					missingRefundFr(refund.missing, refund.currency, 'admin'),
-				].join(' ');
-				// With a part given back, what is left on the page has changed.
-				return refund.amount + refund.owedOtherwise > 0
-					? { success: true, message: said, unfinished: true }
-					: fail(400, { error: said });
-			}
-
-			if (refund.owedOtherwise > 0) {
-				const { formatCurrency } = await import('#lib/utils/currency.ts');
-				const { owedOtherwiseFr } = await import('#lib/utils/deposit-refund.ts');
-				const given = refund.amount > 0 ? `${formatCurrency(refund.amount, refund.currency, 'fr-FR')} remboursés. ` : '';
-				return { success: true, message: given + owedOtherwiseFr(refund.giftCardRefusal, refund.owedOtherwise, refund.currency) };
-			}
-
-			return {
-				success: true,
-				message: amount
-					? `Partial refund of ${(amount / 100).toFixed(2)} processed successfully`
-					: 'Refund processed successfully'
-			};
+			const result = await refundWithoutCancelling({
+				reservationId: params.id,
+				amount: parsed.cents,
+				refundableShown,
+				statusShown,
+				actorId: locals.user!.id,
+				reader: 'admin',
+			});
+			if (result.ok) return { success: true, message: result.message };
+			return fail(422, { error: result.error, refundable: result.refundable, missing: result.missing });
 		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to process refund' });
+			const { logger } = await import('#lib/server/logger.ts');
+			logger.error({ err, reservationId: params.id }, 'Admin refund failed');
+			return fail(500, { error: 'Le remboursement n’a pas abouti. Réessayez avec le même montant : il ne partira pas deux fois.' });
 		}
 	},
 
@@ -612,6 +599,29 @@ export const actions: Actions = {
 			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin balance settlement failed');
 			return fail(400, { error: 'Échec du règlement du solde' });
+		}
+	},
+
+	/** « Annuler » a settlement, whenever it was made. */
+	undoSettleBalance: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+
+		const settledAt = new Date(String((await request.formData()).get('settledAt') ?? ''));
+		if (Number.isNaN(settledAt.getTime())) return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
+
+		if (env.USE_MOCK_DATA) {
+			return { success: true, message: 'Règlement annulé (données fictives)' };
+		}
+
+		try {
+			const { undoSettleBalanceAsAdmin } = await import('#lib/server/services/balance.ts');
+			const result = await undoSettleBalanceAsAdmin({ reservationId: params.id, settledAt, actorId: locals.user!.id });
+			if (result.ok) return { success: true, message: 'Le règlement du solde est annulé.' };
+			return fail(400, { error: result.error, outdated: 'outdated' in result });
+		} catch (err) {
+			const { logger } = await import('#lib/server/logger.ts');
+			logger.error({ err, reservationId: params.id }, 'Undoing a balance settlement failed');
+			return fail(500, { error: 'Le règlement n’a pas pu être annulé. Réessayez dans un instant.' });
 		}
 	},
 };

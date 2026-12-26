@@ -6,7 +6,7 @@
 // (admin refund action / refund-after-cancellation, or the Stripe webhook).
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { disputeStatusEnum, disputes, events, eventSessions, reservations, reservationStatusEnum, payments } from '../../src/lib/server/db/schema';
+import { auditLog, disputeStatusEnum, disputes, events, eventSessions, reservations, reservationStatusEnum, payments } from '../../src/lib/server/db/schema';
 
 type ReservationStatus = (typeof reservationStatusEnum.enumValues)[number];
 import {
@@ -277,7 +277,7 @@ describe('a successful refund clears the recorded failure', () => {
 			payment.amount,
 			`retry-${payment.id}`
 		);
-		expect(result).toEqual({ amount: payment.amount, missing: null });
+		expect(result).toEqual({ amount: payment.amount, missing: null, recorded: true });
 		const after = await testDb.query.payments.findFirst({ where: eq(payments.id, payment.id) });
 		expect(after?.lastError).toBeNull();
 		expect(await alerts()).toHaveLength(0);
@@ -518,6 +518,16 @@ describe('paid_without_seat alerts', () => {
 			href: `/admin/reservations/${reservation.id}`
 		});
 		expect(found[0].detail).toContain('Payé le');
+	});
+
+	it('says nothing of a Deposit that a cancellation kept on purpose, and still lists one whose refund never left', async () => {
+		const kept = await seedReservation({ lastError: null });
+		const partly = await seedReservation({ lastError: null, refunded: 2500 });
+		for (const [id, appliedAmount] of [[kept.reservation.id, 0], [partly.reservation.id, 2500]] as const) {
+			await testDb.insert(auditLog).values({ action: 'reservation.cancel', entityType: 'reservation', entityId: id, metadata: { appliedAmount } });
+		}
+		const { reservation } = await seedReservation({ lastError: null });
+		expect(await alerts()).toMatchObject([{ kind: 'paid_without_seat', reservationId: reservation.id, amount: 5000 }]);
 	});
 
 	it('disappears once fully refunded, and says nothing for a live Reservation', async () => {

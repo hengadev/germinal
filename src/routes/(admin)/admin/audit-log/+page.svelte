@@ -15,6 +15,10 @@
 				return { text: 'Remboursement non abouti', class: 'bg-red-50 text-red-700', icon: RotateCcw };
 			case 'reservation.given_otherwise':
 				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.refunded_by_stripe':
+				return { text: 'Déjà remboursé par Stripe', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.balance_settled_undo':
+				return { text: 'Règlement du solde annulé', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'event.delete':
 				return { text: 'Événement supprimé', class: 'bg-red-50 text-red-700', icon: XCircle };
 			case 'session.delete':

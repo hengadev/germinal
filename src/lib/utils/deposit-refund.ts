@@ -51,6 +51,15 @@ export function owedOtherwiseFr(refusal: GiftCardRefusal | null, cents: number, 
 	return `Carte cadeau ${REFUSAL_FR[refusal ?? 'cancelled']} : ${formatCurrency(cents, currency, 'fr-FR')} à rendre autrement.`;
 }
 
+/** « 20,00 € reviennent sur la carte cadeau, 23,20 € sur la carte bancaire. » Empty when all of it goes through Stripe. */
+export function refundSharesFr(held: DepositHeld, amount: number, currency: string): string {
+	const { giftCard, bankCard } = splitRefund(held, amount);
+	const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
+	if (giftCard <= 0) return '';
+	const onGiftCard = `${money(giftCard)} reviennent sur la carte cadeau`;
+	return bankCard > 0 ? `${onGiftCard}, ${money(bankCard)} sur la carte bancaire.` : `${onGiftCard}.`;
+}
+
 /** What Stripe did not give back of a refund: still owed. */
 export interface MissingRefund {
 	/** In minor units. */

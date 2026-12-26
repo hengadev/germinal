@@ -24,8 +24,8 @@ export type AuditEntityType = 'reservation' | 'event' | 'session' | 'talent' | '
 interface RecordAuditLogInput {
 	/** The line's own id, when what it tells could be written twice: the second time writes nothing. */
 	id?: string;
-	/** id of the acting Admin (locals.user.id after requireAdmin) */
-	adminId: string;
+	/** id of the acting Admin (locals.user.id after requireAdmin); null for a Guest */
+	adminId: string | null;
 	action: AuditAction;
 	entityType: AuditEntityType;
 	entityId?: string | null;

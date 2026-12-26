@@ -496,6 +496,47 @@ export async function settleBalanceWithGiftCard(input: {
 	});
 }
 
+/** Clear a settlement and credit the gift cards it used, on a Reservation
+ * whose row the caller locked and checked. */
+async function undoSettlement(
+	tx: typeof db,
+	input: {
+		reservationId: string;
+		actorId: string;
+		party: { balanceSettledAmount: number; balanceKeptAmount: number; balanceKeptGiftCardAmount: number };
+	}
+): Promise<BalanceResult> {
+	const { reservationId, actorId, party } = input;
+	// The gift cards of this settlement get back what they still paid, once.
+	const creditedBack = Math.max(0, (await doorPaidSoFar(reservationId, tx)) - party.balanceKeptGiftCardAmount);
+	await creditDoorGiftCards(tx, { reservationId, actorId, amount: creditedBack });
+
+	await tx
+		.update(reservations)
+		.set({
+			balanceSettledAt: null,
+			balanceSettledBy: null,
+			balanceSettledByPayment: false,
+			balanceSettledAmount: party.balanceKeptAmount,
+			updatedAt: new Date(),
+		})
+		.where(eq(reservations.id, reservationId));
+
+	await recordAuditLog({
+		adminId: actorId,
+		action: 'reservation.balance_settled_undo',
+		entityType: 'reservation',
+		entityId: reservationId,
+		metadata: {
+			reservationId,
+			collected: party.balanceSettledAmount - party.balanceKeptAmount,
+			giftCardCreditedBack: creditedBack,
+		},
+	});
+
+	return { ok: true };
+}
+
 /**
  * Undo a settlement: who, when and how much are cleared. Requires the
  * "correct a mistake" permission (Admins hold every permission), except for
@@ -558,33 +599,44 @@ export async function undoSettleBalance(input: {
 			}
 		}
 
-		// The gift cards of this settlement get back what they still paid, once.
-		const creditedBack = Math.max(0, (await doorPaidSoFar(reservationId, tx)) - party.balanceKeptGiftCardAmount);
-		await creditDoorGiftCards(tx, { reservationId, actorId, amount: creditedBack });
+		return undoSettlement(tx, { reservationId, actorId, party });
+	}).catch(giftCardCreditRefusal);
+}
 
-		await tx
-			.update(reservations)
-			.set({
-				balanceSettledAt: null,
-				balanceSettledBy: null,
-				balanceSettledByPayment: false,
-				balanceSettledAmount: party.balanceKeptAmount,
-				updatedAt: new Date(),
+/**
+ * Undo a settlement from the Admin back office, whenever it was made.
+ * `settledAt` is the settlement on the Admin's screen: another one, made
+ * since, is not undone in its place.
+ */
+export async function undoSettleBalanceAsAdmin(input: {
+	reservationId: string;
+	settledAt: Date;
+	actorId: string;
+}): Promise<BalanceResult | { ok: false; error: string; outdated: true }> {
+	const { reservationId, settledAt, actorId } = input;
+
+	return db.transaction(async (tx: typeof db) => {
+		const [party] = await tx
+			.select({
+				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledAmount: reservations.balanceSettledAmount,
+				balanceKeptAmount: reservations.balanceKeptAmount,
+				balanceKeptGiftCardAmount: reservations.balanceKeptGiftCardAmount,
 			})
-			.where(eq(reservations.id, reservationId));
+			.from(reservations)
+			.where(eq(reservations.id, reservationId))
+			.for('update');
 
-		await recordAuditLog({
-			adminId: actorId,
-			action: 'reservation.balance_settled_undo',
-			entityType: 'reservation',
-			entityId: reservationId,
-			metadata: {
-				reservationId,
-				collected: party.balanceSettledAmount - party.balanceKeptAmount,
-				giftCardCreditedBack: creditedBack,
-			},
-		});
+		if (!party) {
+			return { ok: false as const, error: 'Réservation introuvable.' };
+		}
+		if (party.balanceSettledAt === null) {
+			return { ok: false as const, error: 'Ce règlement était déjà annulé.', outdated: true as const };
+		}
+		if (party.balanceSettledAt.getTime() !== settledAt.getTime()) {
+			return { ok: false as const, error: 'Le solde a été réglé de nouveau depuis : vérifiez avant de l’annuler.', outdated: true as const };
+		}
 
-		return { ok: true as const };
+		return undoSettlement(tx, { reservationId, actorId, party });
 	}).catch(giftCardCreditRefusal);
 }
