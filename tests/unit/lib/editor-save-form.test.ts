@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { formTab, reportChange, reportSave, serializeForm, EDITOR_SAVE_EVENT } from '#lib/utils/editor-save-form.ts';
+import { formTab, reportChange, reportSave, serializeForm, EDITOR_SAVE_EVENT, KNOWN_CHANGE_FIELD } from '#lib/utils/editor-save-form.ts';
 
 function makeForm(html: string): HTMLFormElement {
 	const form = document.createElement('form');
@@ -53,6 +53,22 @@ describe('formTab', () => {
 		});
 		expect(await tab.submit()).toEqual({ ok: true });
 		expect(owned).toBe(true);
+	});
+
+	it('says which change the page knows while it posts, and only then: it is nothing typed', async () => {
+		const form = makeForm('<input name="title" value="Dîner">');
+		const tab = formTab(form);
+		const before = tab.serialize();
+		const posted: unknown[] = [];
+		form.addEventListener('submit', (e) => {
+			e.preventDefault();
+			posted.push(new FormData(form).get(KNOWN_CHANGE_FIELD));
+			queueMicrotask(() => reportSave(form, { ok: true }));
+		});
+		await tab.submit('2099-01-10T16:00:00.000Z');
+		expect(tab.serialize()).toBe(before);
+		await tab.submit(null);
+		expect(posted).toEqual(['2099-01-10T16:00:00.000Z', null]);
 	});
 
 	it('a submit event the controller did not start is not its own', () => {

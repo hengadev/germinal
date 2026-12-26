@@ -33,10 +33,10 @@
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
 	import { flushSync, onMount, tick, untrack } from 'svelte';
-	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
-	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
+	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot, type SaveOutcome } from '#lib/utils/editor-save.ts';
+	import { EDITOR_OWN_CHANGE_EVENT, EDITOR_SAVE_EVENT, formTab, type FormTab, type OwnChange } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
-	import { discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
+	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	import Essentiel from './Essentiel.svelte';
@@ -210,6 +210,8 @@
 	let practicalTab: ReturnType<typeof PracticalInfo> | undefined = $state();
 	let afterEventTab: ReturnType<typeof AfterEvent> | undefined = $state();
 	let briefTab: ReturnType<typeof Brief> | undefined = $state();
+	let teamTab: ReturnType<typeof Team> | undefined = $state();
+	let tasksTab: ReturnType<typeof Tasks> | undefined = $state();
 	const unsavedValues: UnsavedEditorValues = $derived({
 		essentiel: essentielTab?.warningValues(),
 		lieu: lieuTab?.warningValues(),
@@ -272,7 +274,11 @@
 	// and it follows the meals picked there.
 	const SAVED_AFTER: Record<string, string[]> = { tarifs: ['dates-seances'] };
 	const autosaved = (tabId: string) => modeOf(event.visibility) === 'draft' && AUTOSAVED_TABS.has(tabId);
-	const saves = new EditorSaveController();
+	// The last change of the Event that the page data shows. A save sends the
+	// one its tab was filled from: a published Event changed since then, on
+	// another screen, is not saved over without a question.
+	const lastChange = $derived(data.event.updatedAt ? new Date(data.event.updatedAt).toISOString() : null);
+	const saves = new EditorSaveController({ shown: untrack(() => lastChange) });
 	let saveState: EditorSaveSnapshot = $state(saves.snapshot());
 	// A published Event holds its edits; the mode follows its Visibility.
 	$effect(() => saves.setMode(modeOf(event.visibility)));
@@ -336,11 +342,22 @@
 		const clock = setInterval(() => (now = Date.now()), 30_000);
 		// Hiding or closing the page saves what waits for its idle time.
 		const flushHidden = () => {
-			if (document.visibilityState !== 'hidden') return;
+			if (document.visibilityState !== 'hidden') return void comeBack();
 			writeTypedTime();
 			saves.flush();
 		};
 		document.addEventListener('visibilitychange', flushHidden);
+		const ownChange = (domEvent: Event) => {
+			const { from, to, saved } = (domEvent as CustomEvent<OwnChange>).detail;
+			saves.ownChange(from, to, saved ? unitOf(domEvent.target)?.id : undefined);
+		};
+		const saveAnswered = (domEvent: Event) => {
+			const outcome = (domEvent as CustomEvent<SaveOutcome>).detail;
+			const unit = unitOf(domEvent.target);
+			if (unit && !outcome.ok && outcome.changedAt) askReplace(tabOfUnit(unit.id), outcome.changedAt);
+		};
+		root.addEventListener(EDITOR_OWN_CHANGE_EVENT, ownChange);
+		root.addEventListener(EDITOR_SAVE_EVENT, saveAnswered);
 		// Closing or reloading the page leaves too: a beacon goes out once
 		// nothing is still being saved — an in-flight save may not have
 		// landed, and the sweep job catches whatever a lost beacon leaves.
@@ -406,13 +423,35 @@
 		setTimeout(() => void saves.save(unit.id));
 	}
 
+	const inSight = () => rootEl !== undefined && rootEl.getClientRects().length > 0;
+
 	// The admin layout mounts the page twice, and each keeps drafts of its
 	// own: the one out of sight follows each save, or it would put the old
-	// values back once the window is made narrower (or wider).
+	// values back once the window is made narrower (or wider). The one in
+	// sight follows what was changed on another screen.
 	$effect(() => {
 		void data;
-		if (rootEl && rootEl.getClientRects().length === 0) untrack(() => saves.followSaved());
+		saves.show(lastChange);
+		if (!rootEl) return;
+		if (!inSight()) untrack(() => saves.followSaved());
+		else void tick().then(followOtherScreens);
 	});
+	function followOtherScreens() {
+		if (!saves.hasOlder()) return;
+		writeTypedTime();
+		saves.followSaved(true);
+	}
+
+	// Someone comes back to the page: with nothing waiting to be saved, it shows
+	// the Event as it is now. The server is asked first whether it answers, as a
+	// computer just woken may have no network yet: SvelteKit would put an error
+	// page in the place of this one.
+	async function comeBack() {
+		if (!inSight() || savingAll || discarding || saves.isDirty()) return;
+		const answer = await fetch('/admin/ping', { cache: 'no-store' }).catch(() => null);
+		if (!answer?.ok || savingAll || discarding || saves.isDirty()) return;
+		await Promise.all([refreshAll(), teamTab?.reload(), tasksTab?.reload(), briefTab?.reload()]);
+	}
 
 	const UNSAVED_STATES = new Set(['dirty', 'saving', 'invalid', 'failed']);
 	function tabModified(tabId: string): boolean {
@@ -463,10 +502,30 @@
 		confirmSaveOpen = true;
 	}
 
+	// A save found the Event changed since the page was filled: nothing was
+	// saved, and the Admin decides, once the saves are over.
+	let outdated: { tab: string; changedAt: string } | null = $state(null);
+	let outdatedOpen = $state(false);
+	let askOnceSaved = false;
+	function askReplace(tab: string, changedAt: string) {
+		outdated = { tab, changedAt };
+		askOnceSaved = savingAll;
+		if (savingAll) return;
+		outdatedOpen = true;
+		// A Draft that saves itself, published on another screen: it is one no more.
+		void refreshAll();
+	}
+	function replaceOutdated() {
+		outdatedOpen = false;
+		if (outdated) saves.replace(outdated.changedAt);
+		void saveAllHeld();
+	}
+
 	async function saveAllHeld() {
 		const root = rootEl;
 		if (!root || savingAll) return;
 		savingAll = true;
+		askOnceSaved = false;
 		confirmSaveOpen = false;
 		startSaveBatch(root);
 		let results: Awaited<ReturnType<typeof saves.saveAll>> = [];
@@ -476,8 +535,12 @@
 			await finishSaveBatch(root, results.some((result) => result.outcome.ok));
 			savingAll = false;
 		}
-		const report = saveAllReport(results, tabs);
+		const report = saveAllReport(results.filter(({ outcome }) => outcome.ok || outcome.reason !== 'outdated'), tabs);
 		unsavedAfterSave = report.unsaved;
+		if (askOnceSaved) {
+			outdatedOpen = true;
+			return;
+		}
 		const summary = saveAllToast(report);
 		if (summary.level === 'success') toast.success(summary.title, summary.message);
 		else toast.error(summary.title, summary.message);
@@ -491,6 +554,7 @@
 			// Uploads and photo deletions are stored at once: what is saved
 			// is what the server has now.
 			await refreshAll();
+			saves.show(lastChange);
 			saves.discardAll();
 			unsavedAfterSave = [];
 			// The messages of a refused save (issue 017) go with the edits
@@ -893,9 +957,9 @@
 	{@render panel('portfolio', portfolio)}
 
 	{#if !portfolioOnly}
-	{#snippet team()}<Team {data} {form} bind:eventStaff />{/snippet}
+	{#snippet team()}<Team bind:this={teamTab} {data} {form} bind:eventStaff />{/snippet}
 	{#snippet brief()}<Brief bind:this={briefTab} {data} active={activeTab === panelIndex('brief')} />{/snippet}
-	{#snippet tasks()}<Tasks {data} {form} {eventStaff} />{/snippet}
+	{#snippet tasks()}<Tasks bind:this={tasksTab} {data} {form} {eventStaff} />{/snippet}
 	{#snippet reservations()}<Reservations {data} />{/snippet}
 	{#snippet bilan()}<Bilan {data} />{/snippet}
 	{#snippet promotions()}<PromoCodes {data} {form} />{/snippet}
@@ -996,6 +1060,31 @@
 			class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
 		>
 			Enregistrer
+		</button>
+	</div>
+</Modal>
+
+<Modal
+	bind:isOpen={outdatedOpen}
+	title={outdated ? changedElsewhere(outdated.changedAt, event.timeZone) : undefined}
+	description="Enregistrer remplacera ces changements."
+>
+	<div class="flex flex-wrap justify-end gap-3 mt-4">
+		<!-- In a page of its own: what was typed here stays, to be compared. -->
+		<a
+			href="/admin/events/{event.id}#{outdated?.tab}"
+			target="_blank"
+			rel="noopener"
+			class="inline-flex items-center px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors"
+		>
+			Voir la version actuelle
+		</a>
+		<button
+			type="button"
+			onclick={replaceOutdated}
+			class="px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
+		>
+			Enregistrer quand même
 		</button>
 	</div>
 </Modal>

@@ -11,6 +11,21 @@ import type { EditorTab, SaveOutcome } from './editor-save';
 /** Event a tab's form dispatches (bubbling) with how its save went. */
 export const EDITOR_SAVE_EVENT = 'editorsave';
 
+/** The field that tells the server which change of the Event the page knows: there only
+ * while the form is posted, or a new one would count as something typed. */
+export const KNOWN_CHANGE_FIELD = 'knownChange';
+
+/** Event a form dispatches (bubbling) once its own save has changed the Event. */
+export const EDITOR_OWN_CHANGE_EVENT = 'editorownchange';
+
+/** From which change to which the save of a form has brought the Event. */
+export interface OwnChange {
+	from: string;
+	to: string;
+	/** Whether the form is saved: what it holds is then as new as the Event. */
+	saved: boolean;
+}
+
 /** Tell the editor holding `form` how its save went. */
 export function reportSave(form: HTMLFormElement | null | undefined, outcome: SaveOutcome): void {
 	form?.dispatchEvent(new CustomEvent<SaveOutcome>(EDITOR_SAVE_EVENT, { bubbles: true, detail: outcome }));
@@ -71,16 +86,20 @@ export function formTab(form: HTMLFormElement): FormTab {
 		setSubmitter(element) {
 			submitter = element;
 		},
-		submit() {
+		submit(known) {
 			return new Promise<SaveOutcome>((resolve) => {
 				settle = resolve;
 				posting = true;
 				passed = false;
 				const button = submitter && submitter.isConnected && form.contains(submitter) ? submitter : null;
 				submitter = null;
+				const field = document.createElement('input');
+				Object.assign(field, { type: 'hidden', name: KNOWN_CHANGE_FIELD, value: known ?? '' });
+				if (known) form.append(field);
 				try {
 					form.requestSubmit(button ?? undefined);
 				} finally {
+					field.remove();
 					posting = false;
 				}
 				// The browser refused the form (a required field, say) and

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+	changedElsewhere,
 	discardConsequence,
 	heldNotice,
 	modifiedTabs,
@@ -145,6 +146,15 @@ describe('saveAllToast', () => {
 		expect(saveAllToast({ saved: [], unsaved: [TABS[1]] }).message).toBe(
 			'Non enregistré : « Lieu ». Ses modifications sont conservées.'
 		);
+	});
+});
+
+describe('changedElsewhere', () => {
+	it('says the hour on the clock of the Event', () => {
+		expect(changedElsewhere('2099-01-10T16:47:12.345Z', 'Europe/Paris')).toBe(
+			'Cet événement a été modifié sur un autre écran à 17 h 47.'
+		);
+		expect(changedElsewhere('2099-01-10T08:05:00.000Z', 'Europe/Paris')).toMatch(/à 9 h 05\.$/);
 	});
 });
 

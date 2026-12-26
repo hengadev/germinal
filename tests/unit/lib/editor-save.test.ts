@@ -580,6 +580,84 @@ describe('EditorSaveController — another editor of the same Event has saved', 
 	});
 });
 
+describe('EditorSaveController — an Event changed on two screens', () => {
+	/** Three tabs filled from the Event as it was at « 9:00 », and the change each save was sent with. */
+	function opened() {
+		const { controller } = setup({ mode: 'published', shown: '9:00' });
+		const sentWith: string[] = [];
+		const tabs = Object.fromEntries(
+			['essentiel', 'lieu', 'tarifs'].map((id) => {
+				const tab = fakeTab();
+				controller.register(id, { ...tab, serialize: tab.serialize, submit: (known) => (sentWith.push(`${id} ${known}`), tab.submit()) });
+				return [id, tab];
+			})
+		);
+		return { controller, tabs, sentWith };
+	}
+	const outdated = { ok: false, reason: 'outdated', changedAt: '9:30' } as const;
+
+	it('sends each tab with the change it was filled from, and its own changes after that', async () => {
+		const { controller, tabs, sentWith } = opened();
+		tabs.lieu.type(controller, 'lieu', 'Paris');
+		tabs.essentiel.type(controller, 'essentiel', 'Dîner');
+		const all = controller.saveAll();
+		controller.ownChange('9:00', '9:10', 'essentiel');
+		tabs.essentiel.submits[0].settle({ ok: true });
+		await flush();
+		controller.ownChange('9:10', '9:11', 'lieu');
+		tabs.lieu.submits[0].settle({ ok: true });
+		await all;
+
+		tabs.tarifs.type(controller, 'tarifs', '80 €');
+		void controller.saveAll();
+		expect(sentWith).toEqual(['essentiel 9:00', 'lieu 9:10', 'tarifs 9:11']);
+	});
+
+	it('stops at the first tab that is outdated, and keeps the changes of all', async () => {
+		const { controller, tabs, sentWith } = opened();
+		tabs.essentiel.type(controller, 'essentiel', 'Dîner');
+		tabs.lieu.type(controller, 'lieu', 'Paris');
+		const all = controller.saveAll();
+		tabs.essentiel.submits[0].settle(outdated);
+		expect(await all).toEqual([{ id: 'essentiel', outcome: outdated }]);
+		expect([controller.state('essentiel'), controller.state('lieu')]).toEqual(['dirty', 'dirty']);
+
+		// Asked and answered: it goes over that change, not over a later one.
+		controller.replace('9:30');
+		void controller.saveAll();
+		expect(sentWith).toEqual(['essentiel 9:00', 'essentiel 9:30']);
+	});
+
+	it('a tab that holds edits keeps the change it knew when the page data moves on; the others follow', () => {
+		const { controller, tabs, sentWith } = opened();
+		tabs.essentiel.type(controller, 'essentiel', 'Dîner');
+		expect(controller.hasOlder()).toBe(false);
+		controller.show('9:30');
+		expect(controller.hasOlder()).toBe(true);
+		controller.followSaved(true);
+		expect([tabs.essentiel, tabs.lieu, tabs.tarifs].map((tab) => tab.restored)).toEqual([0, 1, 1]);
+		controller.followSaved(true);
+		expect(tabs.lieu.restored).toBe(1);
+
+		// This page then publishes, say: that does not tell the first tab what it missed.
+		controller.ownChange('9:30', '9:40');
+		tabs.lieu.type(controller, 'lieu', 'Paris');
+		void controller.save('essentiel');
+		void controller.save('lieu');
+		expect(sentWith).toEqual(['essentiel 9:00', 'lieu 9:40']);
+	});
+
+	it('a tab whose changes are dropped is as new as the page data', () => {
+		const { controller, tabs, sentWith } = opened();
+		tabs.essentiel.type(controller, 'essentiel', 'Dîner');
+		controller.show('9:30');
+		controller.discardAll();
+		tabs.essentiel.type(controller, 'essentiel', 'Concert');
+		void controller.save('essentiel');
+		expect(sentWith).toEqual(['essentiel 9:30']);
+	});
+});
+
 describe('EditorSaveController — published mode', () => {
 	it('holds changes: nothing saves by itself', () => {
 		const { clock, controller } = setup({ mode: 'published' });

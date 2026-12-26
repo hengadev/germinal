@@ -351,6 +351,132 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(general).toHaveValue('Portes à 19 h ');
 	});
 
+	const OPENED = '2099-01-10T16:00:00.000Z', LATER = '2099-01-10T16:47:00.000Z', LAST = '2099-01-10T17:00:00.000Z';
+	/** The Event as saved at that moment, under that title. */
+	const at = (updatedAt: string, titleFr = 'Table d’hiver', visibility: 'draft' | 'public' = 'public') => {
+		const event = saved('original', titleFr, visibility, ['2099-12-27', '2099-12-28']);
+		return { ...event, event: { ...event.event, updatedAt: new Date(updatedAt) } };
+	};
+	const answer = (data: object, status = 200) =>
+		answerWith({ type: status === 200 ? 'success' : 'failure', status, location: '/', data } as Parameters<typeof answerWith>[0]);
+	/** The change that each save said it knew. */
+	const known = () => received.map((form) => form.get('knownChange'));
+	const CHANGED = 'Cet événement a été modifié sur un autre écran à 17 h 47.';
+
+	it('asks before a save replaces what was changed on another screen, and keeps what was typed', async () => {
+		openKept(at(OPENED));
+		await type('titleFr', 'Table de printemps');
+		await press(dinner());
+		await key(price(), '80');
+		answer({ outdated: LATER }, 409);
+		await saveAll();
+
+		const question = await screen.findByRole('dialog', { name: CHANGED });
+		expect(question).toHaveTextContent(`${CHANGED} Enregistrer remplacera ces changements.`);
+		// One tab was refused: the other was not even sent.
+		expect(known()).toEqual([OPENED]);
+		expect(screen.queryByRole('listitem', { name: 'Erreur' })).toBeNull();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		// The other version opens beside this one, which keeps its changes.
+		const other = within(question).getByRole('link', { name: 'Voir la version actuelle' });
+		expect(other).toHaveAttribute('href', '/admin/events/original#essentiel');
+		expect(other).toHaveAttribute('target', '_blank');
+
+		answer({ success: 'Enregistré.' });
+		await press(within(question).getByRole('button', { name: 'Enregistrer quand même' }));
+		await waitFor(() => expect(waiting()).toBeNull());
+		expect(known()[1]).toBe(LATER);
+		expect(received[1].get('titleFr')).toBe('Table de printemps');
+		expect(received[2].has('pricing')).toBe(true);
+	});
+
+	it('does not ask after a save, or a choice in « Publication », of its own', async () => {
+		const show = open(at(OPENED));
+		refreshAll.mockImplementation(async () => show(at(LATER, 'Table de printemps')));
+		await type('titleFr', 'Table de printemps');
+		answer({ success: 'Enregistré.', changed: { from: OPENED, to: LATER } });
+		await saveAll();
+		await waitFor(() => expect(waiting()).toBeNull());
+
+		refreshAll.mockImplementation(async () => show(at(LAST, 'Table de printemps')));
+		await key(venueCapacity(), '6');
+		answer({ success: 'Publication enregistrée.', changed: { from: LATER, to: LAST } });
+		await press(screen.getByRole('button', { name: 'Public' }));
+		await press(await screen.findByRole('checkbox', { name: /À la une/ }));
+		await waitFor(() => expect(received).toHaveLength(2));
+		await looked();
+		await saveAll();
+		await waitFor(() => expect(received).toHaveLength(3));
+		// The choice says nothing of what it knows: it is not held back.
+		expect(known()).toEqual([OPENED, null, LAST]);
+	});
+
+	it('still asks when another screen’s change came in with the page’s own', async () => {
+		const show = open(at(OPENED));
+		await type('titleFr', 'Table de printemps');
+		// A promo code was created here, say: the page data is read again.
+		await show(at(LATER, 'Table d’automne'));
+		await looked();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		await saveAll();
+		await waitFor(() => expect(known()).toEqual([OPENED]));
+	});
+
+	/** Someone leaves the page for another one, then comes back. */
+	async function comeBack() {
+		const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		document.dispatchEvent(new Event('visibilitychange'));
+		state.mockRestore();
+		document.dispatchEvent(new Event('visibilitychange'));
+		await looked();
+		await looked();
+	}
+
+	it('shows the Event as it is now to someone who comes back, without a word', async () => {
+		const show = open(at(OPENED));
+		await openBrief();
+		refreshAll.mockImplementation(async () => {
+			const next = at(LATER, 'Table d’automne', 'draft');
+			next.pricing.services.forEach((service) => (service.priceAmount = 8000));
+			await show(next);
+		});
+		await comeBack();
+		await waitFor(() => expect(field('titleFr')).toHaveValue('Table d’automne'));
+		expect(Object.values(prices())).toEqual([8000, 8000]);
+		// The next choice in « Publication » must not bring the old one back.
+		expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
+		expect(screen.queryAllByRole('listitem', { name: /Succès|Erreur/ })).toEqual([]);
+		expect(received).toHaveLength(0);
+	});
+
+	it('leaves the page alone when a change waits, when it is out of sight, and when the server does not answer', async () => {
+		open(at(OPENED));
+		rects.mockReturnValue([]);
+		await comeBack();
+		rects.mockReturnValue([{}] as unknown as DOMRectList);
+		server.mockImplementation(async () => Promise.reject(new TypeError('no network')));
+		await comeBack();
+		server.mockImplementation(async () => new Response(null, { status: 401 }));
+		await comeBack();
+		server.mockImplementation(async () => Response.json([]));
+		await type('titleFr', 'Table de printemps');
+		await comeBack();
+		expect(refreshAll).not.toHaveBeenCalled();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+	});
+
+	it('keeps an hour being typed when the Event as it is now comes in', async () => {
+		const show = open(at(OPENED));
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		await show(at(LATER, 'Table d’automne'));
+		await waitFor(() => expect(field('titleFr')).toHaveValue('Table d’automne'));
+		expect(times()).toEqual(['20:00']);
+		expect(await bar()).toHaveTextContent('1 onglet modifié');
+	});
+
 	it('saves by itself what waited, once a public Event is a draft again', async () => {
 		const show = openKept(original);
 		await type('titleFr', 'Table de printemps');

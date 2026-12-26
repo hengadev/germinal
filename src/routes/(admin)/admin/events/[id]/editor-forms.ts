@@ -2,7 +2,7 @@ import { refreshAll } from '$app/navigation';
 import { tick } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import { clearFieldErrors, showFieldErrors } from '#lib/utils/editor-field-errors.ts';
-import { reportSave } from '#lib/utils/editor-save-form.ts';
+import { EDITOR_OWN_CHANGE_EVENT, reportSave, type OwnChange } from '#lib/utils/editor-save-form.ts';
 import type { SaveOutcome } from '#lib/utils/editor-save.ts';
 
 /**
@@ -19,12 +19,14 @@ interface Toast {
  * How a save action answered, for the editor's save controller (issue
  * 016): a refusal (4xx) is `invalid`, anything else that did not go
  * through is `failed`. Both carry the action's message and, where it
- * names them (issue 017), the fields at fault.
+ * names them (issue 017), the fields at fault. `outdated`: the Event has
+ * changed since the page was filled, and nothing was saved.
  */
 export function saveOutcomeOf(result: ActionResult): SaveOutcome {
 	if (result.type === 'success' || result.type === 'redirect') return { ok: true };
 	if (result.type === 'failure') {
-		const data = result.data as { error?: string; fields?: unknown } | undefined;
+		const data = result.data as { error?: string; fields?: unknown; outdated?: string } | undefined;
+		if (data?.outdated) return { ok: false, reason: 'outdated', changedAt: data.outdated };
 		const fields = Array.isArray(data?.fields)
 			? data.fields.filter((field): field is string => typeof field === 'string')
 			: undefined;
@@ -36,6 +38,18 @@ export function saveOutcomeOf(result: ActionResult): SaveOutcome {
 		};
 	}
 	return { ok: false, reason: 'failed' };
+}
+
+/**
+ * Tell the editor holding `form` that this answer changed the Event, before
+ * the page data is reloaded: a change of its own is not one to ask about.
+ */
+export function reportOwnChange(form: HTMLFormElement | null | undefined, result: ActionResult): void {
+	if (result.type !== 'success' && result.type !== 'failure') return;
+	const changed = (result.data as { changed?: { from: string; to: string } } | undefined)?.changed;
+	if (!changed) return;
+	const detail: OwnChange = { ...changed, saved: result.type === 'success' };
+	form?.dispatchEvent(new CustomEvent<OwnChange>(EDITOR_OWN_CHANGE_EVENT, { bubbles: true, detail }));
 }
 
 /** Marks a tab panel whose forms save themselves (a Draft's, issue 018). */
@@ -113,6 +127,7 @@ export async function handleTabResult(
 	refresh?: () => void,
 	atOnce = false
 ): Promise<boolean> {
+	reportOwnChange(form, result);
 	if (result.type === 'success') {
 		const data = result.data as { success?: string; translationFailed?: boolean } | undefined;
 		const quiet = form?.closest(`[${AUTOSAVE_ATTRIBUTE}]`) != null && !data?.translationFailed;
@@ -122,12 +137,17 @@ export async function handleTabResult(
 		if (form) clearFieldErrors(form);
 		return true;
 	}
+	const outcome = saveOutcomeOf(result);
+	// The editor asks what to do: nothing is wrong with what was typed.
+	if (!outcome.ok && outcome.reason === 'outdated') {
+		reportSave(form, outcome);
+		return false;
+	}
 	if (result.type === 'failure') {
 		toast.error('Erreur', (result.data as { error?: string } | undefined)?.error ?? 'Une erreur est survenue');
 	} else if (result.type === 'error') {
 		toast.error('Erreur', 'Une erreur est survenue');
 	}
-	const outcome = saveOutcomeOf(result);
 	// A refusal that names its fields shows under them (issue 017); any
 	// other answer clears what an earlier refusal showed there.
 	if (form && !outcome.ok && outcome.fields !== undefined) {

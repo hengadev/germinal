@@ -120,8 +120,8 @@
         return wallClockToInstant(day, hours * 60 + minutes, zone);
     }
 
-    async function loadData() {
-        loading = true;
+    async function loadData(quiet = false) {
+        if (!quiet) loading = true;
         try {
             // Load tasks for this event
             const tasksResponse = await fetch(`/api/admin/events/${data.event.id}/tasks`);
@@ -132,7 +132,7 @@
             }
         } catch (error) {
             console.error('Failed to load tasks:', error);
-            toast.error('Erreur', 'Échec du chargement des tâches');
+            if (!quiet) toast.error('Erreur', 'Échec du chargement des tâches');
         } finally {
             loading = false;
         }
@@ -141,6 +141,9 @@
     onMount(() => {
         loadData();
     });
+
+    /** Someone comes back to the page: the list as it is now, without a word. */
+    export const reload = () => loadData(true);
 
     function closeCreateForm() {
         showCreateForm = false;

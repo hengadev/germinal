@@ -45,7 +45,7 @@
 
     // The spinner only on the first load: a reload keeps the role fields
     // (keyed by role) and what the Admin is typing in them.
-    async function loadData() {
+    async function loadData(quiet = false) {
         try {
             const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
             if (staffResponse.ok) {
@@ -53,7 +53,7 @@
             }
         } catch (error) {
             console.error('Failed to load staff data:', error);
-            toast.error('Erreur', 'Échec du chargement des données du staff');
+            if (!quiet) toast.error('Erreur', 'Échec du chargement des données du staff');
         } finally {
             loading = false;
         }
@@ -61,8 +61,11 @@
 
     // Each time the tab opens, so roles just assigned in Team appear.
     $effect(() => {
-        if (active) untrack(loadData);
+        if (active) untrack(() => loadData());
     });
+
+    /** Someone comes back to the page: the roles as they are now, without a word. */
+    export const reload = () => (active ? loadData(true) : undefined);
 
     // Brief (issue 032): one part per Staff role assigned on the Event.
     const briefRoles = $derived(

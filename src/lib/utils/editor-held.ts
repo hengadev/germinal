@@ -9,7 +9,7 @@
  */
 import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
-import { formatDayKey } from './event-time';
+import { clockOf, formatDayKey } from './event-time';
 import type { ServiceKind } from './seating-times';
 
 /** A tab of the editor, as its labels name it. */
@@ -60,6 +60,12 @@ export function discardConsequence(tabs: readonly HeldTab[]): string {
 	if (tabs.length === 0) return '';
 	const version = tabs.some(isForTeam) ? 'à la version enregistrée' : 'à la version en ligne';
 	return `${tabs.map((tab) => tab.title).join(', ')} ${tabs.length === 1 ? 'revient' : 'reviennent'} ${version}.`;
+}
+
+/** « Cet événement a été modifié sur un autre écran à 17 h 47. », on the Event's clock. */
+export function changedElsewhere(changedAt: string, timeZone: string): string {
+	const time = clockOf(changedAt, timeZone).replace(/^0/, '').replace(':', ' h ');
+	return `Cet événement a été modifié sur un autre écran à ${time}.`;
 }
 
 /** « 1 onglet modifié », « 3 onglets modifiés ». */

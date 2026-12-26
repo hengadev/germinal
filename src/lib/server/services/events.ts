@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { events, media, eventSessions, eventDays } from '../db/schema';
-import { eq, desc, and, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
+import { eq, ne, desc, and, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
 import type { Event, CreateEventInput, UpdateEventInput } from '#lib/types/events.ts';
 import {
 	parsePagination,
@@ -111,10 +111,64 @@ export async function getAllEvents(options: {
 /**
  * Mark the Event as just modified: a save in any editor tab, even one that
  * only writes its Days, Seatings, prices or Visuals. The Events list sorts
- * by it.
+ * by it, and an editor opened before knows by it that the Event has changed.
+ * Answers with that time, or null when there is no such Event.
  */
-export async function touchEvent(id: string): Promise<void> {
-    await db.update(events).set({ updatedAt: new Date() }).where(eq(events.id, id));
+export async function touchEvent(id: string): Promise<Date | null> {
+	const [event] = await db.update(events).set({ updatedAt: laterThanLastChange() }).where(eq(events.id, id)).returning({ changedAt: events.updatedAt });
+	return event?.changedAt ?? null;
+}
+
+/** Now, and never the time that is there: two changes in the same millisecond stay apart. */
+const laterThanLastChange = () =>
+	sql`greatest(${new Date().toISOString()}::timestamptz, date_trunc('milliseconds', ${events.updatedAt}) + interval '1 millisecond')`;
+
+/** When the Event last changed, or null when there is no such Event. */
+export async function eventChangedAt(id: string): Promise<Date | null> {
+	const [event] = await db.select({ changedAt: events.updatedAt }).from(events).where(eq(events.id, id)).limit(1);
+	return event?.changedAt ?? null;
+}
+
+/** `mark`: the save may go, and is alone to. `changedAt`: the Event has changed
+ * since. Neither: the Event is a Draft, which nothing holds back (ADR 0010). */
+export type EventSaveClaim = { mark: string } | { changedAt: Date } | null;
+
+/**
+ * Before a save from an editor that shows the Event as it was at `known`: is that still
+ * what a published Event holds? Compared and marked changed in one statement, so that of
+ * two saves at the same moment only one goes. A page gets milliseconds where the database
+ * keeps microseconds: what is compared is what the page was given.
+ */
+export async function claimEventSave(id: string, known: Date): Promise<EventSaveClaim> {
+	const [claimed] = await db
+		.update(events)
+		// The microsecond tells this mark from any time that a save writes.
+		.set({ updatedAt: sql`${laterThanLastChange()} + interval '1 microsecond'` })
+		.where(
+			and(
+				eq(events.id, id),
+				ne(events.visibility, 'draft'),
+				sql`date_trunc('milliseconds', ${events.updatedAt}) = ${known.toISOString()}::timestamptz`
+			)
+		)
+		.returning({ mark: sql<string>`${events.updatedAt}::text` });
+	if (claimed) return claimed;
+	const [event] = await db
+		.select({ visibility: events.visibility, changedAt: events.updatedAt })
+		.from(events)
+		.where(eq(events.id, id))
+		.limit(1);
+	return !event || event.visibility === 'draft' ? null : { changedAt: event.changedAt };
+}
+
+/** A claimed save was refused: the Event has not changed after all. Answers with the time
+ * of its last change, another one if the save had already written something. */
+export async function releaseEventSave(id: string, known: Date, mark: string): Promise<Date | null> {
+	await db
+		.update(events)
+		.set({ updatedAt: known })
+		.where(and(eq(events.id, id), sql`${events.updatedAt} = ${mark}::timestamptz`));
+	return eventChangedAt(id);
 }
 
 /** Event ids are random UUIDs and public URLs carry them (ADR 0007). */

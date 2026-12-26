@@ -24,6 +24,7 @@ vi.mock('#lib/server/services/events.ts', () => ({
 	updateEvent,
 	getEventById,
 	touchEvent: vi.fn(),
+	eventChangedAt: vi.fn(),
 	SpotlightRequiresPublicError: refusals.SpotlightRequiresPublicError,
 	PortfolioRequiresOverEventError: refusals.PortfolioRequiresOverEventError,
 }));

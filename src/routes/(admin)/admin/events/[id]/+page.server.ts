@@ -50,6 +50,7 @@ import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
+import { KNOWN_CHANGE_FIELD } from '#lib/utils/editor-save-form.ts';
 import { canBeSpotlight, canJoinPortfolio, parseVisibility } from '#lib/utils/event-access.ts';
 
 const SPOTLIGHT_REQUIRES_PUBLIC_MESSAGE = 'Seul un événement Public peut être mis en avant (Spotlight).';
@@ -1214,18 +1215,51 @@ const CONTENT_ACTIONS = new Set([
 	'savePricing',
 ]);
 
+/** The last change of the Event that the page knew when it sent `request`, if it said so. */
+async function knownChange(request: Request): Promise<Date | null> {
+	const value = (await request.clone().formData()).get(KNOWN_CHANGE_FIELD);
+	const known = typeof value === 'string' ? new Date(value) : null;
+	return known && !Number.isNaN(known.getTime()) ? known : null;
+}
+
+/**
+ * A save that says which change of the Event its page knows goes only if it is still the
+ * last one, unless the Event is a Draft (ADR 0010). The answer says from which change to
+ * which this save has brought the Event: its page then knows its own.
+ */
 function touching(action: Actions[string]): Actions[string] {
 	return async (event) => {
-		const result = await action(event);
-		if (!isActionFailure(result) && !env.USE_MOCK_DATA) {
-			try {
-				const { touchEvent } = await import('#lib/server/services/events.ts');
-				await touchEvent(event.params.id);
-			} catch (err) {
-				logger.warn({ err }, 'Could not mark the Event modified');
-			}
+		if (env.USE_MOCK_DATA) return action(event);
+		requireAdmin(event.locals);
+		const { id } = event.params;
+		const service = await import('#lib/server/services/events.ts');
+		const changed = (from: Date, to: Date) => ({ changed: { from: from.toISOString(), to: to.toISOString() } });
+
+		const known = await knownChange(event.request);
+		const claim = known && (await service.claimEventSave(id, known));
+		if (claim && 'changedAt' in claim) return fail(409, { outdated: claim.changedAt.toISOString() });
+		const from = claim ? known : await service.eventChangedAt(id);
+		const release = async () => (claim && known ? service.releaseEventSave(id, known, claim.mark) : null);
+
+		let result: Awaited<ReturnType<typeof action>>;
+		try {
+			result = await action(event);
+		} catch (err) {
+			await release();
+			throw err;
 		}
-		return result;
+		if (isActionFailure(result)) {
+			const now = await release();
+			// Refused half-way: what was written before is this page's own change.
+			return from && now && now.getTime() !== from.getTime() ? fail(result.status, Object.assign({}, result.data, changed(from, now))) : result;
+		}
+		try {
+			const now = await service.touchEvent(id);
+			return from && now ? Object.assign({}, result, changed(from, now)) : result;
+		} catch (err) {
+			logger.warn({ err }, 'Could not mark the Event modified');
+			return result;
+		}
 	};
 }
 
