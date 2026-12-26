@@ -92,8 +92,9 @@ export interface ScheduleSource {
 	removeDays?(dates: string[]): void;
 }
 
-// Start times compare as a set.
-const norm = (v: unknown) => (Array.isArray(v) ? [...v].sort() : v);
+// Start times compare as a set. A price still being typed (NaN) is not « no price », which
+// JSON would make of it.
+const norm = (v: unknown) => (Array.isArray(v) ? [...v].sort() : Number.isNaN(v) ? 'NaN' : v);
 export const same = (a: unknown, b: unknown) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 
 const copy = <T>(value: T): T =>

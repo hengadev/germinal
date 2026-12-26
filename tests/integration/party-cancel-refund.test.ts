@@ -806,7 +806,7 @@ describe('« Rembourser », as the staff app sends it', () => {
 
 	it.each([
 		['an empty amount, instead of giving everything back', { amount: '', refundableShown: '4000' }, 'Indiquez le montant à rembourser.'],
-		['what is not an amount', { amount: 'dix', refundableShown: '4000' }, 'Montant à rembourser invalide.'],
+		['what is not an amount', { amount: 'dix', refundableShown: '4000' }, 'Écrivez un montant, par exemple 72,50.'],
 		['a page opened before the update, which does not say what it showed', { amount: '15' }, 'Cette page n’est plus à jour. Rechargez-la avant de rembourser.'],
 	])('refuses %s', async (_what, fields, error) => {
 		const seeded = await seed();

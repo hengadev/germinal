@@ -85,7 +85,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 
 	it('leaves the amount to choose: a hurried tap gives nothing back', async () => {
 		open();
-		expect(field()).toHaveValue(null);
+		expect(field()).toHaveValue('');
 		await fireEvent.click(screen.getByRole('button', { name: 'Rembourser' }));
 		expect(received).toEqual([]);
 	});
@@ -107,7 +107,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		await give('15');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('10,00 € viennent d’être remboursés.'));
 		expect(amounts()[1]).toBe(euros(1000).replace(/\s/g, ' '));
-		expect(field()).toHaveValue(null);
+		expect(field()).toHaveValue('');
 		// The list behind had the old amount too.
 		expect(refreshAll).toHaveBeenCalledOnce();
 
@@ -120,7 +120,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		refuseWith({ reservationId: 'r1', error: 'Stripe a refusé 5,00 €.', refundable: 3000, missing: 500 });
 		open();
 		await give('15');
-		await waitFor(() => expect(field()).toHaveValue(5));
+		await waitFor(() => expect(field()).toHaveValue('5'));
 	});
 
 	it('keeps the amount after a refusal, says why in place of its text, and forgets it once closed', async () => {
@@ -128,7 +128,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		open();
 		await give('15');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Stripe a refusé le remboursement.'));
-		expect(field()).toHaveValue(15);
+		expect(field()).toHaveValue('15');
 		// Hidden, and still there: it keeps the place, so that the button does not move.
 		expect(screen.getByText(STAYS)).toHaveClass('invisible');
 

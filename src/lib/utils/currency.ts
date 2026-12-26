@@ -65,32 +65,54 @@ export function getCurrencySymbol(
 	}
 }
 
+/** Said under a field, and by the server, when what is written is not an amount. */
+export const AMOUNT_REFUSAL = 'Écrivez un montant, par exemple 72,50.';
+
+// « 72 », « 72,5 », « 72.50 », « 1 200,50 € ». Thousands go by groups of three, apart by a
+// space of any kind (Intl writes a narrow one). Two decimals at most.
+const WRITTEN_AMOUNT = /^(\d{1,3}(?:\s\d{3})+|\d+)(?:[.,](\d{0,2}))?(?:\s*€)?$/;
+
 /**
- * Parse currency string to cents
- * Example: parseCurrency('25.00') => 2500
+ * Parse an amount as written to cents, the whole text or nothing.
+ * Example: parseCurrency('1 200,50 €') => 120050
  */
 export function parseCurrency(amountString: string): number {
-	const parsed = parseFloat(amountString);
-	if (isNaN(parsed)) {
+	const match = WRITTEN_AMOUNT.exec(amountString.trim());
+	const cents = match ? Number(match[1].replace(/\s/g, '')) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : NaN;
+	if (!Number.isSafeInteger(cents)) {
 		throw new Error('Invalid amount');
 	}
-	return Math.round(parsed * 100);
+	return cents;
 }
 
 /** A form's amount field, parsed or refused (issue 041). */
 export type ParsedAmount = { cents: number } | { error: 'blank' | 'invalid' };
 
 /**
- * Parse an amount typed in a form ("12.50" or "12,50", major units) into
- * cents. Shared by the admin and Staff cancel/refund actions.
+ * Parse an amount typed in a form (major units, comma or point) into
+ * cents. Shared by the admin and Staff money actions.
  */
 export function parseAmountInput(raw: FormDataEntryValue | null): ParsedAmount {
 	if (typeof raw !== 'string' || raw.trim() === '') return { error: 'blank' };
 	try {
-		return { cents: parseCurrency(raw.trim().replace(',', '.')) };
+		return { cents: parseCurrency(raw) };
 	} catch {
 		return { error: 'invalid' };
 	}
+}
+
+/** What an amount field holds, in major units: null when empty, NaN when
+ * what is written is not an amount. */
+export function readAmount(text: string): number | null {
+	const parsed = parseAmountInput(text);
+	if ('cents' in parsed) return parsed.cents / 100;
+	return parsed.error === 'blank' ? null : NaN;
+}
+
+/** An amount in major units as written in a field: 72 => « 72 », 72.5 => « 72,50 ». */
+export function writeAmount(amount: number | null): string {
+	if (amount === null || !Number.isFinite(amount)) return '';
+	return (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)).replace('.', ',');
 }
 
 /**

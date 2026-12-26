@@ -67,7 +67,7 @@ export function newMealLines(meals: readonly { date: string; kind: ServiceKind; 
 			? `${group.length} ${name}s ajoutés`
 			: `${name === 'dîner' ? 'Dîner' : 'Déjeuner'} du ${formatDayKey(date, 'fr', { weekday: 'long', day: 'numeric', month: 'long' })}`;
 		const cost =
-			price === null ? `sans prix, donc pas réservable${several ? 's' : ''}`
+			price === null || Number.isNaN(price) ? `sans prix, donc pas réservable${several ? 's' : ''}`
 			: price === 0 ? `gratuit${several ? 's' : ''}`
 			: `${formatCurrency(Math.round(price * 100), currency, 'fr-FR')} par convive`;
 		return `${which} : ${cost}`;

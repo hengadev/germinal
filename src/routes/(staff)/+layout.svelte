@@ -4,6 +4,7 @@
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
+    import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
@@ -87,6 +88,8 @@
         };
     });
 </script>
+
+<svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
     <!-- Mise en page mobile -->

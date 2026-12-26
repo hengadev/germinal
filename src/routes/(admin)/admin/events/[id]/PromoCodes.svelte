@@ -2,8 +2,11 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { DEFAULT_EVENT_TIME_ZONE, formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
+	import { readPercent } from '#lib/utils/promo-code.ts';
 	import type { PromoCodeForAdmin } from '#lib/server/services/promo-codes.ts';
 
 	interface Props {
@@ -24,7 +27,17 @@
 	let createName = $state('');
 	let createCode = $state('');
 	let createDiscountType = $state<'percent' | 'amount'>('percent');
-	let createDiscountValue = $state('');
+	/** In the Event's currency, major units: null when empty, NaN when it is no amount. */
+	let createAmount = $state<number | null>(null);
+	let createPercent = $state('');
+	/** Why the reduction was refused, said under its field. */
+	let valueRefusal = $state('');
+	/** A percentage is judged once its field is left, not as it is typed. */
+	let percentLeft = $state(false);
+	const percentRead = $derived(readPercent(createPercent));
+	const percentRefusal = $derived(
+		valueRefusal || (percentLeft && createPercent.trim() !== '' && 'error' in percentRead ? percentRead.error : '')
+	);
 	let createMaxRedemptions = $state('');
 	let createExpiresAt = $state('');
 
@@ -32,23 +45,34 @@
 		createName = '';
 		createCode = '';
 		createDiscountType = 'percent';
-		createDiscountValue = '';
+		createAmount = null;
+		createPercent = '';
+		valueRefusal = '';
+		percentLeft = false;
 		createMaxRedemptions = '';
 		createExpiresAt = '';
 	}
 
-	function createPromoCodeEnhance() {
-		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
+	const createPromoCodeEnhance: import('$app/forms').SubmitFunction = ({ cancel }) => {
+		valueRefusal = '';
+		if (createDiscountType === 'percent' && 'error' in percentRead) {
+			valueRefusal = percentRead.error;
+			cancel();
+			return;
+		}
+		return async ({ result }) => {
 			if (result.type === 'success') {
 				createDialogOpen = false;
 				resetCreateForm();
 				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code promo créé');
 				await refreshAll();
 			} else if (result.type === 'failure') {
-				toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
+				const data = result.data as { error?: string; field?: string } | undefined;
+				if (data?.field === 'discountValue') valueRefusal = data.error ?? '';
+				else toast.error('Erreur', data?.error ?? 'Une erreur est survenue');
 			}
 		};
-	}
+	};
 
 	function deactivatePromoCodeEnhance() {
 		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
@@ -74,14 +98,15 @@
 		return `-${amount} ${(currency ?? 'EUR').toUpperCase()}`;
 	}
 
-	function formatDate(iso: string | null): string {
-		if (!iso) return '—';
-		return new Date(iso).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-		});
+	// The day and the hour on the Event's clock, as they were typed (ADR 0006).
+	const timeZone: string = $derived(data.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE);
+
+	function formatExpiry(iso: string): string {
+		const day = formatSeatingDate(iso, timeZone, 'fr', { day: 'numeric', month: 'short', year: 'numeric' });
+		return `${day} à ${formatSeatingTime(iso, timeZone, 'fr')}`;
 	}
+
+	const VALUE_INPUT = 'w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm';
 
 	function isExpired(iso: string | null): boolean {
 		if (!iso) return false;
@@ -163,7 +188,7 @@
 								{#if promoCode.expiresAt}
 									<span class="inline-flex items-center gap-1 {isExpired(promoCode.expiresAt) ? 'text-red-500' : 'text-foreground-alt'}">
 										<Clock size={13} />
-										{formatDate(promoCode.expiresAt)}
+										{formatExpiry(promoCode.expiresAt)}
 									</span>
 								{:else}
 									<span class="text-muted-foreground">—</span>
@@ -216,7 +241,7 @@
 	<form
 		method="POST"
 		action="?/createPromoCode"
-		use:enhance={createPromoCodeEnhance()}
+		use:enhance={createPromoCodeEnhance}
 		class="space-y-4"
 	>
 		<!-- Internal name -->
@@ -262,7 +287,7 @@
 			<div class="grid grid-cols-2 gap-2">
 				<button
 					type="button"
-					onclick={() => createDiscountType = 'percent'}
+					onclick={() => { createDiscountType = 'percent'; valueRefusal = ''; }}
 					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {createDiscountType === 'percent' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
 				>
 					<Percent size={14} />
@@ -270,7 +295,7 @@
 				</button>
 				<button
 					type="button"
-					onclick={() => createDiscountType = 'amount'}
+					onclick={() => { createDiscountType = 'amount'; valueRefusal = ''; }}
 					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {createDiscountType === 'amount' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
 				>
 					<DollarSign size={14} />
@@ -286,21 +311,40 @@
 				<label for="promo-value" class="block text-sm font-medium text-foreground-alt mb-1">
 					{createDiscountType === 'percent' ? 'Pourcentage (%)' : `Montant (${eventCurrency})`} <span class="text-red-500">*</span>
 				</label>
-				<input
-					id="promo-value"
-					name="discountValue"
-					type="number"
-					bind:value={createDiscountValue}
-					required
-					min="1"
-					max={createDiscountType === 'percent' ? 100 : undefined}
-					step={createDiscountType === 'percent' ? 1 : 0.01}
-					placeholder={createDiscountType === 'percent' ? '20' : '10.00'}
-					class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
-				/>
+				{#if createDiscountType === 'amount'}
+					<AmountField
+						id="promo-value"
+						name="discountValue"
+						bind:value={createAmount}
+						required
+						min={0.01}
+						currency={eventCurrency}
+						refusal={valueRefusal}
+						oninput={() => { valueRefusal = ''; }}
+						placeholder="10,00"
+						class={VALUE_INPUT}
+					/>
+				{:else}
+					<input
+						id="promo-value"
+						name="discountValue"
+						type="text"
+						inputmode="numeric"
+						autocomplete="off"
+						bind:value={createPercent}
+						oninput={() => { valueRefusal = ''; percentLeft = false; }}
+						onblur={() => (percentLeft = true)}
+						aria-invalid={percentRefusal ? 'true' : undefined}
+						aria-describedby={percentRefusal ? 'promo-value-refusal' : undefined}
+						placeholder="20"
+						class={VALUE_INPUT}
+					/>
+					<!-- Its place is kept from the start, as under an amount. -->
+					<span id="promo-value-refusal" aria-live="polite" class="block min-h-8 text-xs leading-4 text-red-700 dark:text-red-300">{percentRefusal}</span>
+				{/if}
 			</div>
 			{#if createDiscountType === 'amount'}
-				<p class="self-end pb-2 text-xs text-muted-foreground">
+				<p class="self-start pt-8 text-xs text-muted-foreground">
 					En {eventCurrency}, la devise de l’événement (onglet « Menus &amp; tarifs »).
 				</p>
 			{/if}

@@ -24,7 +24,9 @@ import {
 	type PickedServiceDay,
 } from '#lib/server/services/event-schedule.ts';
 import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, isValidTimeZone, listTimeZones, serviceKindOf, wallClockToInstant } from '#lib/utils/event-time.ts';
-import { BOOKING_WINDOW_ERROR_FIELDS, BOOKING_WINDOW_ERROR_MESSAGES, parseBookingWindow } from '#lib/utils/booking-window.ts';
+import { AMOUNT_REFUSAL, formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
+import { readPercent } from '#lib/utils/promo-code.ts';
+import { BOOKING_WINDOW_ERROR_FIELDS, BOOKING_WINDOW_ERROR_MESSAGES, parseBookingWindow, readWallClock } from '#lib/utils/booking-window.ts';
 import { parseServiceRefs, resolveServiceRefs, serviceKey } from '#lib/server/services/new-event-schedule.ts';
 import {
 	EVENT_TEXT_FIELDS,
@@ -1127,30 +1129,50 @@ const editorActions: Actions = {
 		if (!/^[A-Z0-9_-]+$/i.test(code)) return fail(400, { error: 'Code must contain only letters, numbers, hyphens, or underscores' });
 		if (discountType !== 'percent' && discountType !== 'amount') return fail(400, { error: 'Invalid discount type' });
 
-		const discountValue = parseInt(discountValueRaw ?? '');
-		if (isNaN(discountValue) || discountValue <= 0) return fail(400, { error: 'Discount value must be a positive number' });
-		if (discountType === 'percent' && discountValue > 100) return fail(400, { error: 'Percent discount cannot exceed 100' });
+		// Cents for an amount, whole points for a percentage; a refusal goes under the field.
+		const refuseValue = (error: string) => fail(400, { error, field: 'discountValue' });
+		let discountValue: number;
+		if (discountType === 'amount') {
+			const parsed = parseAmountInput(discountValueRaw ?? null);
+			if ('error' in parsed) return refuseValue(AMOUNT_REFUSAL);
+			if (parsed.cents === 0) return refuseValue('Le montant doit être supérieur à zéro.');
+			discountValue = parsed.cents;
+		} else {
+			const read = readPercent(discountValueRaw ?? '');
+			if ('error' in read) return refuseValue(read.error);
+			discountValue = read.percent;
+		}
 
 		const maxRedemptions = maxRedemptionsRaw ? parseInt(maxRedemptionsRaw) : undefined;
 		if (maxRedemptionsRaw && (isNaN(maxRedemptions!) || maxRedemptions! <= 0)) {
 			return fail(400, { error: 'Max redemptions must be a positive number' });
 		}
 
-		const expiresAt = expiresAtRaw ? new Date(expiresAtRaw) : undefined;
-		if (expiresAtRaw && isNaN(expiresAt!.getTime())) return fail(400, { error: 'Invalid expiry date' });
+		// Typed on the Event's clock (ADR 0006), whatever the clock of the server.
+		let expiresAt: Date | undefined;
+		if (expiresAtRaw) {
+			const timeZone = await getEventTimeZone(eventId).catch(() => null);
+			if (!timeZone) return fail(404, { error: 'Événement introuvable.' });
+			const read = readWallClock(expiresAtRaw, (day, minutes) => wallClockToInstant(day, minutes, timeZone));
+			if (!read) return fail(400, { error: 'Date d’expiration invalide.' });
+			expiresAt = read;
+		}
 
 		try {
 			const { createPromoCode } = await import('#lib/server/services/promo-codes.ts');
-			await createPromoCode({
+			const { coupon } = await createPromoCode({
 				eventId,
 				name,
 				code: code.toUpperCase(),
 				discountType: discountType as 'percent' | 'amount',
-				discountValue: discountType === 'amount' ? Math.round(discountValue * 100) : discountValue,
+				discountValue,
 				maxRedemptions,
 				expiresAt,
 			});
-			return { success: `Code promo "${code.toUpperCase()}" créé avec succès` };
+			const off = coupon.discountType === 'amount'
+				? formatCurrency(coupon.discountValue, coupon.currency ?? 'EUR', 'fr-FR')
+				: `${coupon.discountValue}\u00a0%`;
+			return { success: `Code ${code.toUpperCase()} créé : −${off}.` };
 		} catch (err) {
 			logger.error({ err }, 'Create promo code error');
 			return fail(400, { error: err instanceof Error ? err.message : 'Failed to create promotion code' });

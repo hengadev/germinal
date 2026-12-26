@@ -291,13 +291,116 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		const served = panel('dates-seances').getByRole('switch', { name: 'Déjeuner servi chaque jour', hidden: true });
 
 		await press(served);
-		expect(panel('tarifs').getByLabelText(/^Prix par convive/)).toHaveValue(null);
+		expect(panel('tarifs').getByLabelText(/^Prix par convive/)).toHaveValue('');
 		expect(Object.keys(prices())).toHaveLength(4);
 		expect(await ask()).toHaveTextContent('2 déjeuners ajoutés : sans prix, donc pas réservables');
 
 		await press(served);
 		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
 		expect(Object.keys(prices())).toHaveLength(2);
+	});
+
+	const venueCapacity = () => document.getElementById('venue-capacity')!;
+	const dinner = () => panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true });
+	const price = () => panel('tarifs').getByLabelText<HTMLInputElement>(/^Prix par convive/);
+	const places = () => received.findLast((sent) => sent.has('venueCapacity'))?.get('venueCapacity');
+
+	/** One key in a field that has the cursor, and nothing more. */
+	async function key(target: HTMLElement, value: string) {
+		await fireEvent.focusIn(target);
+		await fireEvent.input(target, { target: { value } });
+		await looked();
+	}
+
+	it('shows the bar at the first digit of a number, on a published Event', async () => {
+		openKept(original);
+		await key(venueCapacity(), '6');
+		expect(await bar()).toHaveTextContent('1 onglet modifié');
+	});
+
+	it('shows the bar at the first digit of a price, on a published Event', async () => {
+		openKept(original);
+		await press(dinner());
+		await key(price(), '725');
+		expect(await bar()).toHaveTextContent('1 onglet modifié');
+		expect(Object.values(prices())).toEqual([72500, 72500]);
+	});
+
+	it('saves one digit typed on a draft, the cursor still in its field', async () => {
+		openKept(copy);
+		await key(venueCapacity(), '6');
+		await waitFor(() => expect(places()).toBe('6'), { timeout: 5000 });
+	});
+
+	it('leaves a price as it is typed until its field is left, and refuses what is none', async () => {
+		openKept(original);
+		await press(dinner());
+		const field = price();
+		await key(field, '72,');
+		expect(field).toHaveValue('72,');
+		await fireEvent.blur(field);
+		expect(field).toHaveValue('72');
+
+		await key(field, '72,5');
+		await key(field, '72,50x');
+		expect(screen.queryByText('Écrivez un montant, par exemple 72,50.')).toBeNull();
+		await fireEvent.blur(field);
+		expect(field).toHaveValue('72,50x');
+		expect(screen.getByText('Écrivez un montant, par exemple 72,50.')).toBeInTheDocument();
+		// Not « no price »: the server refuses it, should it ever be sent.
+		expect(Object.values(prices())).toEqual([-1, -1]);
+	});
+
+	/** The times of the dinners, as they would be saved. */
+	const times = () => JSON.parse(field('services').value)[0].seatings.map((seating: { start: string }) => seating.start);
+
+	it('saves the hour typed in one go, the cursor never leaving its field', async () => {
+		openKept(original);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		await press(panel('dates-seances').getByRole('button', { name: 'Séance', hidden: true }));
+		const [first] = times();
+		const second = times()[1];
+		expect(first).toBe('19:30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+
+		// What a browser gives while « 2200 » is typed: a whole time at each key.
+		for (const value of ['02:30', '22:30', '22:00', '22:00']) await key(hour, value).then(() => fireEvent.change(hour));
+		expect(document.activeElement).toBe(hour);
+		expect(hour).toHaveValue('22:00');
+		expect(times()).toEqual(['19:30', second]);
+
+		hour.blur();
+		await looked();
+		expect(times()).toEqual([second, '22:00']);
+		// The same field, gone to its place.
+		expect(panel('dates-seances').getByLabelText('Séance de 22h00')).toBe(hour);
+	});
+
+	it('saves by itself, on a draft, an hour typed once its field is left', async () => {
+		openKept(copy);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		hour.blur();
+		await waitFor(() => expect(received.some((sent) => sent.has('services'))).toBe(true));
+		expect(times()).toEqual(['20:00']);
+	});
+
+	it('saves an hour still being typed when the page is hidden or closed', async () => {
+		openKept(copy);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		expect(received).toHaveLength(0);
+		const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		document.dispatchEvent(new Event('visibilitychange'));
+		hidden.mockRestore();
+		// At once: a page that closes waits for nothing.
+		expect(times()).toEqual(['20:00']);
+		await waitFor(() => expect(received.some((sent) => sent.has('services'))).toBe(true));
 	});
 
 	it('saves by itself, on a draft, a new day and then its price', async () => {
@@ -333,6 +436,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		const hour = panel('dates-seances').getByLabelText('Séance de 19h30');
 		await fireEvent.focusIn(hour);
 		await fireEvent.change(hour, { target: { value: '20:00' } });
+		await fireEvent.blur(hour);
 
 		// A promo code was created, say.
 		await show(structuredClone(original));

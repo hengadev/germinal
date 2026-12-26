@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll, goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
@@ -45,8 +46,11 @@
 	let issueError = $state<string | null>(null);
 	let issueForm = $state<HTMLFormElement | null>(null);
 
+	let issueAmount = $state<number | null>(null);
+
 	function openIssue() {
 		issueForm?.reset();
+		issueAmount = null;
 		issueError = null;
 		issueOpen = true;
 	}
@@ -194,12 +198,11 @@
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<div>
 				<label for="{uid}-amount" class="block text-sm font-medium text-foreground-alt mb-1">Montant (€)</label>
-				<input
+				<AmountField
 					id="{uid}-amount"
-					type="number"
 					name="amount"
-					min="1"
-					step="0.01"
+					min={1}
+					bind:value={issueAmount}
 					required
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>

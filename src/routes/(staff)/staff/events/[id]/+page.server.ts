@@ -20,7 +20,7 @@ import { moveReservation } from '#lib/server/services/moves.ts';
 import { cancelParty, refundParty, withRefundInfo } from '#lib/server/services/party-cancel-refund.ts';
 import { changeParty } from '#lib/server/services/party-size.ts';
 import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
-import { parseAmountInput } from '#lib/utils/currency.ts';
+import { AMOUNT_REFUSAL, parseAmountInput } from '#lib/utils/currency.ts';
 import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
 import { partySizeChangedFr } from '#lib/utils/party-size.ts';
 import { phoneProblem } from '#lib/utils/phone.ts';
@@ -527,7 +527,7 @@ export const actions: Actions = {
 					error:
 						parsed.error === 'blank'
 							? 'Indiquez le montant à rembourser (0 pour aucun remboursement)'
-							: 'Montant à rembourser invalide',
+							: AMOUNT_REFUSAL,
 					reservationId
 				});
 			}
@@ -567,7 +567,7 @@ export const actions: Actions = {
 		const parsed = parseAmountInput(formData.get('amount'));
 		if ('error' in parsed) {
 			return fail(400, {
-				error: parsed.error === 'blank' ? 'Indiquez le montant à rembourser.' : 'Montant à rembourser invalide.',
+				error: parsed.error === 'blank' ? 'Indiquez le montant à rembourser.' : AMOUNT_REFUSAL,
 				reservationId
 			});
 		}
@@ -624,7 +624,7 @@ export const actions: Actions = {
 		if (access.can('cancel_refund')) {
 			const parsed = parseAmountInput(formData.get('refundAmount'));
 			if ('error' in parsed && parsed.error === 'invalid') {
-				return fail(400, { error: 'Montant de remboursement invalide.', reservationId });
+				return fail(400, { error: AMOUNT_REFUSAL, reservationId });
 			}
 			if (!('error' in parsed)) refundAmount = parsed.cents;
 		}

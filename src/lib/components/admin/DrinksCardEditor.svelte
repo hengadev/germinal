@@ -7,6 +7,7 @@
 	// language; with translation on, the English is generated from the
 	// French on save and a correction typed here is kept.
 	import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import {
 		MAX_DRINK_CARD_NOTE,
 		MAX_DRINK_DESCRIPTION,
@@ -189,18 +190,18 @@
 										class="{BARE} text-lg italic"
 									/>
 								{/if}
-								<input
-									id="drink-{c.key}-section-{section.key}-drink-{drink.key}-price"
-									type="number"
-									min="0"
-									step="0.01"
-									inputmode="decimal"
-									bind:value={drink.price}
-									placeholder="Prix"
-									aria-label="Prix de la boisson {d + 1} de la section {s + 1} (facultatif)"
-									class="w-20 shrink-0 bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60"
-									style="font-family: var(--font-sans)"
-								/>
+								<!-- Too narrow for a refusal, which runs to the left of the price. -->
+								<div class="w-20 shrink-0">
+									<AmountField
+										id="drink-{c.key}-section-{section.key}-drink-{drink.key}-price"
+										bind:value={drink.price}
+										placeholder="Prix"
+										aria-label="Prix de la boisson {d + 1} de la section {s + 1} (facultatif)"
+										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60"
+										style="font-family: var(--font-sans)"
+										messageClass="-ml-44 min-h-4 w-64 text-right text-[11px] leading-4"
+									/>
+								</div>
 								{#if section.drinks.length > 1}
 									<!-- After the price, never over it. -->
 									<button

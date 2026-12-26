@@ -32,7 +32,7 @@
 	import { Popover } from 'bits-ui';
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
-	import { onMount, tick, untrack } from 'svelte';
+	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
 	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
@@ -332,7 +332,11 @@
 		observer.observe(root, { childList: true, subtree: true });
 		const clock = setInterval(() => (now = Date.now()), 30_000);
 		// Hiding or closing the page saves what waits for its idle time.
-		const flushHidden = () => document.visibilityState === 'hidden' && saves.flush();
+		const flushHidden = () => {
+			if (document.visibilityState !== 'hidden') return;
+			writeTypedTime();
+			saves.flush();
+		};
 		document.addEventListener('visibilitychange', flushHidden);
 		// Closing or reloading the page leaves too: a beacon goes out once
 		// nothing is still being saved — an in-flight save may not have
@@ -371,7 +375,17 @@
 	}
 	function blurForm(domEvent: Event) {
 		const unit = unitOf(domEvent.target);
-		if (unit) saves.blurred(unit.id);
+		// A field may write its value as it is left (a Seating's time): look once it has.
+		if (unit) setTimeout(() => saves.blurred(unit.id));
+	}
+	// A Seating's time is written as its field is left, and leaving the page is
+	// leaving the field, though no browser says so.
+	function writeTypedTime() {
+		const field = document.activeElement;
+		const unit = field instanceof HTMLInputElement && field.type === 'time' ? unitOf(field) : undefined;
+		if (!unit) return;
+		flushSync(() => (field as HTMLInputElement).blur());
+		saves.changed(unit.id);
 	}
 	// A save button posts through the controller, which never runs two
 	// saves of a form at once. Its own post goes through untouched.
@@ -532,6 +546,7 @@
 		// A hash change (the open tab moving in the address, issue 011) is
 		// not a page change: it is never guarded, and it saves nothing.
 		if (differsOnlyByHash(navigation.from?.url, navigation.to?.url)) return;
+		writeTypedTime();
 		// A Draft's change waiting for its idle time is saved now (issue 018).
 		saves.flush();
 		if (!saves.isDirty()) {

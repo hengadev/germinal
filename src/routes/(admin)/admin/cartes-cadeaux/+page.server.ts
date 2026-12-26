@@ -9,7 +9,7 @@ import {
 import { sendGiftCardEmail } from '#lib/server/services/email.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { formatGiftCardCode, maskGiftCardCode } from '#lib/utils/gift-card.ts';
-import { parseAmountInput } from '#lib/utils/currency.ts';
+import { AMOUNT_REFUSAL, parseAmountInput } from '#lib/utils/currency.ts';
 
 const STATUSES: GiftCardStatusFilter[] = ['active', 'used_up', 'expired', 'cancelled', 'all'];
 
@@ -43,7 +43,7 @@ export const actions: Actions = {
 		const expiresAt = expiryParam !== '' ? new Date(`${expiryParam}T12:00:00`) : undefined;
 
 		if (!Number.isFinite(amount) || amount <= 0)
-			return fail(400, { issueError: 'Montant invalide.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
+			return fail(400, { issueError: 'error' in parsed && parsed.error === 'invalid' ? AMOUNT_REFUSAL : 'Montant invalide.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
 		if (recipientFirstName === '' || recipientEmail === '')
 			return fail(400, { issueError: 'Prénom et email du destinataire requis.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
 		if (recipientFirstName.length > 100 || recipientLastName.length > 100)

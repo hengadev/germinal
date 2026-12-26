@@ -382,3 +382,24 @@ describe('signing out', () => {
 		expect(queueState.pending).toBe(0);
 	});
 });
+
+describe('the wheel over a field', () => {
+	it('takes the cursor out of a number field, so that the page scrolls and the number stays', () => {
+		drawLayout();
+		const number = Object.assign(document.createElement('input'), { type: 'number', value: '72' });
+		const text = Object.assign(document.createElement('input'), { type: 'text' });
+		// Anywhere in the document: a sheet or a window is drawn outside the layout.
+		document.body.append(number, text);
+
+		text.focus();
+		fireEvent.wheel(text, { deltaY: 100 });
+		expect(document.activeElement).toBe(text);
+
+		number.focus();
+		fireEvent.wheel(number, { deltaY: 100 });
+		expect(document.activeElement).not.toBe(number);
+		expect(number.value).toBe('72');
+		number.remove();
+		text.remove();
+	});
+});

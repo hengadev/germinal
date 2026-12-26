@@ -4,6 +4,7 @@
 	// marked « personnalisé » and can go back to it in one tap).
 	// A Seating's title, description and badge open from its time.
 	import { Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/svelte';
+	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
 	import {
@@ -100,9 +101,29 @@
 		requestAnimationFrame(() => document.getElementById(`${idPrefix}-start-${start}`)?.focus());
 	}
 
-	function setStart(from: string, to: string) {
-		if (!to || to === from || value.starts.includes(to)) return;
+	// A row stays the same field whatever its time becomes, and wherever it sorts to.
+	const rowKeys = new Map<string, number>();
+	let rows = 0;
+	function rowKey(start: string): number {
+		if (!rowKeys.has(start)) rowKeys.set(start, rows++);
+		return rowKeys.get(start)!;
+	}
+
+	/**
+	 * The time of a field that is left. Not at each key: « 20 » passes through 02:00 on its way,
+	 * and every change sorts the rows. An unfinished time, or one that another Seating has,
+	 * gives the field its time back.
+	 */
+	function setStart(from: string, field: HTMLInputElement) {
+		const to = field.value;
+		if (to === from) return;
+		if (!to || value.starts.includes(to)) {
+			field.value = from;
+			return;
+		}
 		if (openStart === from) openStart = to;
+		rowKeys.set(to, rowKey(from));
+		rowKeys.delete(from);
 		onrename(from, to);
 	}
 
@@ -229,7 +250,7 @@
 			<div>
 				<span class={LABEL}>Séances{@render mark('starts')}</span>
 				<div class="flex flex-wrap items-center gap-2">
-					{#each value.starts as start (start)}
+					{#each value.starts as start (rowKey(start))}
 						{@const info = infoAt(value, start)}
 						<span class="inline-flex items-center rounded-lg border bg-background focus-within:ring-2 focus-within:ring-foreground {openStart === start
 							? 'border-foreground'
@@ -240,7 +261,13 @@
 								id="{idPrefix}-start-{start}"
 								type="time"
 								value={start}
-								onchange={(e) => setStart(start, e.currentTarget.value)}
+								onblur={(e) => setStart(start, e.currentTarget)}
+								onkeydown={(e) => {
+									if (e.key !== 'Enter') return;
+									// Done with the field: not a send of the form, with the old time.
+									e.preventDefault();
+									e.currentTarget.blur();
+								}}
 								aria-label="Séance de {frClock(start)}"
 								class="bg-transparent pl-3 py-1.5 text-sm tabular-nums focus:outline-none"
 							/>
@@ -503,15 +530,10 @@
 			{#if shows('price')}
 				<div>
 					<label for="{idPrefix}-price" class={LABEL}>Prix par convive, {currency}{@render mark('price')}</label>
-					<input
+					<AmountField
 						id="{idPrefix}-price"
-						type="number"
-						min="0"
-						step="0.01"
-						inputmode="decimal"
 						placeholder="Non défini"
-						value={value.price ?? ''}
-						oninput={(e) => onset('price', e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
+						bind:value={() => value.price, (price) => onset('price', price)}
 						class="{INPUT} w-36 tabular-nums"
 					/>
 				</div>
