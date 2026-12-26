@@ -3,7 +3,7 @@
 // disappears once its cause is fixed. Later issues add other kinds; keep
 // one query per kind in moneyAlerts, and moneyAlertCounts just counts.
 
-import { and, asc, eq, gt, gte, inArray, isNull, like, lt, notLike, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, like, lt, notExists, notLike, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
 	auditLog,
@@ -48,6 +48,8 @@ export interface MoneyAlert {
 	stripeSays?: string | null;
 	/** Stripe had accepted this refund, and the Guest was told of it. */
 	guestWasTold?: boolean;
+	/** Stripe did not answer: this refund may have left. */
+	unanswered?: boolean;
 	/** For « C'est rendu »: see `owedOtherwiseEver` in deposit.ts. */
 	owedUpTo?: number;
 	/** The Reservation's Admin page, or Stripe's for a dispute. */
@@ -67,7 +69,7 @@ export interface MoneyAlertCounts {
  * what was paid, by gift card too, beyond the Deposit it now keeps, and on
  * any other whatever is not refunded yet.
  */
-async function refundFailedAlerts(): Promise<MoneyAlert[]> {
+async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 	type Row = {
 		paymentId: string;
 		reservationId: string;
@@ -105,7 +107,8 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 			and(
 				like(payments.lastError, `${REFUND_FAILED}%`),
 				lt(payments.refundedAmount, payments.amount),
-				inArray(reservations.status, ['cancelled', 'confirmed', 'expired'])
+				inArray(reservations.status, ['cancelled', 'confirmed', 'expired']),
+				only ? eq(reservations.id, only) : undefined
 			)
 		);
 	const deposits = await depositsPaid(db, rows.map((row) => row.reservationId));
@@ -118,7 +121,8 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 	return rows
 		.map((row) => ({ row, failure: readRefundFailure(row.lastError)! }))
 		.filter(({ row, failure }) => owedOn(row, failure) > 0)
-		.map(({ row, failure }) => ({
+		.map(({ row, failure }) => ({ row, failure, said: refundFailureFr(failure) }))
+		.map(({ row, failure, said }) => ({
 			kind: 'refund_failed' as const,
 			reservationId: row.reservationId,
 			guestName: row.guestName,
@@ -127,8 +131,9 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 			seatingStart: row.seatingStart,
 			amount: owedOn(row, failure),
 			currency: row.currency,
-			detail: refundFailureFr(failure).reason,
-			stripeSays: refundFailureFr(failure).stripeSays,
+			detail: said.reason,
+			stripeSays: said.stripeSays,
+			unanswered: said.unanswered,
 			guestWasTold: failure.guestWasTold ?? false,
 			href: `/admin/reservations/${row.reservationId}`
 		}))
@@ -204,8 +209,12 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
  * late-payment path refunds these automatically, so this only appears
  * when that refund failed. The Admin refunds by hand on the
  * Reservation's Admin page.
+ *
+ * A cancellation is written in the Journal once its refund is over: with
+ * that line, what is left of the Deposit was kept on purpose. Without it, the
+ * refund never left.
  */
-async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
+async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 	type Row = {
 		reservationId: string;
 		guestName: string;
@@ -213,8 +222,6 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 		eventTitleEn: string | null;
 		timeZone: string;
 		seatingStart: Date;
-		amount: number;
-		refundedAmount: number;
 		currency: string;
 		paidAt: Date | null;
 		createdAt: Date;
@@ -227,8 +234,6 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 			eventTitleEn: events.titleEn,
 			timeZone: events.timeZone,
 			seatingStart: eventSessions.startTime,
-			amount: payments.amount,
-			refundedAmount: payments.refundedAmount,
 			currency: payments.currency,
 			paidAt: payments.webhookProcessedAt,
 			createdAt: payments.createdAt
@@ -242,11 +247,28 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 				inArray(payments.status, ['succeeded', 'partially_refunded']),
 				inArray(reservations.status, ['expired', 'cancelled']),
 				lt(payments.refundedAmount, payments.amount),
+				or(
+					eq(reservations.status, 'expired'),
+					notExists(
+						db
+							.select({ id: auditLog.id })
+							.from(auditLog)
+							.where(
+								and(
+									eq(auditLog.entityType, 'reservation'),
+									sql`${auditLog.entityId} = ${reservations.id}::text`,
+									eq(auditLog.action, 'reservation.cancel')
+								)
+							)
+					)
+				),
+				only ? eq(reservations.id, only) : undefined,
 				// One with a refused refund is a refund_failed alert: don't
 				// list it twice.
 				or(isNull(payments.lastError), notLike(payments.lastError, `${REFUND_FAILED}%`))
 			)
 		);
+	const deposits = await depositsPaid(db, rows.map((row) => row.reservationId));
 
 	return rows
 		.map((row) => ({
@@ -255,7 +277,8 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
-			amount: row.amount - row.refundedAmount,
+			// A gift card's share that never went back is owed too.
+			amount: heldTotal(deposits.get(row.reservationId)!.held),
 			currency: row.currency,
 			detail: `Payé le ${formatSeatingDateTime(row.paidAt ?? row.createdAt, row.timeZone, 'fr')}`,
 			href: `/admin/reservations/${row.reservationId}`
@@ -264,19 +287,25 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 }
 
 /**
+ * What a Reservation is still owed, as À traiter says it: a refund that did
+ * not go through, or a payment without a seat. Null when nobody has to give
+ * anything back through its Admin page.
+ */
+export async function refundOwed(reservationId: string): Promise<MoneyAlert | null> {
+	const [failed] = await refundFailedAlerts(reservationId);
+	return failed ?? (await paidWithoutSeatAlerts(reservationId))[0] ?? null;
+}
+
+/**
  * What the app gave back through Stripe on Reservations that it kept on
  * purpose (a refund without cancelling, Guests removed), as the Journal
  * tells. What a gift card received is apart: it is not on the Payment. What
- * Stripe refused for Guests removed counts: someone gives it back on purpose.
+ * Stripe refused for Guests removed counts, once: someone gives it back on
+ * purpose, here (a later refund, which has its own line) or in Stripe.
  */
 async function givenBackOnPurpose(reservationIds: string[]): Promise<Map<string | null, number>> {
-	const cents = (key: string) => sql`coalesce((${auditLog.metadata}->>${key})::numeric, 0)`;
-	const rows: { reservationId: string | null; given: number }[] = await db
-		.select({
-			reservationId: auditLog.entityId,
-			given: sql<number>`sum(${cents('amount')} - ${cents('giftCardAmount')} + ${cents('refundAmount')}
-				+ case when ${auditLog.action} = 'reservation.change_guests' then ${cents('missing')} else 0 end)::int`
-		})
+	const lines: { reservationId: string | null; action: string; metadata: unknown }[] = await db
+		.select({ reservationId: auditLog.entityId, action: auditLog.action, metadata: auditLog.metadata })
 		.from(auditLog)
 		.where(
 			and(
@@ -289,8 +318,19 @@ async function givenBackOnPurpose(reservationIds: string[]): Promise<Map<string 
 				])
 			)
 		)
-		.groupBy(auditLog.entityId);
-	return new Map(rows.map((row) => [row.reservationId, row.given]));
+		.orderBy(asc(auditLog.createdAt));
+
+	const byReservation = new Map<string | null, { given: number; owed: number }>();
+	for (const { reservationId, action, metadata } of lines) {
+		const { amount = 0, giftCardAmount = 0, refundAmount = 0, missing = 0 } = (metadata ?? {}) as Record<string, number | undefined>;
+		const { given, owed } = byReservation.get(reservationId) ?? { given: 0, owed: 0 };
+		const now = amount + refundAmount - giftCardAmount;
+		byReservation.set(reservationId, {
+			given: given + now,
+			owed: action === 'reservation.change_guests' ? owed + missing : Math.max(0, owed - now)
+		});
+	}
+	return new Map([...byReservation].map(([id, { given, owed }]) => [id, given + owed]));
 }
 
 /**

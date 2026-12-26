@@ -233,7 +233,7 @@ describe('the page of a booking', () => {
 
 		// Cancelled without a refund, it can still be given back, as for a bank card.
 		render(WithToasts, { component: Booking, data: { reservation: { ...reservation, status: 'cancelled' }, party, cancellation: null } });
-		expect(screen.getByRole('button', { name: 'Traiter le Remboursement' })).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Traiter le remboursement' })).toBeVisible();
 	});
 
 	it.each([
@@ -248,7 +248,8 @@ describe('the page of a booking', () => {
 			totalAmount: 0, depositAmount: 0, balanceAmount: 0, extras: [], checkIns: [], giftCardDoorRedemptions: [],
 			payment: null, session: seating,
 		};
-		const party = { depositPaid: 0, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, seatingStart: seating.startTime };
+		const depositHeld = { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: null };
+		const party = { depositPaid: 0, depositHeld, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, seatingStart: seating.startTime };
 		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
 		expect(screen.getByText('06 12 34 56 78')).toBeVisible();
 		expect(screen.queryAllByText('Email')).toHaveLength(lines);

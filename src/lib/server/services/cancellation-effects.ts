@@ -90,19 +90,28 @@ export async function refundAfterCancellation(
 	idempotencyKey: string,
 	/** Who gives back; absent when the Guest cancels. */
 	actorId: string | null = null
-): Promise<{ amount: number; missing: MissingRefund | null }> {
+): Promise<{
+	amount: number;
+	missing: MissingRefund | null;
+	/** False when someone else has written it down, and told the Guest. */
+	recorded: boolean;
+	/** Why something is missing. */
+	error?: unknown;
+}> {
 	let key = idempotencyKey;
 	try {
 		key = (await unansweredKey(payment.id, amount)) ?? idempotencyKey;
 		const refund = await refundPayment(payment, amount, key);
-		return { amount: refund.amount, missing: null };
+		return { amount: refund.amount, missing: null, recorded: refund.recorded };
 	} catch (error) {
 		logger.error({ err: error, paymentId: payment.id }, 'Refund failed; needs manual handling');
 		const owed = await recordRefundFailure({ payment, amount, idempotencyKey: key, error, actorId }).catch((err: unknown) => {
 			logger.error({ err, paymentId: payment.id }, 'Failed to record the refund failure');
 			return true;
 		});
-		return owed ? { amount: 0, missing: { amount, refused: isRefusal(error) } } : { amount, missing: null };
+		return owed
+			? { amount: 0, missing: { amount, refused: isRefusal(error) }, recorded: false, error }
+			: { amount, missing: null, recorded: false };
 	}
 }
 

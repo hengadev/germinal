@@ -536,8 +536,9 @@ describe('refundParty', () => {
 				ok: false,
 				error: 'Stripe n’a pas répondu. Réessayez avec le même montant : il ne partira pas deux fois.',
 			});
-			// Nobody knows yet: nothing is written down, and the guest is not told.
-			expect((await stateOf(seeded)).payment).toEqual(seeded.alicePayment);
+			// Nobody knows yet: it waits in À traiter, and the guest is not told.
+			expect((await stateOf(seeded)).payment).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+			expect(await moneyAlerts(NOW)).toMatchObject([{ kind: 'refund_failed', amount: 1500, unanswered: true }]);
 			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
 
 			bank.losesAnswers = false;
@@ -643,12 +644,15 @@ describe('refundParty', () => {
 			expect(await giveBack(seeded, 1500)).toEqual({ ok: false, error: REFUSED });
 			const { booking, payment } = await stateOf(seeded);
 			expect(booking.status).toBe('confirmed');
-			expect(payment).toMatchObject({ refundedAmount: 0, status: 'succeeded', lastError: null });
+			expect(payment).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+			expect(await moneyAlerts(NOW)).toMatchObject([
+				{ kind: 'refund_failed', amount: 1500, detail: 'Paiement contesté par le client auprès de sa banque', unanswered: false },
+			]);
 			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
 			expect(await journalOf(seeded)).toMatchObject([{
 				action: 'reservation.refund_failed',
 				adminId: seeded.actor.id,
-				metadata: { amount: 0, missing: 1500, reason: 'This charge has been charged back; cannot issue a refund.' },
+				metadata: { missing: 1500, reason: 'This charge has been charged back; cannot issue a refund.' },
 			}]);
 		});
 
@@ -672,7 +676,10 @@ describe('refundParty', () => {
 			expect(await balance()).toBe(10000);
 			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
 			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1000, reservationState: 'valid' });
-			expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund_failed', metadata: { amount: 1000, giftCardAmount: 1000, missing: 500 } }]);
+			expect(await journalOf(seeded)).toMatchObject([
+				{ action: 'reservation.refund_failed', metadata: { missing: 500 } },
+				{ action: 'reservation.refund', metadata: { amount: 1000, giftCardAmount: 1000 } },
+			]);
 		});
 	});
 

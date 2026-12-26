@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, RotateCcw, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
+	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
-	import { formatCurrency, writeAmount } from '#lib/utils/currency.ts';
+	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 	import { formatSeatingDate } from '#lib/utils/event-time.ts';
@@ -124,36 +125,6 @@
 		data.reservation.status === 'confirmed' ||
 		['succeeded', 'partially_refunded', 'refunded'].includes(data.reservation.payment?.status ?? '')
 	);
-
-	// Remaining refundable balance, in cents, on the gift card and on the bank
-	// card. Used to default/limit the partial refund amount input and to
-	// decide whether the refund action should still be offered.
-	let remainingRefundable = $derived(data.party.depositPaid);
-	let canRefund = $derived(remainingRefundable > 0);
-
-	// In major units: null when empty (the whole balance), NaN when it is no amount.
-	let refundAmountInput = $state<number | null>(null);
-	let refundAmountError = $state('');
-
-	function validateRefundAmount(): boolean {
-		refundAmountError = '';
-		const parsed = refundAmountInput;
-		if (parsed === null) {
-			// Empty means "refund the full remaining balance" - always valid.
-			return true;
-		}
-		// The field says itself that it holds no amount.
-		if (Number.isNaN(parsed)) return false;
-		if (parsed <= 0) {
-			refundAmountError = 'Le montant doit être supérieur à zéro.';
-			return false;
-		}
-		if (Math.round(parsed * 100) > remainingRefundable) {
-			refundAmountError = `Le montant dépasse le solde remboursable de ${formatCurrency(remainingRefundable, data.reservation.currency)}.`;
-			return false;
-		}
-		return true;
-	}
 
 	// --- Cancel screen (issue 028) ---
 	// Pre-filled from the Event's Refund Policy: the suggested refund for a
@@ -642,6 +613,8 @@ END:VCALENDAR`;
 			<div class="bg-background rounded-lg border border-border-card p-6">
 				<h2 class="text-lg font-semibold text-foreground mb-4">Actions</h2>
 				<div class="space-y-3">
+					<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+
 					<!-- Admin Actions -->
 					{#if data.reservation.status === 'confirmed'}
 						<form method="POST" action="?/reminder" use:enhance={({ formElement }) => {
@@ -851,59 +824,6 @@ END:VCALENDAR`;
 							onsuccess={(data) => { form = told(data); }}
 							onerror={(error) => { form = { error }; }}
 						/>
-					{/if}
-
-					<!-- Goodwill refund on an already-cancelled Reservation with
-					     something left to refund (the cancel screen refunds
-					     an active one). -->
-					{#if data.reservation.status === 'cancelled' && canRefund}
-							<form method="POST" action="?/refund" use:enhance={({ cancel }) => {
-								if (!validateRefundAmount()) {
-									cancel();
-									return;
-								}
-								isSubmitting = true;
-								return async ({ result, update }) => {
-									isSubmitting = false;
-									if (result.type === 'success' && result.data) {
-										refundAmountInput = null;
-										form = told(result.data);
-										// What is left has changed: sent again, it would go further.
-										await update();
-									} else if (result.type === 'failure' && result.data) {
-										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-									}
-								};
-							}}>
-								<label for="refund-amount" class="block text-xs text-foreground-alt mb-1">
-									Montant à rembourser (laisser vide pour la totalité)
-								</label>
-								<div class="text-xs text-muted-foreground mb-2">
-									Solde remboursable : {formatCurrency(remainingRefundable, data.reservation.currency)}
-								</div>
-								<AmountField
-									id="refund-amount"
-									name="amount"
-									placeholder={writeAmount(remainingRefundable / 100)}
-									bind:value={refundAmountInput}
-									refusal={refundAmountError}
-									oninput={() => { refundAmountError = ''; }}
-									class="w-full mb-1 px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
-								/>
-								<GiftCardOwed
-									held={data.party.depositHeld}
-									amount={refundAmountInput ?? remainingRefundable / 100}
-									currency={data.reservation.currency}
-								/>
-								<button
-									type="submit"
-									disabled={isSubmitting}
-									class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									<RotateCcw size={18} />
-									Traiter le Remboursement
-								</button>
-							</form>
 					{/if}
 
 					<div class="border-t border-border-card my-3"></div>

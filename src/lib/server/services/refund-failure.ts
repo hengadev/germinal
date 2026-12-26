@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { auditLog, payments } from '../db/schema';
+import { logger } from '../logger';
 import { OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION } from './deposit';
 
 /** How `last_error` begins when it tells a refund that did not go through. */
@@ -58,7 +59,10 @@ export function stillOwed(failure: RefundFailure, payment: Refunded): number {
 /** `last_error` once a refund is recorded: the failure stays as long as something is owed. */
 export function lastErrorAfterRefund(lastError: string | null, payment: Refunded): string | null {
 	const failure = readRefundFailure(lastError);
-	return failure && stillOwed(failure, payment) > 0 ? lastError : null;
+	if (!failure || stillOwed(failure, payment) === 0) return null;
+	const { unanswered } = failure;
+	const wentThrough = unanswered && payment.refundedAmount >= unanswered.refundedAmount + unanswered.amount;
+	return wentThrough ? writeRefundFailure({ ...failure, unanswered: undefined }) : lastError;
 }
 
 /** What is owed once `reached` was to be given back in all, on top of an earlier failure. */
@@ -91,38 +95,94 @@ export function journalId(what: string): string {
 /** The line of a refund that Stripe gave up: its event may come twice. */
 export const givenUpJournalId = (refundId: string) => journalId(`refund-given-up-${refundId}`);
 
+/** The request that Stripe left without an answer, as long as nothing was given back since. */
+export function unansweredRequest(payment: { lastError: string | null; refundedAmount: number }): { key: string; amount: number } | null {
+	const asked = readRefundFailure(payment.lastError)?.unanswered;
+	return asked && asked.refundedAmount === payment.refundedAmount ? asked : null;
+}
+
 /** The key of a request that Stripe left without an answer, when this is the same one. */
 export async function unansweredKey(paymentId: string, amount: number): Promise<string | null> {
 	const [payment] = await db
 		.select({ lastError: payments.lastError, refundedAmount: payments.refundedAmount })
 		.from(payments)
 		.where(eq(payments.id, paymentId));
-	const asked = readRefundFailure(payment?.lastError ?? null)?.unanswered;
-	return asked && asked.amount === amount && asked.refundedAmount === payment?.refundedAmount ? asked.key : null;
+	const asked = payment ? unansweredRequest(payment) : null;
+	return asked?.amount === amount ? asked.key : null;
+}
+
+/**
+ * Write on the Payment what is about to be asked of Stripe, in the caller's
+ * transaction, which holds the Payment's lock. Should the answer never come,
+ * or the app stop, the amount is in À traiter and its key is known; and
+ * whoever comes meanwhile finds that a request has left. Answers its key.
+ */
+export async function keepRequest(
+	tx: typeof db,
+	payment: Refunded & { id: string; lastError: string | null; updatedAt: Date },
+	shares: {
+		/** What Stripe is asked for. */
+		bankCard: number;
+		/** Given back by another way: when Stripe owed it, it no longer does. */
+		elsewhere: number;
+	}
+): Promise<string> {
+	const { bankCard, elsewhere } = shares;
+	const { id, amount, refundedAmount, lastError, updatedAt } = payment;
+	const again = unansweredRequest(payment);
+	const key = again?.amount === bankCard ? again.key : `refund-${id}-${updatedAt.getTime()}-${bankCard}`;
+
+	const previous = readRefundFailure(lastError);
+	let failure = previous;
+	if (failure && failure.target !== null) failure = { ...failure, target: failure.target - elsewhere };
+	if (bankCard > 0) {
+		failure = {
+			...(failure ?? { code: null, message: 'No answer from Stripe yet.' }),
+			target: targetAfter(failure, refundedAmount + bankCard),
+			unanswered: { key, amount: bankCard, refundedAmount },
+		};
+	}
+	if (failure !== previous) {
+		await tx
+			.update(payments)
+			.set({ lastError: failure && stillOwed(failure, { amount, refundedAmount }) > 0 ? writeRefundFailure(failure) : null })
+			.where(eq(payments.id, id));
+	}
+	return key;
+}
+
+/**
+ * Ask Stripe what it has given back of a Payment, and write down what was not
+ * known here. Answers how much that is: 0 when Stripe knows of nothing more,
+ * or does not answer.
+ */
+export async function recordWhatStripeGave(payment: { id: string; stripePaymentIntentId: string }): Promise<number> {
+	let given: number;
+	try {
+		given = await (await import('./stripe')).refundedByStripe(payment.stripePaymentIntentId);
+	} catch (err) {
+		logger.warn({ err, paymentId: payment.id }, 'Stripe did not say what it gave back');
+		return 0;
+	}
+	return db.transaction(async (tx: typeof db) => {
+		const [now] = await tx.select().from(payments).where(eq(payments.id, payment.id)).for('update');
+		const refundedAmount = now ? Math.min(given, now.amount) : 0;
+		if (!now || refundedAmount <= now.refundedAmount) return 0;
+		await tx
+			.update(payments)
+			.set({
+				refundedAmount,
+				status: refundedAmount >= now.amount ? 'refunded' : 'partially_refunded',
+				lastError: lastErrorAfterRefund(now.lastError, { amount: now.amount, refundedAmount }),
+				updatedAt: new Date(),
+			})
+			.where(eq(payments.id, payment.id));
+		return refundedAmount - now.refundedAmount;
+	});
 }
 
 const stillUnanswered = (failure: RefundFailure | null, answeredKey: string) =>
 	failure?.unanswered?.key === answeredKey ? undefined : failure?.unanswered;
-
-/**
- * Stripe repeats its answer to a known key for a day: after a refusal, the
- * next request has to open another one. The keys carry `updatedAt`.
- */
-export async function openAnotherKey(paymentId: string, refusedKey: string): Promise<void> {
-	await db.transaction(async (tx: typeof db) => {
-		const [now] = await tx.select({ lastError: payments.lastError }).from(payments).where(eq(payments.id, paymentId)).for('update');
-		const failure = readRefundFailure(now?.lastError ?? null);
-		await tx
-			.update(payments)
-			.set({
-				updatedAt: new Date(),
-				...(failure?.unanswered?.key === refusedKey
-					? { lastError: writeRefundFailure({ ...failure, unanswered: undefined }) }
-					: {}),
-			})
-			.where(eq(payments.id, paymentId));
-	});
-}
 
 /**
  * Remember that `amount` did not go back, on the Payment and in the Journal.
@@ -160,7 +220,8 @@ export async function recordRefundFailure(input: {
 			.update(payments)
 			.set({
 				lastError: writeRefundFailure(failure),
-				// Opens another key, as openAnotherKey does.
+				// Stripe repeats its answer to a known key for a day: after a refusal,
+				// the next request has to open another one. The keys carry `updatedAt`.
 				...(refused ? { updatedAt: new Date() } : {}),
 			})
 			.where(eq(payments.id, payment.id));
@@ -203,6 +264,8 @@ export async function someRefundWasGivenUp(reservationId: string): Promise<boole
 	return Boolean(line);
 }
 
+const ALREADY_REFUNDED = 'Paiement déjà remboursé';
+
 /**
  * The frequent refusals in French, by Stripe's code. Stripe's sentence tells
  * them when there is no code: a failure written before the code was kept.
@@ -216,7 +279,7 @@ const REASONS_FR: { codes: string[]; says: RegExp; fr: string }[] = [
 	{
 		codes: ['charge_already_refunded'],
 		says: /charge_already_refunded|already been refunded/i,
-		fr: 'Paiement déjà remboursé',
+		fr: ALREADY_REFUNDED,
 	},
 	{
 		codes: ['balance_insufficient', 'insufficient_funds'],
@@ -230,14 +293,29 @@ const REASONS_FR: { codes: string[]; says: RegExp; fr: string }[] = [
 	},
 ];
 
+/** Stripe refused because it has given everything back already. */
+export function isAlreadyRefunded(error: unknown): boolean {
+	const { code = null, message = '' } = (error ?? {}) as { code?: string | null; message?: string };
+	return isRefusal(error) && refundFailureFr({ target: null, code, message }).reason === ALREADY_REFUNDED;
+}
+
 /** Why the money did not go back, and Stripe's sentence when this does not say it. */
-export function refundFailureFr(failure: RefundFailure): { reason: string; stripeSays: string | null } {
+export function refundFailureFr(failure: RefundFailure): {
+	reason: string;
+	stripeSays: string | null;
+	/** Stripe said nothing: this is no refusal. */
+	unanswered: boolean;
+} {
 	const known =
 		REASONS_FR.find(({ codes }) => codes.includes(failure.code ?? '')) ??
 		REASONS_FR.find(({ says }) => says.test(failure.message));
-	if (known) return { reason: known.fr, stripeSays: null };
+	if (known) return { reason: known.fr, stripeSays: null, unanswered: false };
 	if (failure.unanswered) {
-		return { reason: 'Stripe n’a pas répondu : l’argent est peut-être parti, vérifiez dans Stripe', stripeSays: failure.message };
+		return {
+			reason: 'Stripe n’a pas répondu : l’argent est peut-être parti, vérifiez dans Stripe',
+			stripeSays: failure.message,
+			unanswered: true,
+		};
 	}
-	return { reason: 'Refus de Stripe, voir le détail', stripeSays: failure.message };
+	return { reason: 'Refus de Stripe, voir le détail', stripeSays: failure.message, unanswered: false };
 }
