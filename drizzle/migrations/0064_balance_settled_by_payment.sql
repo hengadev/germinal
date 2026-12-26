@@ -1,0 +1,1 @@
+ALTER TABLE "reservations" ADD COLUMN "balance_settled_by_payment" boolean DEFAULT false NOT NULL;

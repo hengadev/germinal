@@ -2,7 +2,8 @@
 /**
  * Issue 019 — Mark a Balance as settled, and undo it: settling records
  * who and when only (no amount, no payment method), undoing requires
- * "correct a mistake" and clears both fields, the action is refused
+ * "correct a mistake", or to have settled it less than a minute ago, and
+ * clears both fields, the action is refused
  * without the settle permission, parties without a Balance (comp, paid
  * 100% online) are refused, and the guest list exposes the settled fields
  * only with the guest list permission.
@@ -159,7 +160,7 @@ describe('balance settled', () => {
 			actorId: s.actor.id,
 		});
 
-		// Without the permission: refused.
+		// Without the permission, and not the person who settled it: refused.
 		const refused = await (await svc()).undoSettleBalance({
 			access: accessFor(
 				{ kind: 'assignment', rolePermissions: ['guest_list', 'settle_balance'] },
@@ -168,7 +169,7 @@ describe('balance settled', () => {
 			),
 			eventId: s.event.id,
 			reservationId: party.id,
-			actorId: s.actor.id,
+			actorId: crypto.randomUUID(),
 		});
 		expect(refused.ok).toBe(false);
 		if (!refused.ok) expect(refused.error).toContain('permission');

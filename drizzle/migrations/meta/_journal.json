@@ -449,6 +449,13 @@
       "when": 1798319569897,
       "tag": "0063_balance_settled_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798325098714,
+      "tag": "0064_balance_settled_by_payment",
+      "breakpoints": true
     }
   ]
 }

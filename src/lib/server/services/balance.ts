@@ -3,19 +3,59 @@
  * once it has been collected on the venue's terminal. Settling records
  * who, when and how much, so a party that changes afterwards only owes the
  * difference — never a payment method: the terminal's own report is the
- * accounting for money taken on site. Every change is checked against
+ * accounting for money taken on site. Whoever has just settled it may undo
+ * it for a minute. Every change is checked against
  * Staff access on the server, and safe under concurrency: the
  * Reservation's row is locked before it is read.
  */
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import { balanceToCollect, type BalanceRevision, type PaidOnSite } from '#lib/utils/balance-due.ts';
 import { recordAuditLog } from './audit-log';
+import type { DayGuestList } from './day-guest-list';
 import { creditGiftCard, findUsableGiftCard, redeemGiftCard } from './gift-cards';
 
 export type BalanceResult = { ok: true } | { ok: false; error: string };
+
+/** How long whoever has just settled a Balance may undo it, a wrong tap being seen at once. */
+const OWN_UNDO_MS = 60_000;
+
+/** What is left of that minute, in ms: 0 once it is over, null for anyone but the person who settled. */
+function ownUndoLeft(
+	settled: { balanceSettledAt: Date | null; balanceSettledBy: string | null; balanceSettledByPayment: boolean },
+	actorId: string,
+	now: Date
+): number | null {
+	if (!settled.balanceSettledAt || !settled.balanceSettledByPayment || settled.balanceSettledBy !== actorId) return null;
+	return Math.max(0, settled.balanceSettledAt.getTime() + OWN_UNDO_MS - now.getTime());
+}
+
+/** Tells each party of the Day settled by this person how long they may still undo it. */
+export async function withOwnUndo(access: StaffAccess, list: DayGuestList, actorId: string): Promise<DayGuestList> {
+	if (!access.can('settle_balance')) return list;
+	const parties = list.seatings.flatMap((seating) => seating.parties);
+	const ids = parties.flatMap((party) => (party.id && party.balanceSettledAt ? [party.id] : []));
+	if (ids.length === 0) return list;
+	const rows = await db
+		.select({
+			id: reservations.id,
+			balanceSettledAt: reservations.balanceSettledAt,
+			balanceSettledBy: reservations.balanceSettledBy,
+			balanceSettledByPayment: reservations.balanceSettledByPayment,
+		})
+		.from(reservations)
+		.where(and(inArray(reservations.id, ids), eq(reservations.balanceSettledBy, actorId)));
+	const now = new Date();
+	const left = new Map<string, number | null>();
+	for (const row of rows) left.set(row.id, ownUndoLeft(row, actorId, now));
+	for (const party of parties) {
+		const ms = party.id ? left.get(party.id) : null;
+		if (ms != null) party.ownUndoLeft = ms;
+	}
+	return list;
+}
 
 /** Why a gift card cannot pay (issue 066), as the door says it. */
 const GIFT_CARD_REFUSALS: Record<string, string> = {
@@ -57,10 +97,8 @@ async function collectOnTerminal(
 	}
 ): Promise<BalanceResult> {
 	const { reservationId, actorId, party } = input;
-	const due = balanceToCollect({
-		...party,
-		giftCardPaidAtDoor: await doorPaidSoFar(reservationId, tx),
-	});
+	const giftCardPaidAtDoor = await doorPaidSoFar(reservationId, tx);
+	const due = balanceToCollect({ ...party, giftCardPaidAtDoor });
 	if (!due) {
 		return { ok: false, error: 'Le solde de cette réservation est déjà réglé.' };
 	}
@@ -69,7 +107,10 @@ async function collectOnTerminal(
 		.set({
 			balanceSettledAt: new Date(),
 			balanceSettledBy: actorId,
+			balanceSettledByPayment: true,
 			balanceSettledAmount: party.balanceSettledAmount + due,
+			balanceKeptAmount: party.balanceSettledAmount,
+			balanceKeptGiftCardAmount: giftCardPaidAtDoor,
 			updatedAt: new Date(),
 		})
 		.where(eq(reservations.id, reservationId));
@@ -168,6 +209,7 @@ export async function applyBalanceRevision(
 	balanceKeptGiftCardAmount?: number;
 	balanceSettledAt?: Date | null;
 	balanceSettledBy?: string | null;
+	balanceSettledByPayment?: boolean;
 }> {
 	const { reservationId, actorId, revision, balanceSettledAt, now } = input;
 	if (revision.giftCardCredit > 0) {
@@ -187,8 +229,14 @@ export async function applyBalanceRevision(
 		};
 	}
 	// What was paid now covers the whole Balance: one settlement again, by
-	// whoever made the change. Without it, nobody could undo it any more.
-	const covered = { balanceSettledAmount, balanceKeptAmount: 0, balanceKeptGiftCardAmount: 0 };
+	// whoever made the change. Without it, nobody could undo it any more. Not
+	// their payment: only the permission to correct a mistake undoes it.
+	const covered = {
+		balanceSettledAmount,
+		balanceSettledByPayment: false,
+		balanceKeptAmount: 0,
+		balanceKeptGiftCardAmount: 0,
+	};
 	const stillPaid = revision.alreadyPaid - revision.giftCardCredit - revision.toGiveBack;
 	if (balanceSettledAt === null && stillPaid > 0) {
 		return { ...covered, balanceSettledAt: now, balanceSettledBy: actorId };
@@ -389,10 +437,8 @@ export async function settleBalanceWithGiftCard(input: {
 			};
 		}
 
-		const owed = balanceToCollect({
-			...party,
-			giftCardPaidAtDoor: await doorPaidSoFar(reservationId, tx),
-		});
+		const giftCardPaidAtDoor = await doorPaidSoFar(reservationId, tx);
+		const owed = balanceToCollect({ ...party, giftCardPaidAtDoor });
 		if (!owed) {
 			return { ok: false as const, error: 'Le solde de cette réservation est déjà réglé.' };
 		}
@@ -419,7 +465,14 @@ export async function settleBalanceWithGiftCard(input: {
 		if (settled) {
 			await tx
 				.update(reservations)
-				.set({ balanceSettledAt: new Date(), balanceSettledBy: actorId, updatedAt: new Date() })
+				.set({
+					balanceSettledAt: new Date(),
+					balanceSettledBy: actorId,
+					balanceSettledByPayment: true,
+					balanceKeptAmount: party.balanceSettledAmount,
+					balanceKeptGiftCardAmount: giftCardPaidAtDoor,
+					updatedAt: new Date(),
+				})
 				.where(eq(reservations.id, reservationId));
 		}
 
@@ -445,22 +498,24 @@ export async function settleBalanceWithGiftCard(input: {
 
 /**
  * Undo a settlement: who, when and how much are cleared. Requires the
- * "correct a mistake" permission (Admins hold every permission). The gift
- * cards it redeemed at the door are credited back — net of earlier credits,
- * once — in the same transaction (issue 066). What a party had paid before
- * it came to owe more is not part of it, and stays.
+ * "correct a mistake" permission (Admins hold every permission), except for
+ * a minute from whoever has just settled it. The gift cards it redeemed at
+ * the door are credited back — net of earlier credits, once — in the same
+ * transaction (issue 066). What had been paid on site before it, on the
+ * terminal or with a gift card, is not part of it, and stays.
  */
 export async function undoSettleBalance(input: {
 	access: StaffAccess;
 	eventId: string;
 	reservationId: string;
 	actorId: string;
+	now?: Date;
 }): Promise<BalanceResult> {
 	const { access, eventId, reservationId, actorId } = input;
 
-	if (!access.can('correct_mistake')) {
-		return { ok: false, error: "Vous n'avez pas la permission de corriger une erreur." };
-	}
+	const refused = { ok: false as const, error: "Vous n'avez pas la permission de corriger une erreur." };
+	const canCorrect = access.can('correct_mistake');
+	if (!canCorrect && !access.can('settle_balance')) return refused;
 
 	return db.transaction(async (tx: typeof db) => {
 		const [party] = await tx
@@ -468,6 +523,8 @@ export async function undoSettleBalance(input: {
 				eventId: eventSessions.eventId,
 				day: eventDays.date,
 				balanceSettledAt: reservations.balanceSettledAt,
+				balanceSettledBy: reservations.balanceSettledBy,
+				balanceSettledByPayment: reservations.balanceSettledByPayment,
 				balanceSettledAmount: reservations.balanceSettledAmount,
 				balanceKeptAmount: reservations.balanceKeptAmount,
 				balanceKeptGiftCardAmount: reservations.balanceKeptGiftCardAmount,
@@ -489,6 +546,17 @@ export async function undoSettleBalance(input: {
 		if (party.balanceSettledAt === null) {
 			return { ok: false as const, error: 'Le solde de cette réservation n’est pas réglé.' };
 		}
+		if (!canCorrect) {
+			// The hour is read under the lock: what waited for it may come too late.
+			const left = ownUndoLeft(party, actorId, input.now ?? new Date());
+			if (left === null) return refused;
+			if (left === 0) {
+				return {
+					ok: false as const,
+					error: 'Plus d’une minute a passé : il faut maintenant la permission de corriger une erreur.',
+				};
+			}
+		}
 
 		// The gift cards of this settlement get back what they still paid, once.
 		const creditedBack = Math.max(0, (await doorPaidSoFar(reservationId, tx)) - party.balanceKeptGiftCardAmount);
@@ -499,6 +567,7 @@ export async function undoSettleBalance(input: {
 			.set({
 				balanceSettledAt: null,
 				balanceSettledBy: null,
+				balanceSettledByPayment: false,
 				balanceSettledAmount: party.balanceKeptAmount,
 				updatedAt: new Date(),
 			})
