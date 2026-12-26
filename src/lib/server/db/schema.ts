@@ -1194,10 +1194,8 @@ export const reservationsRelations = relations(reservations, ({ one }) => ({
         fields: [reservations.userId],
         references: [users.id],
     }),
-    payment: one(payments, {
-        fields: [reservations.paymentId],
-        references: [payments.id],
-    }),
+    // Found by the payment's own link (paymentsRelations): `payment_id` was never written.
+    payment: one(payments),
     promotionCode: one(promotionCodes, {
         fields: [reservations.promotionCodeId],
         references: [promotionCodes.id],
