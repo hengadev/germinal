@@ -162,8 +162,18 @@ export class EditorSaveController {
 	setMode(mode: EditorSaveMode): void {
 		if (mode === this.mode) return;
 		this.mode = mode;
-		// Held edits never save themselves.
-		if (mode === 'published') for (const entry of this.tabs.values()) this.cancelTimer(entry);
+		if (mode === 'published') {
+			// Held edits never save themselves.
+			for (const entry of this.tabs.values()) this.cancelTimer(entry);
+		} else {
+			// What was held saves itself, as any change of a draft.
+			this.refresh();
+			for (const [id, entry] of this.tabs) {
+				if (!UNSAVED.has(entry.state) || !this.autosaves(entry)) continue;
+				if (entry.state !== 'saving') this.schedule(id, entry);
+				else if (entry.editedDuringSave) entry.queued = true;
+			}
+		}
 		this.emit();
 	}
 

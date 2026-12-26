@@ -603,6 +603,87 @@ describe('EditorSaveController — published mode', () => {
 		expect(tab.submits).toHaveLength(0);
 	});
 
+	it('saves what was held, by itself, once the Event is a draft again', async () => {
+		const { clock, controller } = setup({ mode: 'published' });
+		const [text, untouched] = [fakeTab(), fakeTab()];
+		controller.register('essentiel', text);
+		controller.register('lieu', untouched);
+		text.type(controller, 'essentiel', 'Dîner');
+
+		controller.setMode('draft');
+		expect(text.submits).toHaveLength(0);
+		clock.advance(2000);
+		expect(text.submits.map(({ sent }) => sent)).toEqual(['Dîner']);
+		text.submits[0].settle({ ok: true });
+		await flush();
+		expect(controller.snapshot().status).toBe('saved');
+		expect(controller.isDirty()).toBe(false);
+		clock.advance(10_000);
+		expect(untouched.submits).toHaveLength(0);
+	});
+
+	it('saves both tabs that were held, once back to a draft, the one that waits for the other last', async () => {
+		const { clock, controller } = setup({ mode: 'published' });
+		const [seatings, pricing] = [fakeTab(), fakeTab()];
+		controller.register('dates-seances', seatings);
+		controller.register('tarifs', pricing, { after: ['dates-seances'] });
+		pricing.type(controller, 'tarifs', '80 €');
+		seatings.type(controller, 'dates-seances', '20:00');
+
+		controller.setMode('draft');
+		clock.advance(2000);
+		expect(seatings.submits).toHaveLength(1);
+		expect(pricing.submits).toHaveLength(0);
+		seatings.submits[0].settle({ ok: true });
+		await flush();
+		pricing.submits[0].settle({ ok: true });
+		await flush();
+		expect(controller.isDirty()).toBe(false);
+	});
+
+	it('back to a draft, tries a refused tab again, and keeps it when it is refused once more', async () => {
+		const { clock, controller } = setup({ mode: 'published' });
+		const tab = fakeTab();
+		controller.register('lieu', tab);
+		tab.type(controller, 'lieu', 'Pari');
+		const refused = controller.saveAll();
+		tab.submits[0].settle({ ok: false, reason: 'invalid', message: 'Ville inconnue' });
+		await refused;
+
+		controller.setMode('draft');
+		clock.advance(2000);
+		expect(tab.submits).toHaveLength(2);
+		tab.submits[1].settle({ ok: false, reason: 'invalid', message: 'Ville inconnue' });
+		await flush();
+		expect(controller.state('lieu')).toBe('invalid');
+		expect(tab.value).toBe('Pari');
+	});
+
+	it('back to a draft during a save, saves what was typed meanwhile once it is over', async () => {
+		const { controller } = setup({ mode: 'published' });
+		const tab = fakeTab();
+		controller.register('essentiel', tab);
+		tab.type(controller, 'essentiel', 'Dîner');
+		void controller.saveAll();
+		tab.type(controller, 'essentiel', 'Dîner d’été');
+
+		controller.setMode('draft');
+		tab.submits[0].settle({ ok: true });
+		await flush();
+		expect(tab.submits.map(({ sent }) => sent)).toEqual(['Dîner', 'Dîner d’été']);
+	});
+
+	it('back to a draft, leaves to its button a tab that never saves itself', () => {
+		const { clock, controller } = setup({ mode: 'published' });
+		const tab = fakeTab();
+		controller.register('apres-evenement', tab, { autosave: false });
+		tab.type(controller, 'apres-evenement', 'Merci');
+		controller.setMode('draft');
+		clock.advance(10_000);
+		expect(tab.submits).toHaveLength(0);
+		expect(controller.state('apres-evenement')).toBe('dirty');
+	});
+
 	it('saveAll saves modified tabs one after the other, Seatings before pricing', async () => {
 		const { controller } = setup({ mode: 'published' });
 		const seatings = fakeTab();
