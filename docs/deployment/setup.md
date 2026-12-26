@@ -161,6 +161,7 @@ duplicate of `checkout.session.completed` and is ignored by the app:
 | `checkout.session.async_payment_failed` | a delayed payment method that failed: expires the Reservation and restores the Seating's capacity |
 | `payment_intent.payment_failed` | a card declined at checkout: expires the Reservation and restores capacity |
 | `charge.refunded` | records refunds issued outside the app (dashboard, dispute) on the payment and notifies the Guest |
+| `refund.failed` | a refund that Stripe had accepted and gives up later (the card was closed): the money is owed again, and the Reservation goes to « À traiter » |
 | `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` | dispute bookkeeping |
 
 Its signing secret goes to Infisical `/stripe/STRIPE_WEBHOOK_SECRET`

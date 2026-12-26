@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { eventSessions, events, payments, reservations, users } from '../../src/lib/server/db/schema';
+import { auditLog, eventSessions, events, payments, reservations, users } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -18,6 +18,8 @@ import {
 	seedServiceForSession,
 	TEST_DATABASE_URL,
 } from '../fixtures/database';
+
+import { refundedByStripe } from '../../src/lib/server/services/stripe';
 
 const testDb = getTestDatabase();
 
@@ -30,6 +32,8 @@ vi.mock('../../src/lib/server/services/stripe', () => ({
 		amount: amount ?? 0,
 		status: 'succeeded',
 	})),
+	refundedByStripe: vi.fn(async () => 0),
+	verifyWebhookSignature: vi.fn((payload: string) => JSON.parse(payload)),
 }));
 
 const notifications = vi.hoisted(() => ({
@@ -282,5 +286,105 @@ describe('the way Stripe delivers its events', () => {
 		await stripeReports(s, 1500);
 
 		expect(await paymentOf(s)).toMatchObject({ lastError: 'Refund failed: Card declined' });
+	});
+});
+
+describe('a refund that Stripe accepted, then gives up', () => {
+	/** Stripe's event, as it reaches the endpoint. */
+	async function givesUp({ payment }: Party, refund: { id?: string; amount: number; payment_intent?: string | null; charge?: string | null; failure_reason?: string }) {
+		const { POST } = await import('../../src/routes/api/webhooks/stripe/+server');
+		const object = { id: 're_1', object: 'refund', status: 'failed', payment_intent: payment.stripePaymentIntentId, charge: 'ch_1', failure_reason: 'expired_or_canceled_card', ...refund };
+		const response = await POST({
+			request: new Request('http://x/api/webhooks/stripe', {
+				method: 'POST',
+				headers: { 'stripe-signature': 'x' },
+				body: JSON.stringify({ type: 'refund.failed', data: { object } }),
+			}),
+		} as never);
+		expect(await response.json()).toEqual({ received: true });
+	}
+	const alerts = async () => (await import('../../src/lib/server/services/money-alerts')).moneyAlerts();
+	const journalOf = ({ party }: Party) => testDb.select().from(auditLog).where(eq(auditLog.entityId, party.id));
+	const OWED = { kind: 'refund_failed', detail: 'Carte bancaire du client fermée', guestWasTold: true };
+
+	it('puts the money back as not refunded, and the Reservation in À traiter, without writing to the Guest', async () => {
+		const s = await seedParty({ sms: true });
+		await processRefund(s.party.id, 4000, { cancelling: true });
+		await stripeReports(s, 4000);
+		vi.clearAllMocks();
+
+		await givesUp(s, { amount: 4000 });
+		expect(await paymentOf(s)).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+		expect(await alerts()).toMatchObject([{ ...OWED, reservationId: s.party.id, amount: 4000 }]);
+		expect(await journalOf(s)).toMatchObject([
+			{ action: 'reservation.refund_failed', adminId: null, metadata: { missing: 4000, refundId: 're_1', by: 'stripe' } },
+		]);
+		for (const send of Object.values(notifications)) expect(send).not.toHaveBeenCalled();
+	});
+
+	it('counts once, received twice, even at the same time', async () => {
+		const s = await seedParty({ status: 'cancelled' });
+		await stripeReports(s, 3000);
+		await Promise.all([givesUp(s, { amount: 1000 }), givesUp(s, { amount: 1000 })]);
+		await givesUp(s, { amount: 1000 });
+		expect(await paymentOf(s)).toMatchObject({ refundedAmount: 2000, status: 'partially_refunded' });
+		expect(await alerts()).toMatchObject([{ ...OWED, amount: 1000 }]);
+		// Another refund is another loss.
+		await givesUp(s, { id: 're_2', amount: 2000 });
+		expect(await alerts()).toMatchObject([{ ...OWED, amount: 3000 }]);
+	});
+
+	it.each(['confirmed', 'cancelled', 'expired'] as const)('made by hand in the dashboard, on a Reservation that is %s', async (status) => {
+		const s = await seedParty();
+		await testDb.update(reservations).set({ status }).where(eq(reservations.id, s.party.id));
+		await stripeReports(s, 1500);
+		await givesUp(s, { amount: 1500 });
+		expect(await alerts()).toMatchObject([{ ...OWED, amount: 1500 }]);
+		expect(await alerts()).toHaveLength(1);
+	});
+
+	it('of which the app never heard, leaves the other refunds as they are, and does not say that the Guest was told', async () => {
+		const s = await seedParty({ status: 'cancelled' });
+		await stripeReports(s, 1000);
+		await givesUp(s, { amount: 1500 });
+		expect(await paymentOf(s)).toMatchObject({ refundedAmount: 1000, status: 'partially_refunded' });
+		expect(await alerts()).toMatchObject([{ ...OWED, amount: 1500, guestWasTold: false }]);
+	});
+
+	it('found by its charge when it does not name the PaymentIntent, and ignored when nothing was paid here', async () => {
+		const s = await seedParty();
+		await testDb.update(payments).set({ stripeChargeId: 'ch_1' }).where(eq(payments.id, s.payment.id));
+		await stripeReports(s, 1500);
+		await givesUp(s, { id: 're_9', amount: 1500, payment_intent: 'pi_gift_card', charge: 'ch_9' });
+		expect(await alerts()).toEqual([]);
+		await givesUp(s, { amount: 1500, payment_intent: null });
+		expect(await alerts()).toMatchObject([{ amount: 1500 }]);
+	});
+
+	it('is not counted again as refunded by a late report of Stripe', async () => {
+		const s = await seedParty({ status: 'cancelled' });
+		await stripeReports(s, 1500);
+		await givesUp(s, { amount: 1500 });
+		vi.clearAllMocks();
+		await stripeReports(s, 1500);
+		expect(await paymentOf(s)).toMatchObject({ refundedAmount: 0 });
+		expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+		expect(await alerts()).toMatchObject([{ amount: 1500 }]);
+	});
+
+	it('leaves the alert once the money is really given back, here or in Stripe', async () => {
+		const s = await seedParty();
+		await processRefund(s.party.id, undefined, { cancelling: true });
+		await givesUp(s, { amount: DEPOSIT });
+		await processRefund(s.party.id, 2000);
+		expect(await alerts()).toMatchObject([{ ...OWED, amount: 3000 }]);
+
+		vi.clearAllMocks();
+		// The rest, in the dashboard. The charge may still count the refund given up.
+		vi.mocked(refundedByStripe).mockResolvedValueOnce(DEPOSIT);
+		await stripeReports(s, 2 * DEPOSIT);
+		expect(await paymentOf(s)).toMatchObject({ refundedAmount: DEPOSIT, status: 'refunded', lastError: null });
+		expect(notifications.sendRefundEmail.mock.calls.map(([told]) => told.amount)).toEqual([3000]);
+		expect(await alerts()).toEqual([]);
 	});
 });

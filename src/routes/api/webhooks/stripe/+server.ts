@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { env } from '#lib/server/env.ts';
 import { verifyWebhookSignature } from '#lib/server/services/stripe.ts';
-import { handlePaymentSuccess, handlePaymentFailure, handleRefund, handleCheckoutSuccess, handleAsyncPaymentFailed } from '#lib/server/services/payments.ts';
+import { handlePaymentSuccess, handlePaymentFailure, handleRefund, handleRefundFailed, handleCheckoutSuccess, handleAsyncPaymentFailed } from '#lib/server/services/payments.ts';
 import { handleDisputeCreated, handleDisputeUpdated, handleDisputeClosed } from '#lib/server/services/disputes.ts';
 import { logger } from '#lib/server/logger.ts';
 import type { RequestHandler } from './$types';
@@ -55,6 +55,11 @@ export const POST: RequestHandler = async ({ request }) => {
 
 			case 'charge.refunded':
 				await handleRefund(event.data.object as Stripe.Charge);
+				break;
+
+			case 'refund.failed':
+				// Accepted, then given up: the money is owed again
+				await handleRefundFailed(event.data.object as Stripe.Refund);
 				break;
 
 			case 'charge.dispute.created':
