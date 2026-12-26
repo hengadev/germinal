@@ -388,6 +388,21 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(times()).toEqual(['20:00']);
 	});
 
+	it('saves an hour still being typed when the page is hidden or closed', async () => {
+		openKept(copy);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		expect(received).toHaveLength(0);
+		const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		document.dispatchEvent(new Event('visibilitychange'));
+		hidden.mockRestore();
+		// At once: a page that closes waits for nothing.
+		expect(times()).toEqual(['20:00']);
+		await waitFor(() => expect(received.some((sent) => sent.has('services'))).toBe(true));
+	});
+
 	it('saves by itself, on a draft, a new day and then its price', async () => {
 		openKept(copy);
 		await press(day(/^mercredi 24 février/));
