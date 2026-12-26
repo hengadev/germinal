@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { localizedText } from '#lib/utils/event-text.ts';
 	import {
 		ArrowLeft,
 		User,
@@ -470,7 +471,7 @@
 							<div class="grid gap-1 {soldOut ? 'opacity-50' : ''}">
 								<div class="flex items-baseline justify-between gap-3">
 									<span class="text-sm font-medium text-foreground font-serif">
-										{$locale === 'en' ? extra.nameEn : extra.nameFr}
+										{localizedText(extra.nameEn, extra.nameFr, $locale)}
 									</span>
 									<span class="text-sm text-foreground-alt tabular-nums">
 										{formatCurrency(extra.priceAmount, data.session.currency, $locale ?? undefined)}
@@ -506,7 +507,7 @@
 											}}
 											disabled={isSubmitting || !(extraQuantities[extra.id] ?? 0)}
 											class="w-8 h-8 border border-border-input rounded-none text-foreground hover:bg-surface disabled:opacity-40"
-											aria-label="{$t('booking.extras.quantity')} −1 · {$locale === 'en' ? extra.nameEn : extra.nameFr}"
+											aria-label="{$t('booking.extras.quantity')} −1 · {localizedText(extra.nameEn, extra.nameFr, $locale)}"
 										>−</button>
 										<span class="text-sm text-foreground tabular-nums w-6 text-center">{extraQuantities[extra.id] ?? 0}</span>
 										<button
@@ -516,7 +517,7 @@
 											}}
 											disabled={isSubmitting || (extraQuantities[extra.id] ?? 0) >= max}
 											class="w-8 h-8 border border-border-input rounded-none text-foreground hover:bg-surface disabled:opacity-40"
-											aria-label="{$t('booking.extras.quantity')} +1 · {$locale === 'en' ? extra.nameEn : extra.nameFr}"
+											aria-label="{$t('booking.extras.quantity')} +1 · {localizedText(extra.nameEn, extra.nameFr, $locale)}"
 										>+</button>
 									</div>
 								{/if}

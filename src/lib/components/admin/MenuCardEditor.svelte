@@ -16,6 +16,7 @@
 		selected = $bindable(),
 		english = $bindable(false),
 		englishAuto,
+		refused = false,
 		menuLabel,
 		offering,
 		onadd,
@@ -25,6 +26,8 @@
 		selected: string | null;
 		english?: boolean;
 		englishAuto: boolean;
+		/** The host asked for a name that is missing. */
+		refused?: boolean;
 		menuLabel: (menu: DraftMenu, index: number) => string;
 		/** How many meals offer this Menu. */
 		offering: (menu: DraftMenu) => number;
@@ -142,13 +145,19 @@
 				aria-label="Nom du menu"
 				maxlength="255"
 				required
+				aria-invalid={refused && !m.nameFr.trim() ? 'true' : undefined}
+				aria-describedby="menu-{m.key}-name-refusal"
 				bind:value={m.nameFr}
 				placeholder="Nom du menu"
 				class="{BARE} text-3xl"
 				style="font-family: 'Gilda Display', serif"
 			/>
 		{/if}
-		<span class="mx-auto my-5 block h-px w-10 bg-foreground/40" aria-hidden="true"></span>
+		<!-- Its place is kept from the start: a refusal moves nothing. -->
+		<p id="menu-{m.key}-name-refusal" aria-live="polite" class="min-h-5 text-center text-xs leading-5 text-red-700 dark:text-red-300" style="font-family: var(--font-sans)">
+			{refused && !m.nameFr.trim() ? 'Le menu doit avoir un nom en français.' : ''}
+		</p>
+		<span class="mx-auto mt-0 mb-5 block h-px w-10 bg-foreground/40" aria-hidden="true"></span>
 
 		<ol aria-label="Étapes">
 			{#each m.courses as course, i (course.key)}

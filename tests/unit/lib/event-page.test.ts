@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	creditsOf,
+	timingsOf,
 	eventPage,
 	formatPrice,
 	paragraphsOf,
@@ -183,12 +184,32 @@ describe('page text', () => {
 		expect(paragraphsOf('Un.\n\n  Deux.\n\n\n')).toEqual(['Un.', 'Deux.']);
 	});
 
-	it('links a Collaborator who is a Talent and leaves out nameless ones', () => {
-		expect(creditsOf(JSON.stringify([{ name: 'Léa', role: 'Cheffe', talentId: 't1' }, { name: ' ' }, { name: 'Max' }]))).toEqual([
+	it('links a Collaborator who is a Talent and leaves half-written ones out', () => {
+		expect(creditsOf(JSON.stringify([{ name: 'Léa', role: 'Cheffe', talentId: 't1' }, { name: ' ' }, { name: 'Max' }]), 'fr')).toEqual([
 			{ name: 'Léa', role: 'Cheffe', href: '/talents/t1' },
-			{ name: 'Max', role: '', href: null },
 		]);
-		expect(creditsOf('not json')).toEqual([]);
+		expect(creditsOf('not json', 'fr')).toEqual([]);
+	});
+
+	it('gives a role and a time label their English, else the French', () => {
+		const collaborators = JSON.stringify([
+			{ name: 'Léa', role: 'Cheffe', roleEn: 'Chef' },
+			{ name: 'Max', role: 'Fleuriste', roleEn: '' },
+		]);
+		expect(creditsOf(collaborators, 'en').map((c) => c.role)).toEqual(['Chef', 'Fleuriste']);
+		expect(creditsOf(collaborators, 'fr').map((c) => c.role)).toEqual(['Cheffe', 'Fleuriste']);
+
+		const timings = JSON.stringify([
+			{ label: 'Dîner', time: '20 h', labelEn: 'Dinner' },
+			{ label: 'Accueil', time: '19 h' },
+			{ label: 'Sans heure', time: ' ' },
+			{ label: '', time: '23 h' },
+		]);
+		expect(timingsOf(timings, 'en')).toEqual([
+			{ label: 'Dinner', time: '20 h' },
+			{ label: 'Accueil', time: '19 h' },
+		]);
+		expect(timingsOf(timings, 'fr').map((t) => t.label)).toEqual(['Dîner', 'Accueil']);
 	});
 
 	it('drops the cents of a whole price', () => {

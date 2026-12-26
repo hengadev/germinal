@@ -111,7 +111,8 @@ export function parseExtrasPayload(raw: string | null): ExtrasParseResult {
 		if (extra.id !== null && (typeof extra.id !== 'string' || !UUID_PATTERN.test(extra.id) || ids.has(extra.id))) {
 			return { ok: false, reason: 'malformed' };
 		}
-		const nameEn = requiredText(extra.nameEn, MAX_EXTRA_TEXT);
+		// The English name may be left blank: readers see the French one.
+		const nameEn = optionalText(extra.nameEn, MAX_EXTRA_TEXT);
 		const nameFr = requiredText(extra.nameFr, MAX_EXTRA_TEXT);
 		if (nameEn === false || nameFr === false) {
 			return { ok: false, reason: 'name' };
@@ -138,7 +139,7 @@ export function parseExtrasPayload(raw: string | null): ExtrasParseResult {
 		extras.push({
 			key: extra.key,
 			id: extra.id as string | null,
-			nameEn,
+			nameEn: nameEn ?? '',
 			nameFr,
 			descriptionEn,
 			descriptionFr,
@@ -159,7 +160,7 @@ export function extrasPayloadErrorMessage(reason: ExtrasParseFailure): string {
 		case 'malformed':
 			return 'Les extras soumis sont invalides.';
 		case 'name':
-			return 'Chaque extra doit avoir un nom en français et en anglais (255 caractères au plus).';
+			return 'Chaque extra doit avoir un nom en français ; un nom compte 255 caractères au plus.';
 		case 'price':
 			return 'Le prix de chaque extra doit être un montant positif ou nul, au centime près.';
 		case 'stock':
@@ -285,14 +286,14 @@ export class ExtraSoldOutError extends Error {
 		public readonly extraNameFr: string,
 		public readonly extraNameEn: string
 	) {
-		super(`Extra sold out: ${extraNameEn}`);
+		super(`Extra sold out: ${extraNameEn || extraNameFr}`);
 		this.name = 'ExtraSoldOutError';
 	}
 	get messageFr(): string {
 		return `« ${this.extraNameFr} » n’est plus disponible en quantité suffisante.`;
 	}
 	get messageEn(): string {
-		return `“${this.extraNameEn}” is no longer available in sufficient quantity.`;
+		return `“${this.extraNameEn || this.extraNameFr}” is no longer available in sufficient quantity.`;
 	}
 }
 

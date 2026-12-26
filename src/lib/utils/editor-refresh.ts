@@ -269,6 +269,34 @@ export interface DrinkCardDraftLike {
 	noteEn: string;
 }
 
+/** An Extra draft, as the Extras editor holds it. */
+export interface ExtraDraftLike {
+	key: string;
+	id: string | null;
+	nameEn: string;
+	descriptionEn: string;
+}
+
+/** After a pricing save, like `adoptSavedMenus`: an Extra sent takes its id
+ * (`extraIds`, by key) and, where not edited since, its generated English. */
+export function adoptSavedExtras<E extends ExtraDraftLike>(
+	extras: E[],
+	sent: readonly ExtraDraftLike[],
+	saved: readonly ExtraDraftLike[],
+	extraIds: Readonly<Record<string, string>> | undefined
+): void {
+	const english = ({ nameEn, descriptionEn }: ExtraDraftLike) => ({ nameEn, descriptionEn });
+	for (const extra of extras) {
+		const id = extraIds?.[extra.key] ?? extra.id;
+		assign<ExtraDraftLike>(extra, { id });
+		const sentExtra = sent.find(({ key }) => key === extra.key);
+		const savedExtra = saved.find((s) => s.id === id);
+		if (sentExtra && savedExtra) {
+			assign<ExtraDraftLike>(extra, keepEdits(english(sentExtra), english(extra), english(savedExtra)));
+		}
+	}
+}
+
 /**
  * After a pricing save, give the `cards` the Admin is still editing what
  * the save made — in place, keeping everything typed (issue 087), like

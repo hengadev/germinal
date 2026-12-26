@@ -5,6 +5,7 @@
  * word comes through `t` (svelte-i18n's `$t`).
  */
 import { localizedText } from './event-text';
+import { parseCollaborators, parseTimings } from './programme-lines';
 import { formatCurrency } from './currency';
 import { formatDayKey, formatSeatingDateTime, formatSeatingTime, type EventTimeLocale } from './event-time';
 import { depositRuleOf, isFullPayment, priceReservation, type DepositRule } from './pricing';
@@ -144,28 +145,23 @@ export function paragraphsOf(text: string): string[] {
 		.filter(Boolean);
 }
 
-/** The Collaborators (stored as JSON), those without a name left out. */
-export function creditsOf(json: string | null | undefined): Credit[] {
-	try {
-		const list = json ? JSON.parse(json) : [];
-		return Array.isArray(list)
-			? list
-					.filter((c) => typeof c?.name === 'string' && c.name.trim())
-					.map((c) => ({ name: c.name, role: c.role ?? '', href: c.talentId ? `/talents/${c.talentId}` : null }))
-			: [];
-	} catch {
-		return [];
-	}
+/** The Collaborators (stored as JSON), a half-written one left out. */
+export function creditsOf(json: string | null | undefined, lang: EventTimeLocale): Credit[] {
+	return parseCollaborators(json)
+		.filter((c) => c.name.trim() && c.role.trim())
+		.map((c) => ({
+			name: c.name,
+			role: localizedText(c.roleEn, c.role, lang),
+			href: c.talentId ? `/talents/${c.talentId}` : null,
+		}));
 }
 
-/** The Timings (stored as JSON), e.g. « Accueil 19:45 ». */
-export function timingsOf(json: string | null | undefined): { label: string; time: string }[] {
-	try {
-		const list = json ? JSON.parse(json) : [];
-		return Array.isArray(list) ? list.filter((timing) => timing?.label || timing?.time) : [];
-	} catch {
-		return [];
-	}
+/** The Timings (stored as JSON), e.g. « Accueil 19:45 », a half-written one
+ * left out. */
+export function timingsOf(json: string | null | undefined, lang: EventTimeLocale): { label: string; time: string }[] {
+	return parseTimings(json)
+		.filter((timing) => timing.label.trim() && timing.time.trim())
+		.map((timing) => ({ label: localizedText(timing.labelEn, timing.label, lang), time: timing.time }));
 }
 
 type Localized = Record<string, unknown>;
@@ -352,8 +348,8 @@ export function eventPage(event: Localized, schedule: PageDay[], locale: string 
 		venueLines: venueLinesOf(event, lang),
 		venueName: text(lang, event, 'venueName') || text(lang, event, 'location'),
 		place: [text(lang, event, 'district'), text(lang, event, 'city')].filter(Boolean).join(', '),
-		credits: creditsOf(event.collaborators as string | null),
-		timings: timingsOf(event.timings as string | null),
+		credits: creditsOf(event.collaborators as string | null, lang),
+		timings: timingsOf(event.timings as string | null, lang),
 		curator: text(lang, event, 'curator'),
 		admission: text(lang, event, 'admissionInfo'),
 		dates: formatProjectDates(
@@ -651,6 +647,6 @@ export function projectPage(
 		city: text(lang, project, 'city') || text(lang, project, 'location'),
 		venueLines: venueLinesOf(project, lang),
 		curator: text(lang, project, 'curator'),
-		credits: creditsOf(project.collaborators as string | null),
+		credits: creditsOf(project.collaborators as string | null, lang),
 	};
 }

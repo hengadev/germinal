@@ -16,7 +16,7 @@
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { reportSave } from '#lib/utils/editor-save-form.ts';
-	import { adoptSavedDrinkCards, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
+	import { adoptSavedDrinkCards, adoptSavedExtras, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
@@ -172,6 +172,8 @@
 	// the cursor while the Admin types. An explicit save says it with a
 	// toast and goes to the field.
 	let refused = $state(false);
+	/** A save was refused: the Extras say what is missing under the field. */
+	let extrasAsked = $state(false);
 	const shownBlocking = $derived(refused ? (editor?.firstBlockingField() ?? extrasEditor?.firstBlockingField() ?? null) : null);
 
 	function savePricingEnhance({ cancel, formElement }: { cancel: () => void; formElement: HTMLFormElement }) {
@@ -179,6 +181,7 @@
 		if (blocking) {
 			cancel();
 			reportSave(formElement, { ok: false, reason: 'invalid', message: blocking.message });
+			extrasAsked = true;
 			if (formElement.closest(`[${AUTOSAVE_ATTRIBUTE}]`)) {
 				refused = true;
 				return;
@@ -188,6 +191,7 @@
 			return;
 		}
 		refused = false;
+		extrasAsked = false;
 		// Their Day could not be saved: their price waits with it.
 		if (unsavedMeals.length > 0) {
 			cancel();
@@ -198,6 +202,7 @@
 		const sent = {
 			menus: $state.snapshot(menus),
 			drinkCards: $state.snapshot(drinkCards),
+			extras: $state.snapshot(extras),
 			refundTextEn: refund.textEn,
 			clearing: new Set(services.filter((service) => service.clearLegacyPrices).map((service) => service.serviceId)),
 		};
@@ -214,25 +219,18 @@
 
 	/**
 	 * Take what a save made into the drafts, keeping what was typed since it
-	 * started (issue 019): new Menus take their ids, and the English
+	 * started (issue 019): new Menus and Extras take their ids, and the English
 	 * generated from the French is taken where not edited meanwhile.
 	 */
 	function adoptSaved(
-		sent: { menus: DraftMenu[]; drinkCards: DraftDrinkCard[]; refundTextEn: string; clearing: Set<string> },
+		sent: { menus: DraftMenu[]; drinkCards: DraftDrinkCard[]; extras: DraftExtra[]; refundTextEn: string; clearing: Set<string> },
 		menuIds: Record<string, string> | undefined,
 		drinkCardIds: Record<string, string> | undefined,
 		extraIds: Record<string, string> | undefined
 	) {
 		adoptSavedMenus(menus, sent.menus, toDraftMenus(data.pricing), menuIds);
 		adoptSavedDrinkCards(drinkCards, sent.drinkCards, toDraftDrinkCards(data.pricing), drinkCardIds);
-		// The new extras take their ids, keeping what was typed since the
-		// save started (issue 019).
-		if (extraIds) {
-			for (const extra of extras) {
-				const id = extraIds[extra.key];
-				if (id) extra.id = id;
-			}
-		}
+		adoptSavedExtras(extras, sent.extras, toDraftExtras(data.pricing), extraIds);
 		({ textEn: refund.textEn } = keepEdits(
 			{ textEn: sent.refundTextEn },
 			{ textEn: refund.textEn },
@@ -248,6 +246,7 @@
 	 * « Annuler » (issue 020). A save keeps the drafts (`adoptSaved`). */
 	export function restore() {
 		refused = false;
+		extrasAsked = false;
 		dropped = new Map();
 		menus = toDraftMenus(data.pricing);
 		services = toDraftPricingServices(data.pricing);
@@ -262,7 +261,19 @@
 	/** What this tab holds now, saved or not: « À vérifier » and the tab
 	 * marks follow it as it is typed (issue 021). */
 	export function warningValues(): PricingValues {
-		return { services };
+		return {
+			services,
+			menus: menus.map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+			drinkCards: drinkCards.map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+			extras: extras.filter((extra) => extra.active).map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+		};
+	}
+
+	/** Go to the field an « À vérifier » item asks for. */
+	export function reveal(field: string) {
+		const extra = /^extra-(.+)-(nameEn)$/.exec(field);
+		if (extra) extrasEditor?.reveal(extra[1], extra[2]);
+		else focusField(field);
 	}
 </script>
 
@@ -314,7 +325,7 @@
 	</PricingEditor>
 
 	{#if !menusOnly}
-		<ExtrasEditor bind:this={extrasEditor} bind:extras {currency} />
+		<ExtrasEditor bind:this={extrasEditor} bind:extras {currency} refused={extrasAsked} />
 	{/if}
 
 	<!-- Hidden on a Draft, which saves itself (issue 019), and on a published

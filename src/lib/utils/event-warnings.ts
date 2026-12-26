@@ -13,6 +13,7 @@ import type { ServiceKind } from './event-time';
 import type { EditorService } from '#lib/types/seatings-editor.ts';
 import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
 import { lacksAltText, type MediaAltText } from './media-alt';
+import { parseCollaborators, parseTimings, type CollaboratorLine, type TimingLine } from './programme-lines';
 import { eventPhotosOf, visualsOf, type RoledMedia } from './event-photos';
 
 /**
@@ -62,12 +63,37 @@ export interface EventWarning {
 	message: string;
 	/** The editor tab where the item is fixed. */
 	tab: EditorTabId;
+	/** Which one is meant, where the message alone does not say. */
+	detail?: string;
+	/** The field to fill in, as the tab names it (`menu-<key>-nameEn`,
+	 * `collaborator-<place>-role`…); absent: the tab is where to look. */
+	field?: string;
+}
+
+/** A Menu, drinks card or Extra as the warnings read it: its names. */
+export interface WarningNamed {
+	/** The editor's key of it: a saved one's id. */
+	key: string;
+	nameFr: string;
+	nameEn: string;
+}
+
+/** What the warnings read of the Menus, drinks cards and Extras on sale. */
+export interface WarningNames {
+	menus?: readonly WarningNamed[];
+	drinkCards?: readonly WarningNamed[];
+	extras?: readonly WarningNamed[];
 }
 
 export type EventWarningCode =
 	| 'no-seating'
 	| 'service-without-price'
 	| 'service-without-menu'
+	| 'menu-without-name-en'
+	| 'drink-card-without-name-en'
+	| 'extra-without-name-en'
+	| 'incomplete-collaborator'
+	| 'incomplete-timing'
 	| 'missing-title-en'
 	| 'missing-title-fr'
 	| 'missing-description-en'
@@ -116,6 +142,13 @@ export interface EventWarningsInput {
 	services?: readonly WarningService[];
 	/** The Event's Seatings; absent: none known. */
 	seatings?: readonly WarningSeating[];
+	/** The Menus, drinks cards and Extras; absent: none known. */
+	menus?: readonly WarningNamed[];
+	drinkCards?: readonly WarningNamed[];
+	extras?: readonly WarningNamed[];
+	/** The programme's lines, blank ones left out; absent: none known. */
+	collaborators?: readonly CollaboratorLine[];
+	timings?: readonly TimingLine[];
 	/** How many Visuals (cover and gallery) the Event has. */
 	visualCount?: number;
 	/** How many of those Visuals lack alt text in English or in French
@@ -178,6 +211,18 @@ export function eventWarnings(input: EventWarningsInput): EventWarning[] {
 		}
 	}
 
+	const nameless: [EventWarningCode, string, string, readonly WarningNamed[]][] = [
+		['menu-without-name-en', 'Menu sans nom anglais', 'menu', input.menus ?? []],
+		['drink-card-without-name-en', 'Carte des boissons sans nom anglais', 'drink', input.drinkCards ?? []],
+		['extra-without-name-en', 'Supplément sans nom anglais', 'extra', input.extras ?? []],
+	];
+	for (const [code, message, prefix, named] of nameless) {
+		// One without any name is refused by the save itself.
+		for (const item of named.filter((n) => present(n.nameFr) && !present(n.nameEn))) {
+			warnings.push({ code, message, tab: 'tarifs', detail: item.nameFr.trim(), field: `${prefix}-${item.key}-nameEn` });
+		}
+	}
+
 	const texts: [EventWarningCode, string, boolean][] = [
 		['missing-title-en', 'Titre manquant en anglais.', present(input.titleEn)],
 		['missing-title-fr', 'Titre manquant en français.', present(input.titleFr)],
@@ -195,6 +240,29 @@ export function eventWarnings(input: EventWarningsInput): EventWarning[] {
 			});
 		}
 	}
+
+	(input.collaborators ?? []).forEach((line, i) => {
+		const missing = !present(line.name) ? 'name' : !present(line.role) ? 'role' : null;
+		if (!missing) return;
+		warnings.push({
+			code: 'incomplete-collaborator',
+			message: missing === 'name' ? 'Collaborateur sans nom, absent du site' : 'Collaborateur sans rôle, absent du site',
+			tab: 'programme',
+			detail: (missing === 'name' ? line.role : line.name).trim(),
+			field: `collaborator-${i}-${missing}`,
+		});
+	});
+	(input.timings ?? []).forEach((line, i) => {
+		const missing = !present(line.label) ? 'label' : !present(line.time) ? 'time' : null;
+		if (!missing) return;
+		warnings.push({
+			code: 'incomplete-timing',
+			message: missing === 'label' ? 'Horaire sans intitulé, absent du site' : 'Horaire sans heure, absent du site',
+			tab: 'programme',
+			detail: (missing === 'label' ? line.time : line.label).trim(),
+			field: `timing-${i}-${missing}`,
+		});
+	});
 
 	if ((input.visualCount ?? 0) === 0) {
 		warnings.push({
@@ -257,6 +325,9 @@ export interface EditorWarningsEvent {
 	timeZone: string;
 	bookingOpensAt: Date | string | null;
 	bookingClosesHoursBefore: number | null;
+	/** The programme's two lists, as stored (JSON). */
+	collaborators?: string | null;
+	timings?: string | null;
 	coverMediaId: string | null;
 	coverMedia?: ({ id: string } & MediaAltText) | null;
 	/** Visuals and Event Photos alike (issue 045); only the Visuals count here. */
@@ -304,9 +375,13 @@ export function savedEventWarnings(
 	event: EditorWarningsEvent,
 	services: readonly WarningService[],
 	seatings: readonly WarningSeating[],
-	altOverrides: Readonly<Record<string, MediaAltText>> = {}
+	altOverrides: Readonly<Record<string, MediaAltText>> = {},
+	names: WarningNames = {}
 ): EventWarning[] {
 	return eventWarnings({
+		...names,
+		collaborators: parseCollaborators(event.collaborators),
+		timings: parseTimings(event.timings),
 		titleEn: event.titleEn,
 		titleFr: event.titleFr,
 		descriptionEn: event.descriptionEn,
@@ -322,6 +397,20 @@ export function savedEventWarnings(
 		},
 		timeZone: event.timeZone,
 	});
+}
+
+/** The names the warnings read off the saved « Menus & tarifs »: an Extra
+ * taken off sale is not asked for its English. */
+export function savedNames(
+	pricing: Partial<Pick<PricingEditorData, 'menus' | 'drinkCards' | 'extras'>>
+): WarningNames {
+	const named = (list: readonly { id: string; nameFr: string; nameEn: string }[] = []) =>
+		list.map(({ id, nameFr, nameEn }) => ({ key: id, nameFr, nameEn }));
+	return {
+		menus: named(pricing.menus),
+		drinkCards: named(pricing.drinkCards),
+		extras: named(pricing.extras?.filter((extra) => extra.active)),
+	};
 }
 
 /**
@@ -350,7 +439,7 @@ export function editorEventWarnings(
 		menuId: service.menuId,
 		priceAmount: service.priceAmount,
 	}));
-	return savedEventWarnings(event, services, seatings, altOverrides);
+	return savedEventWarnings(event, services, seatings, altOverrides, savedNames(pricing));
 }
 
 // ---------------------------------------------------------------------------
@@ -470,6 +559,10 @@ const PORTFOLIO_ONLY_CHECKED_TABS: readonly EditorTabId[] = ['essentiel', 'lieu'
 const PORTFOLIO_ONLY_OMITTED_CODES: readonly EventWarningCode[] = [
 	'service-without-price',
 	'service-without-menu',
+	// Extras and the programme are not in the reduced editor.
+	'extra-without-name-en',
+	'incomplete-collaborator',
+	'incomplete-timing',
 	'missing-description-en',
 	'missing-description-fr',
 	'no-visual',

@@ -1,16 +1,19 @@
 import {
 	eventWarnings,
 	portfolioWarnings,
+	savedNames,
 	visualCounts,
 	type EditorPortfolioEvent,
 	type EditorWarningsEvent,
 	type EventWarning,
 	type EventWarningsInput,
 	type PortfolioWarningsInput,
+	type WarningNamed,
 	type WarningSeating,
 	type WarningService,
 } from './event-warnings';
 import { wallClockToInstant } from './event-time';
+import { parseCollaborators, parseTimings, type CollaboratorLine, type TimingLine } from './programme-lines';
 import { parseTimeOfDay, type ServiceKind } from './seating-times';
 import { eventPhotosOf, visualsOf } from './event-photos';
 import { lacksAltText, type MediaAltText } from './media-alt';
@@ -65,6 +68,17 @@ export interface PricingValues {
 		/** Major units as typed; blank or null: not set. */
 		price: number | null | '';
 	}[];
+	/** The names being written; left out: as saved. */
+	menus?: readonly WarningNamed[];
+	drinkCards?: readonly WarningNamed[];
+	/** The Extras on sale. */
+	extras?: readonly WarningNamed[];
+}
+
+/** What « Programme » holds: the lines that would be saved. */
+export interface ProgrammeValues {
+	collaborators: readonly CollaboratorLine[];
+	timings: readonly TimingLine[];
 }
 
 /** What « Visuels » holds: the cover and the gallery, by media id. */
@@ -90,6 +104,7 @@ export interface UnsavedEditorValues {
 	lieu?: LieuValues;
 	seatings?: SeatingsValues;
 	pricing?: PricingValues;
+	programme?: ProgrammeValues;
 	visuels?: VisualsValues;
 	portfolio?: PortfolioValues;
 }
@@ -98,7 +113,7 @@ export interface UnsavedEditorValues {
 export interface SavedEditorValues {
 	event: EditorWarningsEvent & EditorPortfolioEvent;
 	schedule: readonly EditorService[];
-	pricing: Pick<PricingEditorData, 'services'>;
+	pricing: Pick<PricingEditorData, 'services'> & Partial<Pick<PricingEditorData, 'menus' | 'drinkCards' | 'extras'>>;
 }
 
 /** Minutes since midnight of an `HH:MM` time; a blank one counts as a
@@ -169,7 +184,13 @@ export function liveWarningInputs(
 				closesHoursBefore: event.bookingClosesHoursBefore ?? null,
 			};
 
+	const stored = savedNames(saved.pricing);
 	const publishing: EventWarningsInput = {
+		menus: unsaved.pricing?.menus ?? stored.menus,
+		drinkCards: unsaved.pricing?.drinkCards ?? stored.drinkCards,
+		extras: unsaved.pricing?.extras ?? stored.extras,
+		collaborators: unsaved.programme?.collaborators ?? parseCollaborators(event.collaborators),
+		timings: unsaved.programme?.timings ?? parseTimings(event.timings),
 		titleEn: unsaved.essentiel?.titleEn ?? event.titleEn,
 		titleFr: unsaved.essentiel?.titleFr ?? event.titleFr,
 		descriptionEn: unsaved.essentiel?.descriptionEn ?? event.descriptionEn,

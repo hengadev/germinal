@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { adoptSavedMenus, adoptSavedSeatings, followPickedMeals, keepEdits, samePrices } from '#lib/utils/editor-refresh.ts';
+import { adoptSavedExtras, adoptSavedMenus, adoptSavedSeatings, followPickedMeals, keepEdits, samePrices } from '#lib/utils/editor-refresh.ts';
 
 describe('keepEdits', () => {
 	it('a field left as it was sent takes the saved value (generated English)', () => {
@@ -121,6 +121,25 @@ describe('adoptSavedMenus', () => {
 		expect(menus[0].courses[0].dishes[0].nameEn).toBe('');
 		expect(menus[0].courses[1].dishes[0].descriptionEn).toBe('From Normandy');
 		expect(menus[0].courses[1].dishes[2].noteEn).toBe('Gluten-free options');
+	});
+});
+
+describe('adoptSavedExtras', () => {
+	const extra = (key: string, id: string | null, nameEn = '') => ({ key, id, nameFr: 'Pain', nameEn, descriptionEn: '' });
+
+	it('an Extra just created takes its id and its generated English, unless edited since', () => {
+		const sent = [extra('new-1', null), extra('new-2', null), extra('e-3', 'e-3', 'Bread')];
+		const extras = structuredClone(sent);
+		extras[1].nameEn = 'Sourdough';
+		extras.push(extra('new-4', null));
+		const saved = [extra('e-1', 'e-1', 'Loaf'), extra('e-2', 'e-2', 'Loaf'), extra('e-3', 'e-3', 'Bread')];
+		adoptSavedExtras(extras, sent, saved, { 'new-1': 'e-1', 'new-2': 'e-2' });
+		expect(extras.map((e) => [e.key, e.id, e.nameEn])).toEqual([
+			['new-1', 'e-1', 'Loaf'],
+			['new-2', 'e-2', 'Sourdough'],
+			['e-3', 'e-3', 'Bread'],
+			['new-4', null, ''],
+		]);
 	});
 });
 

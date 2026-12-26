@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { translatePricing, type StoredPricingText } from '../../../src/lib/server/services/pricing-translation';
+import { translateExtras, translatePricing, type StoredPricingText } from '../../../src/lib/server/services/pricing-translation';
 import type { Translator } from '../../../src/lib/server/services/translator';
-import type { MenuDish, MenuPayload, PricingPayload } from '../../../src/lib/types/pricing-editor';
+import type { EventExtraPayload, MenuDish, MenuPayload, PricingPayload } from '../../../src/lib/types/pricing-editor';
 
 const MENU_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -109,13 +109,69 @@ describe('translatePricing', () => {
 		expect(value.menus[0].courses[1].dishes[0]).toMatchObject({ alternative: false, noteEn: null });
 	});
 
-	it('gives a Menu the French name when there is no translator', async () => {
+	it('leaves a Menu’s English name blank when there is no translator', async () => {
 		const { value } = await translatePricing(payload(), null, null);
-		expect(value.menus[0].nameEn).toBe('Menu dégustation');
+		expect(value.menus[0].nameEn).toBe('');
+	});
+
+	it('leaves the English name blank when the translation fails', async () => {
+		const { value, translationFailed } = await translatePricing(payload(), null, async () => {
+			throw new Error('down');
+		});
+		expect(translationFailed).toBe(true);
+		expect(value.menus[0].nameEn).toBe('');
+	});
+
+	it('translates a name left as a copy of the French', async () => {
+		const stored: StoredPricingText = {
+			menus: [{ id: MENU_ID, nameEn: 'Menu dégustation', nameFr: 'Menu dégustation', courses: [], descriptionEn: null, descriptionFr: null }],
+			refundPolicy: { textEn: null, textFr: null },
+		};
+		const { value } = await translatePricing(
+			payload({ menus: [menu({ id: MENU_ID, nameEn: 'Menu dégustation' })] }),
+			stored,
+			fakeTranslator()
+		);
+		expect(value.menus[0].nameEn).toBe('EN(Menu dégustation)');
 	});
 
 	it('leaves the Refund Policy out when the payload has none', async () => {
 		const { value } = await translatePricing(payload(), null, fakeTranslator());
 		expect(value.refundPolicy).toBeUndefined();
+	});
+});
+
+describe('translateExtras', () => {
+	const extra = (over: Partial<EventExtraPayload> = {}): EventExtraPayload => ({
+		key: 'e', id: null, nameEn: '', nameFr: 'Accord mets et vins', descriptionEn: null, descriptionFr: null,
+		priceAmount: 4500, unit: 'per_person', stock: null, active: true, ...over,
+	});
+	const saved = { id: MENU_ID, nameEn: 'Wine pairing', nameFr: 'Accord mets et vins', descriptionEn: null, descriptionFr: null };
+
+	it('translates a name and a description left without their English', async () => {
+		const { value } = await translateExtras([extra({ descriptionFr: 'Cinq verres' }), extra({ key: 'f', nameFr: 'Pain' })], [], fakeTranslator());
+		expect(value.map(({ nameEn, descriptionEn }) => [nameEn, descriptionEn])).toEqual([
+			['EN(Accord mets et vins)', 'EN(Cinq verres)'],
+			['EN(Pain)', null],
+		]);
+	});
+
+	it('keeps the English as long as the French does not change, and one typed in this save', async () => {
+		const translator = fakeTranslator();
+		const kept = await translateExtras(
+			[extra({ id: MENU_ID, nameEn: 'Wine pairing' }), extra({ key: 'f', nameFr: 'Pain', nameEn: 'Sourdough' })],
+			[saved],
+			translator
+		);
+		expect(kept.value.map(({ nameEn }) => nameEn)).toEqual(['Wine pairing', 'Sourdough']);
+		expect(translator).not.toHaveBeenCalled();
+		const changed = await translateExtras([extra({ id: MENU_ID, nameEn: 'Wine pairing', nameFr: 'Accord thés' })], [saved], translator);
+		expect(changed.value[0].nameEn).toBe('EN(Accord thés)');
+	});
+
+	it('leaves the English blank without a translator, or when it fails', async () => {
+		expect((await translateExtras([extra()], [], null)).value[0].nameEn).toBe('');
+		const failed = await translateExtras([extra()], [], async () => { throw new Error('no answer'); });
+		expect(failed).toMatchObject({ translationFailed: true, value: [{ nameEn: '' }] });
 	});
 });

@@ -1,6 +1,6 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, reservations } from '../db/schema';
+import { eventDays, eventDrinkCards, eventExtras, eventMenus, eventServices, eventSessions, reservations } from '../db/schema';
 import {
 	editorPortfolioWarnings,
 	eventCompleteness,
@@ -9,6 +9,7 @@ import {
 	type EditorPortfolioEvent,
 	type EditorWarningsEvent,
 	type EventCompleteness,
+	type WarningNamed,
 	type WarningSeating,
 	type WarningService,
 } from '#lib/utils/event-warnings.ts';
@@ -40,7 +41,12 @@ export async function draftCompleteness(
 	if (drafts.length === 0) return {};
 
 	const ids = drafts.map((event) => event.id);
-	const [serviceRows, seatingRows, reservationRows] = await Promise.all([
+	const named = <T extends typeof eventMenus | typeof eventDrinkCards | typeof eventExtras>(table: T) =>
+		db
+			.select({ eventId: table.eventId, key: table.id, nameFr: table.nameFr, nameEn: table.nameEn })
+			.from(table as typeof eventMenus)
+			.where(inArray(table.eventId, ids));
+	const [serviceRows, seatingRows, reservationRows, menuRows, drinkCardRows, extraRows] = await Promise.all([
 		db
 			.select({
 				eventId: eventDays.eventId,
@@ -65,7 +71,15 @@ export async function draftCompleteness(
 			.from(reservations)
 			.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
 			.where(inArray(eventSessions.eventId, ids)),
+		named(eventMenus),
+		named(eventDrinkCards),
+		db
+			.select({ eventId: eventExtras.eventId, key: eventExtras.id, nameFr: eventExtras.nameFr, nameEn: eventExtras.nameEn })
+			.from(eventExtras)
+			.where(and(inArray(eventExtras.eventId, ids), eq(eventExtras.active, true))),
 	]);
+	const namesOf = (rows: (WarningNamed & { eventId: string })[], eventId: string) =>
+		rows.filter((row) => row.eventId === eventId);
 
 	const servicesOf = new Map<string, WarningService[]>();
 	for (const row of serviceRows) {
@@ -93,7 +107,11 @@ export async function draftCompleteness(
 		// The Portfolio list joins the warnings only for a Portfolio Event,
 		// as in the editor (a Draft rarely is one).
 		const warnings = [
-			...savedEventWarnings(event, servicesOf.get(event.id) ?? [], seatingsOf.get(event.id) ?? []),
+			...savedEventWarnings(event, servicesOf.get(event.id) ?? [], seatingsOf.get(event.id) ?? [], {}, {
+				menus: namesOf(menuRows, event.id),
+				drinkCards: namesOf(drinkCardRows, event.id),
+				extras: namesOf(extraRows, event.id),
+			}),
 			...(event.isPortfolio ? editorPortfolioWarnings(event) : []),
 		];
 		// A Portfolio-only Event (issue 079): past and never a Reservation —

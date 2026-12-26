@@ -342,7 +342,7 @@
 >
 	<ul class="my-2 space-y-1.5 text-sm text-foreground-alt list-disc pl-5">
 		{#each warnings as warning, i (i)}
-			<li>{warning.message}</li>
+			<li>{warning.message}{#if warning.detail}{' · '}{warning.detail}{/if}</li>
 		{/each}
 	</ul>
 	<p class="text-sm text-muted-foreground">
