@@ -1,14 +1,47 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventPage from '../../src/routes/(admin)/admin/events/[id]/+page.svelte';
-import { leaveFor } from './app-navigation.ts';
+import { accept, answerWith, received, refuse } from './app-forms.ts';
+import { leaveFor, refreshAll } from './app-navigation.ts';
 import WithToasts from './WithToasts.svelte';
 
-/** An Event as the page receives it: a dinner on each of its days. */
+const seating = (id: string) => ({
+	id,
+	start: '19:30',
+	end: '21:30',
+	titleEn: null,
+	titleFr: null,
+	descriptionEn: null,
+	descriptionFr: null,
+	totalCapacity: 20,
+	availableCapacity: 20,
+	heldSeats: 0,
+	capacityOverridden: false,
+	published: true,
+	allowWaitlist: false,
+	badgeType: 'none',
+	reservationCount: 0,
+});
+
+/** An Event as the page receives it: a dinner at 72 € on each of its days. */
 const saved = (id: string, titleFr: string, visibility: 'draft' | 'public', dates: string[]) => ({
 	event: { id, titleFr, visibility, timeZone: 'Europe/Paris', media: [] },
 	days: dates.map((date) => ({ date, kinds: ['dinner'] })),
-	schedule: dates.map((date) => ({ serviceId: `${id}-${date}`, date, kind: 'dinner', defaultDurationMinutes: 120, seatings: [] })),
+	schedule: dates.map((date) => ({ serviceId: `${id}-${date}`, date, kind: 'dinner', defaultDurationMinutes: 120, seatings: [seating(`${id}-${date}-19:30`)] })),
+	pricing: {
+		menus: [],
+		services: dates.map((date) => ({
+			serviceId: `${id}-${date}`,
+			date,
+			kind: 'dinner',
+			menuId: null,
+			drinkCardId: null,
+			priceAmount: 7200 as number | null,
+			seatingCount: 1,
+			legacySeatings: [],
+		})),
+		currency: 'EUR',
+	},
 	reservations: [],
 	promoCodes: [],
 	hasReservations: true,
@@ -28,7 +61,9 @@ function open(data: unknown) {
 const field = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
 /** The days that the page would save. */
 const days = () => JSON.parse(field('days').value).map((day: { date: string }) => day.date);
-const pressDay = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name, hidden: true }));
+const panel = (tab: 'dates-seances' | 'tarifs') => within(document.getElementById(`panel-${tab}`)!);
+const day = (name: RegExp, tab: 'dates-seances' | 'tarifs' = 'dates-seances') => panel(tab).getByRole('button', { name, hidden: true });
+const pressDay = (name: RegExp) => fireEvent.click(day(name));
 async function type(name: string, value: string) {
 	await fireEvent.focusIn(field(name));
 	await fireEvent.input(field(name), { target: { value } });
@@ -91,5 +126,228 @@ describe('the page of an Event, when another one opens over it', () => {
 		expect(leaveFor('/admin/events')).toBe(false);
 		await waitFor(() => expect(leaveFor('/admin/events')).toBe(true));
 		expect(asked()).toEqual(['POST /admin/events/copy/leave']);
+	});
+});
+
+describe('« Menus & tarifs » of an Event, as its days change', () => {
+	const NEW_DAY = /^mercredi 30 décembre/;
+	type Posted = { days: { date: string }[]; pricing: { services: { serviceId: string; priceAmount: number | null }[] } };
+
+	/** What the server received last under this name. */
+	function posted<N extends keyof Posted>(name: N): Posted[N] | undefined {
+		const form = received.findLast((sent) => sent.has(name));
+		return form && JSON.parse(String(form.get(name)));
+	}
+	const priced = (pricing: Posted['pricing'] | undefined) =>
+		Object.fromEntries(pricing?.services.map((service) => [service.serviceId, service.priceAmount]) ?? []);
+	/** The meals of « Menus & tarifs », and the price that each would be saved at. */
+	const prices = () => priced(JSON.parse(field('pricing').value));
+
+	/** Opens an Event over a server that keeps the days and prices it accepts, and gives them back with the page's data. */
+	function openKept(event: ReturnType<typeof saved>) {
+		const show = open(event);
+		refreshAll.mockImplementation(async () => {
+			const dates = posted('days')?.map(({ date }) => date) ?? event.days.map(({ date }) => date);
+			const next = saved(event.event.id, event.event.titleFr, event.event.visibility, dates);
+			const given = priced(posted('pricing'));
+			for (const service of next.pricing.services) {
+				if (!event.days.some(({ date }) => date === service.date)) service.priceAmount = given[service.serviceId] ?? null;
+			}
+			await show(next);
+		});
+		return show;
+	}
+
+	/** The page looks at a form once the gesture is over, always before the Admin's next one. */
+	const looked = () => new Promise((resolve) => setTimeout(resolve));
+	async function press(target: HTMLElement) {
+		await fireEvent.pointerDown(target);
+		await fireEvent.click(target);
+		await looked();
+	}
+	const bar = () => screen.findByRole('region', { name: 'Modifications en attente' });
+	/** Gives a day a price of its own, in « Menus & tarifs ». */
+	async function setPrice(name: RegExp, value: string) {
+		await press(day(name, 'tarifs'));
+		await press(panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const price = panel('tarifs').getByLabelText(/^Prix par convive/);
+		await fireEvent.focusIn(price);
+		await fireEvent.input(price, { target: { value } });
+	}
+	/** « Enregistrer », up to the question. */
+	async function ask() {
+		await press(within(await bar()).getByRole('button', { name: 'Enregistrer' }));
+		return screen.findByRole('dialog', { name: 'Enregistrer les modifications ?' });
+	}
+	const saveAll = async () => press(within(await ask()).getByRole('button', { name: 'Enregistrer' }));
+	async function cancel() {
+		await press(within(await bar()).getByRole('button', { name: 'Annuler' }));
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull());
+	}
+
+	// jsdom lays nothing out, so nothing is in sight unless told.
+	let rects: ReturnType<typeof vi.spyOn>;
+	beforeEach(() => {
+		rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+		vi.stubGlobal('fetch', server.mockImplementation(async () => Response.json([])));
+		received.length = 0;
+		accept('Enregistré.');
+	});
+	afterEach(() => {
+		rects.mockRestore();
+		refreshAll.mockReset();
+		vi.unstubAllGlobals();
+	});
+
+	it('says the price of a new day before it goes online, then saves the day and its price', async () => {
+		openKept(original);
+		await press(day(NEW_DAY));
+		expect(await ask()).toHaveTextContent(
+			'Onglets modifiés : Dates & séances Menus & tarifs Dîner du mercredi 30 décembre : 72,00 € par convive'
+		);
+		await saveAll();
+
+		await waitFor(() => expect(received).toHaveLength(2));
+		expect(received[0].has('days')).toBe(true);
+		expect(posted('days')?.map(({ date }) => date)).toEqual(['2099-12-27', '2099-12-28', '2099-12-30']);
+		// Under the id that the save of the day has just given it.
+		expect(priced(posted('pricing'))).toEqual({
+			'original-2099-12-27': 7200,
+			'original-2099-12-28': 7200,
+			'original-2099-12-30': 7200,
+		});
+		expect(await screen.findByRole('listitem', { name: 'Succès' })).toHaveTextContent('visibles en ligne');
+		expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull();
+	});
+
+	it('lets the new day have a price of its own before anything is online', async () => {
+		openKept(original);
+		await press(day(NEW_DAY));
+		await setPrice(NEW_DAY, '95');
+		expect(received).toHaveLength(0);
+
+		expect(await ask()).toHaveTextContent('Dîner du mercredi 30 décembre : 95,00 € par convive');
+		await saveAll();
+		await waitFor(() => expect(priced(posted('pricing'))).toMatchObject({ 'original-2099-12-28': 7200, 'original-2099-12-30': 9500 }));
+	});
+
+	it('keeps the price with a day that the server refuses, until both can go', async () => {
+		openKept(original);
+		await press(day(NEW_DAY));
+		refuse('Ce jour est refusé.');
+		await saveAll();
+		await waitFor(async () =>
+			expect(await bar()).toHaveTextContent('« Menus & tarifs » non enregistré : enregistrez d’abord « Dates & séances ».')
+		);
+		expect(received.map((form) => form.has('pricing'))).toEqual([false]);
+
+		accept('Enregistré.');
+		await saveAll();
+		await waitFor(() => expect(priced(posted('pricing'))).toHaveProperty('original-2099-12-30', 7200));
+	});
+
+	it('names only « Dates & séances » when a day is taken away: its price goes with it', async () => {
+		openKept(original);
+		await press(day(/^Retirer le lundi 28 décembre/));
+		expect(await ask()).toHaveTextContent('Onglet modifié : Dates & séances');
+		await saveAll();
+		await waitFor(() => expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull());
+		expect(received.map((form) => form.has('days'))).toEqual([true]);
+		expect(prices()).toEqual({ 'original-2099-12-27': 7200 });
+	});
+
+	it('takes the new day out of both tabs with « Annuler »', async () => {
+		openKept(original);
+		await press(day(NEW_DAY));
+		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);
+		await cancel();
+		expect(days()).toEqual(['2099-12-27', '2099-12-28']);
+		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
+	});
+
+	it('gives a day picked again the price it had, unless « Annuler » came between', async () => {
+		openKept(original);
+		await press(day(NEW_DAY));
+		await setPrice(NEW_DAY, '95');
+		await press(day(/^Retirer le mercredi 30 décembre/));
+		expect(Object.values(prices())).toEqual([7200, 7200]);
+		await press(day(NEW_DAY));
+		expect(Object.values(prices())).toEqual([7200, 7200, 9500]);
+
+		await setPrice(/^lundi 28 décembre/, '80');
+		await press(day(/^Retirer le mercredi 30 décembre/));
+		await press(day(/^Retirer le lundi 28 décembre/));
+		await cancel();
+		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
+		await press(day(NEW_DAY));
+		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);
+	});
+
+	it('has a price to give to lunch as soon as it is served, and none once it is not', async () => {
+		openKept(original);
+		await press(panel('tarifs').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
+		await press(panel('dates-seances').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
+		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		const served = panel('dates-seances').getByRole('switch', { name: 'Déjeuner servi chaque jour', hidden: true });
+
+		await press(served);
+		expect(panel('tarifs').getByLabelText(/^Prix par convive/)).toHaveValue(null);
+		expect(Object.keys(prices())).toHaveLength(4);
+		expect(await ask()).toHaveTextContent('2 déjeuners ajoutés : sans prix, donc pas réservables');
+
+		await press(served);
+		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		expect(Object.keys(prices())).toHaveLength(2);
+	});
+
+	it('saves by itself, on a draft, a new day and then its price', async () => {
+		openKept(copy);
+		await press(day(/^mercredi 24 février/));
+		await fireEvent.focusOut(day(/^mercredi 24 février/));
+		await waitFor(() => expect(received).toHaveLength(2));
+		expect(received[0].has('days')).toBe(true);
+		expect(priced(posted('pricing'))).toEqual({ 'copy-2100-02-20': 7200, 'copy-2100-02-21': 7200, 'copy-2100-02-24': 7200 });
+	});
+
+	it('saves a day picked with the keyboard while the day before is being saved', async () => {
+		openKept(copy);
+		let answer!: () => void;
+		answerWith(new Promise((resolve) => (answer = () => resolve({ type: 'success', status: 200, location: '/', data: {} }))));
+		await press(day(/^mercredi 24 février/));
+		await fireEvent.focusOut(day(/^mercredi 24 février/));
+		await waitFor(() => expect(received).toHaveLength(1));
+
+		await fireEvent.keyDown(day(/^jeudi 25 février/), { key: 'Enter' });
+		await fireEvent.keyUp(day(/^jeudi 25 février/), { key: 'Enter' });
+		await looked();
+		accept('Enregistré.');
+		answer();
+
+		await waitFor(() => expect(priced(posted('pricing'))).toMatchObject({ 'copy-2100-02-24': 7200, 'copy-2100-02-25': 7200 }));
+		expect(posted('days')?.map(({ date }) => date)).toEqual(['2100-02-20', '2100-02-21', '2100-02-24', '2100-02-25']);
+	});
+
+	it('keeps an hour typed when the page reads its data again', async () => {
+		const show = open(original);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText('Séance de 19h30');
+		await fireEvent.focusIn(hour);
+		await fireEvent.change(hour, { target: { value: '20:00' } });
+
+		// A promo code was created, say.
+		await show(structuredClone(original));
+		const starts = JSON.parse(field('services').value).map((service: { seatings: { start: string }[] }) => service.seatings[0].start);
+		expect(starts).toEqual(['20:00', '20:00']);
+	});
+
+	it('shows what was saved when it comes into sight, and what had been typed there', async () => {
+		// The admin layout draws the page twice, for a wide window and a narrow one.
+		rects.mockReturnValue([]);
+		const show = open(original);
+		await type('titleFr', 'Table de printemps');
+		await show(saved('original', 'Table d’hiver', 'public', ['2099-12-27', '2099-12-28', '2099-12-30']));
+		expect(days()).toEqual(['2099-12-27', '2099-12-28', '2099-12-30']);
+		expect(prices()).toHaveProperty('original-2099-12-30', 7200);
+		expect(field('titleFr')).toHaveValue('Table de printemps');
 	});
 });

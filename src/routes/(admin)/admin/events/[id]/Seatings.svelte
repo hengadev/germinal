@@ -45,7 +45,6 @@
 	let {
 		data,
 		timeZone = data.event?.timeZone,
-		services = $bindable(toSeatingDrafts(data.schedule ?? [])),
 		portfolioOnly = false,
 	}: {
 		data: {
@@ -61,7 +60,6 @@
 		};
 		/** Clock the Seatings are typed on: the Event's saved Time Zone. */
 		timeZone?: string;
-		services?: DraftSeatingService[];
 		/** A Portfolio-only Event takes no bookings: no Booking Window. */
 		portfolioOnly?: boolean;
 	} = $props();
@@ -73,6 +71,7 @@
 	}
 
 	let days: PickedDay[] = $state(pickedDaysOf(data.days));
+	let services: DraftSeatingService[] = $state(toSeatingDrafts(data.schedule ?? []));
 	let schedule: ReturnType<typeof ProgrammeEditor> | undefined = $state();
 	let venueCapacity: number | null = $state(data.venueCapacity ?? null);
 	let saving = $state(false);
@@ -245,7 +244,7 @@
 	// Follow the Days picker: a newly picked meal gets an empty draft, a
 	// meal still picked keeps its draft, an unpicked one is set aside.
 	$effect(() => {
-		const picked = days.flatMap((day) => day.kinds.map((kind) => ({ date: day.date, kind })));
+		const picked = pickedMeals();
 		untrack(() => {
 			const current = new Map(services.map((service) => [keyOf(service.date, service.kind), service]));
 			const pickedKeys = new Set(picked.map(({ date, kind }) => keyOf(date, kind)));
@@ -348,12 +347,15 @@
 		refused = false;
 		saving = true;
 		const sent = { services: $state.snapshot(services), fields: windowFields() };
+		// « Menus & tarifs » saves next: its new meals then need their ids.
+		const newMeals = serviceRefs !== '[]';
 		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
 			saving = false;
-			await handleTabResult(result, toast, 'Séances enregistrées', formElement, () => {
+			const adopt = () => {
 				const seatingIds = (result as { data?: { seatingIds?: Record<string, string[]> } }).data?.seatingIds;
 				adoptSaved(sent, seatingIds);
-			});
+			};
+			await handleTabResult(result, toast, 'Séances enregistrées', formElement, adopt, newMeals);
 		};
 	}
 
@@ -403,6 +405,11 @@
 	 * marks follow it as it is typed (issue 021). */
 	export function warningValues(): SeatingsValues {
 		return { services, bookingOpensAt, bookingClosesHoursBefore };
+	}
+
+	/** The meals picked, saved or not: « Menus & tarifs » follows them. */
+	export function pickedMeals(): { date: string; kind: Kind }[] {
+		return days.flatMap((day) => day.kinds.map((kind) => ({ date: day.date, kind })));
 	}
 </script>
 

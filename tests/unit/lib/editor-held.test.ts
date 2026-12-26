@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	modifiedTabs,
 	modifiedTabsLabel,
+	newMealLines,
 	quoteList,
 	saveAllReport,
 	saveAllToast,
@@ -57,6 +58,35 @@ describe('quoteList', () => {
 		expect(quoteList(['Lieu'])).toBe('« Lieu »');
 		expect(quoteList(['Lieu', 'Visuels'])).toBe('« Lieu » et « Visuels »');
 		expect(quoteList(['A', 'B', 'C'])).toBe('« A », « B » et « C »');
+	});
+});
+
+describe('newMealLines', () => {
+	const meal = (day: number, price: number | null, kind: 'lunch' | 'dinner' = 'dinner') => ({ date: `2027-01-${day}`, kind, price });
+	const lines = (...meals: ReturnType<typeof meal>[]) => newMealLines(meals, 'EUR').map((line) => line.replace(/\s/g, ' '));
+
+	it('names the day of a meal added alone, and its price', () => {
+		expect(lines(meal(29, 72))).toEqual(['Dîner du vendredi 29 janvier : 72,00 € par convive']);
+		expect(lines(meal(30, 45.5, 'lunch'))).toEqual(['Déjeuner du samedi 30 janvier : 45,50 € par convive']);
+	});
+
+	it('counts the meals added at the same price, apart from the others', () => {
+		expect(lines(meal(28, 72), meal(28, 45, 'lunch'), meal(29, 72), meal(30, 95))).toEqual([
+			'2 dîners ajoutés : 72,00 € par convive',
+			'Déjeuner du jeudi 28 janvier : 45,00 € par convive',
+			'Dîner du samedi 30 janvier : 95,00 € par convive',
+		]);
+	});
+
+	it('says when a meal is free, or has no price and so cannot be booked', () => {
+		expect(lines(meal(29, 0), meal(30, 0))).toEqual(['2 dîners ajoutés : gratuits']);
+		expect(lines(meal(29, 0))).toEqual(['Dîner du vendredi 29 janvier : gratuit']);
+		expect(lines(meal(29, null))).toEqual(['Dîner du vendredi 29 janvier : sans prix, donc pas réservable']);
+		expect(lines(meal(28, null, 'lunch'), meal(29, null, 'lunch'))).toEqual(['2 déjeuners ajoutés : sans prix, donc pas réservables']);
+	});
+
+	it('has nothing to say when no meal is added', () => {
+		expect(lines()).toEqual([]);
 	});
 });
 

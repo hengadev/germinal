@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { coupons, events, eventMenus, eventServices, eventSessions, reservations } from '../../src/lib/server/db/schema';
@@ -418,5 +419,60 @@ describe('savePricing — one currency per Event (issue 042)', () => {
 		expect(result).toMatchObject({ status: 400, data: { error: expect.stringMatching(/devise/) } });
 		const [unchanged] = await testDb.select().from(events).where(eq(events.id, event.id));
 		expect(unchanged.currency).toBe('EUR');
+	});
+});
+
+describe('a Day added to an Event on sale', () => {
+	beforeEach(async () => {
+		await setupTestDatabase();
+	});
+
+	it('is sold at the price that « Menus & tarifs » sends right after « Dates & séances »', async () => {
+		const event = await seedEvent('new-day');
+		const first = await seedSeating(event.id, '2099-06-10T18:30:00Z');
+		const { actions } = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
+		const { getSeatingPrice, loadPricingEditor } = await import('../../src/lib/server/services/service-pricing');
+		const send = (action: 'saveSeatings' | 'savePricing', fields: Record<string, unknown>) => {
+			const form = new FormData();
+			for (const [name, value] of Object.entries(fields)) form.set(name, JSON.stringify(value));
+			return actions[action]({
+				locals: { user: { id: '00000000-0000-4000-8000-000000000001', email: 'admin@test', role: 'admin', createdAt: new Date() } },
+				request: new Request(`http://x/admin/events/${event.id}?/${action}`, { method: 'POST', body: form }),
+				params: { id: event.id },
+				url: new URL(`http://x/admin/events/${event.id}?/${action}`),
+			} as never);
+		};
+		const sendPrice = (serviceId: string) =>
+			send('savePricing', {
+				pricing: { menus: [], services: [{ serviceId, menuKey: null, drinkCardKey: null, priceAmount: 7200, clearLegacyPrices: false }], currency: 'EUR' },
+			});
+
+		// The id that the tab gives the dinner until its Day is saved.
+		expect(await sendPrice('new:2099-06-11:dinner')).toMatchObject({ status: 400 });
+
+		const placeholder = randomUUID();
+		const seating = {
+			titleEn: null, titleFr: null, descriptionEn: null, descriptionFr: null,
+			capacityOverride: null, published: true, allowWaitlist: false, badgeType: 'none',
+		};
+		expect(
+			await send('saveSeatings', {
+				days: [{ date: '2099-06-10', kinds: ['dinner'] }, { date: '2099-06-11', kinds: ['dinner'] }],
+				serviceRefs: [{ ref: placeholder, date: '2099-06-11', kind: 'dinner' }],
+				services: [
+					{ serviceId: first.serviceId, defaultDurationMinutes: 120, seatings: [{ ...seating, id: first.seatingId, start: '20:30', end: '22:30' }] },
+					{ serviceId: placeholder, defaultDurationMinutes: 120, seatings: [{ ...seating, id: null, start: '19:30', end: '21:30' }] },
+				],
+				venueCapacity: 20,
+			})
+		).toMatchObject({ success: expect.any(String) });
+
+		const added = (await loadPricingEditor(event.id)).services.find((service) => service.date === '2099-06-11')!;
+		const [online] = await testDb.select().from(eventSessions).where(eq(eventSessions.serviceId, added.serviceId));
+		// Online, but nobody can book it yet (ADR 0008).
+		expect(await getSeatingPrice(testDb, online.id)).toBeNull();
+
+		expect(await sendPrice(added.serviceId)).toMatchObject({ success: expect.any(String) });
+		expect(await getSeatingPrice(testDb, online.id)).toEqual({ amount: 7200, currency: 'EUR', legacy: false });
 	});
 });

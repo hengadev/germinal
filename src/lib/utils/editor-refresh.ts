@@ -197,30 +197,60 @@ function adoptCourseEnglish(courses: CourseDraftLike[], sent: CourseDraftLike[],
 /** A Service as priced in « Menus & tarifs ». */
 export interface PricingServiceDraftLike {
 	serviceId: string;
+	date: string;
+	kind: string;
 	seatingCount: number;
 	legacySeatings: unknown[];
 }
 
 /**
- * The pricing drafts following the saved Services (a Seatings save adds or
- * removes them): `null` when the same Services are listed — their counts
- * then updated in place — else the new list, where a Service already
- * priced keeps its draft and a new one comes as saved. Pricing thus only
- * ever lists Services that exist.
+ * The pricing drafts of the meals `picked` in « Dates & séances », saved or
+ * not. A meal already priced keeps its draft; one picked again takes back
+ * the draft set `aside` when it was un-picked; a saved one comes as saved;
+ * any other is new: `make` gives its draft. A saved meal goes by its
+ * Service's id, one not saved yet by an id of its own, which the server
+ * does not know. `null` when the same meals are listed: their ids and
+ * counts are then updated in place.
  */
-export function followSavedServices<P extends PricingServiceDraftLike>(current: P[], saved: P[]): P[] | null {
-	const draftById = new Map(current.map((service) => [service.serviceId, service]));
-	const same = saved.length === current.length && saved.every((service, index) => current[index].serviceId === service.serviceId);
-	const next = saved.map((service) => draftById.get(service.serviceId) ?? service);
-	for (const service of saved) {
-		const draft = draftById.get(service.serviceId);
-		if (!draft) continue;
-		assign<PricingServiceDraftLike>(draft, { seatingCount: service.seatingCount });
-		if (JSON.stringify(draft.legacySeatings) !== JSON.stringify(service.legacySeatings)) {
-			assign<PricingServiceDraftLike>(draft, { legacySeatings: service.legacySeatings });
-		}
-	}
-	return same ? null : next;
+export function followPickedMeals<P extends PricingServiceDraftLike, M extends { date: string; kind: string }>(
+	current: P[],
+	picked: readonly M[],
+	saved: readonly P[],
+	aside: Map<string, P>,
+	make: (meal: M) => P
+): P[] | null {
+	const savedByMeal = new Map(saved.map((service) => [mealOf(service), service]));
+	const left = new Map(current.map((service) => [mealOf(service), service]));
+	const next = picked.map((meal) => {
+		const key = mealOf(meal);
+		const service = savedByMeal.get(key);
+		const draft = left.get(key) ?? aside.get(key) ?? service ?? make(meal);
+		left.delete(key);
+		aside.delete(key);
+		assign<PricingServiceDraftLike>(draft, { serviceId: service?.serviceId ?? `new:${key}`, seatingCount: service?.seatingCount ?? 0 });
+		const legacySeatings = service?.legacySeatings ?? [];
+		if (JSON.stringify(draft.legacySeatings) !== JSON.stringify(legacySeatings)) assign<PricingServiceDraftLike>(draft, { legacySeatings });
+		return draft;
+	});
+	for (const [key, draft] of left) aside.set(key, draft);
+	return next.length === current.length && next.every((draft, index) => draft === current[index]) ? null : next;
+}
+
+/**
+ * Whether « Menus & tarifs » has nothing to save, from what its form held
+ * once `saved` and holds `now` (`serializeForm`). A meal taken away in
+ * « Dates & séances » goes with its Day: that is not a change of the prices.
+ */
+export function samePrices(saved: string, now: string): boolean {
+	const read = (form: string) => {
+		const { pricing, ...others } = Object.fromEntries(JSON.parse(form) as [string, string][]);
+		const { services, ...rest } = JSON.parse(pricing) as { services: { serviceId: string }[] };
+		return { services, rest: JSON.stringify([rest, others]) };
+	};
+	const [before, after] = [read(saved), read(now)];
+	const listed = new Set(after.services.map((service) => service.serviceId));
+	const kept = before.services.filter((service) => listed.has(service.serviceId));
+	return before.rest === after.rest && JSON.stringify(kept) === JSON.stringify(after.services);
 }
 
 // ---- « Carte des boissons » (issue 087) ---------------------------------------

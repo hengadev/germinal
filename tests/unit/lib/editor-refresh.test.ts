@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { adoptSavedMenus, adoptSavedSeatings, followSavedServices, keepEdits } from '#lib/utils/editor-refresh.ts';
+import { adoptSavedMenus, adoptSavedSeatings, followPickedMeals, keepEdits, samePrices } from '#lib/utils/editor-refresh.ts';
 
 describe('keepEdits', () => {
 	it('a field left as it was sent takes the saved value (generated English)', () => {
@@ -124,18 +124,57 @@ describe('adoptSavedMenus', () => {
 	});
 });
 
-describe('followSavedServices', () => {
-	const service = (serviceId: string, seatingCount = 0) => ({ serviceId, seatingCount, legacySeatings: [] as unknown[], price: null as number | null });
+describe('followPickedMeals', () => {
+	const dinner = (day: number, price: number | null = null, serviceId = `id-${day}`) => ({ serviceId, date: `2027-01-${day}`, kind: 'dinner', seatingCount: 1, legacySeatings: [] as unknown[], price });
+	const on = (...days: number[]) => days.map((day) => ({ date: `2027-01-${day}`, kind: 'dinner' }));
+	const usual = ({ date }: { date: string }) => ({ ...dinner(Number(date.slice(8)), 72, ''), seatingCount: 0 });
+	const listed = (services: ReturnType<typeof dinner>[] | null) => services?.map((service) => [service.serviceId, service.price]);
 
-	it('keeps the same list when the same Services are saved, updating their counts', () => {
-		const current = [{ ...service('a'), price: 45 }];
-		expect(followSavedServices(current, [service('a', 2)])).toBeNull();
+	it('keeps the same list when the same meals are picked, taking the counts just saved', () => {
+		const current = [dinner(22, 45)];
+		expect(followPickedMeals(current, on(22), [{ ...dinner(22), seatingCount: 2 }], new Map(), usual)).toBeNull();
 		expect(current[0]).toMatchObject({ price: 45, seatingCount: 2 });
 	});
 
-	it('adds the Services just saved and drops the removed ones, keeping prices typed', () => {
-		const current = [{ ...service('a'), price: 45 }, service('b')];
-		const next = followSavedServices(current, [service('a'), service('c')]);
-		expect(next?.map((s) => [s.serviceId, s.price])).toEqual([['a', 45], ['c', null]]);
+	it('lists a meal as soon as it is picked, under an id of its own until it is saved', () => {
+		const current = [dinner(22, 45)];
+		const next = followPickedMeals(current, on(22, 29), [dinner(22)], new Map(), usual)!;
+		expect(listed(next)).toEqual([['id-22', 45], ['new:2027-01-29:dinner', 72]]);
+
+		expect(followPickedMeals(next, on(22, 29), [dinner(22), dinner(29)], new Map(), usual)).toBeNull();
+		expect(listed(next)).toEqual([['id-22', 45], ['id-29', 72]]);
+	});
+
+	it('gives a meal picked again the price it had, as a new one once its removal is saved', () => {
+		const aside = new Map<string, ReturnType<typeof dinner>>();
+		const without = followPickedMeals([dinner(22, 45), dinner(24, 120)], on(22), [dinner(22), dinner(24)], aside, usual)!;
+		expect(listed(without)).toEqual([['id-22', 45]]);
+
+		const back = followPickedMeals(without, on(22, 24), [dinner(22), dinner(24)], new Map(aside), usual);
+		expect(listed(back)).toEqual([['id-22', 45], ['id-24', 120]]);
+		const backLater = followPickedMeals(without, on(22, 24), [dinner(22)], aside, usual);
+		expect(listed(backLater)).toEqual([['id-22', 45], ['new:2027-01-24:dinner', 120]]);
+	});
+
+	it('takes a meal saved elsewhere as it was saved', () => {
+		const next = followPickedMeals([dinner(22, 45)], on(22, 29), [dinner(22, 45), dinner(29, 60)], new Map(), usual);
+		expect(listed(next)).toEqual([['id-22', 45], ['id-29', 60]]);
+	});
+});
+
+describe('samePrices', () => {
+	const form = (services: { serviceId: string; priceAmount: number | null }[], menus: string[] = [], extras = '[]') =>
+		JSON.stringify([['pricing', JSON.stringify({ menus, services })], ['extras', extras]]);
+	const [a, b] = [{ serviceId: 'a', priceAmount: 7200 }, { serviceId: 'b', priceAmount: 7200 }];
+
+	it('does not count a meal taken away as a change of the prices', () => {
+		expect(samePrices(form([a, b]), form([a]))).toBe(true);
+	});
+
+	it('sees a new meal, a new price, and any other change of the tab', () => {
+		expect(samePrices(form([a]), form([a, b]))).toBe(false);
+		expect(samePrices(form([a, b]), form([{ ...a, priceAmount: 8000 }]))).toBe(false);
+		expect(samePrices(form([a, b]), form([a], ['Menu du fournil']))).toBe(false);
+		expect(samePrices(form([a, b]), form([a], [], '[1]'))).toBe(false);
 	});
 });

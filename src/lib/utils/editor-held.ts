@@ -7,7 +7,10 @@
  * (a form each); these helpers speak in tabs, as the Admin sees them — a
  * tab with several forms (« Portfolio ») is one tab.
  */
+import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
+import { formatDayKey } from './event-time';
+import type { ServiceKind } from './seating-times';
 
 /** A tab of the editor, as its labels name it. */
 export interface HeldTab {
@@ -43,6 +46,32 @@ export function quoteList(titles: readonly string[]): string {
 	const quoted = titles.map((title) => `« ${title} »`);
 	if (quoted.length <= 1) return quoted.join('');
 	return `${quoted.slice(0, -1).join(', ')} et ${quoted[quoted.length - 1]}`;
+}
+
+/**
+ * What the meals about to be added will cost, for the dialog: « Dîner du
+ * vendredi 29 janvier : 72,00 € par convive », « 5 dîners ajoutés : … ».
+ * Prices in major units, null while not set.
+ */
+export function newMealLines(meals: readonly { date: string; kind: ServiceKind; price: number | null }[], currency: string): string[] {
+	const groups = new Map<string, (typeof meals)[number][]>();
+	for (const meal of meals) {
+		const key = `${meal.kind}:${meal.price}`;
+		groups.set(key, [...(groups.get(key) ?? []), meal]);
+	}
+	return [...groups.values()].map((group) => {
+		const [{ date, kind, price }] = group;
+		const several = group.length > 1;
+		const name = kind === 'lunch' ? 'déjeuner' : 'dîner';
+		const which = several
+			? `${group.length} ${name}s ajoutés`
+			: `${name === 'dîner' ? 'Dîner' : 'Déjeuner'} du ${formatDayKey(date, 'fr', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+		const cost =
+			price === null ? `sans prix, donc pas réservable${several ? 's' : ''}`
+			: price === 0 ? `gratuit${several ? 's' : ''}`
+			: `${formatCurrency(Math.round(price * 100), currency, 'fr-FR')} par convive`;
+		return `${which} : ${cost}`;
+	});
 }
 
 /** A tab whose save did not go through, and why when known. */

@@ -6,6 +6,8 @@
 	// in one form, saved
 	// with the `savePricing` action. The programme is read from the
 	// Services and writes into the same drafts: nothing of it is stored.
+	// The meals are those picked in « Dates & séances », saved or not: a new
+	// one takes the usual Menu and price at once, to be saved with its Day.
 	// On a Draft the tab saves itself as a whole, once valid and after
 	// « Dates & séances » (issue 019, ADR 0010); a save coming back takes
 	// its ids and generated English into the drafts without undoing what
@@ -14,18 +16,21 @@
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { reportSave } from '#lib/utils/editor-save-form.ts';
-	import { adoptSavedDrinkCards, adoptSavedMenus, followSavedServices, keepEdits } from '#lib/utils/editor-refresh.ts';
+	import { adoptSavedDrinkCards, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
 		EMPTY_MEAL,
 		Programme,
+		type Kind,
 		type MealPlan,
 		type ScheduleSource,
 		type Wording,
 	} from '#lib/components/admin/schedule/programme.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { newMealLines } from '#lib/utils/editor-held.ts';
 	import PricingEditor, {
+		newPricingService,
 		toDraftCurrency,
 		toDraftDeposit,
 		toDraftMenus,
@@ -41,7 +46,16 @@
 	import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
 	import type { PricingValues } from '#lib/utils/event-warnings-live.ts';
 
-	let { data, menusOnly = false }: { data: { pricing?: PricingEditorData }; menusOnly?: boolean } = $props();
+	let {
+		data,
+		meals,
+		menusOnly = false,
+	}: {
+		data: { pricing?: PricingEditorData };
+		/** The meals picked in « Dates & séances »; left out, the saved ones. */
+		meals?: { date: string; kind: Kind }[];
+		menusOnly?: boolean;
+	} = $props();
 
 	const toast = getToastContext();
 
@@ -95,28 +109,46 @@
 		price: (price) => (menusOnly ? '' : price === null ? 'prix non défini' : price === 0 ? 'gratuit' : formatCurrency(Math.round(price * 100), currency, 'fr-FR')),
 	};
 
-	// Only saved Services are priced: the list follows each save of
-	// « Dates & séances » (issue 019), whose save goes first, so pricing
-	// never refers to a Service that does not exist. A Service still
-	// listed keeps its Menu and price as typed; a new one, with neither,
-	// takes the programme's.
+	// Drafts of meals un-picked since the last save, so picking one back
+	// restores its Menu and price.
+	let dropped = new Map<string, DraftPricingService>();
+
+	// Follow « Dates & séances »: a meal still picked keeps its Menu and
+	// price as typed; a new one takes the programme's.
 	$effect(() => {
 		const saved = toDraftPricingServices(data.pricing);
+		const picked = meals ?? saved;
 		untrack(() => {
-			const next = followSavedServices(services, saved);
+			const added: { date: string; kind: Kind }[] = [];
+			const next = followPickedMeals(services, picked, saved, dropped, (meal) => {
+				added.push(meal);
+				return newPricingService('', meal.date, meal.kind);
+			});
 			if (!next) return;
-			const known = new Set(services.map((service) => service.serviceId));
 			services = next;
-			for (const service of services) {
-				if (known.has(service.serviceId) || service.menuKey !== '' || service.price !== null) continue;
-				const plan = programme.plan[service.kind];
-				if (!plan.served) continue;
+			programme.reinferServed();
+			for (const { date, kind } of added) {
+				const service = findService(date, kind);
+				const plan = programme.plan[kind];
+				if (!service || !plan.served) continue;
 				service.menuKey = plan.menu;
 				service.drinkCardKey = plan.drinks;
 				service.price = plan.price;
 			}
 		});
 	});
+
+	/** The meals that « Dates & séances » has yet to save. */
+	const unsavedMeals = $derived.by(() => {
+		const saved = new Set(data.pricing?.services.map((service) => service.serviceId));
+		return services.filter((service) => !saved.has(service.serviceId));
+	});
+
+	/** What the meals about to be added will cost, for the dialog that a
+	 * published Event shows before a save. */
+	export function addedMeals(): string[] {
+		return menusOnly ? [] : newMealLines(unsavedMeals, currency);
+	}
 
 	/** A blocking field of a Service's price is in the programme: show
 	 * that Service's Day. */
@@ -156,6 +188,12 @@
 			return;
 		}
 		refused = false;
+		// Their Day could not be saved: their price waits with it.
+		if (unsavedMeals.length > 0) {
+			cancel();
+			reportSave(formElement, { ok: false, reason: 'cancelled', message: 'enregistrez d’abord « Dates & séances ».' });
+			return;
+		}
 		saving = true;
 		const sent = {
 			menus: $state.snapshot(menus),
@@ -210,6 +248,7 @@
 	 * « Annuler » (issue 020). A save keeps the drafts (`adoptSaved`). */
 	export function restore() {
 		refused = false;
+		dropped = new Map();
 		menus = toDraftMenus(data.pricing);
 		services = toDraftPricingServices(data.pricing);
 		deposit = toDraftDeposit(data.pricing);

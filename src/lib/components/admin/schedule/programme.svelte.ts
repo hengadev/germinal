@@ -132,6 +132,12 @@ function mostShared<T>(values: T[]): T | undefined {
 	return best?.value;
 }
 
+/** A meal is usual when at least half of the Days serve it. */
+const isUsual = (meals: MealPlan[]) => {
+	const served = meals.filter((meal) => meal.served).length;
+	return served > 0 && served * 2 >= meals.length;
+};
+
 /** The programme the Days follow most. */
 export function inferProgramme(source: ScheduleSource): Record<Kind, MealPlan> {
 	const result = {} as Record<Kind, MealPlan>;
@@ -143,7 +149,7 @@ export function inferProgramme(source: ScheduleSource): Record<Kind, MealPlan> {
 			continue;
 		}
 		const fallback = NEW_PROGRAMME[kind];
-		const plan = { served: served.length * 2 >= meals.length && served.length > 0 } as MealPlan;
+		const plan = { served: isUsual(meals) } as MealPlan;
 		for (const field of ['starts', 'duration', 'capacity', 'menu', 'drinks', 'price', 'published', 'waitlist', 'seatings'] as const) {
 			const value = mostShared(served.map((meal) => meal[field]));
 			(plan as unknown as Record<string, unknown>)[field] = copy(value ?? fallback[field]);
@@ -166,6 +172,14 @@ export class Programme {
 	/** Read the programme again from the Days (after « Annuler »). */
 	reinfer() {
 		this.plan = inferProgramme(this.source);
+	}
+
+	/** Read again only which meals are usual: the Days changed in the other
+	 * tab. The rest of the programme stays, for the Days to come — even when
+	 * there is none left, as when the only Day is moved in two steps. */
+	reinferServed() {
+		if (this.days.length === 0) return;
+		for (const kind of KINDS) this.plan[kind].served = isUsual(this.days.map((date) => this.meal(date, kind)));
 	}
 
 	get days(): string[] {

@@ -18,7 +18,8 @@
  *   idle, a blur saves it at once. Never two saves in flight per tab: a
  *   save asked for during one runs once it is over. A tab registered with
  *   `autosave: false` only ever saves when asked. A tab registered `after`
- *   others (pricing after Seatings) waits for their saves before its own.
+ *   others (pricing after Seatings) waits for their saves before its own,
+ *   and follows them: a change to one of them may change it too.
  * - `published`: changes only mark the tab; `saveAll()` saves every
  *   modified tab in registration order (Seatings before pricing) and
  *   `discardAll()` puts every tab back as saved.
@@ -40,6 +41,9 @@ export interface EditorTab {
 	submit(): Promise<SaveOutcome>;
 	/** Put the tab back as it was saved (published mode's « Annuler »). */
 	restore?(): void;
+	/** Whether `now` has nothing to save that `saved` did not have; by
+	 * default, when they are equal. */
+	same?(saved: string, now: string): boolean;
 }
 
 export interface EditorSaveTimers {
@@ -77,6 +81,8 @@ export interface RegisterOptions {
 	 * Tabs saved before this one: its save first sends what they wait to
 	 * save, waits for their saves in flight, then sends the tab as it is
 	 * once they are through (pricing refers to Services saved by Seatings).
+	 * It also follows them: what the Admin changes there is looked for here
+	 * (a Day picked in Seatings has a price in pricing).
 	 */
 	after?: string[];
 }
@@ -174,17 +180,21 @@ export class EditorSaveController {
 
 	// ---- What the Admin does --------------------------------------------------
 
-	/** The Admin is about to interact with tab `id`: remember it, once. */
+	/** The Admin is about to interact with tab `id`: remember it, once, and
+	 * the tabs that follow it. */
 	touch(id: string): void {
-		const entry = this.tabs.get(id);
-		if (!entry || entry.baseline !== null) return;
-		entry.baseline = entry.handle.serialize();
-		entry.lastSeen = entry.baseline;
+		for (const each of this.withFollowers(id)) {
+			const entry = this.tabs.get(each);
+			if (!entry || entry.baseline !== null) continue;
+			entry.baseline = entry.handle.serialize();
+			entry.lastSeen = entry.baseline;
+		}
 	}
 
-	/** The Admin may have changed tab `id`: compare it with its baseline. */
+	/** The Admin may have changed tab `id`: compare it with its baseline, and
+	 * the tabs that follow it with theirs. */
 	changed(id: string): void {
-		this.check(id, true);
+		for (const each of this.withFollowers(id)) this.check(each, true);
 	}
 
 	/**
@@ -213,7 +223,7 @@ export class EditorSaveController {
 		if (current === entry.lastSeen) return;
 		entry.lastSeen = current;
 
-		if (current === entry.baseline) {
+		if (this.isSaved(entry, current)) {
 			this.cancelTimer(entry);
 			entry.state = 'clean';
 			entry.message = undefined;
@@ -231,7 +241,10 @@ export class EditorSaveController {
 		if (!entry || !this.autosaves(entry)) return;
 		this.changed(id);
 		// A change waiting for its idle time goes now.
-		if (entry.timer !== null) void this.save(id);
+		for (const each of this.withFollowers(id)) {
+			const waiting = this.tabs.get(each);
+			if (waiting && waiting.timer !== null) void this.save(each);
+		}
 	}
 
 	/**
@@ -278,18 +291,28 @@ export class EditorSaveController {
 		return this.saveEach((entry) => entry.state === 'dirty' || entry.state === 'invalid' || entry.state === 'failed');
 	}
 
-	/** Put every tab holding changes back as it was saved. */
+	/** Put every tab holding changes back as it was saved, with the tabs
+	 * that follow it: they may keep something of a change without counting
+	 * as modified (the price typed on a Day taken away since). */
 	discardAll(): void {
-		for (const entry of this.tabs.values()) {
-			if (!UNSAVED.has(entry.state) || entry.state === 'saving') continue;
+		const held = [...this.tabs].filter(([, { state }]) => UNSAVED.has(state)).map(([id]) => id);
+		for (const id of new Set(held.flatMap((each) => this.withFollowers(each)))) {
+			const entry = this.tabs.get(id);
+			if (!entry || entry.state === 'saving') continue;
 			this.cancelTimer(entry);
-			entry.handle.restore?.();
-			entry.baseline = null;
-			entry.lastSeen = null;
+			this.putBack(entry);
+			if (!UNSAVED.has(entry.state)) continue;
 			entry.state = 'clean';
 			entry.message = undefined;
 		}
 		this.emit();
+	}
+
+	/** Bring every tab holding no change up to what is saved now: another
+	 * editor of the same Event has saved. */
+	followSaved(): void {
+		this.refresh();
+		for (const entry of this.tabs.values()) if (!UNSAVED.has(entry.state)) this.putBack(entry);
 	}
 
 	// ---- What the editor reads -------------------------------------------------
@@ -320,6 +343,22 @@ export class EditorSaveController {
 	}
 
 	// ---- Internals -------------------------------------------------------------
+
+	/** Tab `id`, then the tabs that follow it (registered `after` it). */
+	private withFollowers(id: string): string[] {
+		return [id, ...[...this.tabs].filter(([, entry]) => entry.after.includes(id)).map(([follower]) => follower)];
+	}
+
+	/** Whether the tab, holding `current`, has nothing to save. */
+	private isSaved({ handle, baseline }: TabEntry, current: string): boolean {
+		return baseline !== null && (current === baseline || (handle.same?.(baseline, current) ?? false));
+	}
+
+	private putBack(entry: TabEntry): void {
+		entry.handle.restore?.();
+		entry.baseline = null;
+		entry.lastSeen = null;
+	}
 
 	private autosaves(entry: TabEntry): boolean {
 		return this.mode === 'draft' && this.autosave && entry.autosave;
@@ -392,7 +431,7 @@ export class EditorSaveController {
 					entry.state = 'saved';
 				}
 			} else if (outcome.reason === 'cancelled') {
-				entry.state = entry.baseline !== null && entry.handle.serialize() === entry.baseline ? 'clean' : 'dirty';
+				entry.state = this.isSaved(entry, entry.handle.serialize()) ? 'clean' : 'dirty';
 			} else {
 				entry.state = outcome.reason;
 				entry.message = outcome.message;
@@ -404,10 +443,22 @@ export class EditorSaveController {
 			}
 			entry.queued = false;
 			this.emit();
+			if (outcome.ok) this.resumeFollowers(id);
 			return outcome;
 		})();
 		entry.inFlight = flight;
 		return flight;
+	}
+
+	/**
+	 * Tab `id` is saved: a tab that follows it and could not go without it
+	 * (the price of a meal whose Day had been refused) goes now.
+	 */
+	private resumeFollowers(id: string): void {
+		for (const follower of this.withFollowers(id).slice(1)) {
+			const entry = this.tabs.get(follower);
+			if (entry && entry.state === 'dirty' && entry.timer === null && this.autosaves(entry)) void this.save(follower);
+		}
 	}
 
 	/**

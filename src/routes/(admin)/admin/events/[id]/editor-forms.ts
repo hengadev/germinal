@@ -73,12 +73,13 @@ export async function finishSaveBatch(root: Element, anySaved: boolean): Promise
 
 /**
  * A tab of `form` was saved: reload the page data, then run `refresh` —
- * or, during a save of every held tab, leave both to its end.
+ * or, during a save of every held tab, leave both to its end, unless the
+ * next tab needs what was saved (`atOnce`).
  */
-export async function refreshAfterSave(form: HTMLFormElement | undefined, refresh?: () => void): Promise<void> {
+export async function refreshAfterSave(form: HTMLFormElement | undefined, refresh?: () => void, atOnce = false): Promise<void> {
 	const root = form?.closest(`[${EDITOR_ROOT_ATTRIBUTE}]`);
 	const pending = root ? batches.get(root) : undefined;
-	if (pending) {
+	if (pending && !atOnce) {
 		if (refresh) pending.push(refresh);
 		return;
 	}
@@ -101,20 +102,22 @@ export async function refreshAfterSave(form: HTMLFormElement | undefined, refres
  *
  * `refresh` takes back from the fresh data what the server made of the save
  * (generated English). It runs before the controller hears of the save, so
- * a follow-up save posts the refreshed form, never the stale one.
+ * a follow-up save posts the refreshed form, never the stale one. `atOnce`:
+ * even during a save of every held tab.
  */
 export async function handleTabResult(
 	result: ActionResult,
 	toast: Toast,
 	successFallback: string,
 	form?: HTMLFormElement,
-	refresh?: () => void
+	refresh?: () => void,
+	atOnce = false
 ): Promise<boolean> {
 	if (result.type === 'success') {
 		const data = result.data as { success?: string; translationFailed?: boolean } | undefined;
 		const quiet = form?.closest(`[${AUTOSAVE_ATTRIBUTE}]`) != null && !data?.translationFailed;
 		if (!quiet) toast.success('Succès', data?.success ?? successFallback);
-		await refreshAfterSave(form, refresh);
+		await refreshAfterSave(form, refresh, atOnce);
 		reportSave(form, { ok: true });
 		if (form) clearFieldErrors(form);
 		return true;

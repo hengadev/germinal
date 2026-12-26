@@ -418,6 +418,168 @@ describe('EditorSaveController — leaving', () => {
 	});
 });
 
+describe('EditorSaveController — a tab that follows another', () => {
+	/** « Menus & tarifs » follows « Dates & séances »: a Day picked there has a price here. */
+	function setupBoth(options: EditorSaveOptions = {}, same?: (saved: string, now: string) => boolean) {
+		const { clock, controller } = setup(options);
+		const seatings = fakeTab();
+		const pricing = Object.assign(fakeTab(), { same });
+		controller.register('dates-seances', seatings);
+		controller.register('tarifs', pricing, { after: ['dates-seances'] });
+		/** The Admin picks a Day: both tabs change, only the first is told. */
+		const pickDay = (day: string, price: string) => {
+			controller.touch('dates-seances');
+			pricing.value = price;
+			seatings.type(controller, 'dates-seances', day);
+		};
+		return { clock, controller, seatings, pricing, pickDay };
+	}
+
+	it('counts both as modified, and saves both, the followed one first', async () => {
+		const { controller, seatings, pricing, pickDay } = setupBoth({ mode: 'published' });
+		pickDay('29 janvier', '29 janvier : 72 €');
+		expect(controller.snapshot()).toMatchObject({ dirtyCount: 2, tabs: { 'dates-seances': 'dirty', tarifs: 'dirty' } });
+
+		const all = controller.saveAll();
+		seatings.submits[0].settle({ ok: true });
+		await flush();
+		pricing.submits[0].settle({ ok: true });
+		expect((await all).map(({ id, outcome }) => [id, outcome.ok])).toEqual([['dates-seances', true], ['tarifs', true]]);
+		expect(controller.isDirty()).toBe(false);
+	});
+
+	it('puts both back as saved', () => {
+		const { controller, seatings, pricing, pickDay } = setupBoth({ mode: 'published' });
+		pickDay('29 janvier', '29 janvier : 72 €');
+		controller.discardAll();
+		expect([seatings.value, pricing.value]).toEqual(['saved', 'saved']);
+		expect(controller.isDirty()).toBe(false);
+	});
+
+	it('puts the follower back even when only the tab it follows is modified, not the other way round', () => {
+		const day = setupBoth({ mode: 'published' });
+		day.seatings.type(day.controller, 'dates-seances', 'sans le 28');
+		day.controller.discardAll();
+		expect([day.seatings.restored, day.pricing.restored]).toEqual([1, 1]);
+
+		const price = setupBoth({ mode: 'published' });
+		price.pricing.type(price.controller, 'tarifs', '80 €');
+		price.controller.discardAll();
+		expect([price.seatings.restored, price.pricing.restored]).toEqual([0, 1]);
+	});
+
+	it('leaves alone a follower with nothing new, and the tab followed when only the follower changes', () => {
+		const hour = setupBoth({ mode: 'published' });
+		hour.seatings.type(hour.controller, 'dates-seances', '20:00');
+		expect(hour.controller.snapshot().tabs).toEqual({ 'dates-seances': 'dirty', tarifs: 'clean' });
+
+		const price = setupBoth({ mode: 'published' });
+		price.pricing.type(price.controller, 'tarifs', '80 €');
+		expect(price.controller.snapshot().tabs).toEqual({ 'dates-seances': 'clean', tarifs: 'dirty' });
+	});
+
+	it('a draft saves both by itself, after 2 s or as a field is left', async () => {
+		const { clock, controller, seatings, pricing, pickDay } = setupBoth();
+		pickDay('29 janvier', '29 janvier : 72 €');
+		clock.advance(2000);
+		expect(seatings.submits).toHaveLength(1);
+		expect(pricing.submits).toHaveLength(0);
+		seatings.submits[0].settle({ ok: true });
+		await flush();
+		expect(pricing.submits.map((submit) => submit.sent)).toEqual(['29 janvier : 72 €']);
+		pricing.submits[0].settle({ ok: true });
+		await flush();
+
+		pickDay('30 janvier', '30 janvier : 72 €');
+		controller.blurred('dates-seances');
+		seatings.submits[1].settle({ ok: true });
+		await flush();
+		expect(pricing.submits.map((submit) => submit.sent)).toEqual(['29 janvier : 72 €', '30 janvier : 72 €']);
+	});
+
+	it('a draft sends a price kept waiting by a refused Day once that Day is saved', async () => {
+		const { clock, controller, seatings, pricing, pickDay } = setupBoth();
+		pickDay('29 janvier sans repas', '29 janvier : 72 €');
+		clock.advance(2000);
+		seatings.submits[0].settle({ ok: false, reason: 'invalid' });
+		await flush();
+		pricing.submits[0].settle({ ok: false, reason: 'cancelled' });
+		await flush();
+		expect(controller.snapshot().tabs).toEqual({ 'dates-seances': 'invalid', tarifs: 'dirty' });
+
+		seatings.type(controller, 'dates-seances', '29 janvier, dîner');
+		controller.blurred('dates-seances');
+		seatings.submits[1].settle({ ok: true });
+		await flush();
+		expect(pricing.submits).toHaveLength(2);
+		pricing.submits[1].settle({ ok: true });
+		await flush();
+		expect(controller.isDirty()).toBe(false);
+		expect(seatings.submits).toHaveLength(2);
+	});
+
+	it('an Event on sale never sends that price by itself', async () => {
+		const { controller, seatings, pricing, pickDay } = setupBoth({ mode: 'published' });
+		pickDay('29 janvier', '29 janvier : 72 €');
+		const saving = controller.save('dates-seances');
+		seatings.submits[0].settle({ ok: true });
+		await saving;
+		await flush();
+		expect(pricing.submits).toHaveLength(0);
+		expect(controller.state('tarifs')).toBe('dirty');
+	});
+
+	it('has nothing to save when the tab says that the difference is not one', async () => {
+		const fewer = (saved: string, now: string) => saved.startsWith(now);
+		const { controller, pricing, pickDay } = setupBoth({ mode: 'published' }, fewer);
+		pickDay('sans le 24', 'save');
+		expect(controller.snapshot().tabs).toEqual({ 'dates-seances': 'dirty', tarifs: 'clean' });
+
+		pricing.type(controller, 'tarifs', '80 €');
+		const saving = controller.save('tarifs');
+		pricing.value = 'save';
+		pricing.submits[0].settle({ ok: false, reason: 'cancelled' });
+		await saving;
+		expect(controller.state('tarifs')).toBe('clean');
+	});
+});
+
+describe('EditorSaveController — another editor of the same Event has saved', () => {
+	it('brings every tab without a change up to what is saved, and keeps the others', async () => {
+		const { controller } = setup({ autosave: false });
+		const [untouched, touched, saved, typed] = [fakeTab(), fakeTab(), fakeTab(), fakeTab()];
+		controller.register('lieu', untouched);
+		controller.register('programme', touched);
+		controller.register('tarifs', saved);
+		controller.register('essentiel', typed);
+		controller.touch('programme');
+		saved.type(controller, 'tarifs', '80 €');
+		const saving = controller.save('tarifs');
+		saved.submits[0].settle({ ok: true });
+		await saving;
+		typed.type(controller, 'essentiel', 'Dîner');
+
+		controller.followSaved();
+		expect([untouched, touched, saved, typed].map((tab) => tab.restored)).toEqual([1, 1, 1, 0]);
+		expect(typed.value).toBe('Dîner');
+		expect(controller.snapshot().dirtyCount).toBe(1);
+		// What they now hold is what is saved, until they are touched again.
+		touched.type(controller, 'programme', 'Concert');
+		expect(controller.state('programme')).toBe('dirty');
+	});
+
+	it('keeps a change that no input reported', () => {
+		const { controller } = setup({ autosave: false });
+		const photos = fakeTab();
+		controller.register('visuels', photos);
+		controller.touch('visuels');
+		photos.value = 'uploaded';
+		controller.followSaved();
+		expect(photos.value).toBe('uploaded');
+		expect(controller.state('visuels')).toBe('dirty');
+	});
+});
+
 describe('EditorSaveController — published mode', () => {
 	it('holds changes: nothing saves by itself', () => {
 		const { clock, controller } = setup({ mode: 'published' });

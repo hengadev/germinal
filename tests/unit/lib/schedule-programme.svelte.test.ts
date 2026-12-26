@@ -121,6 +121,29 @@ describe('Programme', () => {
 		expect(programme.differences('2027-03-11', 'dinner')).toEqual([]);
 	});
 
+	it('reads again which meals are usual when the Days change, and nothing else', () => {
+		const source = sourceOf({
+			'2027-03-11:dinner': { served: true, menu: 'm1', price: 72 },
+			'2027-03-12:dinner': { served: true, menu: 'm1', price: 72 },
+		});
+		const programme = new Programme(source, 'tarifs');
+		expect(programme.plan.lunch.served).toBe(false);
+
+		// Lunch comes on both Days, and both dinners take a price of their own.
+		for (const day of ['2027-03-11', '2027-03-12']) {
+			source.meals[`${day}:lunch`] = { ...EMPTY_MEAL, served: true };
+			source.meals[`${day}:dinner`].price = 90;
+		}
+		programme.reinferServed();
+		expect(programme.plan.lunch.served).toBe(true);
+		expect(programme.plan.dinner).toMatchObject({ served: true, menu: 'm1', price: 72 });
+
+		// Every Day is taken away before others are picked: they will be dinners at 72 €.
+		for (const key of Object.keys(source.meals)) delete source.meals[key];
+		programme.reinferServed();
+		expect(programme.plan.dinner).toMatchObject({ served: true, menu: 'm1', price: 72 });
+	});
+
 	it('badges a Seating time once for every Day that follows, not for an exception', () => {
 		const vip = { titleFr: '', titleEn: '', descriptionFr: '', descriptionEn: '', badge: 'vip' as const };
 		const custom = { ...vip, badge: 'none' as const, titleFr: 'Soirée jazz' };

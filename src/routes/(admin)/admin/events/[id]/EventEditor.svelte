@@ -31,9 +31,10 @@
 	import { Popover } from 'bits-ui';
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
 	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
+	import { samePrices } from '#lib/utils/editor-refresh.ts';
 	import { modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
@@ -261,7 +262,8 @@
 	// them all or discard them (issue 020).
 	const modeOf = (visibility: string) => (visibility === 'draft' ? 'draft' : 'published');
 	const AUTOSAVED_TABS: ReadonlySet<string> = new Set(['essentiel', 'lieu', 'dates-seances', 'tarifs', 'programme', 'visuels', 'pratique', 'portfolio']);
-	// Pricing refers to Services « Dates & séances » saves: its save waits.
+	// Pricing refers to Services « Dates & séances » saves: its save waits,
+	// and it follows the meals picked there.
 	const SAVED_AFTER: Record<string, string[]> = { tarifs: ['dates-seances'] };
 	const autosaved = (tabId: string) => modeOf(event.visibility) === 'draft' && AUTOSAVED_TABS.has(tabId);
 	const saves = new EditorSaveController();
@@ -307,7 +309,12 @@
 				formUnits.set(form, { id: unitId, tab });
 				saves.register(
 					unitId,
-					{ serialize: tab.serialize, submit: tab.submit, restore: () => restorers[unitId]?.() },
+					{
+						serialize: tab.serialize,
+						submit: tab.submit,
+						restore: () => restorers[unitId]?.(),
+						same: id === 'tarifs' ? samePrices : undefined,
+					},
 					{ autosave: AUTOSAVED_TABS.has(id), after: SAVED_AFTER[id] }
 				);
 			});
@@ -351,10 +358,12 @@
 		const unit = unitOf(domEvent.target);
 		if (unit) saves.touch(unit.id);
 	}
-	// Once the change has reached the form (bound values, hidden fields).
+	// Once the change has reached the form (bound values, hidden fields), so
+	// once the event is over: this listener comes before the button's own,
+	// and on a real click the browser runs what promises hold between the two.
 	function changeForm(domEvent: Event) {
 		const unit = unitOf(domEvent.target);
-		if (unit) void tick().then(() => saves.changed(unit.id));
+		if (unit) setTimeout(() => void tick().then(() => saves.changed(unit.id)));
 	}
 	function blurForm(domEvent: Event) {
 		const unit = unitOf(domEvent.target);
@@ -375,6 +384,14 @@
 		// Out of this submit event: the browser ignores a nested one.
 		setTimeout(() => void saves.save(unit.id));
 	}
+
+	// The admin layout mounts the page twice, and each keeps drafts of its
+	// own: the one out of sight follows each save, or it would put the old
+	// values back once the window is made narrower (or wider).
+	$effect(() => {
+		void data;
+		if (rootEl && rootEl.getClientRects().length === 0) untrack(() => saves.followSaved());
+	});
 
 	const UNSAVED_STATES = new Set(['dirty', 'saving', 'invalid', 'failed']);
 	function tabModified(tabId: string): boolean {
@@ -397,6 +414,9 @@
 	// (« Dates & séances » before « Menus & tarifs »), reloads the page data
 	// once and reports in one toast; « Annuler » puts them back as saved.
 	const heldTabs = $derived(held ? modifiedTabs(saveState.tabs, portfolioOnly ? tabs : EDITOR_TABS) : []);
+	// A meal picked in « Dates & séances » goes on sale at the usual price:
+	// the dialog says it, as « Menus & tarifs » may never have been opened.
+	const addedMeals = $derived(pricingTab?.addedMeals() ?? []);
 	let confirmSaveOpen = $state(false);
 	let discarding = $state(false);
 	// Tabs the last save of them all left unsaved, with why, while they
@@ -585,6 +605,7 @@
 	onfocusincapture={touchForm}
 	onpointerdowncapture={touchForm}
 	onkeydowncapture={touchForm}
+	onkeyupcapture={changeForm}
 	ondragentercapture={touchForm}
 	oninputcapture={(domEvent) => (touchForm(domEvent), changeForm(domEvent))}
 	onchangecapture={(domEvent) => (touchForm(domEvent), changeForm(domEvent))}
@@ -819,7 +840,9 @@
 	{#snippet seatings()}
 		<Seatings bind:this={seatingsTab} {data} timeZone={data.event.timeZone} {portfolioOnly} />
 	{/snippet}
-	{#snippet pricing()}<Pricing bind:this={pricingTab} {data} menusOnly={portfolioOnly} />{/snippet}
+	{#snippet pricing()}
+		<Pricing bind:this={pricingTab} {data} meals={seatingsTab?.pickedMeals()} menusOnly={portfolioOnly} />
+	{/snippet}
 	{#snippet programme()}<Programme bind:this={programmeTab} {event} talents={data.talents ?? []} />{/snippet}
 	{#snippet visuels()}<Photos bind:this={visualsTab} event={data.event} onAltChange={handleAltChange} />{/snippet}
 	{#snippet pratique()}
@@ -921,7 +944,16 @@
 	</p>
 	<ul class="my-2 space-y-1.5 text-sm text-foreground-alt list-disc pl-5">
 		{#each heldTabs as tab (tab.id)}
-			<li>{tab.title}</li>
+			<li>
+				{tab.title}
+				{#if tab.id === 'tarifs' && addedMeals.length > 0}
+					<ul class="mt-0.5 space-y-0.5">
+						{#each addedMeals as line, i (i)}
+							<li>{line}</li>
+						{/each}
+					</ul>
+				{/if}
+			</li>
 		{/each}
 	</ul>
 	<div class="flex justify-end gap-3 mt-4">
