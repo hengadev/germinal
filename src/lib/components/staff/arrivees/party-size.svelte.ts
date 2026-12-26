@@ -29,6 +29,8 @@ export interface PartySizeTarget {
 	/** Personnes déjà arrivées. */
 	checkedIn: number;
 	isComp: boolean;
+	/** L'invité a une adresse : le changement lui envoie un email. */
+	hasEmail?: boolean;
 	currency: string;
 	/** Places encore libres sur la Séance (null : pas de limite). */
 	availableCapacity: number | null;

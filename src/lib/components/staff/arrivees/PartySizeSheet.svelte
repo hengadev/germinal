@@ -265,6 +265,7 @@
 
 				<SheetMessage message={failure ?? refusal} />
 
+				{#if target.hasEmail}<p class="text-sm text-foreground-alt">Un email sera envoyé.</p>{/if}
 				<button
 					type="submit"
 					disabled={submitting || !changed || !quote?.ok}

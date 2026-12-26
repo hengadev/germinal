@@ -9,7 +9,7 @@ import WithToasts from './WithToasts.svelte';
 const seatingStart = '2026-12-25T18:00:00Z';
 
 /** The sheet of a party at 85,00 € a person, everything paid on site. */
-function openSheet(quantity: number, paid: { balanceSettledAmount?: number; giftCardPaidAtDoor?: number } = {}) {
+function openSheet(quantity: number, paid: { balanceSettledAmount?: number; giftCardPaidAtDoor?: number; hasEmail?: boolean } = {}) {
 	render(WithToasts, { component: PartySizeSheet });
 	flushSync(() =>
 		openPartySize({
@@ -175,5 +175,61 @@ describe('« Modifier le nombre », once a gift card paid the Deposit', () => {
 		expect(owed()!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Carte cadeau annulée : 35,00 € à rendre autrement.');
 		await fireEvent.input(amount(), { target: { value: '' } });
 		expect(owed()).toHaveClass('invisible');
+	});
+});
+
+describe('« Modifier le nombre » says that an email leaves', () => {
+	const EMAIL = 'Un email sera envoyé.';
+	beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+	afterEach(() => {
+		flushSync(closePartySize);
+		vi.unstubAllGlobals();
+	});
+	/** Read before it is pressed. */
+	const isAboveConfirm = () =>
+		Boolean(
+			screen.getByText(EMAIL).compareDocumentPosition(screen.getByRole('button', { name: 'Confirmer' })) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		);
+
+	it('above « Confirmer », in the staff app', () => {
+		openSheet(3, { hasEmail: true });
+		expect(isAboveConfirm()).toBe(true);
+	});
+
+	it('not for a guest who left no address', () => {
+		openSheet(3, { hasEmail: false });
+		expect(screen.queryByText(EMAIL)).toBeNull();
+	});
+
+	it.each([
+		['greta@example.com', true],
+		[null, false],
+	])('in the admin, with the address %s', async (guestEmail, said) => {
+		render(PartySizeChange, {
+			reservation: {
+				quantity: 3,
+				totalAmount: 25500,
+				balanceAmount: 25500,
+				balanceSettledAmount: 0,
+				giftCardPaidAtDoor: 0,
+				currency: 'EUR',
+				status: 'confirmed',
+				isComp: false,
+				guestEmail,
+			},
+			party: {
+				depositPaid: 0,
+				checkedIn: 0,
+				availableCapacity: 10,
+				totalCapacity: 24,
+				refundPolicy: { type: 'manual', textEn: null, textFr: null, tiers: [] },
+				seatingStart,
+			},
+			onsuccess: () => {},
+			onerror: () => {},
+		});
+		await press('Modifier le nombre');
+		expect(screen.queryByText(EMAIL) !== null && isAboveConfirm()).toBe(said);
 	});
 });
