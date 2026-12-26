@@ -125,7 +125,7 @@ async function seed(now: Date) {
 const svc = () => import('../../src/lib/server/services/balance');
 
 describe('balance settled', () => {
-	it('settles a Balance with who and when only', async () => {
+	it('settles a Balance with who, when and how much', async () => {
 		const now = new Date();
 		const s = await seed(now);
 		const party = await s.reservation('Alice Martin');
@@ -142,11 +142,12 @@ describe('balance settled', () => {
 		const [row] = await testDb.select().from(reservations);
 		expect(row.balanceSettledAt).not.toBeNull();
 		expect(row.balanceSettledBy).toBe(s.actor.id);
-		// The Balance itself is untouched: no amount, no method anywhere.
+		expect(row.balanceSettledAmount).toBe(2000);
+		// The Balance itself is untouched.
 		expect(row.balanceAmount).toBe(2000);
 	});
 
-	it('undo requires correct_mistake and clears both fields', async () => {
+	it('undo requires correct_mistake and clears who, when and how much', async () => {
 		const now = new Date();
 		const s = await seed(now);
 		const party = await s.reservation('Bob Durand');
@@ -182,6 +183,7 @@ describe('balance settled', () => {
 		const [row] = await testDb.select().from(reservations);
 		expect(row.balanceSettledAt).toBeNull();
 		expect(row.balanceSettledBy).toBeNull();
+		expect(row.balanceSettledAmount).toBe(0);
 
 		// Undoing again: nothing to undo.
 		const again = await (await svc()).undoSettleBalance({
@@ -276,5 +278,36 @@ describe('balance settled', () => {
 		const hidden = without!.seatings[0].parties[0];
 		expect(hidden.balanceSettledAt).toBeUndefined();
 		expect(hidden.balanceSettledByName).toBeUndefined();
+	});
+
+	it('settling twice at the same moment collects once', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Élise Morel');
+		const settle = async () =>
+			(await svc()).settleBalance({
+				access: accessFor({ kind: 'admin' }, [s.today], now),
+				eventId: s.event.id,
+				reservationId: party.id,
+				actorId: s.actor.id,
+			});
+
+		const results = await Promise.all([settle(), settle()]);
+		expect(results.filter((r) => r.ok)).toHaveLength(1);
+		const [row] = await testDb.select().from(reservations);
+		expect(row.balanceSettledAmount).toBe(2000);
+	});
+
+	it('settling a party that owes a difference adds it to what was collected', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Félix Aubry', { balance: 5000 });
+		await testDb.update(reservations).set({ balanceSettledAmount: 3500 }).where(eq(reservations.id, party.id));
+
+		const result = await (await svc()).settleBalanceAsAdmin({ reservationId: party.id, actorId: s.actor.id });
+		expect(result).toEqual({ ok: true });
+		const [row] = await testDb.select().from(reservations);
+		expect(row.balanceSettledAmount).toBe(5000);
+		expect(row.balanceSettledAt).not.toBeNull();
 	});
 });

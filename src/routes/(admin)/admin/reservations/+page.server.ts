@@ -4,6 +4,7 @@ import type { PageServerLoad } from './$types';
 import { or, ilike } from 'drizzle-orm';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	// Carries Dietary Requirements (health data, issue 041): Admins only.
@@ -38,6 +39,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				isComp: (r as { isComp?: boolean }).isComp ?? false,
 				origin: ((r as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
 				balanceSettledAt: null as string | null,
+				balanceSettledAmount: 0,
+				giftCardPaidAtDoor: 0,
 				arrived: 0,
 				// Dietary Requirements (issue 041): Admins only.
 				dietaryRequirements: (r as { dietaryRequirements?: string | null }).dietaryRequirements ?? null
@@ -75,6 +78,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const allReservations = await db.query.reservations.findMany({
 		where: whereClause,
 		orderBy: [desc(reservations.createdAt)],
+		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
 		with: {
 			eventSession: {
 				with: {
@@ -120,6 +124,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			isComp: r.isComp,
 			origin: r.origin,
 			balanceSettledAt: r.balanceSettledAt?.toISOString() ?? null,
+			balanceSettledAmount: r.balanceSettledAmount,
+			giftCardPaidAtDoor: r.giftCardPaidAtDoor,
 			arrived: arrived.get(r.id) ?? 0,
 			// Dietary Requirements (issue 041): Admins only.
 			dietaryRequirements: r.dietaryRequirements

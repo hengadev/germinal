@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
 	reservationAmounts,
 	balanceToCollect,
+	describeBalanceRevisionFr,
+	reviseBalance,
 	totalBalanceToCollect,
 	filterReservations,
 	seatingFilterOptions,
@@ -29,39 +31,96 @@ describe('reservationAmounts', () => {
 	});
 });
 
-describe('balanceToCollect', () => {
-	const split = { totalAmount: 13000, depositAmount: 4000, balanceAmount: 9000 };
+const unpaid = { balanceSettledAmount: 0, giftCardPaidAtDoor: 0 };
+/** Intl separates the amount from its symbol with a no-break space. */
+const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
 
-	it('is the stored Balance for live bookings', () => {
-		expect(balanceToCollect({ ...split, status: 'confirmed' })).toBe(9000);
-		expect(balanceToCollect({ ...split, status: 'pending' })).toBe(9000);
-		expect(balanceToCollect({ ...split, status: 'processing' })).toBe(9000);
+describe('balanceToCollect', () => {
+	const due = { ...unpaid, status: 'confirmed', balanceAmount: 13000 };
+
+	it('is the whole Balance while nothing is paid', () => {
+		expect(balanceToCollect(due)).toBe(13000);
+		expect(balanceToCollect({ ...due, status: 'pending' })).toBe(13000);
+		expect(balanceToCollect({ ...due, status: 'processing' })).toBe(13000);
+	});
+
+	it('leaves out what a gift card paid at the door', () => {
+		expect(balanceToCollect({ ...due, giftCardPaidAtDoor: 3500 })).toBe(9500);
+	});
+
+	it('is zero once settled, whatever the means', () => {
+		expect(balanceToCollect({ ...due, balanceSettledAmount: 13000 })).toBe(0);
+		expect(balanceToCollect({ ...due, balanceSettledAmount: 9500, giftCardPaidAtDoor: 3500 })).toBe(0);
+	});
+
+	it('is the difference for a party that grew after paying', () => {
+		expect(balanceToCollect({ ...due, balanceAmount: 34000, balanceSettledAmount: 25500 })).toBe(8500);
+	});
+
+	it('never goes below zero for a party that shrank after paying', () => {
+		expect(balanceToCollect({ ...due, balanceAmount: 17000, balanceSettledAmount: 34000 })).toBe(0);
 	});
 
 	it('is null (nothing to collect) for cancelled or expired bookings', () => {
-		expect(balanceToCollect({ ...split, status: 'cancelled' })).toBeNull();
-		expect(balanceToCollect({ ...split, status: 'expired' })).toBeNull();
+		expect(balanceToCollect({ ...due, status: 'cancelled' })).toBeNull();
+		expect(balanceToCollect({ ...due, status: 'expired' })).toBeNull();
 	});
 
-	it('is zero for a confirmed Comp Reservation', () => {
-		expect(
-			balanceToCollect({ status: 'confirmed', isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0 })
-		).toBe(0);
+	it('is zero for a Comp, and for a row without a stored split', () => {
+		expect(balanceToCollect({ ...due, isComp: true })).toBe(0);
+		expect(balanceToCollect({ ...unpaid, status: 'confirmed' })).toBe(0);
+	});
+});
+
+describe('reviseBalance', () => {
+	it('asks for the whole new Balance when nothing was paid', () => {
+		const revision = reviseBalance(unpaid, 34000);
+		expect(revision).toEqual({ alreadyPaid: 0, toCollect: 34000, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 0 });
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Reste à payer sur place : 340,00 €');
+	});
+
+	it('asks for the difference only', () => {
+		const revision = reviseBalance({ ...unpaid, balanceSettledAmount: 25500 }, 34000);
+		expect(revision).toEqual({ alreadyPaid: 25500, toCollect: 8500, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 25500 });
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Déjà réglé : 255,00 € · À encaisser en plus : 85,00 €');
+	});
+
+	it('gives back what the terminal took in excess, and forgets it', () => {
+		const revision = reviseBalance({ ...unpaid, balanceSettledAmount: 34000 }, 17000);
+		expect(revision).toEqual({ alreadyPaid: 34000, toCollect: 0, giftCardCredit: 0, toGiveBack: 17000, balanceSettledAmount: 17000 });
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Déjà réglé : 340,00 € · À rendre sur place : 170,00 €');
+	});
+
+	it('gives back on the gift card first, the rest on the terminal', () => {
+		const revision = reviseBalance({ balanceSettledAmount: 24000, giftCardPaidAtDoor: 10000 }, 17000);
+		expect(revision).toEqual({ alreadyPaid: 34000, toCollect: 0, giftCardCredit: 10000, toGiveBack: 7000, balanceSettledAmount: 17000 });
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe(
+			'Déjà réglé : 340,00 € · 100,00 € recrédités sur la carte cadeau · À rendre sur place : 70,00 €'
+		);
+	});
+
+	it('says when what was paid is exactly the new Balance', () => {
+		const revision = reviseBalance({ ...unpaid, balanceSettledAmount: 25500 }, 25500);
+		expect(revision).toMatchObject({ toCollect: 0, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 25500 });
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Déjà réglé : 255,00 € · Rien à régler sur place');
 	});
 });
 
 describe('totalBalanceToCollect', () => {
-	it('sums the Balances of confirmed Reservations only', () => {
+	it('sums what is still due on confirmed Reservations only', () => {
+		const due = { ...unpaid, status: 'confirmed', balanceAmount: 4500 };
 		expect(
 			totalBalanceToCollect([
-				{ status: 'confirmed', totalAmount: 13000, depositAmount: 4000, balanceAmount: 9000 },
-				{ status: 'confirmed', totalAmount: 6500, depositAmount: 2000, balanceAmount: 4500 },
-				{ status: 'confirmed', isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0 },
-				{ status: 'pending', totalAmount: 6500, depositAmount: 2000, balanceAmount: 4500 },
-				{ status: 'cancelled', totalAmount: 6500, depositAmount: 2000, balanceAmount: 4500 },
-				{ status: 'expired', totalAmount: 6500, depositAmount: 2000, balanceAmount: 4500 },
+				{ ...due, balanceAmount: 9000 },
+				due,
+				{ ...due, balanceSettledAmount: 4500 },
+				{ ...due, giftCardPaidAtDoor: 500 },
+				{ ...due, isComp: true, balanceAmount: 0 },
+				{ ...due, status: 'pending' },
+				{ ...due, status: 'cancelled' },
+				{ ...due, status: 'expired' },
 			])
-		).toBe(13500);
+		).toBe(17500);
 	});
 });
 

@@ -95,6 +95,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				createdAt: reservation.createdAt,
 				origin: ((reservation as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
 				balanceSettledAt: null as string | null,
+				balanceSettledAmount: 0,
+				giftCardPaidAtDoor: 0,
 				balanceSettledByName: null as string | null,
 				lastMovedAt: null as string | null,
 				lastMovedByName: null as string | null,
@@ -265,6 +267,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				createdAt: reservation.createdAt.toISOString(),
 				origin: reservation.origin,
 				balanceSettledAt: reservation.balanceSettledAt?.toISOString() ?? null,
+				balanceSettledAmount: reservation.balanceSettledAmount,
+				giftCardPaidAtDoor: doorRedemptions.reduce(
+					(paid: number, row: { amount: number }) => paid - row.amount,
+					0
+				),
 				balanceSettledByName,
 				lastMovedAt: reservation.lastMovedAt?.toISOString() ?? null,
 				lastMovedByName,

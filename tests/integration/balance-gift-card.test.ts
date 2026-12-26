@@ -13,6 +13,7 @@ import {
 	eventServices,
 	eventSessions,
 	giftCardLedger,
+	giftCards as giftCardsTable,
 	reservations,
 	users,
 } from '../../src/lib/server/db/schema';
@@ -93,7 +94,7 @@ async function seed(now: Date) {
 		})
 		.returning();
 
-	async function reservation(name: string, balance = 2000) {
+	async function reservation(name: string, balance = 2000, total = 2500 * 4) {
 		const [row] = await testDb
 			.insert(reservations)
 			.values({
@@ -101,8 +102,8 @@ async function seed(now: Date) {
 				guestEmail: `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
 				guestName: name,
 				quantity: 4,
-				totalAmount: 2500 * 4,
-				depositAmount: 2500 * 4 - balance,
+				totalAmount: total,
+				depositAmount: total - balance,
 				balanceAmount: balance,
 				currency: 'EUR',
 				status: 'confirmed',
@@ -332,5 +333,61 @@ describe('balance settled with a gift card', () => {
 
 		const [row] = await testDb.select().from(reservations);
 		expect(row.balanceSettledAt).toBeNull();
+	});
+
+	it('part gift card, part terminal: only the rest is collected, and the undo gives everything back', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Fanny Lebrun', 13000, 17000);
+		const card = await cardFor(3500);
+		const input = {
+			access: accessFor({ kind: 'admin' }, [s.today], now),
+			eventId: s.event.id,
+			reservationId: party.id,
+			actorId: s.actor.id,
+		};
+		const balance = await svc();
+		await balance.settleBalanceWithGiftCard({ ...input, code: card.code });
+
+		// The card and the scanner say the same amount: 95.00.
+		const { getDayGuestList } = await import('../../src/lib/server/services/day-guest-list');
+		const { scanParty } = await import('../../src/lib/server/services/scan-party');
+		const { balanceDue } = await import('../../src/lib/components/staff/arrivees/helpers');
+		const listed = (await getDayGuestList(input.access, s.event.id))!.seatings[0].parties[0];
+		expect(balanceDue(listed)?.replace(/\s/g, ' ')).toBe('95,00 €');
+		expect(scanParty(listed).balance).toBe(balanceDue(listed));
+
+		expect(await balance.settleBalance(input)).toEqual({ ok: true });
+		let [row] = await testDb.select().from(reservations);
+		expect(row.balanceSettledAmount).toBe(9500);
+		const settled = (await getDayGuestList(input.access, s.event.id))!.seatings[0].parties[0];
+		expect(scanParty(settled).balance).toBeNull();
+
+		expect(await balance.undoSettleBalance(input)).toEqual({ ok: true });
+		[row] = await testDb.select().from(reservations);
+		expect(row.balanceSettledAmount).toBe(0);
+		expect((await (await giftCards()).getGiftCard(card.id))!.card.balance).toBe(3500);
+	});
+
+	it('an undo that one card refuses credits none of them', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Gaston Petit');
+		const input = {
+			access: accessFor({ kind: 'admin' }, [s.today], now),
+			eventId: s.event.id,
+			reservationId: party.id,
+			actorId: s.actor.id,
+		};
+		const cards = [await cardFor(800), await cardFor(1200)].sort((a, b) => a.code.localeCompare(b.code));
+		for (const card of cards) await (await svc()).settleBalanceWithGiftCard({ ...input, code: card.code });
+		// The last one credited has expired since.
+		await testDb.update(giftCardsTable).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(giftCardsTable.id, cards[1].id));
+
+		const undone = await (await svc()).undoSettleBalance(input);
+		expect(undone).toEqual({ ok: false, error: expect.stringContaining('Carte expirée') });
+		const [row] = await testDb.select().from(reservations);
+		expect(row.balanceSettledAt).not.toBeNull();
+		expect((await testDb.select().from(giftCardLedger)).filter((line) => line.amount > 0)).toHaveLength(0);
 	});
 });

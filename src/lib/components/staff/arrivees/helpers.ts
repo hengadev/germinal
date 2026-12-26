@@ -2,6 +2,7 @@
  * Shared bits of the Arrivées screen: display helpers over the
  * permission-shaped party rows.
  */
+import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 
@@ -36,14 +37,23 @@ export function guests(count: number): string {
 
 /** The Balance still due on site, or null when nothing is (or it may not be seen). */
 export function balanceDue(party: DayGuestParty): string | null {
-	if (party.isComp || !party.balanceAmount || !party.currency) return null;
-	return formatCurrency(balanceDueCents(party), party.currency, 'fr-FR');
+	const due = balanceDueCents(party);
+	if (due === 0 || !party.currency) return null;
+	return formatCurrency(due, party.currency, 'fr-FR');
 }
 
-/** What is still owed on site, in cents: the Balance minus what gift
- * cards already paid of it at the door (issue 066). */
+/** What is still owed on site, in cents. */
 export function balanceDueCents(party: DayGuestParty): number {
-	return Math.max(0, (party.balanceAmount ?? 0) - (party.giftCardPaidAtDoor ?? 0));
+	return (
+		balanceToCollect({
+			// The Day's list only holds confirmed Reservations.
+			status: 'confirmed',
+			isComp: party.isComp,
+			balanceAmount: party.balanceAmount,
+			balanceSettledAmount: party.balanceSettledAmount,
+			giftCardPaidAtDoor: party.giftCardPaidAtDoor,
+		}) ?? 0
+	);
 }
 
 /** When a Balance was settled, the way the door says it: « 20 h 05 ». */

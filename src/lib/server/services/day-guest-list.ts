@@ -13,6 +13,7 @@ import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { tagsByEmail } from './guest-notes';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
+import { giftCardPaidAtDoor } from './door-payments';
 
 /** One party (a confirmed Reservation), with only the allowed fields. */
 export interface DayGuestParty {
@@ -20,10 +21,12 @@ export interface DayGuestParty {
 	id?: string;
 	guestName?: string;
 	quantity?: number;
-	/** Balance due at the venue, in cents — only with the guest list. */
+	/** The Balance, in cents, paid or not — only with the guest list. */
 	balanceAmount?: number;
 	/** Issue 066: what gift cards already paid of it at the door, in cents. */
 	giftCardPaidAtDoor?: number;
+	/** What was collected of it on the terminal, in cents. */
+	balanceSettledAmount?: number;
 	currency?: string;
 	isComp?: boolean;
 	/** Issue 020: a Walk-in recorded on the spot. */
@@ -134,11 +137,8 @@ function partyColumns(access: StaffAccess): PartyColumns {
 		columns.guestName = reservations.guestName;
 		columns.quantity = reservations.quantity;
 		columns.balanceAmount = reservations.balanceAmount;
-		columns.giftCardPaidAtDoor = sql`(
-			select coalesce(-sum(l.amount), 0)::int
-			from gift_card_ledger l
-			where l.reservation_id = ${reservations.id} and l.reason = 'door'
-		)`;
+		columns.giftCardPaidAtDoor = giftCardPaidAtDoor;
+		columns.balanceSettledAmount = reservations.balanceSettledAmount;
 		columns.currency = reservations.currency;
 		columns.isComp = reservations.isComp;
 		columns.origin = reservations.origin;

@@ -1023,12 +1023,16 @@ export const reservations = pgTable('reservations', {
         onDelete: 'set null',
     }),
     // Issue 019: when Staff marked the Balance as settled on the venue's
-    // terminal, and who did: who and when only — the terminal's own report
-    // is the accounting for money taken on site. Both cleared on undo.
+    // terminal, and who did: nothing more is owed. Both cleared on undo, and
+    // when the Balance grows past what was paid.
     balanceSettledAt: timestamp('balance_settled_at', { withTimezone: true }),
     balanceSettledBy: uuid('balance_settled_by').references(() => users.id, {
         onDelete: 'set null',
     }),
+    // What was collected on the terminal so far, in minor units, without the
+    // gift cards used at the door (the ledger holds those). It outlives
+    // balance_settled_at, so a party that grows only owes the difference.
+    balanceSettledAmount: integer('balance_settled_amount').default(0).notNull(),
     // Dietary Requirements (issue 041, CONTEXT.md): allergies or a diet the
     // Guest declared for the whole Reservation, on an Event that asks. Health
     // data: stored only with the instant the Guest consented, shown only to
@@ -1064,6 +1068,7 @@ export const reservations = pgTable('reservations', {
     amountCheck: check('reservations_amount_check', sql`total_amount >= 0`),
     discountCheck: check('reservations_discount_check', sql`discount_amount >= 0`),
     giftCardAmountCheck: check('reservations_gift_card_amount_check', sql`gift_card_amount >= 0`),
+    balanceSettledAmountCheck: check('reservations_balance_settled_amount_check', sql`balance_settled_amount >= 0`),
     depositBalanceCheck: check('reservations_deposit_balance_check',
         sql`deposit_amount >= 0 AND balance_amount >= 0 AND deposit_amount + balance_amount = total_amount`
     ),

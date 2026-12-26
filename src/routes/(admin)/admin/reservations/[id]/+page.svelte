@@ -939,14 +939,18 @@ END:VCALENDAR`;
 						<span class="text-muted-foreground">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</span>
 						<span class="font-semibold">{formatCurrency(amounts.deposit, data.reservation.currency)}</span>
 					</div>
-					<div class="flex items-center justify-between">
-						<span class="text-muted-foreground">Reste à régler sur place</span>
-						{#if balanceDue === null}
-							<span class="font-semibold" title="Réservation annulée ou expirée : rien à encaisser">— (rien à encaisser)</span>
-						{:else}
-							<span class="font-semibold">{formatCurrency(balanceDue, data.reservation.currency)}</span>
-						{/if}
-					</div>
+					{#if balanceDue === 0 && amounts.balance > 0}
+						<div class="font-semibold">Solde réglé : {formatCurrency(amounts.balance, data.reservation.currency, 'fr-FR')}</div>
+					{:else}
+						<div class="flex items-center justify-between">
+							<span class="text-muted-foreground">Reste à régler sur place</span>
+							{#if balanceDue === null}
+								<span class="font-semibold" title="Réservation annulée ou expirée : rien à encaisser">— (rien à encaisser)</span>
+							{:else}
+								<span class="font-semibold">{formatCurrency(balanceDue, data.reservation.currency, 'fr-FR')}</span>
+							{/if}
+						</div>
+					{/if}
 					<div class="flex items-center justify-between">
 						<span class="text-muted-foreground">Statut</span>
 						<span class="font-semibold capitalize">{data.reservation.status}</span>

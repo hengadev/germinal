@@ -17,8 +17,10 @@ import {
 	reservations
 } from '../db/schema';
 import { env } from '../env';
+import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { formatSeatingDateTime, wallClockToInstant } from '#lib/utils/event-time.ts';
+import { giftCardPaidAtDoor } from './door-payments';
 
 /** The alert kinds, in display order. Later issues add kinds here. */
 export type MoneyAlertKind =
@@ -365,7 +367,11 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 		eventTitle: string | null;
 		eventTitleEn: string | null;
 		seatingStart: Date;
+		status: string;
+		isComp: boolean;
 		balanceAmount: number;
+		balanceSettledAmount: number;
+		giftCardPaidAtDoor: number;
 		quantity: number;
 		currency: string;
 		timeZone: string;
@@ -380,7 +386,11 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			status: reservations.status,
+			isComp: reservations.isComp,
 			balanceAmount: reservations.balanceAmount,
+			balanceSettledAmount: reservations.balanceSettledAmount,
+			giftCardPaidAtDoor,
 			quantity: reservations.quantity,
 			currency: reservations.currency,
 			timeZone: events.timeZone,
@@ -396,7 +406,6 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 				eq(reservations.status, 'confirmed'),
 				eq(reservations.isComp, false),
 				gt(reservations.balanceAmount, 0),
-				isNull(reservations.balanceSettledAt),
 				gte(eventSessions.startTime, new Date(now.getTime() - 31 * 24 * 3_600_000))
 			)
 		);
@@ -422,8 +431,10 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 	const arrivedByReservation = new Map<string, number>(arrivedRows.map((r) => [r.reservationId, r.arrived]));
 
 	return rows
+		.map((row) => ({ ...row, due: balanceToCollect(row) ?? 0 }))
 		.filter(
 			(row) =>
+				row.due > 0 &&
 				// The Day is over: it ended at 6 a.m. the next morning, Event time.
 				wallClockToInstant(row.day, DAY_END_MINUTES + 24 * 60, row.timeZone).getTime() <=
 					now.getTime() &&
@@ -437,7 +448,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
-			amount: row.balanceAmount,
+			amount: row.due,
 			currency: row.currency,
 			detail: `${arrivedByReservation.get(row.reservationId)} / ${row.quantity} arrivés`,
 			href: `/admin/reservations/${row.reservationId}`

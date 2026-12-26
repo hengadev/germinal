@@ -7,9 +7,9 @@
  * helpers turn that into what the admin back-office shows, so whoever runs
  * the door knows how much to collect from each Guest.
  *
- * Pure and dependency-free so both the server loads and the Svelte pages use
- * the same rules.
+ * Pure, so both the server loads and the Svelte pages use the same rules.
  */
+import { formatCurrency } from './currency.ts';
 
 /** Statuses for which the booking no longer stands: nothing to collect. */
 const DEAD_STATUSES = new Set(['cancelled', 'expired']);
@@ -43,24 +43,99 @@ export function reservationAmounts(r: ReservationAmountsSource): ReservationAmou
 	return { total: r.totalAmount, deposit: r.depositAmount, balance: r.balanceAmount };
 }
 
-/**
- * The Balance to show in the "Reste à régler" column, or `null` ("—") when
- * there is nothing to collect because the booking no longer stands
- * (cancelled — including every refunded one — or expired). The stored
- * balance of a cancelled Reservation is kept for the record but must never
- * reach the door as money to collect.
- */
-export function balanceToCollect(r: ReservationAmountsSource): number | null {
-	if (DEAD_STATUSES.has(r.status)) return null;
-	return reservationAmounts(r).balance;
+/** What was already paid at the venue toward a Balance, in minor units. The
+ * keys are required, so that a caller that forgot to load them is told. */
+export interface PaidOnSite {
+	/** Collected on the terminal so far (balance_settled_amount). */
+	balanceSettledAmount: number | null | undefined;
+	/** Net of the ledger's 'door' lines: used at the door, not credited back. */
+	giftCardPaidAtDoor: number | null | undefined;
+}
+
+export interface BalanceSource extends PaidOnSite {
+	status: string;
+	isComp?: boolean | null;
+	balanceAmount?: number | null;
+}
+
+/** What the Guest already paid at the venue, whatever the means. */
+export function paidOnSite(r: PaidOnSite): number {
+	return (r.balanceSettledAmount ?? 0) + (r.giftCardPaidAtDoor ?? 0);
 }
 
 /**
- * What the door will collect across a set of Reservations: the sum of the
- * Balances of confirmed Reservations only. Pending/processing bookings have
+ * What a Guest still owes at the venue: the Balance, minus what gift cards
+ * paid at the door, minus what was collected on the terminal, never below 0.
+ * Every screen, message, file and alert reads it here, so that two people
+ * looking at the same party read the same amount.
+ *
+ * `null` ("—") when the booking no longer stands (cancelled — including
+ * every refunded one — or expired). The stored balance of a cancelled
+ * Reservation is kept for the record but must never reach the door as money
+ * to collect.
+ */
+export function balanceToCollect(r: BalanceSource): number | null {
+	if (DEAD_STATUSES.has(r.status)) return null;
+	if (r.isComp) return 0;
+	return Math.max(0, (r.balanceAmount ?? 0) - paidOnSite(r));
+}
+
+/** What a new Balance means for a Guest who may already have paid on site. */
+export interface BalanceRevision {
+	/** Paid at the venue before the change. */
+	alreadyPaid: number;
+	/** Still owed after it. */
+	toCollect: number;
+	/** Given back on the gift cards that paid at the door. */
+	giftCardCredit: number;
+	/** Given back by hand, on the terminal. */
+	toGiveBack: number;
+	/** balance_settled_amount once this is given back. */
+	balanceSettledAmount: number;
+}
+
+/**
+ * Compare a new Balance with what was already paid at the venue: either a
+ * difference is owed, or one has to be given back — first on the gift card
+ * that paid at the door, the rest on the terminal.
+ */
+export function reviseBalance(paid: PaidOnSite, newBalance: number): BalanceRevision {
+	const alreadyPaid = paidOnSite(paid);
+	const excess = Math.max(0, alreadyPaid - newBalance);
+	const giftCardCredit = Math.min(paid.giftCardPaidAtDoor ?? 0, excess);
+	const toGiveBack = excess - giftCardCredit;
+	return {
+		alreadyPaid,
+		toCollect: balanceToCollect({ ...paid, status: 'confirmed', balanceAmount: newBalance }) ?? 0,
+		giftCardCredit,
+		toGiveBack,
+		balanceSettledAmount: (paid.balanceSettledAmount ?? 0) - toGiveBack,
+	};
+}
+
+/**
+ * A revision in the team's words, the same in the sheet before confirming
+ * and in the message afterwards.
+ */
+export function describeBalanceRevisionFr(revision: BalanceRevision, currency: string): string {
+	const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
+	if (revision.alreadyPaid === 0) return `Reste à payer sur place : ${money(revision.toCollect)}`;
+	const parts = [`Déjà réglé : ${money(revision.alreadyPaid)}`];
+	if (revision.toCollect > 0) parts.push(`À encaisser en plus : ${money(revision.toCollect)}`);
+	if (revision.giftCardCredit > 0) {
+		parts.push(`${money(revision.giftCardCredit)} recrédités sur la carte cadeau`);
+	}
+	if (revision.toGiveBack > 0) parts.push(`À rendre sur place : ${money(revision.toGiveBack)}`);
+	if (parts.length === 1) parts.push('Rien à régler sur place');
+	return parts.join(' · ');
+}
+
+/**
+ * What the door will collect across a set of Reservations: the sum of what
+ * is still due on confirmed Reservations only. Pending/processing bookings have
  * not paid their Deposit yet and may still expire, so they are left out.
  */
-export function totalBalanceToCollect(rows: ReservationAmountsSource[]): number {
+export function totalBalanceToCollect(rows: BalanceSource[]): number {
 	return rows.reduce(
 		(sum, r) => (r.status === 'confirmed' ? sum + (balanceToCollect(r) ?? 0) : sum),
 		0

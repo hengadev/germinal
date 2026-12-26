@@ -9,10 +9,10 @@ import WithToasts from './WithToasts.svelte';
 const seating = (id: string, startTime: string) => ({ id, startTime, booked: 13, totalCapacity: 24, parties: [] });
 
 /** The card of Greta Olsen, at 19 h 00, for someone who has these permissions. */
-function drawCard(permissions: { canSettle?: boolean; canMove?: boolean; canCheckIn?: boolean }) {
+function drawCard(permissions: { canSettle?: boolean; canMove?: boolean; canCheckIn?: boolean }, paid: object = {}) {
 	render(WithToasts, {
 		component: PartyCard,
-		party: { id: 'r1', guestName: 'Greta Olsen', quantity: 2, arrived: 0, balanceAmount: 13000, balanceSettledAt: null, currency: 'EUR' },
+		party: { id: 'r1', guestName: 'Greta Olsen', quantity: 2, arrived: 0, balanceAmount: 13000, balanceSettledAt: null, currency: 'EUR', ...paid },
 		fields: { guestList: true, dietary: false, contact: false },
 		timeZone: 'Europe/Paris',
 		moveTargets: [seating('s2', '2026-12-25T20:15:00Z'), seating('s3', '2026-12-25T21:30:00Z')],
@@ -80,5 +80,27 @@ describe('the card of a party, when an action is refused', () => {
 
 		expect(toastsShown()).toEqual([]);
 		expect(refreshAll).not.toHaveBeenCalled();
+	});
+});
+
+describe('what the card of a party says is left to pay', () => {
+	const settledAt = new Date('2026-12-25T18:05:00Z');
+
+	it('leaves out what a gift card paid at the door', () => {
+		drawCard({ canSettle: true }, { giftCardPaidAtDoor: 3500 });
+		expect(screen.getByText(/^Reste sur place 95,00/)).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Réglé' })).toBeVisible();
+	});
+
+	it('asks for the difference only, after a party that had paid grew', () => {
+		drawCard({ canSettle: true }, { balanceAmount: 34000, balanceSettledAmount: 25500 });
+		expect(screen.getByText(/^Reste sur place 85,00/)).toBeVisible();
+	});
+
+	it('says it is settled once nothing is due', () => {
+		drawCard({ canSettle: true }, { balanceSettledAmount: 13000, balanceSettledAt: settledAt, balanceSettledByName: 'Jean Porte' });
+		expect(screen.getByText('Solde réglé')).toBeVisible();
+		expect(screen.queryByText(/Reste sur place/)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Réglé' })).toBeNull();
 	});
 });
