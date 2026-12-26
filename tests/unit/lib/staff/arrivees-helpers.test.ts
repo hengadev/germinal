@@ -10,6 +10,7 @@ function seating(id: string, overrides: Partial<DayGuestSeating> = {}): DayGuest
 		titleFr: null,
 		titleEn: null,
 		startTime: '2025-06-01T12:00:00.000Z',
+		endTime: '2025-06-01T13:30:00.000Z',
 		booked: 0,
 		totalCapacity: null,
 		availableCapacity: null,
@@ -74,15 +75,40 @@ describe('covers', () => {
 });
 
 describe('currentSeatingId', () => {
-	it('returns the last started Seating, or the first before any has', () => {
-		const seatings = [
-			seating('lunch-12h', { startTime: '2025-06-01T12:00:00.000Z' }),
-			seating('lunch-13h', { startTime: '2025-06-01T13:00:00.000Z' }),
-			seating('dinner-20h', { startTime: '2025-06-01T20:00:00.000Z' }),
-		];
-		expect(currentSeatingId(seatings, new Date('2025-06-01T10:00:00.000Z'))).toBe('lunch-12h');
-		expect(currentSeatingId(seatings, new Date('2025-06-01T12:30:00.000Z'))).toBe('lunch-12h');
-		expect(currentSeatingId(seatings, new Date('2025-06-01T21:00:00.000Z'))).toBe('dinner-20h');
+	const hours = (id: string, start: string, end: string) =>
+		seating(id, { startTime: `2025-06-01T${start}:00.000Z`, endTime: `2025-06-01T${end}:00.000Z` });
+	const seatings = [
+		hours('lunch-12h', '12:00', '14:00'),
+		hours('lunch-13h', '13:00', '15:00'),
+		hours('dinner-20h', '20:00', '22:00'),
+		hours('dinner-21h', '21:00', '23:00'),
+	];
+	const at = (time: string, list = seatings) => currentSeatingId(list, new Date(`2025-06-01T${time}:00.000Z`));
+
+	it.each([
+		['before the first meal, the first', '10:00', 'lunch-12h'],
+		['during a meal, the hour under way', '12:30', 'lunch-12h'],
+		['during two hours of the same meal, the last one started', '13:30', 'lunch-13h'],
+		['while the last hour of a meal runs, that meal stays', '14:30', 'lunch-13h'],
+		['once a meal is over, the next one', '15:00', 'dinner-20h'],
+		['between two meals, the next one', '17:00', 'dinner-20h'],
+		['during the last meal', '21:30', 'dinner-21h'],
+		['after the last meal, the last one', '23:30', 'dinner-21h'],
+	])('%s', (_when, time, expected) => {
+		expect(at(time)).toBe(expected);
+	});
+
+	it('keeps an hour that runs longer than the one after it', () => {
+		const long = [hours('long', '12:00', '15:00'), hours('short', '13:00', '14:00'), seatings[2]];
+		expect(at('14:30', long)).toBe('long');
+	});
+
+	it('takes the next hour of the same meal once the first has ended', () => {
+		const apart = [hours('12h', '12:00', '12:45'), hours('13h', '13:00', '14:00')];
+		expect(at('12:50', apart)).toBe('13h');
+	});
+
+	it('is nothing without a Seating', () => {
 		expect(currentSeatingId([], new Date())).toBe(null);
 	});
 });
