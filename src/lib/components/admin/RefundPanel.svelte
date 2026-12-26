@@ -145,7 +145,8 @@
 	</button>
 {:else if offered}
 	<form method="POST" action="?/refund" class="rounded-lg border border-border-input p-4" use:enhance={send}>
-		<fieldset disabled={refundPanel.submitting} class="space-y-2">
+		<!-- min-w-0: a fieldset is never narrower than its content, and the column can be. -->
+		<fieldset disabled={refundPanel.submitting} class="min-w-0 space-y-2">
 			<input type="hidden" name="refundableShown" value={refundPanel.refundable} />
 			<input type="hidden" name="statusShown" value={refundPanel.status} />
 			<h3 class="text-sm font-semibold text-foreground">Traiter le remboursement</h3>
@@ -174,7 +175,7 @@
 				{refundPanel.error ?? consequence}
 			</p>
 
-			<div class="flex gap-2">
+			<div class="flex flex-wrap gap-2">
 				<button type="button" onclick={closeRefundPanel} class="{BTN} border border-border-input text-foreground-alt hover:bg-muted">
 					Retour
 				</button>

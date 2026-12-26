@@ -124,10 +124,11 @@ export async function refundWithoutCancelling(input: {
 		const reservation = await loadReservation(tx, reservationId);
 		if (!reservation) return { ok: false as const, error: 'Réservation introuvable.' };
 		if (reservation.status !== statusShown) {
-			return {
-				ok: false as const,
-				error: reservation.status === 'cancelled' ? 'Cette réservation est déjà annulée.' : 'Cette réservation n’est pas confirmée.',
+			const since: Partial<Record<typeof reservation.status, string>> = {
+				cancelled: 'Cette réservation est déjà annulée.',
+				confirmed: 'Cette réservation a été confirmée entre-temps : vérifiez avant de rembourser.',
 			};
+			return { ok: false as const, error: since[reservation.status] ?? 'Cette réservation n’est pas confirmée.' };
 		}
 
 		const money = (cents: number) => formatCurrency(cents, reservation.currency, 'fr-FR');

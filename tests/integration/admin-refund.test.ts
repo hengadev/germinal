@@ -205,6 +205,14 @@ describe('from À traiter, the page of the Reservation', () => {
 		expect(left()).toBe(0);
 	});
 
+	it('refuses to empty a Reservation that got its seats while its page said that it had expired', async () => {
+		const b = await booking({ lastError: null });
+		expect((await b.refund('100', { statusShown: 'expired' })).said).toBe(
+			'Cette réservation a été confirmée entre-temps : vérifiez avant de rembourser.'
+		);
+		expect(left()).toBe(0);
+	});
+
 	it('is for the Admins only', async () => {
 		const b = await booking();
 		for (const action of ['refund', 'undoSettleBalance'] as const) {
@@ -359,22 +367,48 @@ describe('a Reservation kept on purpose', () => {
 });
 
 describe('« Annuler » a settlement', () => {
-	it('works the day after, credits the gift card used at the door, and is in the Journal', async () => {
+	/** A gift card that has paid `cents` at the door. */
+	async function paysAtTheDoor(reservationId: string, cents: number) {
+		const [card] = await testDb
+			.insert(giftCards)
+			.values({ code: 'GERMAAAABBBB', initialAmount: 5000, balance: 5000 - cents, expiresAt: new Date('2199-01-01') })
+			.returning();
+		await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -cents, reason: 'door', reservationId });
+		return async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance;
+	}
+
+	it('works the day after, credits the gift card that settled it, and is in the Journal', async () => {
 		const b = await booking({ lastError: null, seatingIn: -30 });
-		const [card] = await testDb.insert(giftCards).values({ code: 'GERMAAAABBBB', initialAmount: 5000, balance: 3500, expiresAt: new Date('2199-01-01') }).returning();
-		await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -1500, reason: 'door', reservationId: b.id });
-		await b.call('settleBalance', {});
+		const balance = await paysAtTheDoor(b.id, 1500);
+		// 25.00 on the terminal, then 15.00 by gift card, which settled it.
+		await testDb
+			.update(reservations)
+			.set({ balanceSettledAt: new Date(), balanceSettledBy: b.camille.id, balanceSettledByPayment: true, balanceSettledAmount: 2500, balanceKeptAmount: 2500 })
+			.where(eq(reservations.id, b.id));
 		const { reservation } = await b.load();
-		expect(reservation).toMatchObject({ balanceSettledByName: 'Camille Roussel', lastSettlement: { collected: 2500, giftCard: 1500 } });
+		expect(reservation).toMatchObject({ balanceSettledByName: 'Camille Roussel', lastSettlement: { collected: 0, giftCard: 1500 } });
 
 		const settledAt = reservation.balanceSettledAt!;
 		const answers = await Promise.all([b.call('undoSettleBalance', { settledAt }), b.call('undoSettleBalance', { settledAt })]);
 		expect(answers.map(({ said }) => said).sort()).toEqual(['Ce règlement était déjà annulé.', 'Le règlement du solde est annulé.']);
-		expect(await b.row()).toMatchObject({ balanceSettledAt: null, balanceSettledBy: null, balanceSettledAmount: 0, balanceAmount: 4000 });
-		expect((await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance).toBe(5000);
+		expect(await b.row()).toMatchObject({
+			balanceSettledAt: null, balanceSettledBy: null, balanceSettledByPayment: false, balanceSettledAmount: 2500, balanceAmount: 4000,
+		});
+		expect(await balance()).toBe(5000);
 		expect((await b.journal()).filter((line) => line.action === 'reservation.balance_settled_undo')).toMatchObject([
-			{ adminId: b.camille.id, metadata: { collected: 2500, giftCardCreditedBack: 1500 } },
+			{ adminId: b.camille.id, metadata: { collected: 0, giftCardCreditedBack: 1500 } },
 		]);
+	});
+
+	it('leaves what had been paid by gift card before it', async () => {
+		const b = await booking({ lastError: null });
+		const balance = await paysAtTheDoor(b.id, 1500);
+		await b.call('settleBalance', {});
+		const { reservation } = await b.load();
+		expect(reservation.lastSettlement).toEqual({ collected: 2500, giftCard: 0 });
+		await b.call('undoSettleBalance', { settledAt: reservation.balanceSettledAt! });
+		expect(await b.row()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 0 });
+		expect(await balance()).toBe(3500);
 	});
 
 	it('leaves alone a settlement made since the page was opened', async () => {

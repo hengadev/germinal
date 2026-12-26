@@ -84,7 +84,7 @@
 	</p>
 </div>
 
-<Modal bind:isOpen title="Annuler le règlement du solde ?">
+<Modal bind:isOpen title={'Annuler le règlement du solde\u00a0?'}>
 	<form method="POST" action="?/undoSettleBalance" class="text-sm text-foreground" use:enhance={send}>
 		<input type="hidden" name="settledAt" value={settledAt} />
 		<p>{money(undoes.collected + undoes.giftCard)} seront de nouveau à régler sur place.</p>
