@@ -15,11 +15,11 @@ import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, goto } from '$app/navigation';
 import { refreshAll } from '$app/navigation';
-import { deserialize } from '$app/forms';
 import { fly } from 'svelte/transition';
 import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
-import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
-import { replayQueue, type ArrivalEntry, type ArrivalSendResult } from '#lib/staff/offline/replay.ts';
+import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
+import { replayQueue } from '#lib/staff/offline/replay.ts';
+import { sendArrival } from '#lib/staff/offline/send-arrivals.ts';
 import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
 import { settlePendingArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -154,38 +154,6 @@ import {
 	// réactif). Chaque entrée porte son id de tentative (059) : rien ne
 	// compte deux fois.
 	let replaying = false;
-	async function sendArrival(entry: ArrivalEntry): Promise<ArrivalSendResult> {
-		try {
-			// A form action called by hand: SvelteKit answers JSON only when
-			// asked, in its own serialisation.
-			const res = await fetch(
-				`/staff/events/${entry.eventId}?/${entry.method === 'scan' ? 'scanCheckIn' : 'checkIn'}`,
-				{
-					method: 'POST',
-					headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
-					body: new URLSearchParams({
-						reservationId: entry.reservationId,
-						guests: String(entry.guests),
-						clientId: entry.clientId
-					})
-				}
-			);
-			const action = deserialize(await res.text()) as {
-				type: string;
-				data?: { error?: string };
-			};
-			if (action.type === 'success') return 'ok';
-			// The answer to any form once the session has ended (hooks.server.ts).
-			if (action.type === 'redirect') return 'signed-out';
-			if (action.type === 'failure') {
-				return { conflict: action.data?.error ?? 'Une erreur est survenue.' };
-			}
-			return { conflict: 'Une erreur est survenue.' };
-		} catch (error) {
-			if (error instanceof TypeError) markOffline();
-			throw error;
-		}
-	}
 	async function replayArrivals() {
 		if (replaying || !onlineState.online) return;
 		const entries = (await getArrivalQueue()).filter((entry) => entry.eventId === data.event.id);
