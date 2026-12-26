@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
  * The page of a Reservation, from À traiter: what is owed is there with its
- * reason, it is given back once, and the Reservation stays as it is.
+ * reason, it is given back once, and the Reservation stays as it is. And a
+ * Balance marked as settled by mistake is put back, whenever it is found.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -9,6 +10,8 @@ import {
 	auditLog,
 	eventSessions,
 	events,
+	giftCardLedger,
+	giftCards,
 	payments,
 	reservationStatusEnum,
 	reservations,
@@ -134,7 +137,7 @@ async function booking(
 	}
 
 	const camille = await admin();
-	const call = async (action: 'refund', fields: Record<string, string>, user = { id: camille.id, role: 'admin' }) => {
+	const call = async (action: 'refund' | 'settleBalance' | 'undoSettleBalance' | 'cancel', fields: Record<string, string>, user = { id: camille.id, role: 'admin' }) => {
 		const answer = (await (await page()).actions[action]({
 			request: new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) }),
 			locals: { user }, params: { id },
@@ -145,7 +148,7 @@ async function booking(
 		(await (await page()).load({ params: { id }, locals: { user: { id: camille.id, role: 'admin' } } } as never)) as {
 			refundOwed: { kind: string; amount: number; detail: string } | null;
 			party: { depositPaid: number };
-			reservation: { status: string };
+			reservation: { status: string; balanceSettledAt: string | null; balanceSettledByName: string | null; lastSettlement: object };
 		};
 	/** « Rembourser », as the panel sends it: the page is read first, unless a test says what it showed. */
 	const refund = async (amount: string, shown: Record<string, string> = {}) => {
@@ -204,7 +207,9 @@ describe('from À traiter, the page of the Reservation', () => {
 
 	it('is for the Admins only', async () => {
 		const b = await booking();
-		await expect(b.call('refund', { amount: '10' }, { id: b.camille.id, role: 'staff' })).rejects.toBeDefined();
+		for (const action of ['refund', 'undoSettleBalance'] as const) {
+			await expect(b.call(action, { amount: '10' }, { id: b.camille.id, role: 'staff' })).rejects.toMatchObject({ status: 403 });
+		}
 	});
 });
 
@@ -350,5 +355,35 @@ describe('a Reservation kept on purpose', () => {
 		expect(await b.alerts()).toEqual([]);
 		await handleRefund({ payment_intent: `pi_${b.id}`, amount: 10000, amount_refunded: 10000 } as never);
 		expect(await b.alerts()).toEqual([{ kind: 'refunded_but_active', amount: 10000 }]);
+	});
+});
+
+describe('« Annuler » a settlement', () => {
+	it('works the day after, credits the gift card used at the door, and is in the Journal', async () => {
+		const b = await booking({ lastError: null, seatingIn: -30 });
+		const [card] = await testDb.insert(giftCards).values({ code: 'GERMAAAABBBB', initialAmount: 5000, balance: 3500, expiresAt: new Date('2199-01-01') }).returning();
+		await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -1500, reason: 'door', reservationId: b.id });
+		await b.call('settleBalance', {});
+		const { reservation } = await b.load();
+		expect(reservation).toMatchObject({ balanceSettledByName: 'Camille Roussel', lastSettlement: { collected: 2500, giftCard: 1500 } });
+
+		const settledAt = reservation.balanceSettledAt!;
+		const answers = await Promise.all([b.call('undoSettleBalance', { settledAt }), b.call('undoSettleBalance', { settledAt })]);
+		expect(answers.map(({ said }) => said).sort()).toEqual(['Ce règlement était déjà annulé.', 'Le règlement du solde est annulé.']);
+		expect(await b.row()).toMatchObject({ balanceSettledAt: null, balanceSettledBy: null, balanceSettledAmount: 0, balanceAmount: 4000 });
+		expect((await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance).toBe(5000);
+		expect((await b.journal()).filter((line) => line.action === 'reservation.balance_settled_undo')).toMatchObject([
+			{ adminId: b.camille.id, metadata: { collected: 2500, giftCardCreditedBack: 1500 } },
+		]);
+	});
+
+	it('leaves alone a settlement made since the page was opened', async () => {
+		const b = await booking({ lastError: null });
+		await b.call('settleBalance', {});
+		const first = (await b.load()).reservation.balanceSettledAt!;
+		await b.call('undoSettleBalance', { settledAt: first });
+		await b.call('settleBalance', {});
+		expect(await b.call('undoSettleBalance', { settledAt: first })).toMatchObject({ status: 400, data: { outdated: true } });
+		expect((await b.row()).balanceSettledAmount).toBe(4000);
 	});
 });

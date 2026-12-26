@@ -1,8 +1,8 @@
 /**
  * What an Admin reads and presses on the page of a Reservation to give money
- * back.
+ * back, and to put back a Balance settled by mistake.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
 import RefundPanel from '../../src/lib/components/admin/RefundPanel.svelte';
@@ -216,13 +216,49 @@ describe('on the page of the Reservation', () => {
 		totalAmount: 14000, depositAmount: 10000, balanceAmount: 4000, balanceSettledAmount: 2500, giftCardPaidAtDoor: 1500,
 		giftCardAmount: 0, giftCardRefunded: 0, giftCardOwedOtherwise: 0, giftCardOwedUpTo: 0, givenOtherwise: [],
 		extras: [], checkIns: [], giftCardDoorRedemptions: [], payment: null, session: seating,
+		balanceSettledAt: '2026-12-26T19:05:00Z', balanceSettledByName: 'Camille Roussel', lastSettlement: { collected: 2500, giftCard: 1500 },
 	};
 	const party = { depositPaid: 10000, depositHeld: HELD, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime };
 	const page = () => render(WithToasts, { component: Booking, data: { reservation: booking, party, cancellation: null, refundOwed: REFUSED } });
+	const undo = async () => {
+		await fireEvent.click(screen.getByRole('button', { name: 'Annuler le règlement du solde' }));
+		return within(await screen.findByRole('dialog'));
+	};
+
 	it('has the alert and its panel', async () => {
 		page();
 		expect(screen.getByText(/^Remboursement de/)).toBeVisible();
 		await open();
 		expect(field()).toHaveValue('43,20');
+	});
+
+	it('says who settled the Balance and when, on the Event’s clock', () => {
+		page();
+		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 26 décembre à 20 h 05 par Camille Roussel · Annuler');
+	});
+
+	it('« Annuler » asks once, says what comes back, and sends which settlement it is', async () => {
+		answerWith({ type: 'success', status: 200, location: '/', data: { message: 'Le règlement du solde est annulé.' } });
+		page();
+		const dialog = await undo();
+		expect(received).toEqual([]);
+		expect(plain(dialog.getByText(/seront de nouveau/))).toBe('40,00 € seront de nouveau à régler sur place.');
+		expect(plain(dialog.getByText(/carte cadeau/))).toBe('15,00 € reviennent sur la carte cadeau utilisée sur place.');
+		await fireEvent.click(dialog.getByRole('button', { name: 'Annuler le règlement' }));
+		await waitFor(() => expect(toastsShown()).toEqual(['Le règlement du solde est annulé.']));
+		expect(received.map((form) => Object.fromEntries(form))).toEqual([{ settledAt: booking.balanceSettledAt }]);
+		expect(update).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['refused', { type: 'failure', status: 400, location: '/', data: { error: 'La carte cadeau ne peut pas être recréditée.' } }, 'La carte cadeau ne peut pas être recréditée.'],
+		['without an answer', { type: 'error', error: new Error('Failed to fetch') }, 'Pas de réseau. Réessayez : ce ne sera fait qu’une fois.'],
+	])('« Annuler », %s: the window stays and says why', async (_what, answer, text) => {
+		answerWith(answer as never);
+		page();
+		const dialog = await undo();
+		await fireEvent.click(dialog.getByRole('button', { name: 'Annuler le règlement' }));
+		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent(text));
+		expect(update).not.toHaveBeenCalled();
 	});
 });

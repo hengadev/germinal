@@ -3,8 +3,10 @@
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import BalanceSettled from '#lib/components/admin/BalanceSettled.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
+	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
@@ -506,12 +508,13 @@ END:VCALENDAR`;
 				<div class="mt-6 pt-4 border-t border-border-card">
 					<h3 class="text-sm font-semibold text-foreground mb-2">Solde sur place</h3>
 					{#if data.reservation.balanceSettledAt}
-						<div class="flex items-center gap-2 text-sm">
-							<BadgeCheck size={16} class="text-green-600" />
-							<span class="text-foreground">
-								Solde réglé{#if data.reservation.balanceSettledByName}{' '}par {data.reservation.balanceSettledByName}{/if} le {formatDateTime(data.reservation.balanceSettledAt)}
-							</span>
-						</div>
+						<BalanceSettled
+							settledAt={data.reservation.balanceSettledAt}
+							settledByName={data.reservation.balanceSettledByName}
+							undoes={data.reservation.lastSettlement}
+							currency={data.reservation.currency}
+							timeZone={data.reservation.session.event.timeZone}
+						/>
 					{:else if data.reservation.isComp || !balanceDue}
 						<div class="text-muted-foreground">Rien à régler sur place</div>
 					{:else}
@@ -524,10 +527,15 @@ END:VCALENDAR`;
 									isSubmitting = true;
 									return async ({ result, update }) => {
 										isSubmitting = false;
+										const unanswered = requestFailure(result);
+										if (unanswered) {
+											form = { error: unanswered };
+											return;
+										}
 										if (result.type === 'success' && result.data) {
 											form = { success: (result.data as { message: string }).message };
-										} else if (result.type === 'failure' && result.data) {
-											form = { error: (result.data as { error?: string }).error || 'Action failed' };
+										} else if (result.type === 'failure') {
+											form = { error: (result.data as { error?: string } | undefined)?.error || 'Échec du règlement du solde' };
 										}
 										await update();
 									};

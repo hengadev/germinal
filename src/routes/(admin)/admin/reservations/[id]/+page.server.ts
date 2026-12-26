@@ -111,6 +111,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				origin: ((reservation as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
 				balanceSettledAt: null as string | null,
 				balanceSettledAmount: 0,
+				lastSettlement: { collected: 0, giftCard: 0 },
 				giftCardPaidAtDoor: 0,
 				balanceSettledByName: null as string | null,
 				lastMovedAt: null as string | null,
@@ -302,6 +303,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				balanceSettledAt: reservation.balanceSettledAt?.toISOString() ?? null,
 				balanceSettledAmount: reservation.balanceSettledAmount,
 				giftCardPaidAtDoor,
+				// What undoing the settlement would put back.
+				lastSettlement: {
+					collected: reservation.balanceSettledAmount - reservation.balanceKeptAmount,
+					giftCard: Math.max(0, giftCardPaidAtDoor - reservation.balanceKeptGiftCardAmount)
+				},
 				balanceSettledByName,
 				lastMovedAt: reservation.lastMovedAt?.toISOString() ?? null,
 				lastMovedByName,
@@ -593,6 +599,29 @@ export const actions: Actions = {
 			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Admin balance settlement failed');
 			return fail(400, { error: 'Échec du règlement du solde' });
+		}
+	},
+
+	/** « Annuler » a settlement, whenever it was made. */
+	undoSettleBalance: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+
+		const settledAt = new Date(String((await request.formData()).get('settledAt') ?? ''));
+		if (Number.isNaN(settledAt.getTime())) return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
+
+		if (env.USE_MOCK_DATA) {
+			return { success: true, message: 'Règlement annulé (données fictives)' };
+		}
+
+		try {
+			const { undoSettleBalanceAsAdmin } = await import('#lib/server/services/balance.ts');
+			const result = await undoSettleBalanceAsAdmin({ reservationId: params.id, settledAt, actorId: locals.user!.id });
+			if (result.ok) return { success: true, message: 'Le règlement du solde est annulé.' };
+			return fail(400, { error: result.error, outdated: 'outdated' in result });
+		} catch (err) {
+			const { logger } = await import('#lib/server/logger.ts');
+			logger.error({ err, reservationId: params.id }, 'Undoing a balance settlement failed');
+			return fail(500, { error: 'Le règlement n’a pas pu être annulé. Réessayez dans un instant.' });
 		}
 	},
 };
