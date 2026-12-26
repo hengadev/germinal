@@ -4,6 +4,9 @@ import {
 	formatCurrencyAmount,
 	getCurrencySymbol,
 	parseCurrency,
+	parseAmountInput,
+	readAmount,
+	writeAmount,
 	isValidCurrency
 } from '../../../src/lib/utils/currency';
 
@@ -90,5 +93,44 @@ describe('Event currency (issue 042)', () => {
 		expect(parseEventCurrency('JPY')).toBeNull();
 		expect(parseEventCurrency('')).toBeNull();
 		expect(parseEventCurrency(null)).toBeNull();
+	});
+});
+
+describe('an amount typed in a form', () => {
+	it.each([
+		['72,50', 7250],
+		['72.50', 7250],
+		['72,5', 7250],
+		['72,', 7200],
+		['72', 7200],
+		['0', 0],
+		['1 200', 120000],
+		['1 200,50 €', 120050],
+		// As Intl writes it in French: a narrow space, then a no-break one.
+		['1\u202f200,50\u00a0€', 120050],
+		['  85,50  ', 8550],
+		['0,07', 7],
+		['1234567,89', 123456789],
+	])('reads « %s »', (written, cents) => {
+		expect(parseAmountInput(written)).toEqual({ cents });
+		expect(readAmount(written)).toBe(cents / 100);
+	});
+
+	it.each(['12abc', '1.2.3', '-5', '12,505', '1,200.50', '1.200', '12 00', '1 2', ',50', '€', '€12', '1e3', 'douze', '99999999999999999999'])(
+		'refuses « %s »',
+		(written) => {
+			expect(parseAmountInput(written)).toEqual({ error: 'invalid' });
+			expect(readAmount(written)).toBeNaN();
+		}
+	);
+
+	it('tells an empty field from a wrong one', () => {
+		expect(parseAmountInput('   ')).toEqual({ error: 'blank' });
+		expect(parseAmountInput(null)).toEqual({ error: 'blank' });
+		expect(readAmount('')).toBeNull();
+	});
+
+	it('writes an amount back the French way', () => {
+		expect([writeAmount(72), writeAmount(72.5), writeAmount(0.07), writeAmount(null), writeAmount(NaN)]).toEqual(['72', '72,50', '0,07', '', '']);
 	});
 });

@@ -317,14 +317,14 @@ export const actions: Actions = {
 
 		let amount: number | undefined;
 		if (cancelledBy === 'guest') {
-			const { parseAmountInput } = await import('#lib/utils/currency.ts');
+			const { AMOUNT_REFUSAL, parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(amountRaw);
 			if ('error' in parsed) {
 				return fail(400, {
 					error:
 						parsed.error === 'blank'
 							? 'Indiquez le montant à rembourser (0 pour aucun remboursement)'
-							: 'Montant à rembourser invalide'
+							: AMOUNT_REFUSAL
 				});
 			}
 			amount = parsed.cents;
@@ -380,10 +380,10 @@ export const actions: Actions = {
 
 		let amount: number | undefined;
 		if (typeof amountRaw === 'string' && amountRaw.trim() !== '') {
-			const { parseAmountInput } = await import('#lib/utils/currency.ts');
+			const { AMOUNT_REFUSAL, parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(amountRaw);
 			if ('error' in parsed) {
-				return fail(400, { error: 'Invalid refund amount' });
+				return fail(400, { error: AMOUNT_REFUSAL });
 			}
 			amount = parsed.cents;
 			if (!Number.isFinite(amount) || amount <= 0) {
@@ -455,11 +455,11 @@ export const actions: Actions = {
 		const refundRaw = formData.get('refundAmount');
 		let refundAmount: number | undefined;
 		{
-			const { parseAmountInput } = await import('#lib/utils/currency.ts');
+			const { AMOUNT_REFUSAL, parseAmountInput } = await import('#lib/utils/currency.ts');
 			const parsed = parseAmountInput(refundRaw);
 			if ('error' in parsed) {
 				if (parsed.error !== 'blank') {
-					return fail(400, { error: 'Montant de remboursement invalide.' });
+					return fail(400, { error: AMOUNT_REFUSAL });
 				}
 			} else {
 				refundAmount = parsed.cents;
