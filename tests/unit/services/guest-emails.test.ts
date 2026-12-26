@@ -222,6 +222,44 @@ describe('refund email (issue 026)', () => {
 	});
 });
 
+describe('refund email of a Reservation that stands', () => {
+	it('says that it is still valid, never that it was cancelled', async () => {
+		queueEmailMock.mockClear();
+		await sendRefundEmail({ ...refundBase, locale: 'fr', isPartialRefund: true, reservationState: 'valid' });
+		await sendRefundEmail({ ...refundBase, locale: 'en', isPartialRefund: true, reservationState: 'valid' });
+		const [fr, en] = queueEmailMock.mock.calls.map(([email]) => email);
+
+		expect(fr.subject).toBe('Remboursement effectué - Dîner');
+		expect(fr.textBody).toContain(
+			'Nous vous avons remboursé 25,00\u00a0€ sur votre réservation pour Dîner. Votre réservation reste valable.'
+		);
+		expect(fr.htmlBody).toContain('<strong>Votre réservation reste valable.</strong>');
+		expect(en.subject).toBe('Refund Processed - Dîner');
+		expect(en.textBody).toContain(
+			'We have refunded €25.00 on your reservation for Dîner. Your reservation is still valid.'
+		);
+		for (const email of [fr, en]) {
+			expect(email.textBody + email.htmlBody).not.toMatch(/annulée|cancelled/);
+		}
+	});
+
+	it('says only what was refunded when the Reservation is left unmentioned', async () => {
+		queueEmailMock.mockClear();
+		await sendRefundEmail({ ...refundBase, locale: 'fr', reservationState: 'unmentioned' });
+		const [{ textBody, htmlBody }] = queueEmailMock.mock.calls[0];
+
+		expect(textBody).toContain('Nous vous avons remboursé 25,00\u00a0€ sur votre réservation pour Dîner.\n');
+		expect(textBody + htmlBody).not.toMatch(/reste valable|annulée/);
+	});
+
+	it('escapes the Event title in the HTML', async () => {
+		queueEmailMock.mockClear();
+		await sendRefundEmail({ ...refundBase, eventTitle: 'Pain & <vin>', reservationState: 'valid' });
+
+		expect(queueEmailMock.mock.calls[0][0].htmlBody).toContain('<strong>Pain &amp; &lt;vin&gt;</strong>');
+	});
+});
+
 describe('queued subjects of the ticket emails (issue 026)', () => {
 	it('queues the confirmation and reminder subjects in the Guest\'s language', async () => {
 		queueEmailMock.mockClear();

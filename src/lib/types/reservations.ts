@@ -4,6 +4,13 @@ export type Reservation = typeof reservations.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type Media = typeof media.$inferSelect;
 
+/**
+ * What a refund notification says of the Reservation: it was `cancelled`,
+ * it is still `valid` although some of its money was given back, or it is
+ * left `unmentioned` and only the amount is told.
+ */
+export type RefundedReservationState = 'cancelled' | 'valid' | 'unmentioned';
+
 export type CreateReservationInput = {
 	sessionId: string;
 	email: string;

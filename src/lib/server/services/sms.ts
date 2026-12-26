@@ -2,6 +2,7 @@ import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 import { env } from '../env';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import type { RefundedReservationState } from '#lib/types/reservations.ts';
 
 let twilioClient: any = null;
 
@@ -317,7 +318,8 @@ Questions? Contact us.`;
 }
 
 /**
- * Send refund SMS (Reservation cancelled and fully or partially refunded)
+ * Send refund SMS: with a cancellation, or for money given back on a
+ * Reservation that stays as it is (`reservationState`).
  */
 export async function sendRefundSMS(options: {
 	phone: string;
@@ -325,22 +327,37 @@ export async function sendRefundSMS(options: {
 	event: { titleEn?: string | null; titleFr?: string | null };
 	amount: number;
 	currency: string;
+	/** What becomes of the Reservation. Absent, it was cancelled. */
+	reservationState?: RefundedReservationState;
 	/** Issue 027: the SMS is written in the Guest's language. */
 	locale?: SmsLocale;
 }): Promise<void> {
 	const lang = options.locale ?? 'en';
 	const money = formatCurrency(options.amount, options.currency, lang === 'fr' ? 'fr-FR' : 'en-US');
+	const state = options.reservationState ?? 'cancelled';
+	const body =
+		lang === 'fr'
+			? {
+					cancelled: `votre réservation a été annulée et ${money} a été remboursé.`,
+					valid: `nous vous avons remboursé ${money}. Votre réservation reste valable.`,
+					unmentioned: `nous vous avons remboursé ${money}.`,
+				}[state]
+			: {
+					cancelled: `your reservation has been cancelled and ${money} has been refunded.`,
+					valid: `we have refunded ${money}. Your reservation is still valid.`,
+					unmentioned: `we have refunded ${money}.`,
+				}[state];
 
 	const message =
 		lang === 'fr'
 			? `💳 Remboursement effectué : ${eventTitleOf(options.event, lang)}
 
-Bonjour ${options.name}, votre réservation a été annulée et ${money} a été remboursé.
+Bonjour ${options.name}, ${body}
 
 Comptez 5 à 10 jours ouvrables pour le voir sur votre relevé.`
 			: `💳 Refund Processed: ${eventTitleOf(options.event, lang)}
 
-Hi ${options.name}, your reservation has been cancelled and ${money} has been refunded.
+Hi ${options.name}, ${body}
 
 It may take 5-10 business days to appear on your statement.`;
 

@@ -84,3 +84,33 @@ describe('sendReservationModifiedEmail (issue 025)', () => {
 		expect(queueEmailMock).not.toHaveBeenCalled();
 	});
 });
+
+describe('the refund of a smaller party', () => {
+	const smaller: ModifiedEmailData = {
+		...base,
+		partyChange: { quantity: 1, balanceDue: 0, currency: 'EUR', refundedAmount: 3500 },
+	};
+
+	it('says when it reaches the bank statement: no other email tells the Guest', async () => {
+		queueEmailMock.mockClear();
+		await sendReservationModifiedEmail({ ...smaller, locale: 'fr' });
+		await sendReservationModifiedEmail({ ...smaller, locale: 'en' });
+		const [fr, en] = queueEmailMock.mock.calls.map(([email]) => email);
+
+		for (const body of [fr.textBody, fr.htmlBody]) {
+			expect(body).toContain('Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés');
+		}
+		for (const body of [en.textBody, en.htmlBody]) {
+			expect(body).toContain('It typically appears on your statement within 5-10 business days');
+		}
+	});
+
+	it('says nothing of it when nothing is refunded', () => {
+		const text = generateModifiedTextTemplate({
+			...smaller,
+			locale: 'fr',
+			partyChange: { ...smaller.partyChange!, refundedAmount: undefined },
+		});
+		expect(text).not.toContain('relevé');
+	});
+});

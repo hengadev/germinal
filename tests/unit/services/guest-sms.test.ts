@@ -205,6 +205,20 @@ Hi Alice Martin, your reservation has been cancelled and €50.00 has been refun
 
 It may take 5-10 business days to appear on your statement.`);
 	});
+
+	it('says that a Reservation that stands is still valid, never that it was cancelled', async () => {
+		await sendRefundSMS({ ...base, locale: 'fr', reservationState: 'valid' });
+		const message = await sentMessage();
+		expect(message).toMatch(/nous vous avons remboursé 50[.,]00\s€\. Votre réservation reste valable\./);
+		expect(message).not.toContain('annulée');
+	});
+
+	it('says only what was refunded when the Reservation is left unmentioned', async () => {
+		await sendRefundSMS({ ...base, locale: 'en', reservationState: 'unmentioned' });
+		const message = await sentMessage();
+		expect(message).toContain('we have refunded €50.00.');
+		expect(message).not.toMatch(/cancelled|still valid/);
+	});
 });
 
 describe('French title fallback (as in the emails, issue 026)', () => {

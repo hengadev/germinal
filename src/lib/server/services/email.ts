@@ -2,7 +2,7 @@ import { logger } from '#lib/server/logger.ts';
 import { env, isBrevoConfigured } from '../env';
 import { sendBrevoEmail } from './brevo';
 import type { ContactEmailData } from '#lib/types/contact.ts';
-import type { TicketEmailData } from '#lib/types/reservations.ts';
+import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -827,6 +827,8 @@ export interface RefundEmailData {
 	amount: number;
 	currency: string;
 	isPartialRefund: boolean;
+	/** What becomes of the Reservation. Absent, it was cancelled. */
+	reservationState?: RefundedReservationState;
 	/** Issue 026: the Reservation's language. Null falls back to English. */
 	locale: 'fr' | 'en' | null;
 }
@@ -985,7 +987,8 @@ ${data.partyChange.balanceDue > 0
 			? `Reste à payer sur place : ${money(data.partyChange.balanceDue)}`
 			: 'Il ne reste rien à payer sur place.'}
 ${data.partyChange.refundedAmount
-			? `Montant remboursé : ${money(data.partyChange.refundedAmount)}`
+			? `Montant remboursé : ${money(data.partyChange.refundedAmount)}
+Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.`
 			: ''}
 
 SÉANCE :
@@ -1018,7 +1021,8 @@ ${data.partyChange.balanceDue > 0
 			? `Left to pay on site: ${money(data.partyChange.balanceDue)}`
 			: 'There is nothing left to pay on site.'}
 ${data.partyChange.refundedAmount
-			? `Amount refunded: ${money(data.partyChange.refundedAmount)}`
+			? `Amount refunded: ${money(data.partyChange.refundedAmount)}
+It typically appears on your statement within 5-10 business days, depending on your bank.`
 			: ''}
 
 SEATING:
@@ -1073,6 +1077,9 @@ function generateModifiedHtmlTemplate(data: ModifiedEmailData): string {
       ${data.partyChange.refundedAmount
 		? `<p style="margin: 12px 0 0 0; font-size: 15px;">
         <strong>${lang === 'fr' ? 'Montant remboursé :' : 'Amount refunded:'}</strong> ${money(data.partyChange.refundedAmount)}
+      </p>
+      <p style="margin: 4px 0 0 0; font-size: 14px; color: #6c757d;">
+        ${lang === 'fr' ? 'Il apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.' : 'It typically appears on your statement within 5-10 business days, depending on your bank.'}
       </p>`
 		: ''}
     </div>
@@ -1716,17 +1723,45 @@ ${L.footer}
 	logger.info({ to: data.email }, '📋 Newsletter confirmation email queued');
 }
 
+/** The refund email's name, in its subject and at its top. Only a cancelled
+ * Reservation calls its refund partial: a part of its money was kept. */
+function refundLabelOf(data: RefundEmailData): string {
+	const fr = data.locale === 'fr';
+	const cancelled = (data.reservationState ?? 'cancelled') === 'cancelled';
+	return data.isPartialRefund && cancelled
+		? (fr ? 'Remboursement partiel effectué' : 'Partial Refund Processed')
+		: (fr ? 'Remboursement effectué' : 'Refund Processed');
+}
+
+/** What was refunded, and what becomes of the Reservation. `strong` sets a
+ * value off: in bold in the HTML, left as it is in the text. */
+function refundSentence(data: RefundEmailData, strong: (value: string) => string): string {
+	const lang = data.locale ?? 'en';
+	const fr = lang === 'fr';
+	const amount = strong(formatCurrency(data.amount, data.currency, currencyLocaleOf(lang)));
+	const event = strong(data.eventTitle);
+	const state = data.reservationState ?? 'cancelled';
+
+	if (state === 'cancelled') {
+		return fr
+			? `Votre réservation pour ${event} a été annulée et ${data.isPartialRefund ? 'un remboursement partiel' : 'un remboursement'} de ${amount} a été effectué.`
+			: `Your reservation for ${event} has been cancelled and ${data.isPartialRefund ? 'a partial refund' : 'a refund'} of ${amount} has been processed.`;
+	}
+	const refunded = fr
+		? `Nous vous avons remboursé ${amount} sur votre réservation pour ${event}.`
+		: `We have refunded ${amount} on your reservation for ${event}.`;
+	if (state === 'unmentioned') return refunded;
+	return `${refunded} ${strong(fr ? 'Votre réservation reste valable.' : 'Your reservation is still valid.')}`;
+}
+
 function generateRefundTextTemplate(data: RefundEmailData): string {
 	const lang = data.locale ?? 'en';
 	const fr = lang === 'fr';
 	const money = (n: number, c: string) => formatCurrency(n, c, currencyLocaleOf(lang));
-	const refundLabel = data.isPartialRefund
-		? (fr ? 'Remboursement partiel effectué' : 'Partial Refund Processed')
-		: (fr ? 'Remboursement effectué' : 'Refund Processed');
+	const refundLabel = refundLabelOf(data);
 
 	const L = fr ? {
 		greeting: `Bonjour ${data.guestName},`,
-		body: `Votre réservation pour ${data.eventTitle} a été annulée et ${data.isPartialRefund ? 'un remboursement partiel' : 'un remboursement'} de ${money(data.amount, data.currency)} a été effectué.`,
 		details: 'DÉTAILS DE LA RÉSERVATION :',
 		id: 'Numéro de réservation : ',
 		refundAmount: 'Montant remboursé : ',
@@ -1734,7 +1769,6 @@ function generateRefundTextTemplate(data: RefundEmailData): string {
 		footer: 'Ceci est une notification automatique de Germinal.',
 	} : {
 		greeting: `Hi ${data.guestName},`,
-		body: `Your reservation for ${data.eventTitle} has been cancelled and ${data.isPartialRefund ? 'a partial refund' : 'a refund'} of ${money(data.amount, data.currency)} has been processed.`,
 		details: 'RESERVATION DETAILS:',
 		id: 'Reservation ID: ',
 		refundAmount: 'Refund Amount: ',
@@ -1747,7 +1781,7 @@ ${refundLabel}
 
 ${L.greeting}
 
-${L.body}
+${refundSentence(data, (value) => value)}
 
 ${L.details}
 ${data.sessionTitle}
@@ -1767,16 +1801,11 @@ function generateRefundHtmlTemplate(data: RefundEmailData): string {
 	const lang = data.locale ?? 'en';
 	const fr = lang === 'fr';
 	const money = (n: number, c: string) => formatCurrency(n, c, currencyLocaleOf(lang));
-	const refundLabel = data.isPartialRefund
-		? (fr ? 'Remboursement partiel effectué' : 'Partial Refund Processed')
-		: (fr ? 'Remboursement effectué' : 'Refund Processed');
+	const refundLabel = refundLabelOf(data);
 
 	const L = fr ? {
 		order: 'Réservation n° ',
 		greeting: `Bonjour ${escapeHtml(data.guestName)},`,
-		bodyPrefix: 'Votre réservation pour <strong>',
-		bodySuffix: `</strong> a été annulée et ${data.isPartialRefund ? 'un remboursement partiel' : 'un remboursement'} de <strong>`,
-		bodyEnd: '</strong> a été effectué.',
 		details: 'Détails de la réservation',
 		refundAmount: 'Montant remboursé',
 		timeline: 'Le remboursement apparaît généralement sur votre relevé sous 5 à 10 jours ouvrés, selon votre banque.',
@@ -1784,9 +1813,6 @@ function generateRefundHtmlTemplate(data: RefundEmailData): string {
 	} : {
 		order: 'Reservation #',
 		greeting: `Hi ${escapeHtml(data.guestName)},`,
-		bodyPrefix: 'Your reservation for <strong>',
-		bodySuffix: `</strong> has been cancelled and ${data.isPartialRefund ? 'a partial refund' : 'a refund'} of <strong>`,
-		bodyEnd: '</strong> has been processed.',
 		details: 'Reservation Details',
 		refundAmount: 'Refund Amount',
 		timeline: 'Refunds typically appear on your statement within 5-10 business days, depending on your bank.',
@@ -1810,7 +1836,7 @@ function generateRefundHtmlTemplate(data: RefundEmailData): string {
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
     <p style="margin: 0 0 16px 0; font-size: 16px;">${L.greeting}</p>
     <p style="margin: 0 0 16px 0; font-size: 16px;">
-      ${L.bodyPrefix}${escapeHtml(data.eventTitle)}${L.bodySuffix}${escapeHtml(money(data.amount, data.currency))}${L.bodyEnd}
+      ${refundSentence(data, (value) => `<strong>${escapeHtml(value)}</strong>`)}
     </p>
 
     <h3 style="margin: 24px 0 12px 0; color: #495057; font-size: 16px; font-weight: 600;">${L.details}</h3>
@@ -1847,11 +1873,11 @@ function generateRefundHtmlTemplate(data: RefundEmailData): string {
 }
 
 /**
- * Notify a Guest that their Reservation has been cancelled and (fully or
- * partially) refunded. Covers Admin-initiated refunds, the Guest
- * self-service cancellation flow when a refund is issued, and refunds that
- * arrive via the Stripe webhook (disputes, or refunds issued directly in
- * the Stripe dashboard).
+ * Notify a Guest of a refund. Most come with the cancellation of their
+ * Reservation: Admin-initiated refunds, and the Guest self-service
+ * cancellation flow when a refund is issued. Those issued directly in the
+ * Stripe dashboard arrive via its webhook, and may leave the Reservation as
+ * it is: `reservationState` says which.
  */
 export async function sendRefundEmail(data: RefundEmailData): Promise<void> {
 	// A Walk-in (issue 020) may have no email: nobody to notify.
@@ -1874,9 +1900,7 @@ export async function sendRefundEmail(data: RefundEmailData): Promise<void> {
 	await queueEmail({
 		type: 'reservation_refunded',
 		recipient: data.guestEmail,
-		subject: data.isPartialRefund
-			? (lang === 'fr' ? `Remboursement partiel effectué - ${data.eventTitle}` : `Partial Refund Processed - ${data.eventTitle}`)
-			: (lang === 'fr' ? `Remboursement effectué - ${data.eventTitle}` : `Refund Processed - ${data.eventTitle}`),
+		subject: `${refundLabelOf(data)} - ${data.eventTitle}`,
 		textBody,
 		htmlBody,
 		metadata: {

@@ -5,6 +5,7 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { sendTicketNotifications } from './ticket-notifications';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
+import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import { confirmReservationForPayment, expireReservationForFailedPayment } from './reservation-transitions';
 
 /**
@@ -306,10 +307,13 @@ export async function handleAsyncPaymentFailed(session: Stripe.Checkout.Session)
 /**
  * Handle refund from Stripe webhook.
  *
- * Covers refunds that don't go through the app's own admin refund action —
- * e.g. a dispute/chargeback, or a refund issued directly in the Stripe
- * dashboard — so this is the one refund path where we're finding out about
- * the refund after the fact, and where it may be partial or full.
+ * Stripe reports every refund. The app's own are already recorded on the
+ * payment and announced to the Guest by the action that made them: nothing
+ * is left to do. (Should the event overtake that record, by a few
+ * milliseconds, the Guest reads of the refund twice, rightly both times.)
+ * One issued directly in the Stripe dashboard is found out here, after the
+ * fact: it is recorded, and the Guest is told what it gives back, whether or
+ * not their Reservation still stands.
  */
 export async function handleRefund(charge: Stripe.Charge) {
 	if (!charge.payment_intent) {
@@ -333,23 +337,50 @@ export async function handleRefund(charge: Stripe.Charge) {
 		return;
 	}
 
-	const refundedAmount = charge.amount_refunded;
-	const isFullyRefunded = refundedAmount === charge.amount;
+	const isFullyRefunded = charge.amount_refunded === charge.amount;
 
-	await db.update(payments)
-		.set({
-			status: isFullyRefunded ? 'refunded' : 'partially_refunded',
-			refundedAmount,
-			// Issue 042: a refund that reached Stripe clears any recorded
-			// refund failure, so the « À traiter » alert disappears.
-			lastError: null,
-			updatedAt: new Date(),
-		})
-		.where(eq(payments.id, payment.id));
+	// What this event adds to the refunds already recorded. Read under a lock,
+	// so an event delivered twice is announced once. Nothing to add: the app
+	// made this refund itself, or the event arrives late.
+	const newlyRefunded = await db.transaction(async (tx: typeof db) => {
+		const [{ recorded }] = await tx
+			.select({ recorded: payments.refundedAmount })
+			.from(payments)
+			.where(eq(payments.id, payment.id))
+			.for('update');
+		if (charge.amount_refunded <= recorded) return 0;
+
+		await tx.update(payments)
+			.set({
+				status: isFullyRefunded ? 'refunded' : 'partially_refunded',
+				refundedAmount: charge.amount_refunded,
+				// Issue 042: a refund that reached Stripe clears any recorded
+				// refund failure, so the « À traiter » alert disappears.
+				lastError: null,
+				updatedAt: new Date(),
+			})
+			.where(eq(payments.id, payment.id));
+		return charge.amount_refunded - recorded;
+	});
+
+	if (newlyRefunded === 0) {
+		logger.info({ paymentId: payment.id }, 'Refund reported by Stripe already recorded');
+		return;
+	}
 
 	// Notify the guest — best-effort, never blocks the webhook response
 	const reservation = payment.reservation;
 	if (reservation) {
+		// A Reservation that still stands is never told as cancelled. It is
+		// said to be valid only when that helps: not once its Seating is over,
+		// nor when everything was given back, which often comes before a
+		// cancellation (« Remboursées mais toujours actives », À traiter).
+		const reservationState: RefundedReservationState =
+			reservation.status !== 'confirmed'
+				? 'cancelled'
+				: isFullyRefunded || reservation.eventSession.endTime <= new Date()
+					? 'unmentioned'
+					: 'valid';
 		try {
 			const { sendRefundEmail } = await import('./email');
 			// Issue 026: the email is written in the Guest's language.
@@ -362,9 +393,10 @@ export async function handleRefund(charge: Stripe.Charge) {
 				sessionStartTime: reservation.eventSession.startTime,
 				timeZone: reservation.eventSession.event.timeZone,
 				reservationId: reservation.id,
-				amount: refundedAmount,
+				amount: newlyRefunded,
 				currency: payment.currency,
 				isPartialRefund: !isFullyRefunded,
+				reservationState,
 				locale: lang,
 			});
 		} catch (error) {
@@ -379,8 +411,9 @@ export async function handleRefund(charge: Stripe.Charge) {
 					phone: reservation.guestPhone,
 					name: reservation.guestName,
 					event: reservation.eventSession.event,
-					amount: refundedAmount,
+					amount: newlyRefunded,
 					currency: payment.currency,
+					reservationState,
 					// Issue 027: the SMS is written in the Guest's language.
 					locale: reservation.locale === 'fr' ? 'fr' : 'en',
 				});
