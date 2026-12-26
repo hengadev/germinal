@@ -4,12 +4,13 @@
 	 * depuis le menu ⋮ de sa carte dans Arrivées. Annulation : le montant
 	 * pré-rempli par la politique d'annulation, modifiable (0 autorisé), ou
 	 * « Annulée par Germinal » pour un remboursement intégral. Remboursement
-	 * partiel : sans annuler. Le serveur revérifie la permission et le jour
-	 * en cours ; après un succès, un toast montre le message et la liste se
-	 * recharge (une partie annulée quitte la liste).
+	 * sans annuler : le montant est à choisir, et la réservation reste telle
+	 * quelle. Le serveur revérifie la permission et le jour en cours ; après
+	 * un succès, un toast montre le message et la liste se recharge (une
+	 * partie annulée quitte la liste).
 	 */
-	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { fade, fly } from 'svelte/transition';
 	import { Ban, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -26,6 +27,7 @@
 
 	const target = $derived(cancelRefundForm.target);
 	const isCancel = $derived(cancelRefundForm.kind === 'cancel');
+	const title = $derived(isCancel ? 'Annuler la réservation' : 'Rembourser sans annuler');
 
 	const refundableLabel = $derived(
 		target ? formatCurrency(target.refundable, target.currency, 'fr-FR') : ''
@@ -33,28 +35,21 @@
 
 	let sheetEl = $state<HTMLElement | null>(null);
 	let submitting = $state(false);
-	/** Why nothing came back from the server, the last time it was sent. */
-	let failure = $state<string | null>(null);
+	/** Why the last try did nothing: refused, or without an answer. */
+	let error = $state<string | null>(null);
 	// « Annulée par le client » (montant modifiable) ou « Annulée par Germinal ».
 	let cancelledBy = $state<'guest' | 'germinal'>('guest');
 	let amount = $state('');
 
+	/** Des centimes, comme on les tape dans le champ. */
+	const typed = (cents: number) => (cents / 100).toFixed(2);
+
 	$effect(() => {
 		if (cancelRefundForm.kind) {
-			failure = null;
+			error = null;
 			cancelledBy = 'guest';
-			// Pré-rempli : ce que la politique suggère (annulation) ou tout ce
-			// qui reste remboursable (remboursement partiel).
-			const kind = cancelRefundForm.kind;
-			const t = cancelRefundForm.target;
-			amount =
-				kind === 'cancel'
-					? t && t.suggested !== null
-						? (t.suggested / 100).toFixed(2)
-						: '0.00'
-					: t
-						? (t.refundable / 100).toFixed(2)
-						: '';
+			// Annulation : ce que la politique suggère. Remboursement : rien, il se choisit.
+			amount = cancelRefundForm.kind === 'cancel' ? typed(cancelRefundForm.target?.suggested ?? 0) : '';
 			sheetEl?.focus();
 		}
 	});
@@ -63,18 +58,36 @@
 		closeCancelRefund();
 	}
 
-	const refusal = $derived.by(() => {
-		const form = page.form as
-			| {
-					error?: string;
-					reservationId?: string;
-					cancelReservation?: boolean;
-					refundReservation?: boolean;
-					message?: string;
-			  }
-			| null;
-		return form && form.reservationId === target?.reservationId && form.error ? form.error : null;
-	});
+	/** What the server answers to both forms. */
+	interface Answer {
+		message: string;
+		error: string;
+		/** What can still be given back, when it is no longer what the sheet shows. */
+		refundable?: number;
+		/** What is still owed, when only a part of the amount was given back. */
+		missing?: number;
+	}
+
+	const send: SubmitFunction = () => {
+		const name = target?.guestName ?? 'Réservation';
+		submitting = true;
+		error = null;
+		return async ({ result, update }) => {
+			const answer = 'data' in result ? (result.data as unknown as Answer) : null;
+			error = requestFailure(result) ?? answer?.error ?? null;
+			if (!error) await update();
+			submitting = false;
+			if (result.type === 'success' && answer) {
+				toast.success(name, answer.message);
+				close();
+			} else if (answer?.refundable !== undefined && cancelRefundForm.target) {
+				// Rien ne repart sans un nouveau choix : ce qui manque encore, ou rien.
+				cancelRefundForm.target.refundable = answer.refundable;
+				amount = answer.missing ? typed(answer.missing) : '';
+				await refreshAll();
+			}
+		};
+	};
 
 	const BTN =
 		'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none';
@@ -97,7 +110,7 @@
 		bind:this={sheetEl}
 		role="dialog"
 		aria-modal="true"
-		aria-label={isCancel ? 'Annuler la réservation' : 'Rembourser'}
+		aria-label={title}
 		tabindex="-1"
 		class="fixed inset-x-0 bottom-0 z-[60] mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border-card bg-background p-4 [@media(display-mode:standalone)]:pb-8 shadow-lg"
 		transition:fly={{ y: 320, duration: motion(250), easing: cubicOut }}
@@ -105,9 +118,7 @@
 		data-no-swipe
 	>
 		<header class="mb-3 flex items-center justify-between gap-3">
-			<h2 class="text-lg font-semibold text-foreground">
-				{isCancel ? 'Annuler la réservation' : 'Rembourser'}
-			</h2>
+			<h2 class="text-lg font-semibold text-foreground">{title}</h2>
 			<button
 				type="button"
 				onclick={close}
@@ -124,27 +135,7 @@
 		</p>
 
 		{#if isCancel}
-			<form
-				method="POST"
-				action="?/cancelReservation"
-				use:enhance={() => {
-					submitting = true;
-					failure = null;
-					return async ({ result, update }) => {
-						failure = requestFailure(result);
-						if (!failure) await update();
-						submitting = false;
-						if (failure) return;
-						const form = page.form as
-							| { error?: string; reservationId?: string; message?: string }
-							| null;
-						if (form && form.reservationId === target.reservationId && !form.error && form.message) {
-							toast.success('Réservation', form.message);
-							close();
-						}
-					};
-				}}
-			>
+			<form method="POST" action="?/cancelReservation" use:enhance={send}>
 				<fieldset class="space-y-3" disabled={submitting}>
 					<input type="hidden" name="reservationId" value={target.reservationId} />
 					<input type="hidden" name="cancelledBy" value={cancelledBy} />
@@ -197,7 +188,7 @@
 						</div>
 					{/if}
 
-					<SheetMessage message={failure ?? refusal} />
+					<SheetMessage message={error} />
 
 					<button
 						type="submit"
@@ -211,49 +202,43 @@
 				</fieldset>
 			</form>
 		{:else}
-			<form
-				method="POST"
-				action="?/refundReservation"
-				use:enhance={() => {
-					submitting = true;
-					failure = null;
-					return async ({ result, update }) => {
-						// The money may have left: trying again would refund twice.
-						failure = requestFailure(result, 'Vérifiez dans la liste avant de recommencer.');
-						if (!failure) await update();
-						submitting = false;
-						if (failure) return;
-						const form = page.form as
-							| { error?: string; reservationId?: string; message?: string }
-							| null;
-						if (form && form.reservationId === target.reservationId && !form.error && form.message) {
-							toast.success('Remboursement', form.message);
-							close();
-						}
-					};
-				}}
-			>
+			<form method="POST" action="?/refundReservation" use:enhance={send}>
 				<fieldset class="space-y-3" disabled={submitting}>
 					<input type="hidden" name="reservationId" value={target.reservationId} />
+					<!-- Ce que la personne a sous les yeux : renvoyé deux fois, l'argent ne part qu'une fois. -->
+					<input type="hidden" name="refundableShown" value={target.refundable} />
+					<dl class="space-y-1 text-sm">
+						{#each [['Payé en ligne', target.paidOnline], ['Déjà remboursé', target.paidOnline - target.refundable]] as const as [what, cents] (what)}
+							<div class="flex items-center justify-between">
+								<dt class="text-foreground-alt">{what}</dt>
+								<dd class="font-semibold text-foreground tabular-nums">
+									{formatCurrency(cents, target.currency, 'fr-FR')}
+								</dd>
+							</div>
+						{/each}
+					</dl>
 					<div>
-						<label class={LABEL} for="{uid}-refund-amount">Montant</label>
+						<label class={LABEL} for="{uid}-refund-amount">Montant à rembourser</label>
 						<input
 							id="{uid}-refund-amount"
 							name="amount"
 							type="number"
 							inputmode="decimal"
-							min="0"
+							min="0.01"
+							max={target.refundable / 100}
 							step="0.01"
 							bind:value={amount}
 							required
 							class="{INPUT} mt-1 tabular-nums"
 						/>
-						<p class="mt-1 text-xs text-muted-foreground tabular-nums">
+						<p class="mt-1 text-xs text-foreground-alt tabular-nums">
 							maximum&nbsp;: {refundableLabel}
 						</p>
 					</div>
 
-					<SheetMessage message={failure ?? refusal} />
+					<SheetMessage message={error}>
+						La réservation reste valable. Le remboursement est définitif et le client reçoit un email.
+					</SheetMessage>
 
 					<button
 						type="submit"

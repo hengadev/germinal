@@ -11,6 +11,8 @@
 				return { text: 'Réservation annulée', class: 'bg-red-50 text-red-700', icon: CalendarX };
 			case 'reservation.refund':
 				return { text: 'Remboursement traité', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.refund_failed':
+				return { text: 'Remboursement non abouti', class: 'bg-red-50 text-red-700', icon: RotateCcw };
 			case 'event.delete':
 				return { text: 'Événement supprimé', class: 'bg-red-50 text-red-700', icon: XCircle };
 			case 'session.delete':

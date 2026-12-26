@@ -137,10 +137,11 @@ const SHEETS: [string, Open, RegExp][] = [
 	],
 	[
 		'« Rembourser »',
-		() => {
+		async () => {
 			draw(CancelRefundSheet);
 			const open = () => openCancelRefund('refund', { ...party, paidOnline: 4000, refundable: 4000, suggested: null });
 			flushSync(open);
+			await type(/^Montant/, '15');
 			return open;
 		},
 		/^Rembourser/,
@@ -157,17 +158,15 @@ const SHEETS: [string, Open, RegExp][] = [
 		/^Vérifier/,
 	],
 ];
-/** The money may have left: what the refund says is not to try again. */
-const advice = (sheet: string) => (sheet === '« Rembourser »' ? 'Vérifiez dans la liste avant de recommencer.' : 'Réessayez dans un instant.');
 
-describe.each(SHEETS)('%s', (name, open, button) => {
+describe.each(SHEETS)('%s', (_name, open, button) => {
 	it('stays open and says that nothing came back, then can be sent again', async () => {
 		noAnswer();
 		await open();
 		expect(screen.queryByRole('alert')).toBeNull();
 		await press(button);
 
-		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(`Pas de réseau. ${advice(name)}`));
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(NO_NETWORK));
 		// The error page of SvelteKit comes from here.
 		expect(update).not.toHaveBeenCalled();
 		expect(onlineState.online).toBe(false);
@@ -197,7 +196,7 @@ describe.each(SHEETS)('%s', (name, open, button) => {
 		crash();
 		await open();
 		await press(button);
-		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(`L’opération n’a pas abouti. ${advice(name)}`));
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('L’opération n’a pas abouti. Réessayez dans un instant.'));
 		expect(update).not.toHaveBeenCalled();
 		expect(onlineState.online).toBe(true);
 	});

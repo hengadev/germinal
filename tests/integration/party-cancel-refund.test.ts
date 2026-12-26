@@ -3,9 +3,10 @@
  * Issue 041 — cancel a party's Reservation or refund part of what was
  * paid, from the Staff portal: the `cancel_refund` permission, the current
  * Day of this Event, the refund amounts, and the refund figures each
- * party card shows.
+ * party card shows. A refund leaves the Reservation as it is, and is never
+ * paid twice.
  */
-import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
 	auditLog,
@@ -13,10 +14,13 @@ import {
 	eventServices,
 	eventSessions,
 	events,
+	giftCardLedger,
+	giftCards,
 	payments,
 	reservations,
 	users,
 } from '../../src/lib/server/db/schema';
+import { formatCurrency } from '../../src/lib/utils/currency';
 import { dayOf } from '../../src/lib/utils/event-time';
 import { staffAccess, type StaffWho } from '../../src/lib/staff/access';
 import {
@@ -28,20 +32,43 @@ import {
 
 const testDb = getTestDatabase();
 
+/**
+ * Stripe as it really answers: the same key gets the same answer for a day, a refusal
+ * included, and the money leaves once for each key.
+ */
+const bank = vi.hoisted(() => ({
+	answers: new Map<string, { id: string; amount: number } | Error>(),
+	/** What it answers to the requests that it does not know, instead of a refund. */
+	refusal: null as Error | null,
+	/** The money leaves, but the answer never comes back to the app. */
+	losesAnswers: false,
+	/** It answers once this many requests have come: they are really there at the same moment. */
+	waitsFor: 1,
+	asked: 0,
+}));
+/** What really left, in cents. */
+const left = () => [...bank.answers.values()].reduce((sum, answer) => sum + (answer instanceof Error ? 0 : answer.amount), 0);
+const stripeError = (type: string, message: string) => Object.assign(new Error(message), { type });
+
 vi.mock('../../src/lib/server/services/stripe', () => ({
 	createCheckoutSession: vi.fn(),
 	cancelCheckoutSession: vi.fn().mockResolvedValue(undefined),
-	// Stripe refunds exactly what it is asked to.
-	createRefund: vi.fn(async (_paymentIntentId: string, amount?: number) => ({
-		id: 're_test_mock',
-		amount: amount ?? 0,
-		status: 'succeeded',
-	})),
+	createRefund: vi.fn(async (_paymentIntentId: string, amount: number, { idempotencyKey }: { idempotencyKey: string }) => {
+		bank.asked += 1;
+		while (bank.asked < bank.waitsFor) await new Promise((soon) => setTimeout(soon, 5));
+		const known = bank.answers.get(idempotencyKey);
+		const answer = known ?? bank.refusal ?? { id: `re_${bank.answers.size}`, amount };
+		bank.answers.set(idempotencyKey, answer);
+		if (answer instanceof Error) throw answer;
+		if (bank.losesAnswers) throw stripeError('StripeConnectionError', 'An error occurred with our connection to Stripe.');
+		return answer;
+	}),
 }));
 
 const notifications = vi.hoisted(() => ({
 	sendRefundEmail: vi.fn().mockResolvedValue(undefined),
 	sendCancellationEmail: vi.fn().mockResolvedValue(undefined),
+	sendReservationModifiedEmail: vi.fn().mockResolvedValue(undefined),
 	sendRefundSMS: vi.fn().mockResolvedValue(undefined),
 	sendCancellationSMS: vi.fn().mockResolvedValue(undefined),
 }));
@@ -49,6 +76,7 @@ const notifications = vi.hoisted(() => ({
 vi.mock('../../src/lib/server/services/email', () => ({
 	sendRefundEmail: notifications.sendRefundEmail,
 	sendCancellationEmail: notifications.sendCancellationEmail,
+	sendReservationModifiedEmail: notifications.sendReservationModifiedEmail,
 }));
 
 vi.mock('../../src/lib/server/services/sms', () => ({
@@ -86,6 +114,9 @@ type Service = typeof import('../../src/lib/server/services/party-cancel-refund'
 type Stripe = typeof import('../../src/lib/server/services/stripe');
 let service: Service;
 let stripe: Stripe;
+let waitlist: typeof import('../../src/lib/server/services/waitlist');
+let moneyAlerts: typeof import('../../src/lib/server/services/money-alerts').moneyAlerts;
+let handleRefund: typeof import('../../src/lib/server/services/payments').handleRefund;
 
 const ZONE = 'Europe/Paris';
 const NOW = new Date('2026-06-06T12:00:00+02:00'); // un samedi, pendant le Jour
@@ -101,9 +132,17 @@ const ADMIN: StaffWho = { kind: 'admin' };
 beforeEach(async () => {
 	await setupTestDatabase();
 	vi.clearAllMocks();
+	bank.answers.clear();
+	bank.refusal = null;
+	bank.losesAnswers = false;
+	bank.waitsFor = 1;
+	bank.asked = 0;
 	if (!service) {
 		service = await import('../../src/lib/server/services/party-cancel-refund');
 		stripe = await import('../../src/lib/server/services/stripe');
+		waitlist = await import('../../src/lib/server/services/waitlist');
+		({ moneyAlerts } = await import('../../src/lib/server/services/money-alerts'));
+		({ handleRefund } = await import('../../src/lib/server/services/payments'));
 	}
 });
 
@@ -200,6 +239,7 @@ async function seed() {
 	}
 
 	const alice = await reservation(seating.id, 'Alice', 4000);
+	const [alicePayment] = await testDb.select().from(payments).where(eq(payments.reservationId, alice.id));
 	const bobTomorrow = await reservation(seatingTomorrow.id, 'Bob', 3000);
 	const walkIn = await reservation(seating.id, 'Walkin'); // rien payé en ligne
 
@@ -245,7 +285,7 @@ async function seed() {
 		})
 		.returning();
 
-	return { event, seating, alice, bobTomorrow, walkIn, carole, actor, dates: [today, tomorrow] };
+	return { event, seating, alice, alicePayment, bobTomorrow, walkIn, carole, actor, dates: [today, tomorrow] };
 }
 
 function accessFor(who: StaffWho, dates: string[]) {
@@ -368,67 +408,419 @@ describe('cancelParty', () => {
 	});
 });
 
+/** An amount as people read it: « 15,00 € ». */
+const euros = (cents: number) => formatCurrency(cents, 'EUR', 'fr-FR');
+
 describe('refundParty', () => {
-	it('refunds part of what was paid, without cancelling', async () => {
-		const { event, alice, actor, dates } = await seed();
-		const result = await service.refundParty({
-			access: accessFor(WITH_PERMISSION, dates),
-			eventId: event.id,
-			reservationId: alice.id,
-			amount: 1500,
-			actorId: actor.id,
+	type Seeded = Awaited<ReturnType<typeof seed>>;
+
+	/** Gives money back to Alice, who paid 40 € online and owes 10 € at the table. */
+	const giveBack = (seeded: Seeded, amount: number, options: Partial<Parameters<Service['refundParty']>[0]> = {}) =>
+		service.refundParty({
+			access: accessFor(WITH_PERMISSION, seeded.dates),
+			eventId: seeded.event.id,
+			reservationId: seeded.alice.id,
+			amount,
+			refundableShown: 4000,
+			actorId: seeded.actor.id,
+			now: NOW,
+			...options,
 		});
-		expect(result.ok).toBe(true);
-		const [row] = await testDb
-			.select({ status: reservations.status })
-			.from(reservations)
-			.where(eq(reservations.id, alice.id));
-		expect(row.status).toBe('cancelled'); // processRefund's existing behaviour, shared with the admin action
-		expect(stripe.createRefund).toHaveBeenCalledWith('pi_' + alice.id, 1500, expect.anything());
-		const [log] = await testDb
-			.select()
-			.from(auditLog)
-			.where(eq(auditLog.entityId, alice.id));
-		expect(log.action).toBe('reservation.refund');
+	async function stateOf({ alice, seating }: Seeded) {
+		const [booking] = await testDb.select().from(reservations).where(eq(reservations.id, alice.id));
+		const [payment] = await testDb.select().from(payments).where(eq(payments.reservationId, alice.id));
+		const [room] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, seating.id));
+		return { booking, payment, room };
+	}
+	const journalOf = ({ alice }: Seeded) => testDb.select().from(auditLog).where(eq(auditLog.entityId, alice.id));
+	/** What Alice paid with a gift card, the rest with her bank card. */
+	async function paidByGiftCard({ alice }: Seeded, share: number, rest: number) {
+		const [card] = await testDb
+			.insert(giftCards)
+			.values({ code: 'GERM-AAAA-BBBB', initialAmount: 10000, balance: 10000 - share, expiresAt: new Date('2027-06-06') })
+			.returning();
+		await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -share, reason: 'booking', reservationId: alice.id });
+		await testDb.update(reservations).set({ giftCardAmount: share, ...(rest ? {} : { paymentId: null }) }).where(eq(reservations.id, alice.id));
+		if (rest) await testDb.update(payments).set({ amount: rest }).where(eq(payments.reservationId, alice.id));
+		else await testDb.delete(payments).where(eq(payments.reservationId, alice.id));
+		return async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance;
+	}
+
+	it('gives a part back and leaves the booking as it is', async () => {
+		const seeded = await seed();
+		// Full, with people waiting: the seats of a cancelled booking would be offered to them.
+		await testDb.update(eventSessions).set({ totalCapacity: 4, availableCapacity: 0, allowWaitlist: true }).where(eq(eventSessions.id, seeded.seating.id));
+		const before = await stateOf(seeded);
+
+		expect(await giveBack(seeded, 1500)).toEqual({ ok: true, message: `${euros(1500)} remboursés. La réservation reste valable.` });
+
+		const after = await stateOf(seeded);
+		expect(after.booking).toEqual(before.booking);
+		expect(after.room).toEqual(before.room);
+		expect(waitlist.notifyWaitlist).not.toHaveBeenCalled();
+		expect(after.payment).toMatchObject({ refundedAmount: 1500, status: 'partially_refunded', lastError: null });
+		expect(stripe.createRefund).toHaveBeenCalledExactlyOnceWith(`pi_${seeded.alice.id}`, 1500, expect.anything());
+		expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund', adminId: seeded.actor.id, metadata: { amount: 1500 } }]);
 	});
 
-	it('refuses an over-refund', async () => {
-		const { event, alice, actor, dates } = await seed();
-		const result = await service.refundParty({
-			access: accessFor(WITH_PERMISSION, dates),
-			eventId: event.id,
-			reservationId: alice.id,
-			amount: 5000,
-			actorId: actor.id,
+	it('tells the guest that the booking stays, by email and by text', async () => {
+		const seeded = await seed();
+		await testDb.update(reservations).set({ guestPhone: '+33612345678', notificationPreference: 'both', locale: 'fr' }).where(eq(reservations.id, seeded.alice.id));
+		await giveBack(seeded, 1500);
+
+		expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({
+			guestEmail: 'alice@example.com', eventTitle: 'Dîner', amount: 1500, currency: 'EUR', isPartialRefund: true, reservationState: 'valid', locale: 'fr',
 		});
-		expect(result).toEqual({
+		expect(notifications.sendRefundSMS).toHaveBeenCalledOnce();
+		expect(notifications.sendRefundSMS.mock.calls[0][0]).toMatchObject({ phone: '+33612345678', amount: 1500, reservationState: 'valid', locale: 'fr' });
+		expect(notifications.sendCancellationEmail).not.toHaveBeenCalled();
+	});
+
+	it('says nothing of the booking once the evening is over', async () => {
+		const seeded = await seed();
+		await giveBack(seeded, 1500, { now: new Date(seeded.seating.endTime.getTime() + 60_000) });
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1500, reservationState: 'unmentioned' });
+	});
+
+	it('can give everything back, and the booking still stands', async () => {
+		const seeded = await seed();
+		expect((await giveBack(seeded, 4000)).ok).toBe(true);
+		const { booking, payment } = await stateOf(seeded);
+		expect(booking).toMatchObject({ status: 'confirmed', quantity: 2, balanceAmount: 1000 });
+		expect(payment).toMatchObject({ refundedAmount: 4000, status: 'refunded' });
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 4000, isPartialRefund: false, reservationState: 'valid' });
+	});
+
+	describe('is not paid twice', () => {
+		it('when it is sent again because its answer never came', async () => {
+			const seeded = await seed();
+			await giveBack(seeded, 1500);
+			expect(await giveBack(seeded, 1500)).toEqual({ ok: true, message: `Ce remboursement de ${euros(1500)} était déjà fait. La réservation reste valable.` });
+
+			expect(left()).toBe(1500);
+			expect((await stateOf(seeded)).payment.refundedAmount).toBe(1500);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+			expect(await journalOf(seeded)).toHaveLength(1);
+		});
+
+		it('when two people send it at the same moment', async () => {
+			const seeded = await seed();
+			bank.waitsFor = 2;
+			const answers = await Promise.all([giveBack(seeded, 1500), giveBack(seeded, 1500)]);
+			expect(answers.map((answer) => answer.ok)).toEqual([true, true]);
+
+			expect(left()).toBe(1500);
+			expect((await stateOf(seeded)).payment.refundedAmount).toBe(1500);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+			expect(await journalOf(seeded)).toHaveLength(1);
+		});
+
+		it('when the app stopped before it could write it down', async () => {
+			const seeded = await seed();
+			await giveBack(seeded, 1500);
+			await testDb.update(payments).set({ refundedAmount: 0, status: 'succeeded' }).where(eq(payments.reservationId, seeded.alice.id));
+			// Stripe reports its refunds by itself, but this phone is faster.
+			await testDb.update(payments).set({ updatedAt: seeded.alicePayment.updatedAt }).where(eq(payments.reservationId, seeded.alice.id));
+			expect((await giveBack(seeded, 1500)).ok).toBe(true);
+
+			expect(left()).toBe(1500);
+			expect((await stateOf(seeded)).payment.refundedAmount).toBe(1500);
+		});
+
+		it('when Stripe does not answer, and it is sent again', async () => {
+			const seeded = await seed();
+			bank.losesAnswers = true;
+			expect(await giveBack(seeded, 1500)).toEqual({
+				ok: false,
+				error: 'Stripe n’a pas répondu. Réessayez avec le même montant : il ne partira pas deux fois.',
+			});
+			// Nobody knows yet: nothing is written down, and the guest is not told.
+			expect((await stateOf(seeded)).payment).toEqual(seeded.alicePayment);
+			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+
+			bank.losesAnswers = false;
+			expect((await giveBack(seeded, 1500)).ok).toBe(true);
+			expect(left()).toBe(1500);
+			expect((await stateOf(seeded)).payment.refundedAmount).toBe(1500);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+		});
+
+		it('when only the gift card got its share, and what is missing is sent again', async () => {
+			const seeded = await seed();
+			const balance = await paidByGiftCard(seeded, 1000, 3000);
+			bank.losesAnswers = true;
+			expect(await giveBack(seeded, 1500)).toEqual({
+				ok: false,
+				error: `${euros(1000)} sont rendus sur la carte cadeau. Stripe n’a pas répondu pour ${euros(500)} : réessayez.`,
+				refundable: 3000,
+				missing: 500,
+			});
+
+			// The sheet shows what is left, and has typed what is missing.
+			bank.losesAnswers = false;
+			expect((await giveBack(seeded, 500, { refundableShown: 3000 })).ok).toBe(true);
+			expect(left()).toBe(500);
+			expect(await balance()).toBe(10000);
+		});
+	});
+
+	it('tells the guest once, even when Stripe reports the refund before the app has written it down', async () => {
+		const seeded = await seed();
+		const report = { payment_intent: `pi_${seeded.alice.id}`, amount: 4000, amount_refunded: 1500 };
+		vi.mocked(stripe.createRefund).mockImplementationOnce(async (_id, amount) => {
+			await handleRefund(report as never);
+			return { id: 're_1', amount: amount! } as never;
+		});
+		expect((await giveBack(seeded, 1500)).ok).toBe(true);
+		expect((await stateOf(seeded)).payment.refundedAmount).toBe(1500);
+		expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+	});
+
+	it('says what was given back since the sheet was opened, instead of adding to it', async () => {
+		const seeded = await seed();
+		await giveBack(seeded, 1000);
+		expect(await giveBack(seeded, 1500)).toEqual({
 			ok: false,
-			error: 'Le montant à rembourser dépasse le montant remboursable',
+			error: `${euros(1000)} viennent d’être remboursés. Il reste ${euros(3000)} : vérifiez avant de recommencer.`,
+			refundable: 3000,
 		});
+		expect(left()).toBe(1000);
+
+		// The sheet now shows what is left: the person decides again.
+		expect((await giveBack(seeded, 1500, { refundableShown: 3000 })).ok).toBe(true);
+		expect(left()).toBe(2500);
+	});
+
+	it('says that nothing is left when everything was given back since', async () => {
+		const seeded = await seed();
+		await giveBack(seeded, 4000);
+		expect(await giveBack(seeded, 1500)).toEqual({
+			ok: false,
+			error: `${euros(4000)} viennent d’être remboursés. Il ne reste rien à rembourser.`,
+			refundable: 0,
+		});
+		expect(left()).toBe(4000);
+	});
+
+	it('refuses a booking that a colleague has just cancelled', async () => {
+		const seeded = await seed();
+		await testDb.update(reservations).set({ status: 'cancelled' }).where(eq(reservations.id, seeded.alice.id));
+		expect(await giveBack(seeded, 1500)).toEqual({ ok: false, error: 'Cette réservation est déjà annulée.' });
+		expect(left()).toBe(0);
+	});
+
+	it.each([
+		['more than what is left', 4001, `Le maximum est de ${euros(4000)}.`],
+		['nothing', 0, 'Indiquez le montant à rembourser.'],
+		['less than nothing', -500, 'Indiquez le montant à rembourser.'],
+		['a part of a cent', 1500.5, 'Indiquez le montant à rembourser.'],
+	])('refuses %s', async (_what, amount, error) => {
+		const seeded = await seed();
+		expect(await giveBack(seeded, amount)).toEqual({ ok: false, error });
 		expect(stripe.createRefund).not.toHaveBeenCalled();
 	});
 
 	it('refuses without the permission and for another Day', async () => {
-		const { event, alice, bobTomorrow, actor, dates } = await seed();
-		const access = accessFor(WITHOUT_PERMISSION, dates);
-		expect(
-			await service.refundParty({
-				access,
-				eventId: event.id,
-				reservationId: alice.id,
-				amount: 100,
-				actorId: actor.id,
-			})
-		).toEqual({ ok: false, error: expect.stringContaining('permission') });
-		expect(
-			await service.refundParty({
-				access: accessFor(ADMIN, dates),
-				eventId: event.id,
-				reservationId: bobTomorrow.id,
-				amount: 100,
-				actorId: actor.id,
-			})
-		).toEqual({ ok: false, error: "Cette réservation n'est pas pour le jour en cours." });
+		const seeded = await seed();
+		expect(await giveBack(seeded, 100, { access: accessFor(WITHOUT_PERMISSION, seeded.dates) })).toEqual({ ok: false, error: expect.stringContaining('permission') });
+		expect(await giveBack(seeded, 100, { access: accessFor(ADMIN, seeded.dates), reservationId: seeded.bobTomorrow.id })).toEqual({
+			ok: false,
+			error: "Cette réservation n'est pas pour le jour en cours.",
+		});
+		expect(left()).toBe(0);
+	});
+
+	describe('when Stripe refuses', () => {
+		beforeEach(() => {
+			bank.refusal = stripeError('StripeInvalidRequestError', 'This charge has been charged back; cannot issue a refund.');
+		});
+		const REFUSED = 'Stripe a refusé le remboursement. Rien n’a été rendu : prévenez un administrateur.';
+
+		it('says that nothing was given back, tells nobody, and writes the attempt in the Journal', async () => {
+			const seeded = await seed();
+			expect(await giveBack(seeded, 1500)).toEqual({ ok: false, error: REFUSED });
+			const { booking, payment } = await stateOf(seeded);
+			expect(booking.status).toBe('confirmed');
+			expect(payment).toMatchObject({ refundedAmount: 0, status: 'succeeded', lastError: null });
+			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+			expect(await journalOf(seeded)).toMatchObject([{
+				action: 'reservation.refund_failed',
+				adminId: seeded.actor.id,
+				metadata: { amount: 0, missing: 1500, reason: 'This charge has been charged back; cannot issue a refund.' },
+			}]);
+		});
+
+		it('really asks again the next time, instead of getting the same refusal for a day', async () => {
+			const seeded = await seed();
+			await giveBack(seeded, 1500);
+			bank.refusal = null;
+			expect((await giveBack(seeded, 1500)).ok).toBe(true);
+			expect(left()).toBe(1500);
+		});
+
+		it('says what went back on the gift card, and what did not', async () => {
+			const seeded = await seed();
+			const balance = await paidByGiftCard(seeded, 1000, 3000);
+			expect(await giveBack(seeded, 1500)).toEqual({
+				ok: false,
+				error: `${euros(1000)} sont rendus sur la carte cadeau. Stripe a refusé ${euros(500)} : prévenez un administrateur.`,
+				refundable: 3000,
+				missing: 500,
+			});
+			expect(await balance()).toBe(10000);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1000, reservationState: 'valid' });
+			expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund_failed', metadata: { amount: 1000, giftCardAmount: 1000, missing: 500 } }]);
+		});
+	});
+
+	describe('for a deposit paid with a gift card', () => {
+		it('gives back the amount asked for, and not the whole card', async () => {
+			const seeded = await seed();
+			const balance = await paidByGiftCard(seeded, 4000, 0);
+			expect((await giveBack(seeded, 1500)).ok).toBe(true);
+			expect(await balance()).toBe(7500);
+			expect(stripe.createRefund).not.toHaveBeenCalled();
+			expect((await testDb.select().from(reservations).where(eq(reservations.id, seeded.alice.id)))[0].status).toBe('confirmed');
+			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1500, isPartialRefund: true, reservationState: 'valid' });
+		});
+
+		it('is not credited twice, sent again or at the same moment', async () => {
+			const seeded = await seed();
+			const balance = await paidByGiftCard(seeded, 4000, 0);
+			await Promise.all([giveBack(seeded, 1500), giveBack(seeded, 1500)]);
+			await giveBack(seeded, 1500);
+			expect(await balance()).toBe(7500);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+		});
+
+		it('fills the gift card first, then the bank card', async () => {
+			const seeded = await seed();
+			const balance = await paidByGiftCard(seeded, 1000, 3000);
+			expect((await giveBack(seeded, 1500)).ok).toBe(true);
+			expect(await balance()).toBe(10000);
+			expect(left()).toBe(500);
+			expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1500 });
+			expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund', metadata: { amount: 1500, giftCardAmount: 1000 } }]);
+		});
+
+		it('says so when the card can no longer receive it', async () => {
+			const seeded = await seed();
+			await paidByGiftCard(seeded, 4000, 0);
+			await testDb.update(giftCards).set({ status: 'cancelled' });
+			expect(await giveBack(seeded, 1500)).toEqual({
+				ok: false,
+				error: 'La carte cadeau ne peut plus être créditée. Rien n’a été rendu : prévenez un administrateur.',
+			});
+			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+		});
+
+		it('gives back what the bank card can, and says what is missing, when the gift card can no longer receive its share', async () => {
+			const seeded = await seed();
+			await paidByGiftCard(seeded, 1000, 3000);
+			await testDb.update(giftCards).set({ status: 'cancelled' });
+			expect(await giveBack(seeded, 4000)).toEqual({
+				ok: false,
+				error: `${euros(3000)} sont rendus. La carte cadeau ne peut pas recevoir ${euros(1000)} : prévenez un administrateur.`,
+				refundable: 1000,
+				missing: 1000,
+			});
+			expect(left()).toBe(3000);
+			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 3000, isPartialRefund: true });
+			expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund_failed', metadata: { amount: 3000, missing: 1000 } }]);
+		});
+	});
+
+	describe('and « À traiter »', () => {
+		const alerts = async () => (await moneyAlerts(NOW)).map((alert) => alert.kind);
+
+		it('does not ask to cancel a booking whose money was given back on purpose', async () => {
+			const seeded = await seed();
+			await giveBack(seeded, 1500);
+			await giveBack(seeded, 2500, { refundableShown: 2500 });
+			expect((await stateOf(seeded)).payment.status).toBe('refunded');
+			expect(await alerts()).toEqual([]);
+		});
+
+		it('counts what was given back for guests who do not come', async () => {
+			const seeded = await seed();
+			const { changeGuests } = await import('../../src/lib/server/services/party-size');
+			await changeGuests({ reservationId: seeded.alice.id, quantity: 1, refundAmount: 1500, allowOverPay: true, actorId: seeded.actor.id, now: NOW });
+			await giveBack(seeded, 2500, { refundableShown: 2500 });
+			expect((await stateOf(seeded)).payment.status).toBe('refunded');
+			expect(await alerts()).toEqual([]);
+		});
+
+		it('counts what Stripe gave back when the gift card could not take the rest', async () => {
+			const seeded = await seed();
+			await paidByGiftCard(seeded, 1000, 3000);
+			await testDb.update(giftCards).set({ status: 'cancelled' });
+			await giveBack(seeded, 4000);
+			expect((await stateOf(seeded)).payment.status).toBe('refunded');
+			expect(await alerts()).toEqual([]);
+		});
+
+		it('still asks when the rest was given back by hand in Stripe', async () => {
+			const seeded = await seed();
+			await giveBack(seeded, 1500);
+			await handleRefund({ payment_intent: `pi_${seeded.alice.id}`, amount: 4000, amount_refunded: 4000 } as never);
+			expect(await alerts()).toEqual(['refunded_but_active']);
+		});
+
+		it('counts what a gift card received apart from what Stripe gave back', async () => {
+			const seeded = await seed();
+			await paidByGiftCard(seeded, 2500, 1500);
+			await giveBack(seeded, 2500);
+			await handleRefund({ payment_intent: `pi_${seeded.alice.id}`, amount: 1500, amount_refunded: 1500 } as never);
+			expect(await alerts()).toEqual(['refunded_but_active']);
+		});
+	});
+});
+
+describe('« Rembourser », as the staff app sends it', () => {
+	beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+	afterEach(() => void vi.useRealTimers());
+
+	/** Sends the sheet for Alice, who paid 40 € online. */
+	async function send({ event, alice, actor }: Awaited<ReturnType<typeof seed>>, fields: Record<string, string>) {
+		const { actions } = await import('../../src/routes/(staff)/staff/events/[id]/+page.server');
+		const body = new URLSearchParams({ reservationId: alice.id, ...fields });
+		return actions.refundReservation({
+			request: new Request(`http://x/staff/events/${event.id}`, { method: 'POST', body }),
+			locals: { user: { id: actor.id, role: 'admin' } },
+			params: { id: event.id },
+		} as never) as Promise<{ status?: number; data?: Record<string, unknown>; message?: string }>;
+	}
+
+	it('takes the amount in euros, with a comma', async () => {
+		const seeded = await seed();
+		expect(await send(seeded, { amount: '15,50', refundableShown: '4000' })).toEqual({
+			refundReservation: true,
+			reservationId: seeded.alice.id,
+			message: `${euros(1550)} remboursés. La réservation reste valable.`,
+		});
+		expect(left()).toBe(1550);
+	});
+
+	it.each([
+		['an empty amount, instead of giving everything back', { amount: '', refundableShown: '4000' }, 'Indiquez le montant à rembourser.'],
+		['what is not an amount', { amount: 'dix', refundableShown: '4000' }, 'Montant à rembourser invalide.'],
+		['a page opened before the update, which does not say what it showed', { amount: '15' }, 'Cette page n’est plus à jour. Rechargez-la avant de rembourser.'],
+	])('refuses %s', async (_what, fields, error) => {
+		const seeded = await seed();
+		expect(await send(seeded, fields as Record<string, string>)).toMatchObject({ status: 400, data: { error, reservationId: seeded.alice.id } });
+		expect(left()).toBe(0);
+	});
+
+	it('gives the sheet what is left, when it is no longer what it showed', async () => {
+		const seeded = await seed();
+		await send(seeded, { amount: '10', refundableShown: '4000' });
+		expect(await send(seeded, { amount: '15', refundableShown: '4000' })).toMatchObject({
+			status: 422,
+			data: { error: expect.stringContaining('viennent d’être remboursés'), refundable: 3000, reservationId: seeded.alice.id },
+		});
 	});
 });
 

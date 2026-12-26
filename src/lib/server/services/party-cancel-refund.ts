@@ -1,9 +1,9 @@
 /**
- * Cancel a party's Reservation, or refund part of what was paid, from the
- * Staff portal (issue 041) — the Arrivées card's ⋮ menu. The same rules as
- * the admin back office (`cancelWithRefund`, `processRefund`), behind the
- * `cancel_refund` permission, and only for a Reservation of this Event's
- * current Day. Also carries the refund figures each party card shows
+ * Cancel a party's Reservation, or refund part of what was paid and keep it,
+ * from the Staff portal (issue 041) — the Arrivées card's ⋮ menu. The rules
+ * are shared (`cancelWithRefund`, `refundWithoutCancelling`); here is what
+ * the portal adds: the `cancel_refund` permission, and only a Reservation of
+ * this Event's current Day. Also carries the refund figures each party card shows
  * (what was paid online, what remains refundable, the policy's suggestion).
  */
 import { eq, inArray, and } from 'drizzle-orm';
@@ -12,7 +12,7 @@ import { eventDays, eventServices, eventSessions, events, giftCardLedger, paymen
 import type { StaffAccess } from '#lib/staff/access.ts';
 import type { DayGuestList } from './day-guest-list';
 import { CancellationError, cancelWithRefund } from './cancellation';
-import { processRefund } from './reservations';
+import { refundWithoutCancelling, type RefundResult } from './refunds';
 import { recordAuditLog } from './audit-log';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
@@ -49,18 +49,6 @@ export async function currentDayReservation(
 		.limit(1);
 	if (!row || row.rowEventId !== eventId) return null;
 	return access.day !== null && String(row.day) === access.day ? row.currency : null;
-}
-
-/** processRefund's English messages, in French for the Staff member. */
-function refundErrorMessage(err: unknown): string {
-	const message = err instanceof Error ? err.message : '';
-	if (/greater than zero/.test(message)) return 'Le montant à rembourser doit être supérieur à 0';
-	if (/exceeds the remaining/.test(message)) return 'Le montant à rembourser dépasse le montant remboursable';
-	if (/already been fully refunded/.test(message)) return 'Le paiement a déjà été entièrement remboursé';
-	if (/Payment not found/.test(message)) return 'Aucun paiement en ligne pour cette réservation';
-	if (/Can only refund/.test(message)) return 'Ce paiement ne peut pas être remboursé';
-	if (/already cancelled/.test(message)) return 'Cette réservation est déjà annulée';
-	return 'Échec du remboursement';
 }
 
 /**
@@ -115,43 +103,24 @@ export async function cancelParty(input: {
 	}
 }
 
-/**
- * Refund part (or all) of what a party paid online, without cancelling —
- * the admin `refund` action's logic. `amount` is in minor units; omitted
- * means the whole refundable remainder.
- */
+/** Give back part (or all) of what a party paid online, without cancelling. */
 export async function refundParty(input: {
 	access: StaffAccess;
 	eventId: string;
 	reservationId: string;
-	amount?: number;
+	/** Minor units. */
+	amount: number;
+	/** What the sheet said could still be given back, in minor units. */
+	refundableShown: number;
 	actorId: string;
-}): Promise<PartyActionResult> {
+	now?: Date;
+}): Promise<RefundResult> {
 	const denied = refusal(input.access);
 	if (denied) return { ok: false, error: denied };
-	const currency = await currentDayReservation(input.access, input.eventId, input.reservationId);
-	if (!currency) {
+	if (!(await currentDayReservation(input.access, input.eventId, input.reservationId))) {
 		return { ok: false, error: "Cette réservation n'est pas pour le jour en cours." };
 	}
-
-	try {
-		await processRefund(input.reservationId, input.amount);
-	} catch (err) {
-		return { ok: false, error: refundErrorMessage(err) };
-	}
-	await recordAuditLog({
-		adminId: input.actorId,
-		action: 'reservation.refund',
-		entityType: 'reservation',
-		entityId: input.reservationId,
-		metadata: input.amount ? { amount: input.amount } : null,
-	});
-	return {
-		ok: true,
-		message: input.amount
-			? `Remboursement de ${formatCurrency(input.amount, currency, 'fr-FR')} effectué`
-			: 'Remboursement effectué',
-	};
+	return refundWithoutCancelling(input);
 }
 
 /**

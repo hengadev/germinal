@@ -562,21 +562,32 @@ export const actions: Actions = {
 			return fail(400, { error: 'Requête invalide.' });
 		}
 
-		// Partial refund in major units, comma accepted; blank means the whole
-		// refundable remainder.
+		// In major units, comma accepted.
 		const parsed = parseAmountInput(formData.get('amount'));
-		if ('error' in parsed && parsed.error === 'invalid') {
-			return fail(400, { error: 'Montant à rembourser invalide', reservationId });
+		if ('error' in parsed) {
+			return fail(400, {
+				error: parsed.error === 'blank' ? 'Indiquez le montant à rembourser.' : 'Montant à rembourser invalide.',
+				reservationId
+			});
+		}
+		// A page opened before the refund could be told from its repetition does not send it.
+		const refundableShown = Number(formData.get('refundableShown') || NaN);
+		if (!Number.isInteger(refundableShown)) {
+			return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la avant de rembourser.', reservationId });
 		}
 
 		const result = await refundParty({
 			access,
 			eventId: params.id,
 			reservationId,
-			amount: 'cents' in parsed ? parsed.cents : undefined,
+			amount: parsed.cents,
+			refundableShown,
 			actorId: locals.user.id,
 		});
-		if (!result.ok) return fail(422, { error: result.error, reservationId });
+		if (!result.ok) {
+			const { error, refundable, missing } = result;
+			return fail(422, { error, refundable, missing, reservationId });
+		}
 		return { refundReservation: true, reservationId, message: result.message };
 	},
 

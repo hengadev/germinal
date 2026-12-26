@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
 	 * Le menu ⋮ de la carte d'une partie (issue 041) : modifier son nombre
-	 * de personnes, ou annuler sa réservation en choisissant le montant rendu
-	 * (permission « Annuler et rembourser »). « Rembourser » n'est pas offert
-	 * tant que `refundParty` annule la réservation au lieu de la garder : la
-	 * feuille `CancelRefundSheet` et l'action du serveur l'attendent. Le menu
-	 * est portallé hors du layout : la classe `back-office` y suit les styles.
+	 * de personnes, lui rendre de l'argent en gardant sa réservation, ou
+	 * l'annuler (permission « Annuler et rembourser »). Rembourser n'est pas
+	 * offert quand il ne reste rien à rendre (walk-ins et invitations n'ont
+	 * rien payé en ligne). Le menu est portallé hors du layout : la classe
+	 * `back-office` y suit les styles.
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { Ban, EllipsisVertical, Users } from '@lucide/svelte';
+	import { Ban, EllipsisVertical, Undo2, Users } from '@lucide/svelte';
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openPartySize } from './party-size.svelte';
 	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
@@ -37,6 +37,19 @@
 
 	/** L'action choisie, jouée une fois le menu fermé (issue 038). */
 	let chosen: (() => void) | null = null;
+
+	const cancelOrRefund = (kind: 'cancel' | 'refund') => () =>
+		party.id &&
+		openCancelRefund(kind, {
+			reservationId: party.id,
+			guestName: party.guestName ?? null,
+			quantity: party.quantity,
+			seatingLabel,
+			paidOnline: party.paidOnline ?? 0,
+			refundable,
+			suggested: party.suggestedRefund ?? null,
+			currency: party.currency ?? 'EUR'
+		});
 
 	const ITEM =
 		'flex min-h-11 cursor-default items-center gap-2.5 rounded-md px-3 text-sm outline-none select-none data-highlighted:bg-muted pointer-fine:min-h-9';
@@ -90,22 +103,16 @@
 					Modifier le nombre
 				</DropdownMenu.Item>
 			{/if}
+			{#if canRefund && refundable > 0 && party.id}
+				<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = cancelOrRefund('refund'))}>
+					<Undo2 class="size-4" aria-hidden="true" />
+					Rembourser sans annuler
+				</DropdownMenu.Item>
+			{/if}
 			{#if canRefund && party.id}
 				<DropdownMenu.Item
 					class="{ITEM} text-red-600 data-highlighted:bg-red-600/10"
-					onSelect={() =>
-						(chosen = () =>
-							party.id &&
-							openCancelRefund('cancel', {
-								reservationId: party.id,
-								guestName: party.guestName ?? null,
-								quantity: party.quantity,
-								seatingLabel,
-								paidOnline: party.paidOnline ?? 0,
-								refundable,
-								suggested: party.suggestedRefund ?? null,
-								currency: party.currency ?? 'EUR'
-							}))}
+					onSelect={() => (chosen = cancelOrRefund('cancel'))}
 				>
 					<Ban class="size-4" aria-hidden="true" />
 					Annuler la réservation

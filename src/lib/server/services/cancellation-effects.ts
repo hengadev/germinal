@@ -12,6 +12,7 @@ import { db } from '../db';
 import { payments } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
+import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import { creditReservationGiftCardShare } from './gift-cards';
 
 /** What the guest notifications need of a Reservation. */
@@ -39,13 +40,39 @@ export interface PaymentForRefund {
 }
 
 /**
+ * Ask Stripe to give back `amount` of a payment, with an idempotency key, so
+ * a retried call can't refund twice. Records the refund on the payment only
+ * if nothing was recorded since `payment` was read: two calls racing with the
+ * same key get the same Stripe refund, and only one adds it. `recorded` is
+ * false for the other one, and when Stripe's own report (`handleRefund`) was
+ * faster: the Guest has then been told. Throws when Stripe does not refund.
+ */
+export async function refundPayment(
+	payment: PaymentForRefund,
+	amount: number,
+	idempotencyKey: string
+): Promise<{ amount: number; currency: string; recorded: boolean }> {
+	const { createRefund } = await import('./stripe');
+	const refund = await createRefund(payment.stripePaymentIntentId, amount, { idempotencyKey });
+	const recorded = await db
+		.update(payments)
+		.set({
+			refundedAmount: sql`${payments.refundedAmount} + ${refund.amount}`,
+			status: sql`CASE WHEN ${payments.refundedAmount} + ${refund.amount} >= ${payments.amount} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END`,
+			// Issue 042: a success clears any recorded refund failure, so the
+			// « À traiter » alert disappears.
+			lastError: null,
+			updatedAt: new Date(),
+		})
+		.where(and(eq(payments.id, payment.id), eq(payments.refundedAmount, payment.refundedAmount)))
+		.returning({ id: payments.id });
+	return { amount: refund.amount, currency: payment.currency, recorded: recorded.length > 0 };
+}
+
+/**
  * Refund a cancelled Reservation's payment, after the cancellation has
- * committed (never under a Seating row lock), through the Stripe service
- * with an idempotency key, so a retried call can't refund twice. Records
- * the refund on the payment only if nothing was recorded since `payment`
- * was read: two calls racing with the same key get the same Stripe refund,
- * and only one adds it. A Stripe failure is logged and recorded on the
- * payment for manual handling, and answers null.
+ * committed (never under a Seating row lock). A Stripe failure is logged and
+ * recorded on the payment for manual handling, and answers null.
  */
 export async function refundAfterCancellation(
 	payment: PaymentForRefund,
@@ -53,20 +80,7 @@ export async function refundAfterCancellation(
 	idempotencyKey: string
 ): Promise<{ amount: number; currency: string } | null> {
 	try {
-		const { createRefund } = await import('./stripe');
-		const refund = await createRefund(payment.stripePaymentIntentId, amount, { idempotencyKey });
-		await db
-			.update(payments)
-			.set({
-				refundedAmount: sql`${payments.refundedAmount} + ${refund.amount}`,
-				status: sql`CASE WHEN ${payments.refundedAmount} + ${refund.amount} >= ${payments.amount} THEN 'refunded'::payment_status ELSE 'partially_refunded'::payment_status END`,
-				// Issue 042: a success clears any recorded refund failure, so the
-				// « À traiter » alert disappears.
-				lastError: null,
-				updatedAt: new Date(),
-			})
-			.where(and(eq(payments.id, payment.id), eq(payments.refundedAmount, payment.refundedAmount)));
-		return { amount: refund.amount, currency: payment.currency };
+		return await refundPayment(payment, amount, idempotencyKey);
 	} catch (error) {
 		logger.error({ err: error, paymentId: payment.id }, 'Refund after cancellation failed; needs manual handling');
 		await db
@@ -138,7 +152,11 @@ export async function notifyWaitlistOfFreedSeats(outcome: { eventSessionId: stri
 export async function notifyGuestOfCancellation(
 	reservation: ReservationForNotification,
 	refund: { amount: number; currency: string } | null,
-	options: { isPartialRefund?: boolean } = {}
+	options: {
+		isPartialRefund?: boolean;
+		/** A refund alone: what is said of the Reservation that stays. */
+		reservationState?: RefundedReservationState;
+	} = {}
 ) {
 	const { eventSession } = reservation;
 	const timeZone = eventSession.event.timeZone;
@@ -162,6 +180,7 @@ export async function notifyGuestOfCancellation(
 				amount: refund.amount,
 				currency: refund.currency,
 				isPartialRefund: options.isPartialRefund ?? false,
+				reservationState: options.reservationState,
 				locale: lang,
 			});
 		} else {
@@ -190,6 +209,7 @@ export async function notifyGuestOfCancellation(
 					event: eventSession.event,
 					amount: refund.amount,
 					currency: refund.currency,
+					reservationState: options.reservationState,
 					locale: lang,
 				});
 			} else {

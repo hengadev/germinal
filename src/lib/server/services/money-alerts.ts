@@ -6,6 +6,7 @@
 import { and, asc, eq, gt, gte, inArray, isNull, like, lt, notLike, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
+	auditLog,
 	checkIns,
 	disputes,
 	events,
@@ -188,10 +189,39 @@ async function paidWithoutSeatAlerts(): Promise<MoneyAlert[]> {
 }
 
 /**
- * refunded_but_active: a Payment refunded in full (usually by hand in the
- * Stripe dashboard) on a still-confirmed Reservation: its seats stay
- * taken and its Ticket still scans. The Admin cancels the Reservation
- * from its Admin page.
+ * What the app gave back through Stripe on Reservations that it kept on
+ * purpose (a refund without cancelling, Guests removed), as the Journal
+ * tells. What a gift card received is apart: it is not on the Payment.
+ */
+async function givenBackOnPurpose(reservationIds: string[]): Promise<Map<string | null, number>> {
+	const cents = (key: string) => sql`coalesce((${auditLog.metadata}->>${key})::numeric, 0)`;
+	const rows: { reservationId: string | null; given: number }[] = await db
+		.select({
+			reservationId: auditLog.entityId,
+			given: sql<number>`sum(${cents('amount')} - ${cents('giftCardAmount')} + ${cents('refundAmount')})::int`
+		})
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.entityType, 'reservation'),
+				inArray(auditLog.entityId, reservationIds),
+				inArray(auditLog.action, [
+					'reservation.refund',
+					'reservation.refund_failed',
+					'reservation.change_guests'
+				])
+			)
+		)
+		.groupBy(auditLog.entityId);
+	return new Map(rows.map((row) => [row.reservationId, row.given]));
+}
+
+/**
+ * refunded_but_active: a Payment refunded in full by hand in the Stripe
+ * dashboard, at least in part, on a still-confirmed Reservation: its seats
+ * stay taken and its Ticket still scans. The Admin cancels the Reservation
+ * from its Admin page. When the app itself gave everything back, someone
+ * chose to keep the Reservation: nothing is left to do.
  */
 async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 	type Row = {
@@ -223,8 +253,11 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 				eq(reservations.status, 'confirmed')
 			)
 		);
+	if (rows.length === 0) return [];
+	const onPurpose = await givenBackOnPurpose(rows.map((row) => row.reservationId));
 
 	return rows
+		.filter((row) => row.refundedAmount > (onPurpose.get(row.reservationId) ?? 0))
 		.map((row) => ({
 			kind: 'refunded_but_active' as const,
 			reservationId: row.reservationId,

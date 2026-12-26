@@ -12,6 +12,7 @@ import { desc } from 'drizzle-orm';
 export type AuditAction =
 	| 'reservation.cancel'
 	| 'reservation.refund'
+	| 'reservation.refund_failed'
 	| 'event.delete'
 	| 'session.delete'
 	| 'talent.delete'
@@ -21,6 +22,8 @@ export type AuditAction =
 export type AuditEntityType = 'reservation' | 'event' | 'session' | 'talent' | 'settings' | (string & {});
 
 interface RecordAuditLogInput {
+	/** The line's own id, when what it tells could be written twice: the second time writes nothing. */
+	id?: string;
 	/** id of the acting Admin (locals.user.id after requireAdmin) */
 	adminId: string;
 	action: AuditAction;
@@ -40,12 +43,13 @@ interface RecordAuditLogInput {
 export async function recordAuditLog(input: RecordAuditLogInput): Promise<void> {
 	try {
 		await db.insert(auditLog).values({
+			id: input.id,
 			adminId: input.adminId,
 			action: input.action,
 			entityType: input.entityType,
 			entityId: input.entityId ?? null,
 			metadata: input.metadata ?? null,
-		});
+		}).onConflictDoNothing();
 	} catch (err) {
 		logger.error(
 			{ err, action: input.action, entityType: input.entityType, entityId: input.entityId },
