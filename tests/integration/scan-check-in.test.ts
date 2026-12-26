@@ -178,7 +178,7 @@ describe('scan check-in', () => {
 		const third = (await a.scan(ctx(s.actor, s.event.id, { token: party.accessToken }))) as any;
 		expect(isActionFailure(third)).toBe(true);
 		const hour = clockOf(new Date(`${s.today}T10:21:00Z`), ZONE).replace(':', ' h ');
-		expect(third.data.scanRefusal).toBe(`Alice Martin, 4 personnes : déjà entrés à ${hour}.`);
+		expect(third.data.scanRefusal).toBe(`Alice Martin, 4 personnes : déjà entrées à ${hour}.`);
 	});
 
 	it('a scan tells the meal and its hour on the Event’s clock', async () => {

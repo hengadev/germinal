@@ -76,10 +76,12 @@ export function settleTimeLabel(at: Date, timeZone?: string): string {
 export function matches(party: DayGuestParty, query: string): boolean {
 	const terms = searchTerms(query);
 	if (terms.length === 0) return true;
-	const digits = query.replace(/\D/g, '');
+	const digits = (text: string) => text.replace(/\D/g, '');
+	// Saved « +33 6 12… », a number is typed « 06 12… ».
+	const number = digits(query.trim().replace(/^(\+33|0033|0)/, ''));
 	return (
 		searchScore(terms, [party.guestName, party.guestEmail]) > 0 ||
-		(digits.length >= 3 && (party.guestPhone ?? '').replace(/\D/g, '').includes(digits))
+		(digits(query).length >= 3 && number !== '' && digits(party.guestPhone ?? '').includes(number))
 	);
 }
 
@@ -136,7 +138,7 @@ export function usedTicketMessage(
 	// A copy of the Day taken before the hour was kept in it.
 	if (!time) return 'Tout le groupe est déjà entré.';
 	if (!name || !quantity) return `Billet déjà utilisé à ${time}.`;
-	return `${name}, ${guests(quantity)} : déjà ${quantity === 1 ? 'entré' : 'entrés'} à ${time}.`;
+	return `${name}, ${guests(quantity)} : déjà ${quantity === 1 ? 'entrée' : 'entrées'} à ${time}.`;
 }
 
 /** « Déjeuner », « Dîner ». */

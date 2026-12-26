@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Scanner from '../../src/lib/components/staff/scanner/Scanner.svelte';
-import { findPartyByHash } from '../../src/lib/staff/offline/snapshot-store.ts';
+import { findPartyByHash, getSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import { ticketReader } from '../../src/lib/staff/ticket-reader.ts';
 import WithToasts from './WithToasts.svelte';
@@ -14,6 +14,7 @@ vi.mock('#lib/staff/ticket-reader.ts', () => ({ ticketReader: vi.fn() }));
 vi.mock('#lib/staff/offline/snapshot-store.ts', async (original) => ({
 	...(await original<object>()),
 	findPartyByHash: vi.fn(),
+	getSnapshot: vi.fn(),
 }));
 
 /** The tickets in front of the camera. */
@@ -38,7 +39,7 @@ const party = {
 };
 const found = (changes = {}) => Response.json({ type: 'success', status: 200, data: { scan: { party: { ...party, ...changes } } } });
 const refused = (scanRefusal: string) => Response.json({ type: 'failure', status: 422, data: { scanRefusal } });
-const USED = 'Paul Martin, 3 personnes : déjà entrés à 12 h 21.';
+const USED = 'Paul Martin, 3 personnes : déjà entrées à 12 h 21.';
 
 const server = vi.fn<typeof fetch>();
 
@@ -52,6 +53,7 @@ beforeEach(() => {
 	vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4);
 	vi.mocked(ticketReader).mockResolvedValue({ detect: async () => shown.map((rawValue) => ({ rawValue })) } as never);
 	vi.mocked(findPartyByHash).mockReset();
+	vi.mocked(getSnapshot).mockReset();
 	server.mockReset();
 	vi.stubGlobal('fetch', server);
 	shown = [];
@@ -95,6 +97,15 @@ describe('the meal of a party', () => {
 		expect(screen.queryByText('Dîner · 19 h 00')).toBeNull();
 		expect(enter()).toBeEnabled();
 	});
+
+	it('speaks of the Ticket when one person holds it', async () => {
+		vi.setSystemTime(new Date('2099-01-22T12:27:00Z'));
+		server.mockResolvedValue(found({ quantity: 1 }));
+		draw();
+		shown = [ticket('un')];
+		await pictures(2);
+		expect(screen.getByText('Billet pour le dîner de 19 h 00')).toBeInTheDocument();
+	});
 });
 
 describe('a Ticket already used', () => {
@@ -118,6 +129,22 @@ describe('a Ticket already used', () => {
 		await vi.waitFor(() => expect(said()).toBe(USED));
 		expect(enter()).toBeNull();
 		expect(server).not.toHaveBeenCalled();
+	});
+});
+
+describe('a Ticket that the phone cannot find, without a network', () => {
+	it('is unknown only to a phone that holds a copy of the Day', async () => {
+		onlineState.online = false;
+		vi.mocked(findPartyByHash).mockResolvedValue(null);
+		draw();
+		shown = [ticket('un')];
+		await pictures(1);
+		await vi.waitFor(() => expect(said()).toBe('Pas de réseau : ce billet n’a pas pu être vérifié.'));
+
+		vi.mocked(getSnapshot).mockResolvedValue({ seatings: [] } as never);
+		shown = [ticket('deux')];
+		await pictures(1);
+		await vi.waitFor(() => expect(said()).toBe('Billet inconnu.'));
 	});
 });
 

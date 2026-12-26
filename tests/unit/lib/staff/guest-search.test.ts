@@ -27,6 +27,19 @@ describe('the search of the guest list', () => {
 		expect(matches(guest('Greta Olsen'), 'invite@example.com')).toBe(true);
 	});
 
+	it.each(['061', '06 12', '06 12 34 56 78', '0612345678', '+33612345678', '0033 6 12 34'])(
+		'finds « %s », however the number is typed',
+		(typed) => {
+			expect(matches(guest('Greta Olsen'), typed)).toBe(true);
+			expect(matches({ ...guest('Greta Olsen'), guestPhone: '06.12.34.56.78' }, typed)).toBe(true);
+		}
+	);
+
+	it('does not find everyone by the start that all numbers share', () => {
+		expect(matches(guest('Greta Olsen'), '+33')).toBe(false);
+		expect(matches(guest('Greta Olsen'), '07 12')).toBe(false);
+	});
+
 	it('finds nothing by what the viewer may not see', () => {
 		expect(matches({ guestName: 'Greta Olsen' }, '612 34')).toBe(false);
 		expect(matches({ guestName: 'Greta Olsen' }, 'invite@example.com')).toBe(false);

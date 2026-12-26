@@ -90,7 +90,7 @@
 				{:else if party.meal}
 					<p class="mt-1.5 flex items-start gap-2 rounded-md border-2 border-amber-600 bg-amber-50 px-3 py-2 text-xl leading-snug font-semibold text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200">
 						<TriangleAlert size={20} class="mt-1 shrink-0" aria-hidden="true" />
-						Attendus au {serviceLabel(party.meal.service).toLowerCase()} de {party.meal.time}
+						{party.quantity === 1 ? 'Billet pour le' : 'Attendus au'} {serviceLabel(party.meal.service).toLowerCase()} de {party.meal.time}
 					</p>
 				{/if}
 				<p class="mt-1 text-sm text-muted-foreground tabular-nums">

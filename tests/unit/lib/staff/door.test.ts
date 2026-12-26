@@ -40,8 +40,8 @@ describe('the meal of a scanned party', () => {
 
 describe('a Ticket already used', () => {
 	it('says who came in, and when', () => {
-		expect(usedTicketMessage('Paul Martin', 3, '12 h 21')).toBe('Paul Martin, 3 personnes : déjà entrés à 12 h 21.');
-		expect(usedTicketMessage('Paul Martin', 1, '12 h 21')).toBe('Paul Martin, 1 personne : déjà entré à 12 h 21.');
+		expect(usedTicketMessage('Paul Martin', 3, '12 h 21')).toBe('Paul Martin, 3 personnes : déjà entrées à 12 h 21.');
+		expect(usedTicketMessage('Paul Martin', 1, '12 h 21')).toBe('Paul Martin, 1 personne : déjà entrée à 12 h 21.');
 	});
 
 	it('gives no name without the guest list', () => {

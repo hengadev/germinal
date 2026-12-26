@@ -11,7 +11,7 @@
 	import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
-	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
+	import { findPartyByHash, getSnapshot, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
 	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
 	import { openPage } from '#lib/staff/offline/pages.ts';
@@ -36,6 +36,7 @@
 	const PATIENCE_MS = 5000;
 
 	const refuse = (message: string) => (notice = { kind: 'refusal', message });
+	const UNCHECKED = 'Pas de réseau : ce billet n’a pas pu être vérifié.';
 
 	// Issue 060 : hors ligne, le scan cherche le groupe dans la copie du
 	// Jour stockée sur le téléphone (hachage Web Crypto, jamais le jeton).
@@ -47,10 +48,11 @@
 			} else if (party) {
 				result = { party, offline: true };
 			} else {
-				refuse('Billet inconnu.');
+				// Without a copy of the Day on this phone, nobody can say that of a Ticket.
+				refuse((await getSnapshot(eventId)) ? 'Billet inconnu.' : UNCHECKED);
 			}
 		} catch {
-			refuse('Billet inconnu.');
+			refuse(UNCHECKED);
 		}
 	}
 
