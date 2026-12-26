@@ -24,7 +24,8 @@
 	/** How many modals were open below this one when it opened. */
 	let layer = $state(0);
 	/** Focused before opening, and the modal holding it: focused again on
-	 * close, the modal if that element is gone, so Escape still reaches it. */
+	 * close, the modal if that element is gone or disabled (a button while it
+	 * saves), so Escape still reaches it. */
 	let returnFocus: HTMLElement | null = null;
 	let returnDialog: HTMLElement | null = null;
 	let renderChildren = $state(false);
@@ -73,7 +74,10 @@
 			}
 			if (dialogEl) dialogEl.focus();
 		} else if (scrollLocked || renderChildren) {
-			(returnFocus?.isConnected ? returnFocus : returnDialog)?.focus();
+			returnFocus?.focus();
+			if (document.activeElement !== returnFocus) returnDialog?.focus();
+			// Neither can take it: never left on what is no longer on screen.
+			if (document.activeElement instanceof HTMLElement && dialogEl?.contains(document.activeElement)) document.activeElement.blur();
 			returnFocus = returnDialog = null;
 			closeTimer = setTimeout(() => {
 				unlockScroll();

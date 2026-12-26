@@ -695,6 +695,7 @@
 	onfocusincapture={touchForm}
 	onpointerdowncapture={touchForm}
 	onkeydowncapture={touchForm}
+	onbeforeinputcapture={touchForm}
 	onkeyupcapture={changeForm}
 	ondragentercapture={touchForm}
 	oninputcapture={(domEvent) => (touchForm(domEvent), changeForm(domEvent))}
@@ -856,8 +857,10 @@
 	{/if}
 
 	<!-- Hand-rolled tabs: bits-ui unmounts inactive panels, which would drop
-	     what was typed in them. -->
-	<div class="overflow-x-auto w-full mb-6">
+	     what was typed in them. `relative`: the marks' texts for screen readers
+	     are out of the flow, and would widen the page of a phone up to the last
+	     tab instead of scrolling with the strip. -->
+	<div class="relative overflow-x-auto w-full mb-6">
 		<div role="tablist" aria-label="Sections de l’événement" class={TAB_LIST_CLASS}>
 			{#each tabs as tab, i (tab.id)}
 				<button
@@ -1012,7 +1015,8 @@
 					aria-haspopup="dialog"
 					class="px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors disabled:opacity-60"
 				>
-					Abandonner les modifications
+					<!-- On one line on a phone; the window that asks says it whole. -->
+					Abandonner <span class="max-sm:sr-only">les modifications</span>
 				</button>
 				<button
 					bind:this={saveAllButton}

@@ -390,6 +390,18 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(received[2].has('pricing')).toBe(true);
 	});
 
+	it('sees what a phone writes by itself in the field just saved, as when text is dictated', async () => {
+		open(original);
+		await type('titleFr', 'Table de printemps');
+		answer({ success: 'Enregistré.' });
+		await saveAll();
+		await waitFor(() => expect(waiting()).toBeNull());
+		// The field never lost the focus, and no key was pressed.
+		await fireEvent(field('titleFr'), new InputEvent('beforeinput', { bubbles: true }));
+		await fireEvent.input(field('titleFr'), { target: { value: 'Table de printemps, au jardin' } });
+		await waitFor(() => expect(waiting()).not.toBeNull());
+	});
+
 	it('does not ask after a save, or a choice in « Publication », of its own', async () => {
 		const show = open(at(OPENED));
 		refreshAll.mockImplementation(async () => show(at(LATER, 'Table de printemps')));

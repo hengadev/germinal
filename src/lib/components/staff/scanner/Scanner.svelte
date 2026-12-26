@@ -139,7 +139,7 @@
 				{notice.message}
 			</p>
 		{:else if notice?.kind === 'refusal'}
-			<p class="flex min-h-full items-center gap-2 rounded-lg border-2 border-foreground bg-background px-4 py-2 text-base leading-snug font-semibold text-foreground">
+			<p class="flex min-h-full items-center gap-2 rounded-lg border-2 border-foreground bg-background px-4 py-1 text-base leading-5 font-semibold text-foreground">
 				<Ban size={18} class="shrink-0" aria-hidden="true" />
 				<span class="min-w-0 break-words">{notice.message}</span>
 			</p>
@@ -180,7 +180,7 @@
 					type="text"
 					bind:value={simulate}
 					placeholder="Simuler un scan : jeton ou lien /tickets/…"
-					class="min-h-11 flex-1 rounded-lg border border-border-input bg-background px-3 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
+					class="min-h-11 min-w-0 flex-1 rounded-lg border border-border-input bg-background px-3 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
 				/>
 				<button
 					type="submit"
