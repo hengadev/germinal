@@ -11,17 +11,27 @@ import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts'
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import { goto, leaveFor, preloadData, refreshAll } from './app-navigation.ts';
 
+/** What reads the tickets. Not a spy: it would hide a failure that nobody catches. */
+const reader = vi.hoisted(() => ({ asked: 0, comes: true }));
+vi.mock('#lib/staff/ticket-reader.ts', () => ({
+	ticketReader: async () => {
+		reader.asked++;
+		if (!reader.comes) throw new Error('Failed to fetch');
+	}
+}));
+
 const server = vi.fn<typeof fetch>();
 const noNetwork = () => server.mockRejectedValue(new TypeError('Failed to fetch'));
 const network = () => server.mockImplementation(async () => new Response(null, { status: 204 }));
 /** A page whose data does not come, for lack of a network or because the server fails. */
 const pageFails = () => preloadData.mockResolvedValue({ type: 'error' });
 
-function drawLayout(invite: { eventId: string; title: string }[] = []) {
+type Events = { eventId: string; title: string }[];
+function drawLayout({ invite = [], scan = [] }: { invite?: Events; scan?: Events } = {}) {
 	const { container } = render(StaffLayout, {
 		data: {
 			user: { email: 'camille@example.com', role: 'staff' },
-			scanTargets: [],
+			scanTargets: scan,
 			headerActions: { invite, closeBookings: [], walkIn: [] },
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
@@ -232,6 +242,31 @@ describe('the return of the network', () => {
 	});
 });
 
+describe('what reads the tickets', () => {
+	const mayScan = [{ eventId: 'e1', title: 'Table d’hiver' }];
+	beforeEach(() => Object.assign(reader, { asked: 0, comes: true }));
+
+	it('is loaded with the app, for someone who may scan today', () => {
+		drawLayout({ scan: mayScan });
+		expect(reader.asked).toBe(1);
+	});
+
+	it('is asked for again once the network is back, if it did not come', async () => {
+		reader.comes = false;
+		drawLayout({ scan: mayScan });
+		await aMoment();
+		flushSync(() => (onlineState.online = false));
+		expect(reader.asked).toBe(1);
+		flushSync(() => (onlineState.online = true));
+		expect(reader.asked).toBe(2);
+	});
+
+	it('is not downloaded by the others', () => {
+		drawLayout();
+		expect(reader.asked).toBe(0);
+	});
+});
+
 describe('what stands under the name of the app', () => {
 	it.each([
 		['nothing, while all is well', {}, {}, ''],
@@ -263,7 +298,7 @@ describe('what stands under the name of the app', () => {
 
 describe('« Nouvelle réservation », from another page', () => {
 	const invitation = async () => {
-		const phone = drawLayout([{ eventId: 'e1', title: 'Table d’hiver' }]);
+		const phone = drawLayout({ invite: [{ eventId: 'e1', title: 'Table d’hiver' }] });
 		await fireEvent.click(phone.getByRole('button', { name: 'Nouvelle réservation' }));
 		return phone;
 	};

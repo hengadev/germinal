@@ -24,7 +24,7 @@
 
 {#if scanOverlay.picking || scanOverlay.eventId}
 	<div
-		class="fixed inset-0 z-[60] bg-background flex flex-col"
+		class="back-office fixed inset-0 z-[60] bg-background flex flex-col"
 		transition:fade={{ duration: motion(150) }}
 		role="dialog"
 		aria-modal="true"

@@ -19,6 +19,7 @@
     import { clearArrivalData, queueState } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
     import { getReadyFirst, refreshPage, sayNoNetwork, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import { ticketReader } from "#lib/staff/ticket-reader.ts";
     import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
     import ArrivalConflictsSheet from "#lib/components/staff/offline/ArrivalConflictsSheet.svelte";
     import type { LayoutData } from "./$types";
@@ -52,6 +53,12 @@
             return () => clearInterval(timer);
         }
         if (missed && untrack(() => queueState.pending) === 0) refreshPage();
+    });
+
+    // Some phones read the tickets with a file to download. Whoever may scan today gets it now,
+    // or as soon as the network is back: the scanner then works without one.
+    $effect(() => {
+        if (data.scanTargets.length > 0 && onlineState.online) ticketReader().catch(() => {});
     });
 
     // The arrivals that the server has refused, once the network was back.

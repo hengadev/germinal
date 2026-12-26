@@ -1,25 +1,15 @@
 <script lang="ts">
-	import 'barcode-detector/polyfill';
-	import { prepareZXingModule } from 'barcode-detector/ponyfill';
-	import zxingReaderWasm from 'zxing-wasm/reader/zxing_reader.wasm?url';
 	import { onMount } from 'svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
-
-	// Where the native BarcodeDetector is missing (iOS Safari), the polyfill
-	// decodes with WebAssembly. By default it fetches that file from a CDN,
-	// which the CSP blocks: serve the copy bundled with the app instead.
-	prepareZXingModule({
-		overrides: {
-			locateFile: (path: string, prefix: string) =>
-				path.endsWith('.wasm') ? zxingReaderWasm : prefix + path,
-		},
-	});
+	import { ticketReader } from '#lib/staff/ticket-reader.ts';
 
 	let { onScan }: { onScan: (token: string) => void } = $props();
 
 	let videoEl = $state<HTMLVideoElement | null>(null);
 	let error = $state<'permission' | 'no-camera' | 'insecure' | 'unknown' | null>(null);
 	let unrecognized = $state('');
+	/** Without its reader, the camera shows the tickets and reads none of them. */
+	let detector = $state.raw<Awaited<ReturnType<typeof ticketReader>> | null>(null);
 
 	let stream: MediaStream | null = null;
 	let timer: ReturnType<typeof setInterval> | null = null;
@@ -38,21 +28,21 @@
 	}
 
 	onMount(() => {
-		const Detector = (globalThis as typeof globalThis & { BarcodeDetector?: unknown }).BarcodeDetector;
 		const video = videoEl;
 
 		if (!navigator.mediaDevices?.getUserMedia) {
 			error = location.protocol === 'https:' || location.hostname === 'localhost' ? 'no-camera' : 'insecure';
 			return;
 		}
-		if (!Detector || !video) {
-			error = 'unknown';
-			return;
-		}
+		if (!video) return;
 
-		const detector = new (Detector as new (opts?: { formats: string[] }) => {
-			detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-		})({ formats: ['qr_code'] });
+		let closed = false;
+		let retry: ReturnType<typeof setTimeout> | null = null;
+		async function loadReader() {
+			detector = await ticketReader().catch(() => null);
+			if (!detector && !closed) retry = setTimeout(loadReader, 5000);
+		}
+		loadReader();
 
 		// Started on mount, stopped when the page is hidden (screen locked, app
 		// switched) and started again when it comes back.
@@ -62,8 +52,8 @@
 			void navigator.mediaDevices
 				.getUserMedia({ video: { facingMode: 'environment' } })
 				.then((mediaStream) => {
-					// Hidden (or started twice) while the camera was opening: let go.
-					if (document.hidden || stream !== null) {
+					// Closed, hidden (or started twice) while the camera was opening: let go.
+					if (closed || document.hidden || stream !== null) {
 						for (const track of mediaStream.getTracks()) track.stop();
 						return;
 					}
@@ -72,7 +62,7 @@
 					void cam.play();
 
 					timer = setInterval(async () => {
-						if (document.hidden || cam.readyState < 2) return;
+						if (!detector || document.hidden || cam.readyState < 2) return;
 						try {
 							const codes = await detector.detect(cam);
 							for (const code of codes) {
@@ -112,6 +102,8 @@
 		document.addEventListener('visibilitychange', onVisibility);
 
 		return () => {
+			closed = true;
+			if (retry !== null) clearTimeout(retry);
 			document.removeEventListener('visibilitychange', onVisibility);
 			stopCamera();
 		};
@@ -140,13 +132,26 @@
 		<p class="font-medium">Impossible de démarrer le scanner sur cet appareil.</p>
 	</div>
 {:else}
-	<video
-		bind:this={videoEl}
-		playsinline
-		muted
-		autoplay
-		class="h-auto w-full rounded-lg bg-black"
-	></video>
+	<div class="relative">
+		<video
+			bind:this={videoEl}
+			playsinline
+			muted
+			autoplay
+			class="h-auto w-full rounded-lg bg-black"
+		></video>
+		<!-- Over the camera, of no use without its reader: nothing below moves. -->
+		<div class="absolute inset-0" role="status">
+			{#if !detector}
+				<div class="flex size-full items-center justify-center rounded-lg bg-black px-6 text-center text-base text-balance text-white">
+					<p>
+						<span class="block font-semibold">Le lecteur de billets n’est pas encore chargé.</span>
+						Cherchez le nom dans la liste.
+					</p>
+				</div>
+			{/if}
+		</div>
+	</div>
 	{#if unrecognized}
 		<p class="mt-2 text-center text-sm text-amber-600">{unrecognized}</p>
 	{/if}
