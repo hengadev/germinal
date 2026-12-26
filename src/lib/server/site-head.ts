@@ -21,7 +21,7 @@ export function siteOf(hostname: string, routeId: string | null): Site {
 	const admin = isAdminDomain(hostname);
 	const staff = isStaffDomain(hostname);
 	if (admin && staff) {
-		if (routeId?.startsWith('/(staff)')) return 'staff';
+		if (routeId?.startsWith('/(staff)') || routeId?.startsWith('/(auth)/staff')) return 'staff';
 		return routeId?.startsWith('/(admin)') || routeId?.startsWith('/(auth)') ? 'admin' : 'public';
 	}
 	return admin ? 'admin' : staff ? 'staff' : 'public';

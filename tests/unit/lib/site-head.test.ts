@@ -34,6 +34,7 @@ describe('siteOf', () => {
 		expect(siteOf(host, '/(admin)/admin')).toBe('admin');
 		expect(siteOf(host, '/(auth)/login')).toBe('admin');
 		expect(siteOf(host, '/(staff)/staff')).toBe('staff');
+		expect(siteOf(host, '/(auth)/staff/reset-password/[token]')).toBe('staff');
 		expect(siteOf(host, null)).toBe('public');
 	});
 });

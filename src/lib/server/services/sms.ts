@@ -1,5 +1,6 @@
 import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 import { env } from '../env';
+import { staffLink } from '../app-urls.ts';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
@@ -368,24 +369,22 @@ It may take 5-10 business days to appear on your statement.`;
 }
 
 /**
- * Send staff invitation SMS with password reset link
+ * Send staff invitation SMS with password reset link.
+ * This text and the next one keep to the letters of the basic SMS alphabet (no
+ * emoji, no « ê », no curly apostrophe): with any other, they take 5 parts, not 2.
  */
 export async function sendStaffInviteSMS(options: {
     phone: string;
     firstName: string;
     resetToken: string;
 }): Promise<void> {
-    const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${options.resetToken}`;
+    const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
 
-    const message = `👋 Welcome to the Germinal Team!
+    const message = `Germinal : bonjour ${options.firstName}, votre compte staff est ouvert.
 
-Hi ${options.firstName}! You've been invited to join the Germinal staff portal.
+Choisissez votre mot de passe (lien valable 24 heures) : ${resetUrl}
 
-Set your password here: ${resetUrl}
-
-This link expires in 24 hours.
-
-Once you've set your password, login at: ${env.PUBLIC_URL}/staff`;
+Ensuite, connectez-vous ici : ${staffLink('/staff')}`;
 
     await sendSMS({
         to: formatPhoneNumber(options.phone),
@@ -400,17 +399,11 @@ export async function sendStaffPasswordResetSMS(options: {
     phone: string;
     resetToken: string;
 }): Promise<void> {
-    const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${options.resetToken}`;
+    const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
 
-    const message = `🔑 Reset Your Password
+    const message = `Germinal : choisissez un nouveau mot de passe pour le portail staff (lien valable 24 heures) : ${resetUrl}
 
-You requested to reset your password for the Germinal staff portal.
-
-Reset your password here: ${resetUrl}
-
-This link expires in 24 hours.
-
-If you didn't request this, please contact your administrator.`;
+Si vous n'avez rien demandé, prévenez un administrateur.`;
 
     await sendSMS({
         to: formatPhoneNumber(options.phone),

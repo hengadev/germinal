@@ -138,7 +138,7 @@ describe('revocation', () => {
 
 	it.each([
 		['Admin', '../../src/routes/(auth)/admin/reset-password/[token]/+page.server', 'admin'],
-		['Staff', '../../src/routes/(staff)/staff/reset-password/[token]/+page.server', 'staff'],
+		['Staff', '../../src/routes/(auth)/staff/reset-password/[token]/+page.server', 'staff'],
 	] as const)('completing a %s reset revokes all the user’s sessions', async (_label, modulePath, role) => {
 		const token = `reset-${Math.random().toString(36).slice(2)}`;
 		const user = await seedUser(role, 'old-password-123', {

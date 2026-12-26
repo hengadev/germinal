@@ -1,19 +1,17 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
-    import { page } from "$app/state";
     import { Loader2, CheckCircle2, AlertCircle } from "@lucide/svelte";
-    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import type { PageData } from "./$types";
 
     interface Props {
+        data: PageData;
         form?: {
             success?: string;
             error?: string;
         };
     }
 
-    let { form }: Props = $props();
-
-    const toast = getToastContext();
+    let { data, form }: Props = $props();
 
     let newPassword = $state("");
     let confirmPassword = $state("");
@@ -42,14 +40,6 @@
             return;
         }
     }
-
-    $effect(() => {
-        if (form?.success) {
-            toast.success("Succès", form.success);
-        } else if (form?.error) {
-            toast.error("Erreur", form.error);
-        }
-    });
 </script>
 
 <div class="min-h-screen flex items-center justify-center bg-muted/30 py-12 px-4">
@@ -72,7 +62,7 @@
                         Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.
                     </p>
                     <a
-                        href="/staff/login"
+                        href={data.loginUrl}
                         class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                     >
                         Se connecter

@@ -1,14 +1,17 @@
 // @vitest-environment node
 //
 // Issue 021 — password reset tokens are stored only as SHA-256 hashes; the
-// emailed link still carries the raw token. Real test database.
+// emailed link still carries the raw token, and opens for someone who is not
+// signed in. Real test database.
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import postgres from 'postgres';
 import { eq, like } from 'drizzle-orm';
 import { users } from '../../src/lib/server/db/schema';
+import { isAdminDomain, isStaffDomain } from '../../src/lib/server/hostname';
 import { getTestDatabase, closeTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -31,7 +34,8 @@ const EMAIL_PREFIX = 'reset-tokens-test-';
 const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
 
 let issueReset: (staffId: string) => Promise<Response>;
-let resetPage: Awaited<typeof import('../../src/routes/(staff)/staff/reset-password/[token]/+page.server')>;
+const RESET_PAGE = '(auth)/staff/reset-password/[token]';
+let resetPage: Awaited<typeof import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server')>;
 
 beforeAll(async () => {
 	const { POST } = await import('../../src/routes/api/admin/team/staff/reset-password/+server');
@@ -44,7 +48,7 @@ beforeAll(async () => {
 			}),
 			locals: { user: { id: 'admin-id', email: 'admin@example.com', role: 'admin' } },
 		} as any) as Promise<Response>;
-	resetPage = await import('../../src/routes/(staff)/staff/reset-password/[token]/+page.server');
+	resetPage = await import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server');
 });
 
 async function cleanUsers() {
@@ -89,6 +93,24 @@ function completeReset(token: string) {
 	} as any);
 }
 
+/**
+ * Opens the link as SvelteKit does for someone signed out: the layouts above
+ * the page have their say first (a 404, the login page), then the page.
+ */
+async function openLink(token: string, host = 'staff.germinalstudio.co') {
+	const event = {
+		url: new URL(`https://${host}/staff/reset-password/${token}`),
+		params: { token },
+		locals: { user: null, isAdminDomain: isAdminDomain(host), isStaffDomain: isStaffDomain(host) },
+	} as any;
+	const folders = ['src/routes', ...RESET_PAGE.split('/')];
+	for (let depth = 1; depth <= folders.length; depth++) {
+		const layout = path.resolve(...folders.slice(0, depth), '+layout.server.ts');
+		if (existsSync(layout)) await (await import(/* @vite-ignore */ layout)).load(event);
+	}
+	return resetPage.load(event);
+}
+
 describe('password reset tokens', () => {
 	it('issuing a reset stores only the hash; the email carries the raw token', async () => {
 		const staff = await seedStaff();
@@ -106,8 +128,7 @@ describe('password reset tokens', () => {
 		await issueReset(staff.id);
 		const rawToken = sendStaffPasswordResetEmail.mock.calls[0][0].resetToken as string;
 
-		const page = await resetPage.load({ params: { token: rawToken } } as any);
-		expect(page).toMatchObject({ valid: true, email: staff.email });
+		expect(await openLink(rawToken)).toMatchObject({ valid: true, email: staff.email });
 
 		expect(await completeReset(rawToken)).toHaveProperty('success');
 		const row = await stored(staff.id);
@@ -115,12 +136,26 @@ describe('password reset tokens', () => {
 		expect(row.passwordHash).not.toBe('unused');
 	});
 
+	it.each(['staff.germinalstudio.co', 'germinalstudio.co', 'admin.germinalstudio.co'])(
+		'the link opens signed out on %s, and leads to the login of the Staff app',
+		async (host) => {
+			const staff = await seedStaff();
+			await issueReset(staff.id);
+			const rawToken = sendStaffPasswordResetEmail.mock.calls[0][0].resetToken as string;
+
+			expect(await openLink(rawToken, host)).toMatchObject({
+				valid: true,
+				loginUrl: 'https://staff.germinalstudio.co/login',
+			});
+		},
+	);
+
 	it('a stored hash pasted as the token is rejected', async () => {
 		const staff = await seedStaff();
 		await issueReset(staff.id);
 		const storedHash = (await stored(staff.id)).passwordResetToken!;
 
-		expect(await resetPage.load({ params: { token: storedHash } } as any)).toEqual({ valid: false });
+		expect(await openLink(storedHash)).toMatchObject({ valid: false });
 		expect(await completeReset(storedHash)).toHaveProperty('error');
 		expect((await stored(staff.id)).passwordHash).toBe('unused');
 	});

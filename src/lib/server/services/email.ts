@@ -1,5 +1,6 @@
 import { logger } from '#lib/server/logger.ts';
 import { env, isBrevoConfigured } from '../env';
+import { staffLink } from '../app-urls.ts';
 import { sendBrevoEmail } from './brevo';
 import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
@@ -2076,79 +2077,71 @@ interface StaffInviteEmailData {
 }
 
 function generateStaffInviteTextTemplate(data: StaffInviteEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`;
+	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
 
 	return `
-Welcome to the Germinal Staff Team!
+Bienvenue dans l’équipe de Germinal
 
-Hi ${data.firstName},
+Bonjour ${data.firstName},
 
-You have been invited to join the Germinal staff portal. Your account has been created and you can now set your password to get started.
+Votre compte est prêt sur le portail staff : vous y trouverez les événements où vous travaillez et vos tâches. Il vous reste à choisir votre mot de passe.
 
-SET YOUR PASSWORD:
+CHOISIR MON MOT DE PASSE :
 ${resetUrl}
 
-This link will expire in 24 hours. If you need a new link, please contact your administrator.
+Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur.
 
-Once you've set your password, you can access the staff portal at:
-${env.PUBLIC_URL}/staff
-
-We're excited to have you on the team!
+Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :
+${staffLink('/staff')}
 
 ---
-This is an automated invitation from Germinal.
+Ceci est une notification automatique de Germinal.
 	`.trim();
 }
 
 function generateStaffInviteHtmlTemplate(data: StaffInviteEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`;
+	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
 
 	return `
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Welcome to the Germinal Staff Team</title>
+  <title>Bienvenue dans l’équipe de Germinal</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Welcome to the Team!</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">You've been invited to join the Germinal staff portal</p>
+    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Bienvenue dans l’équipe</h2>
+    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le portail staff de Germinal</p>
   </div>
 
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi ${escapeHtml(data.firstName)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">You have been invited to join the <strong>Germinal staff portal</strong>. Your account has been created and you can now set your password to get started.</p>
-
-    <h3 style="margin: 24px 0 12px 0; color: #495057; font-size: 16px; font-weight: 600;">Set Your Password</h3>
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Click the button below to create your password. This link will expire in 24 hours.</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour ${escapeHtml(data.firstName)},</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Votre compte est prêt sur le <strong>portail staff</strong> : vous y trouverez les événements où vous travaillez et vos tâches. Il vous reste à choisir votre mot de passe.</p>
 
     <div style="margin: 24px 0; text-align: center;">
       <a href="${escapeHtmlAttr(resetUrl)}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        Set Your Password
+         style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
+        Choisir mon mot de passe
       </a>
     </div>
 
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; text-align: center;">
-      Or copy this link: ${resetUrl}
-    </p>
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur.</p>
 
     <p style="margin: 24px 0 0 0; font-size: 14px;">
-      Once you've set your password, you can access the staff portal at:<br>
-      <a href="${env.PUBLIC_URL}/staff" style="color: #007bff; text-decoration: none;">${env.PUBLIC_URL}/staff</a>
+      Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :<br>
+      <a href="${staffLink('/staff')}" style="color: #1a1a1a;">${staffLink()}</a>
     </p>
 
-    <p style="margin: 24px 0 0 0; font-size: 14px;">
-      If you need a new link, please contact your administrator.
+    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
+      Le bouton ne fonctionne pas ? Copiez ce lien : ${resetUrl}
     </p>
   </div>
 
   <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
     <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      We're excited to have you on the team!<br>
-      This is an automated invitation from Germinal.
+      Ceci est une notification automatique de Germinal.
     </p>
   </div>
 </body>
@@ -2164,7 +2157,7 @@ export async function sendStaffInviteEmail(data: StaffInviteEmailData): Promise<
 		logger.info({
 			to: data.email,
 			resetToken: data.resetToken,
-			resetUrl: `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`,
+			resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
 		}, '📧 Brevo not configured - staff invite email would have been sent');
 		return;
 	}
@@ -2174,7 +2167,7 @@ export async function sendStaffInviteEmail(data: StaffInviteEmailData): Promise<
 	await queueEmail({
 		type: 'staff_invite',
 		recipient: data.email,
-		subject: `Welcome to the Germinal Staff Team`,
+		subject: 'Votre compte sur le portail staff de Germinal',
 		textBody,
 		htmlBody,
 		metadata: {
@@ -2192,67 +2185,63 @@ interface StaffPasswordResetEmailData {
 }
 
 function generateStaffPasswordResetTextTemplate(data: StaffPasswordResetEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`;
+	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
 
 	return `
-Reset Your Password
+Choisissez un nouveau mot de passe
 
-Hi,
+Bonjour,
 
-You requested to reset your password for the Germinal staff portal.
+Voici le lien pour choisir un nouveau mot de passe sur le portail staff de Germinal. D’ici là, votre mot de passe actuel reste valable.
 
-RESET YOUR PASSWORD:
+CHOISIR UN NOUVEAU MOT DE PASSE :
 ${resetUrl}
 
-This link will expire in 24 hours. If you didn't request this change, please contact your administrator.
+Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.
 
 ---
-This is an automated notification from Germinal.
+Ceci est une notification automatique de Germinal.
 	`.trim();
 }
 
 function generateStaffPasswordResetHtmlTemplate(data: StaffPasswordResetEmailData): string {
-	const resetUrl = `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`;
+	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
 
 	return `
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reset Your Password</title>
+  <title>Choisissez un nouveau mot de passe</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Reset Your Password</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Germinal Staff Portal</p>
+    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Choisissez un nouveau mot de passe</h2>
+    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le portail staff de Germinal</p>
   </div>
 
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi,</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">You requested to reset your password for the <strong>Germinal staff portal</strong>.</p>
-
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Click the button below to set a new password. This link will expire in 24 hours.</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour,</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Voici le lien pour choisir un nouveau mot de passe sur le <strong>portail staff</strong>. D’ici là, votre mot de passe actuel reste valable.</p>
 
     <div style="margin: 24px 0; text-align: center;">
       <a href="${escapeHtmlAttr(resetUrl)}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        Reset Your Password
+         style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
+        Choisir un nouveau mot de passe
       </a>
     </div>
 
-    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; text-align: center;">
-      Or copy this link: ${resetUrl}
-    </p>
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>
 
-    <p style="margin: 24px 0 0 0; font-size: 14px;">
-      If you didn't request this change, please contact your administrator.
+    <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
+      Le bouton ne fonctionne pas ? Copiez ce lien : ${resetUrl}
     </p>
   </div>
 
   <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
     <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      This is an automated notification from Germinal.
+      Ceci est une notification automatique de Germinal.
     </p>
   </div>
 </body>
@@ -2268,7 +2257,7 @@ export async function sendStaffPasswordResetEmail(data: StaffPasswordResetEmailD
 		logger.info({
 			to: data.email,
 			resetToken: data.resetToken,
-			resetUrl: `${env.PUBLIC_URL}/staff/reset-password/${data.resetToken}`,
+			resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
 		}, '📧 Brevo not configured - staff password reset email would have been sent');
 		return;
 	}
@@ -2278,7 +2267,7 @@ export async function sendStaffPasswordResetEmail(data: StaffPasswordResetEmailD
 	await queueEmail({
 		type: 'staff_password_reset',
 		recipient: data.email,
-		subject: `Reset Your Password - Germinal Staff Portal`,
+		subject: 'Choisissez un nouveau mot de passe - Germinal',
 		textBody,
 		htmlBody,
 		metadata: {
