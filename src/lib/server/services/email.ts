@@ -1,6 +1,6 @@
 import { logger } from '#lib/server/logger.ts';
 import { env, isBrevoConfigured } from '../env';
-import { staffLink } from '../app-urls.ts';
+import { adminLink, staffLink } from '../app-urls.ts';
 import { sendBrevoEmail } from './brevo';
 import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
@@ -2179,60 +2179,64 @@ export async function sendStaffInviteEmail(data: StaffInviteEmailData): Promise<
 	logger.info({ to: data.email }, '📋 Staff invite email queued');
 }
 
-interface StaffPasswordResetEmailData {
+interface PasswordResetEmailData {
 	email: string;
 	resetToken: string;
 }
 
-function generateStaffPasswordResetTextTemplate(data: StaffPasswordResetEmailData): string {
-	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
+/** The same email for both apps: a link to choose a password, the first one or a new one. */
+interface PasswordResetApp {
+	type: 'staff_password_reset' | 'admin_password_reset';
+	/** As it reads after « sur le ». */
+	name: string;
+	resetUrl: string;
+}
 
+function generatePasswordResetTextTemplate({ name, resetUrl }: PasswordResetApp): string {
 	return `
-Choisissez un nouveau mot de passe
+Choisissez votre mot de passe
 
 Bonjour,
 
-Voici le lien pour choisir un nouveau mot de passe sur le portail staff de Germinal. D’ici là, votre mot de passe actuel reste valable.
+Voici un nouveau lien pour choisir votre mot de passe sur le ${name} de Germinal. Si vous en avez déjà un, il reste valable d’ici là.
 
-CHOISIR UN NOUVEAU MOT DE PASSE :
+CHOISIR MON MOT DE PASSE :
 ${resetUrl}
 
-Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.
+Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.
 
 ---
 Ceci est une notification automatique de Germinal.
 	`.trim();
 }
 
-function generateStaffPasswordResetHtmlTemplate(data: StaffPasswordResetEmailData): string {
-	const resetUrl = staffLink(`/staff/reset-password/${data.resetToken}`);
-
+function generatePasswordResetHtmlTemplate({ name, resetUrl }: PasswordResetApp): string {
 	return `
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Choisissez un nouveau mot de passe</title>
+  <title>Choisissez votre mot de passe</title>
 </head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Choisissez un nouveau mot de passe</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le portail staff de Germinal</p>
+    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">Choisissez votre mot de passe</h2>
+    <p style="margin: 0; color: #6c757d; font-size: 14px;">Votre compte sur le ${name} de Germinal</p>
   </div>
 
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
     <p style="margin: 0 0 16px 0; font-size: 16px;">Bonjour,</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Voici le lien pour choisir un nouveau mot de passe sur le <strong>portail staff</strong>. D’ici là, votre mot de passe actuel reste valable.</p>
+    <p style="margin: 0 0 16px 0; font-size: 16px;">Voici un nouveau lien pour choisir votre mot de passe sur le <strong>${name}</strong>. Si vous en avez déjà un, il reste valable d’ici là.</p>
 
     <div style="margin: 24px 0; text-align: center;">
       <a href="${escapeHtmlAttr(resetUrl)}"
          style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
-        Choisir un nouveau mot de passe
+        Choisir mon mot de passe
       </a>
     </div>
 
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>
 
     <p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
       Le bouton ne fonctionne pas ? Copiez ce lien : ${resetUrl}
@@ -2249,33 +2253,49 @@ function generateStaffPasswordResetHtmlTemplate(data: StaffPasswordResetEmailDat
 	`.trim();
 }
 
-export async function sendStaffPasswordResetEmail(data: StaffPasswordResetEmailData): Promise<void> {
-	const textBody = generateStaffPasswordResetTextTemplate(data);
-	const htmlBody = generateStaffPasswordResetHtmlTemplate(data);
+export async function sendStaffPasswordResetEmail(data: PasswordResetEmailData): Promise<void> {
+	await sendPasswordResetEmail(data, {
+		type: 'staff_password_reset',
+		name: 'portail staff',
+		resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
+	});
+}
+
+export async function sendAdminPasswordResetEmail(data: PasswordResetEmailData): Promise<void> {
+	await sendPasswordResetEmail(data, {
+		type: 'admin_password_reset',
+		name: 'back-office admin',
+		resetUrl: adminLink(`/admin/reset-password/${data.resetToken}`),
+	});
+}
+
+async function sendPasswordResetEmail(data: PasswordResetEmailData, app: PasswordResetApp): Promise<void> {
+	const textBody = generatePasswordResetTextTemplate(app);
+	const htmlBody = generatePasswordResetHtmlTemplate(app);
 
 	if (!isBrevoConfigured()) {
 		logger.info({
 			to: data.email,
 			resetToken: data.resetToken,
-			resetUrl: staffLink(`/staff/reset-password/${data.resetToken}`),
-		}, '📧 Brevo not configured - staff password reset email would have been sent');
+			resetUrl: app.resetUrl,
+		}, '📧 Brevo not configured - password reset email would have been sent');
 		return;
 	}
 
 	// Always queue for delivery with automatic retry
 	const { queueEmail } = await import('../jobs/process-email-queue');
 	await queueEmail({
-		type: 'staff_password_reset',
+		type: app.type,
 		recipient: data.email,
-		subject: 'Choisissez un nouveau mot de passe - Germinal',
+		subject: 'Choisissez votre mot de passe - Germinal',
 		textBody,
 		htmlBody,
 		metadata: {
-			staffEmail: data.email,
+			email: data.email,
 			resetToken: data.resetToken,
 		},
 	});
-	logger.info({ to: data.email }, '📋 Staff password reset email queued');
+	logger.info({ to: data.email }, '📋 Password reset email queued');
 }
 
 // ============================================

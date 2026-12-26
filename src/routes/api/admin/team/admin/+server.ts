@@ -3,7 +3,7 @@ import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { hashPassword } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { isAppError } from '#lib/server/errors.ts';
 
 // GET /api/admin/team/admin - Get all admin users
@@ -20,6 +20,11 @@ export const GET: RequestHandler = async ({ locals }) => {
                 phone: users.phone,
                 role: users.role,
                 createdAt: users.createdAt,
+                // The last password link sent to them, while it has not been used. Never the link itself.
+                passwordLink: sql<'waiting' | 'expired' | null>`case
+                    when ${users.passwordResetToken} is null then null
+                    when ${users.passwordResetExpires} > now() then 'waiting'
+                    else 'expired' end`,
             })
             .from(users)
             .where(eq(users.role, 'admin'));

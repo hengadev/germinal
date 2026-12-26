@@ -69,6 +69,28 @@ describe('admin account management APIs — auth guard', () => {
 			403,
 		);
 	});
+
+	it('admin password link (POST /api/admin/team/admin/reset-password) rejects unauthenticated request', async () => {
+		const { POST } = await import('../../../src/routes/api/admin/team/admin/reset-password/+server');
+		await expectRejectedWith(
+			POST!({
+				locals: { user: null },
+				request: new Request('http://x', { method: 'POST' }),
+			} as any),
+			401,
+		);
+	});
+
+	it('admin password link (POST /api/admin/team/admin/reset-password) rejects a staff-role session', async () => {
+		const { POST } = await import('../../../src/routes/api/admin/team/admin/reset-password/+server');
+		await expectRejectedWith(
+			POST!({
+				locals: { user: staffUser },
+				request: new Request('http://x', { method: 'POST' }),
+			} as any),
+			403,
+		);
+	});
 });
 
 describe('admin self-deactivation guard (defense in depth)', () => {

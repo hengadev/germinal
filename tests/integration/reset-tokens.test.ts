@@ -18,8 +18,9 @@ import { getTestDatabase, closeTestDatabase, TEST_DATABASE_URL } from '../fixtur
 const testDb = getTestDatabase();
 
 const sendStaffPasswordResetEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+const sendAdminPasswordResetEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-vi.mock('../../src/lib/server/services/email', () => ({ sendStaffPasswordResetEmail }));
+vi.mock('../../src/lib/server/services/email', () => ({ sendStaffPasswordResetEmail, sendAdminPasswordResetEmail }));
 vi.mock('../../src/lib/server/env', () => ({
 	env: { DATABASE_URL: TEST_DATABASE_URL, USE_MOCK_DATA: false },
 	isDevelopment: () => true,
@@ -195,6 +196,70 @@ describe.each([
 		expect(await openLink(token, app)).toMatchObject({ valid: false, loginUrl });
 		expect(await completeReset(token, app)).toHaveProperty('error');
 		expect((await stored(user.id)).passwordHash).toBe('unused');
+	});
+});
+
+describe('an admin sends another admin a new link', () => {
+	const locals = { user: { id: 'admin-id', email: 'admin@example.com', role: 'admin' } };
+	const TOO_OLD = { passwordResetToken: sha256('older-link'), passwordResetExpires: new Date(Date.now() - 60 * 60 * 1000) };
+
+	async function sendNewLink(adminId: string): Promise<Response> {
+		const { POST } = await import('../../src/routes/api/admin/team/admin/reset-password/+server');
+		const request = new Request('http://admin.localhost/api', { method: 'POST', body: JSON.stringify({ adminId }) });
+		return POST({ request, locals } as any) as Promise<Response>;
+	}
+
+	/** The row of an admin in the list, as the Équipe page receives it. */
+	async function listed(adminId: string) {
+		const { GET } = await import('../../src/routes/api/admin/team/admin/+server');
+		const admins = await (await (GET({ locals } as any) as Promise<Response>)).json();
+		return admins.find(({ id }: { id: string }) => id === adminId);
+	}
+
+	it('the email carries it, the older link no longer works, and the password stays the same', async () => {
+		const noe = await seedUser({ role: 'admin', ...TOO_OLD, passwordResetExpires: new Date(Date.now() + 60 * 60 * 1000) });
+		expect(await openLink('older-link', 'admin')).toMatchObject({ valid: true });
+
+		const answer = await sendNewLink(noe.id);
+		expect(answer.status).toBe(200);
+		expect((await answer.json()).success).toBe(`Un email est parti à ${noe.email}`);
+
+		const { email, resetToken } = sendAdminPasswordResetEmail.mock.calls[0][0];
+		expect(email).toBe(noe.email);
+		expect(await openLink(resetToken, 'admin')).toMatchObject({ valid: true, email: noe.email });
+		expect(await openLink('older-link', 'admin')).toMatchObject({ valid: false });
+		expect((await stored(noe.id)).passwordHash).toBe('unused');
+	});
+
+	it('the list says what became of the last link, and never gives the link', async () => {
+		const noe = await seedUser({ role: 'admin', ...TOO_OLD });
+		expect(await listed(noe.id)).toMatchObject({ email: noe.email, passwordLink: 'expired' });
+
+		await sendNewLink(noe.id);
+		const { resetToken } = sendAdminPasswordResetEmail.mock.calls[0][0];
+		const waiting = await listed(noe.id);
+		expect(waiting.passwordLink).toBe('waiting');
+		for (const secret of [resetToken, sha256(resetToken)]) expect(JSON.stringify(waiting)).not.toContain(secret);
+
+		await completeReset(resetToken, 'admin');
+		expect((await listed(noe.id)).passwordLink).toBeNull();
+	});
+
+	it('refuses the account of a staff member, and sends nothing', async () => {
+		const staff = await seedUser();
+
+		expect((await sendNewLink(staff.id)).status).toBe(404);
+		expect(sendAdminPasswordResetEmail).not.toHaveBeenCalled();
+		expect((await stored(staff.id)).passwordResetToken).toBeNull();
+	});
+
+	it('says so when the email could not leave', async () => {
+		const noe = await seedUser({ role: 'admin' });
+		sendAdminPasswordResetEmail.mockRejectedValueOnce(new Error('no queue'));
+
+		const answer = await sendNewLink(noe.id);
+		expect(answer.status).toBe(500);
+		expect((await answer.json()).error).toBe('Le lien n’a pas pu être envoyé. Réessayez.');
 	});
 });
 

@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
- * The messages that let a Staff member into the Staff app, by email or SMS:
- * the invitation, and the link to choose a new password. The team reads the
- * app in French, and the app answers on its own subdomain only.
+ * The messages that let someone into the Staff app or the Admin app, by email
+ * or SMS: the invitation, and the link to choose a password again. The team
+ * reads the apps in French, and each app answers on its own subdomain only.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,12 +18,13 @@ vi.mock('../../../src/lib/server/logger', () => ({
 const queueEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../../../src/lib/server/jobs/process-email-queue', () => ({ queueEmail }));
 
-import { sendStaffInviteEmail, sendStaffPasswordResetEmail } from '../../../src/lib/server/services/email';
+import { sendAdminPasswordResetEmail, sendStaffInviteEmail, sendStaffPasswordResetEmail } from '../../../src/lib/server/services/email';
 import { sendStaffInviteSMS, sendStaffPasswordResetSMS } from '../../../src/lib/server/services/sms';
 import { logger } from '../../../src/lib/server/logger';
 
 const resetToken = 'a1'.repeat(32);
 const passwordPage = `https://staff.germinalstudio.co/staff/reset-password/${resetToken}`;
+const adminPasswordPage = `https://admin.germinalstudio.co/admin/reset-password/${resetToken}`;
 const staffApp = 'https://staff.germinalstudio.co/staff';
 const jeanne = { firstName: 'Jeanne', lastName: 'Morel', email: 'jeanne@example.com', resetToken };
 
@@ -56,16 +57,22 @@ describe('emails', () => {
 		expect(links(htmlBody)).toEqual(['https://staff.germinalstudio.co', staffApp, passwordPage]);
 	});
 
-	it('the new password is in French and leads to the Staff app', async () => {
-		await sendStaffPasswordResetEmail(jeanne);
-		const { subject, textBody, htmlBody } = queueEmail.mock.calls[0][0];
+	it.each([
+		['Staff', sendStaffPasswordResetEmail, 'portail staff', passwordPage],
+		['Admin', sendAdminPasswordResetEmail, 'back-office admin', adminPasswordPage],
+	])('a new link to choose a password is in French and leads to the %s app', async (_app, send, name, page) => {
+		await send(jeanne);
+		const { recipient, subject, textBody, htmlBody } = queueEmail.mock.calls[0][0];
 
-		expect(subject).toBe('Choisissez un nouveau mot de passe - Germinal');
+		expect(recipient).toBe('jeanne@example.com');
+		expect(subject).toBe('Choisissez votre mot de passe - Germinal');
 		expect(htmlBody).toContain('<html lang="fr">');
-		expect(htmlBody).toContain(`<a href="${passwordPage}"`);
+		expect(htmlBody).toContain(`<a href="${page}"`);
 		for (const body of [textBody, htmlBody]) {
-			expect(body).toContain('votre mot de passe actuel reste valable');
-			expect(links(body)).toEqual([passwordPage]);
+			expect(body).toContain(name);
+			// Whoever missed the invitation has never had a password.
+			expect(body).toContain('Si vous en avez déjà un, il reste valable d’ici là.');
+			expect(links(body)).toEqual([page]);
 		}
 	});
 

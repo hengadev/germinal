@@ -9,6 +9,7 @@
         Loader2,
         Eye,
         EyeOff,
+        Key,
         ShieldAlert,
     } from "@lucide/svelte";
     import type { ActionData } from "./$types";
@@ -32,6 +33,8 @@
         phone: string | null;
         role: string;
         createdAt: Date;
+        /** The last password link sent to them, while it has not been used. */
+        passwordLink: 'waiting' | 'expired' | null;
     }
 
     let adminList = $state<AdminUser[]>([]);
@@ -44,6 +47,10 @@
     // Deactivate confirmation modal state
     let deactivateModalOpen = $state(false);
     let adminToDeactivate = $state<AdminUser | null>(null);
+
+    // Password link modal state
+    let linkModalOpen = $state(false);
+    let adminToSendLink = $state<AdminUser | null>(null);
 
     // Create form state
     let newAdminFirstName = $state('');
@@ -149,6 +156,41 @@
         } catch (err) {
             createFormError = err instanceof Error ? err.message : 'Échec de la création du compte admin';
             toast.error('Erreur', createFormError);
+        } finally {
+            processingAction = null;
+        }
+    }
+
+    function openLinkModal(admin: AdminUser) {
+        adminToSendLink = admin;
+        linkModalOpen = true;
+    }
+
+    async function sendPasswordLink() {
+        if (!adminToSendLink) return;
+
+        processingAction = 'link';
+
+        try {
+            const response = await fetch('/api/admin/team/admin/reset-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminId: adminToSendLink.id }),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error);
+            }
+
+            linkModalOpen = false;
+            toast.success('Lien envoyé', result.success);
+            // Not the whole list again: the page would jump to its top.
+            adminToSendLink.passwordLink = 'waiting';
+        } catch (err) {
+            // The window stays open, to try again.
+            toast.error('Lien non envoyé', err instanceof Error && err.message ? err.message : 'Réessayez.');
         } finally {
             processingAction = null;
         }
@@ -427,6 +469,19 @@
                                             {#if admin.phone}
                                                 <p class="text-xs text-muted-foreground">{admin.phone}</p>
                                             {/if}
+                                            <!-- Here and in words: on a phone, the actions are out of sight, at the end of the table. -->
+                                            {#if admin.passwordLink}
+                                                <p class="mt-1 text-xs {admin.passwordLink === 'expired' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}">
+                                                    Mot de passe : {admin.passwordLink === 'expired' ? 'lien expiré' : 'lien envoyé'}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onclick={() => openLinkModal(admin)}
+                                                    class="min-h-11 text-xs font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-fine:min-h-6"
+                                                >
+                                                    Envoyer un nouveau lien
+                                                </button>
+                                            {/if}
                                         </div>
                                     </div>
                                 </td>
@@ -448,6 +503,14 @@
                                                 <ShieldAlert size={16} />
                                             </span>
                                         {:else}
+                                            <button
+                                                onclick={() => openLinkModal(admin)}
+                                                class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+                                                title="Envoyer un lien de mot de passe"
+                                                aria-label="Envoyer un lien de mot de passe à {admin.firstName} {admin.lastName}"
+                                            >
+                                                <Key size={16} />
+                                            </button>
                                             <button
                                                 onclick={() => openDeactivateModal(admin)}
                                                 class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
@@ -471,6 +534,30 @@
         </div>
     {/if}
 </div>
+
+<Modal
+    bind:isOpen={linkModalOpen}
+    title="Envoyer un lien à {adminToSendLink?.firstName} {adminToSendLink?.lastName}"
+    description="Un email partira à {adminToSendLink?.email}, avec un lien valable 24 heures pour choisir un mot de passe. Il remplace les liens précédents. S’il y a déjà un mot de passe, il reste valable d’ici là."
+>
+    <div class="flex justify-end gap-3 mt-6">
+        <button
+            type="button"
+            onclick={() => (linkModalOpen = false)}
+            class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
+        >
+            Annuler
+        </button>
+        <button
+            type="button"
+            onclick={sendPasswordLink}
+            disabled={processingAction === 'link'}
+            class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium disabled:opacity-50"
+        >
+            {processingAction === 'link' ? 'Envoi…' : 'Envoyer le lien'}
+        </button>
+    </div>
+</Modal>
 
 <Modal
     bind:isOpen={deactivateModalOpen}
