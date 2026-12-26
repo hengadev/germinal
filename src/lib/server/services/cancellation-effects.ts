@@ -13,7 +13,8 @@ import { payments } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
-import { creditReservationGiftCardShare } from './gift-cards';
+import type { GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
+import { startRefund } from './deposit';
 
 /** What the guest notifications need of a Reservation. */
 export interface ReservationForNotification {
@@ -92,45 +93,61 @@ export async function refundAfterCancellation(
 	}
 }
 
-/** What a cancellation refund needs of a Reservation (issue 065). */
-export interface ReservationForRefund {
-	id: string;
+/** What was given back of a Deposit, and what could not be. */
+export interface AppliedRefund {
+	/** Really given back, on the gift card and through Stripe. */
+	amount: number;
+	/** The gift card's part of it. */
+	giftCardAmount: number;
+	/** What the gift card could not take: in À traiter, to give back by hand. */
+	owedOtherwise: number;
+	giftCardRefusal: GiftCardRefusal | null;
 	currency: string;
 }
 
 /**
- * Apply a cancellation refund across both shares of a Deposit (issue 065):
- * the gift card's share is credited back to the card first (once, however
- * often this runs), and Stripe refunds only the remainder — what Stripe
- * really charged. Returns the total refunded (card + Stripe), or null when
- * nothing went through (a Stripe failure is recorded on the payment for
- * manual handling; the card share already credited stays credited).
+ * Give back `amount` of a cancelled Reservation's Deposit (issue 065): the
+ * gift card first, up to what it paid, then Stripe for the rest. Null when
+ * nothing went through, or when Stripe failed (recorded on the payment for
+ * manual handling; what the gift card received stays on it).
  */
 export async function applyRefundWithGiftCard(
-	reservation: ReservationForRefund,
+	reservation: { id: string; currency: string },
 	payment: PaymentForRefund | null,
 	amount: number,
-	idempotencyKey: string
-): Promise<{ amount: number; currency: string } | null> {
-	// The card's share first, capped at the amount refunded and at what was
-	// not already credited back to the card.
-	// In its own transaction: creditReservationGiftCardShare locks the
-	// Reservation, so two refunds at once cannot credit the card twice.
-	const cardShare = await db.transaction((tx: typeof db) =>
-		creditReservationGiftCardShare(tx, reservation.id, amount)
+	idempotencyKey: string,
+	options: {
+		/** Who gives back; absent when the Guest cancels. */
+		actorId?: string;
+		/** See startRefund. */
+		giftCardShareSeen?: number;
+	} = {}
+): Promise<AppliedRefund | null> {
+	// In its own transaction, committed before Stripe is asked for anything.
+	const shares = await db.transaction((tx: typeof db) =>
+		startRefund(tx, {
+			reservationId: reservation.id,
+			amount,
+			actorId: options.actorId ?? null,
+			giftCardShareSeen: options.giftCardShareSeen,
+		})
 	);
-	const remainder = amount - cardShare;
 
-	// A Reservation fully paid by card has no Payment row: nothing goes
-	// through Stripe, the card credit is the whole refund.
 	const stripeRefund =
-		remainder > 0 && payment
-			? await refundAfterCancellation(payment, remainder, idempotencyKey)
+		shares.bankCard > 0 && payment
+			? await refundAfterCancellation(payment, shares.bankCard, idempotencyKey)
 			: null;
-	if (remainder > 0 && payment && !stripeRefund) return null;
+	if (shares.bankCard > 0 && !stripeRefund) return null;
 
-	const total = cardShare + (stripeRefund?.amount ?? 0);
-	return total > 0 ? { amount: total, currency: payment?.currency ?? reservation.currency } : null;
+	const total = shares.giftCard + (stripeRefund?.amount ?? 0);
+	if (total === 0 && shares.otherwise === 0) return null;
+	return {
+		amount: total,
+		giftCardAmount: shares.giftCard,
+		owedOtherwise: shares.otherwise,
+		giftCardRefusal: shares.giftCardRefusal,
+		currency: payment?.currency ?? reservation.currency,
+	};
 }
 
 /** Tell the waitlist about seats a winning cancellation freed (best-effort). */
@@ -151,13 +168,20 @@ export async function notifyWaitlistOfFreedSeats(outcome: { eventSessionId: stri
  */
 export async function notifyGuestOfCancellation(
 	reservation: ReservationForNotification,
-	refund: { amount: number; currency: string } | null,
+	given: {
+		amount: number;
+		/** The part that went back on a gift card, not through the bank. */
+		giftCardAmount?: number;
+		currency: string;
+	} | null,
 	options: {
 		isPartialRefund?: boolean;
 		/** A refund alone: what is said of the Reservation that stays. */
 		reservationState?: RefundedReservationState;
 	} = {}
 ) {
+	// Nothing given back yet is nothing to announce.
+	const refund = given && given.amount > 0 ? given : null;
 	const { eventSession } = reservation;
 	const timeZone = eventSession.event.timeZone;
 	// Issue 026: the email is written in the Guest's language, defaulting
@@ -178,6 +202,7 @@ export async function notifyGuestOfCancellation(
 				timeZone,
 				reservationId: reservation.id,
 				amount: refund.amount,
+				giftCardAmount: refund.giftCardAmount,
 				currency: refund.currency,
 				isPartialRefund: options.isPartialRefund ?? false,
 				reservationState: options.reservationState,
@@ -208,6 +233,7 @@ export async function notifyGuestOfCancellation(
 					name: reservation.guestName,
 					event: eventSession.event,
 					amount: refund.amount,
+					giftCardAmount: refund.giftCardAmount,
 					currency: refund.currency,
 					reservationState: options.reservationState,
 					locale: lang,

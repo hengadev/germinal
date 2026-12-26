@@ -51,6 +51,7 @@ vi.mock('../../src/lib/server/services/email', () => ({
 vi.mock('../../src/lib/server/services/sms', () => ({
 	sendRefundSMS: vi.fn().mockResolvedValue(undefined),
 	sendCancellationSMS: vi.fn().mockResolvedValue(undefined),
+	isTwilioEnabled: () => false,
 }));
 
 vi.mock('../../src/lib/server/services/waitlist', () => ({
@@ -173,8 +174,6 @@ async function confirmPayment(reservationId: string) {
 		paymentIntentId: `pi_test_${reservationId}`,
 	});
 	expect(outcome.won).toBe(true);
-	// Link the Reservation to its Payment, the way the webhook does.
-	await testDb.update(reservations).set({ paymentId: payment.id }).where(eq(reservations.id, reservationId));
 	return payment;
 }
 
@@ -353,5 +352,61 @@ describe('the card share is credited back', () => {
 		expect(await balanceOf(card.id)).toBe(2500);
 		const { createRefund } = await import('../../src/lib/server/services/stripe');
 		expect(vi.mocked(createRefund)).not.toHaveBeenCalled();
+	});
+});
+
+describe('three bookings side by side: bank card, gift card, both', () => {
+	const locals = { user: { id: '', role: 'admin' }, isAdminDomain: true };
+
+	/** Booked on the site, and paid. The Deposit is 25.00 each time. */
+	async function bookThree() {
+		const { event, session } = await seedSession();
+		const { users } = await import('../../src/lib/server/db/schema');
+		const [admin] = await testDb
+			.insert(users)
+			.values({ email: `admin-${crypto.randomUUID()}@example.com`, firstName: 'Anne', lastName: 'Mine', passwordHash: 'x', role: 'admin' })
+			.returning();
+		locals.user.id = admin.id;
+		const full = await giftCards.issueGiftCard({ amount: 2500 });
+		const small = await giftCards.issueGiftCard({ amount: 1000 });
+		const ids: string[] = [];
+		for (const code of [undefined, full.code, small.code]) {
+			const { reservation } = await svc.createReservation(makeInput(session.id, code));
+			if (reservation.status === 'pending') await confirmPayment(reservation.id);
+			ids.push(reservation.id);
+		}
+		return { event, ids, full, small };
+	}
+
+	it('the lists and the page of each say how it was paid', async () => {
+		const { event, ids } = await bookThree();
+		const list = await import('../../src/routes/(admin)/admin/reservations/+page.server');
+		const editor = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
+		const page = await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server');
+		const listed: any = await list.load({ url: new URL('http://x/admin/reservations'), locals } as any);
+		const tab: any = await editor.load({ params: { id: event.id }, locals } as any);
+		for (const rows of [listed.reservations, tab.event.reservations ?? tab.reservations]) {
+			expect(ids.map((id) => rows.find((row: any) => row.id === id).paymentStatus)).toEqual(['succeeded', 'gift_card', 'succeeded']);
+		}
+		for (const [i, giftCardAmount] of [0, 2500, 1000].entries()) {
+			const { party, reservation, cancellation: quote }: any = await page.load({ params: { id: ids[i] }, locals } as any);
+			expect(party).toMatchObject({ depositPaid: 2500, depositHeld: { giftCard: giftCardAmount, bankCard: 2500 - giftCardAmount, lost: 0 } });
+			expect(reservation.giftCardAmount).toBe(giftCardAmount);
+			expect(quote.refundable).toBe(2500);
+		}
+	});
+
+	it('a cancellation that gives back 10.00 gives back 10.00', async () => {
+		const { ids, full, small } = await bookThree();
+		const { actions } = await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server');
+		for (const id of ids) {
+			const body = new URLSearchParams({ cancelledBy: 'guest', amount: '10' });
+			const answer: any = await actions.cancel({ params: { id }, request: new Request('http://x', { method: 'POST', body }), locals } as any);
+			expect(answer.message.replace(/\s/g, ' ')).toBe('Réservation annulée, 10,00 € remboursés');
+		}
+		expect(await balanceOf(full.id)).toBe(1000);
+		expect(await balanceOf(small.id)).toBe(1000);
+		const { createRefund } = await import('../../src/lib/server/services/stripe');
+		expect(vi.mocked(createRefund).mock.calls.map(([, amount]) => amount)).toEqual([1000]);
 	});
 });

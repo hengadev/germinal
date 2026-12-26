@@ -20,11 +20,14 @@ import { env } from '../env';
 import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { formatSeatingDateTime, wallClockToInstant } from '#lib/utils/event-time.ts';
+import { heldTotal, owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
+import { depositsPaid, OWED_OTHERWISE_ACTION, owedOtherwiseCents } from './deposit';
 import { giftCardPaidAtDoor } from './door-payments';
 
 /** The alert kinds, in display order. Later issues add kinds here. */
 export type MoneyAlertKind =
 	| 'refund_failed'
+	| 'gift_card_lost'
 	| 'paid_without_seat'
 	| 'refunded_but_active'
 	| 'dispute_open'
@@ -52,9 +55,9 @@ export interface MoneyAlertCounts {
  * refund_failed: a Payment that records a refused refund (« Refund failed:
  * … » written by the refund-after-cancellation path) and still holds money
  * owed to the Guest: on a cancelled Reservation, whatever is not refunded
- * yet; on a confirmed one (Guests removed, issue 047), what was paid beyond
- * the Deposit the Reservation now keeps. The link goes to the Reservation's
- * Admin page.
+ * yet; on a confirmed one (Guests removed, issue 047), what was paid, by gift
+ * card too, beyond the Deposit the Reservation now keeps. The link goes to
+ * the Reservation's Admin page.
  */
 async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 	type Row = {
@@ -94,17 +97,18 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 			and(
 				like(payments.lastError, 'Refund failed:%'),
 				lt(payments.refundedAmount, payments.amount),
-				or(
-					eq(reservations.status, 'cancelled'),
-					and(
-						eq(reservations.status, 'confirmed'),
-						gt(sql`${payments.amount} - ${payments.refundedAmount}`, reservations.depositAmount)
-					)
-				)
+				inArray(reservations.status, ['cancelled', 'confirmed'])
 			)
 		);
+	const deposits = await depositsPaid(db, rows.map((row) => row.reservationId));
+	const stillOwed = (row: Row) => {
+		const byStripe = row.amount - row.refundedAmount;
+		if (row.status === 'cancelled') return byStripe;
+		return Math.min(byStripe, heldTotal(deposits.get(row.reservationId)!.held) - row.depositAmount);
+	};
 
 	return rows
+		.filter((row) => stillOwed(row) > 0)
 		.map((row) => ({
 			kind: 'refund_failed' as const,
 			reservationId: row.reservationId,
@@ -112,12 +116,66 @@ async function refundFailedAlerts(): Promise<MoneyAlert[]> {
 			// The back office is French (CONTEXT.md); fall back to English.
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
-			amount:
-				row.amount - row.refundedAmount - (row.status === 'confirmed' ? row.depositAmount : 0),
+			amount: stillOwed(row),
 			currency: row.currency,
 			detail: row.lastError ?? '',
 			href: `/admin/reservations/${row.reservationId}`
 		}))
+		.sort((a: MoneyAlert, b: MoneyAlert) => a.seatingStart.getTime() - b.seatingStart.getTime());
+}
+
+/**
+ * gift_card_lost: a part of a Deposit that was to go back on a gift card
+ * which can no longer take it (cancelled, expired), as the Journal tells.
+ * Nothing in the app gives it back: a person does, by another means.
+ */
+async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
+	const owed: { reservationId: string | null }[] = await db
+		.select({ reservationId: auditLog.entityId })
+		.from(auditLog)
+		.where(and(eq(auditLog.entityType, 'reservation'), eq(auditLog.action, OWED_OTHERWISE_ACTION)))
+		.groupBy(auditLog.entityId)
+		.having(gt(owedOtherwiseCents, 0));
+	if (owed.length === 0) return [];
+	const ids = owed.flatMap((row) => row.reservationId ?? []);
+	type Row = {
+		reservationId: string;
+		guestName: string;
+		eventTitle: string | null;
+		eventTitleEn: string | null;
+		seatingStart: Date;
+		currency: string;
+	};
+	const rows: Row[] = await db
+		.select({
+			reservationId: reservations.id,
+			guestName: reservations.guestName,
+			eventTitle: events.titleFr,
+			eventTitleEn: events.titleEn,
+			seatingStart: eventSessions.startTime,
+			currency: reservations.currency
+		})
+		.from(reservations)
+		.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
+		.innerJoin(events, eq(eventSessions.eventId, events.id))
+		.where(inArray(reservations.id, ids));
+	const deposits = await depositsPaid(db, ids);
+
+	return rows
+		.map((row) => {
+			const { owedOtherwise, held } = deposits.get(row.reservationId)!;
+			return {
+				kind: 'gift_card_lost' as const,
+				reservationId: row.reservationId,
+				guestName: row.guestName,
+				eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
+				seatingStart: row.seatingStart,
+				amount: owedOtherwise,
+				currency: row.currency,
+				detail: owedOtherwiseFr(held.giftCardRefusal, owedOtherwise, row.currency),
+				href: `/admin/reservations/${row.reservationId}`
+			};
+		})
 		.sort((a: MoneyAlert, b: MoneyAlert) => a.seatingStart.getTime() - b.seatingStart.getTime());
 }
 
@@ -465,6 +523,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 export async function moneyAlerts(now = new Date()): Promise<MoneyAlert[]> {
 	const alerts: MoneyAlert[] = [
 		...(await refundFailedAlerts()),
+		...(await giftCardLostAlerts()),
 		...(await paidWithoutSeatAlerts()),
 		...(await refundedButActiveAlerts()),
 		...(await disputeOpenAlerts()),

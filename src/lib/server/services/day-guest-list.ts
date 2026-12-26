@@ -7,13 +7,15 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { SelectedFields } from 'drizzle-orm/pg-core';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, events, payments, reservationExtras, reservations, users } from '../db/schema';
+import { eventDays, eventServices, eventSessions, events, reservationExtras, reservations, users } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { tagsByEmail } from './guest-notes';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { giftCardPaidAtDoor } from './door-payments';
+import { depositsPaid } from './deposit';
+import { heldTotal, type DepositHeld } from '#lib/utils/deposit-refund.ts';
 
 /** One party (a confirmed Reservation), with only the allowed fields. */
 export interface DayGuestParty {
@@ -52,6 +54,8 @@ export interface DayGuestParty {
 	paidOnline?: number;
 	/** What remains refundable, in cents — only with cancel_refund. */
 	refundable?: number;
+	/** Where it would go back, gift card or bank card — only with cancel_refund. */
+	depositHeld?: DepositHeld;
 	/** The Refund Policy's suggestion for a guest cancellation, in cents,
 	 * null when the policy suggests nothing (a manual policy). */
 	suggestedRefund?: number | null;
@@ -479,20 +483,7 @@ export async function withPartySizeInfo(
 			.where(inArray(reservations.id, ids));
 		for (const row of rows) totals.set(row.id, row.totalAmount);
 	}
-	const depositPaid = new Map<string, number>();
-	if (ids.length > 0) {
-		const rows = await db
-			.select({
-				reservationId: payments.reservationId,
-				amount: payments.amount,
-				refundedAmount: payments.refundedAmount,
-			})
-			.from(payments)
-			.where(inArray(payments.reservationId, ids));
-		for (const row of rows) {
-			depositPaid.set(row.reservationId, row.amount - (row.refundedAmount ?? 0));
-		}
-	}
+	const deposits = await depositsPaid(db, ids);
 	const [event] = await db
 		.select({
 			refundPolicyType: events.refundPolicyType,
@@ -509,7 +500,8 @@ export async function withPartySizeInfo(
 		for (const party of seating.parties) {
 			if (!party.id) continue;
 			party.totalAmount = totals.get(party.id) ?? 0;
-			party.depositPaid = depositPaid.get(party.id) ?? 0;
+			const deposit = deposits.get(party.id);
+			party.depositPaid = deposit ? heldTotal(deposit.held) : 0;
 			// The Extras' share of the total (issue 068), so the sheet's
 			// live quote scales only the meal.
 			party.extrasTotal = (party.extras ?? []).reduce(

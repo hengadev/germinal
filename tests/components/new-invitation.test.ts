@@ -3,7 +3,7 @@
  * for what the Ticket needs, an address or a mobile, and says beforehand how it
  * leaves. Each line that comes or goes has its place: nothing moves.
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
@@ -213,6 +213,29 @@ describe('in Admin', () => {
 });
 
 describe('the page of a booking', () => {
+	it('says what a gift card paid, and gives it back like a bank card', async () => {
+		const seating = { titleEn: 'Dinner', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris' } };
+		const reservation = {
+			id: 'b1000000', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR',
+			guestName: 'Alice Martin', guestEmail: 'alice@example.com', guestPhone: null, createdAt: '2027-01-08T10:00:00Z',
+			totalAmount: 24000, depositAmount: 12000, balanceAmount: 12000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0,
+			giftCardAmount: 12000, giftCardRefunded: 0, giftCardOwedOtherwise: 0, extras: [], checkIns: [], giftCardDoorRedemptions: [],
+			payment: null, session: seating,
+		};
+		const party = {
+			depositPaid: 12000, depositHeld: { giftCard: 12000, bankCard: 0, lost: 0, giftCardRefusal: null },
+			checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime,
+		};
+		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
+		expect(screen.getByText(/^Payé par carte cadeau :/).textContent!.replace(/\s+/g, ' ').trim()).toBe('Payé par carte cadeau : 120,00 €');
+		expect(screen.queryByText(/Aucune information de paiement/)).toBeNull();
+		cleanup();
+
+		// Cancelled without a refund, it can still be given back, as for a bank card.
+		render(WithToasts, { component: Booking, data: { reservation: { ...reservation, status: 'cancelled' }, party, cancellation: null } });
+		expect(screen.getByRole('button', { name: 'Traiter le Remboursement' })).toBeVisible();
+	});
+
 	it.each([
 		['an address', 'alice@example.com', 1],
 		['no address', null, 0],

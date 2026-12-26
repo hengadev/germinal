@@ -22,6 +22,7 @@ import {
 	users,
 } from '../../src/lib/server/db/schema';
 import { balanceToCollect } from '../../src/lib/utils/balance-due';
+import { partySizeChangedFr } from '../../src/lib/utils/party-size';
 import { generateGiftCardCode, normaliseGiftCardCode } from '../../src/lib/utils/gift-card';
 import {
 	getTestDatabase,
@@ -29,6 +30,7 @@ import {
 	closeTestDatabase,
 	TEST_DATABASE_URL,
 } from '../fixtures/database';
+import { MEANS, payDepositBy, type Means } from '../fixtures/deposits';
 
 const testDb = getTestDatabase();
 
@@ -538,5 +540,104 @@ describe('changeGuests after a payment on site', () => {
 		const [seating] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, p.seating.id));
 		expect(seating.availableCapacity).toBe(8);
 		expect(sendReservationModifiedEmailMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('changeGuests, whatever paid the Deposit', () => {
+	/** 6 Guests at 25.00: 60.00 paid online, 90.00 on site. Down to 1, 35.00 is over-paid. */
+	async function partyOfSix(means: Means) {
+		const s = await seed();
+		const { id } = await s.reservation({ locale: 'fr' });
+		await testDb.update(reservations).set({ quantity: 6, totalAmount: 15000, depositAmount: 6000, balanceAmount: 9000 }).where(eq(reservations.id, id));
+		await testDb.update(payments).set({ amount: 6000 }).where(eq(payments.reservationId, id));
+		const paid = await payDepositBy(testDb, id, means);
+		const change = async (quantity: number, refundAmount = 3500) =>
+			(await svc()).changeGuests({ reservationId: id, quantity, refundAmount, actorId: s.actor.id });
+		const read = async () => (await testDb.select().from(reservations).where(eq(reservations.id, id)))[0];
+		const journal = async () => testDb.select().from(auditLog).where(eq(auditLog.entityId, id));
+		const alerts = async () => (await import('../../src/lib/server/services/money-alerts')).moneyAlerts();
+		return { ...s, id, ...paid, change, read, journal, alerts };
+	}
+	const GIVEN = { 'bank card': [0, 3500], 'gift card': [3500, 0], both: [3000, 500] } as const;
+
+	it.each(MEANS)('6, then 1, paid by %s: 35.00 go back, and everything agrees', async (means) => {
+		const p = await partyOfSix(means);
+		const [byGiftCard, byStripe] = GIVEN[means];
+
+		const result = await p.change(1);
+		expect(result).toMatchObject({ ok: true, refunded: 3500, owedOtherwise: 0 });
+		if (result.ok) expect(partySizeChangedFr(result).replace(/\s/g, ' ')).toBe('Nombre modifié : 1 personne. Reste à payer sur place : 0,00 € · 35,00 € remboursés');
+		expect(await p.credited()).toBe(byGiftCard);
+		expect(await p.refunded()).toBe(byStripe);
+		expect(createRefundMock).toHaveBeenCalledTimes(byStripe ? 1 : 0);
+		expect(await p.read()).toMatchObject({ quantity: 1, totalAmount: 2500, depositAmount: 2500, balanceAmount: 0 });
+		expect(sendReservationModifiedEmailMock.mock.calls[0][0].partyChange).toEqual({
+			quantity: 1, balanceDue: 0, currency: 'EUR', refundedAmount: 3500, ...(byGiftCard ? { giftCardAmount: byGiftCard } : {}),
+		});
+		expect(await p.journal()).toMatchObject([
+			{ action: 'reservation.change_guests', metadata: { refundAmount: 3500, ...(byGiftCard ? { giftCardAmount: byGiftCard } : {}) } },
+		]);
+		expect(await p.alerts()).toEqual([]);
+	});
+
+	it.each(MEANS)('the amount chosen is respected, paid by %s', async (means) => {
+		const p = await partyOfSix(means);
+		expect(await p.change(1, 1000)).toMatchObject({ ok: true, refunded: 1000 });
+		expect((await p.credited()) + (await p.refunded())).toBe(1000);
+	});
+
+	it('pressed twice, and by two people at once, the card is credited once', async () => {
+		const p = await partyOfSix('gift card');
+		const results = await Promise.all([p.change(1), p.change(1), p.change(1)]);
+		await p.change(1);
+		expect(results.map((r) => (r.ok ? r.refunded : -1)).sort((a, b) => a - b)).toEqual([0, 0, 3500]);
+		expect(await p.credited()).toBe(3500);
+	});
+
+	it('two people who choose another number at once never give back more than what is over-paid', async () => {
+		const p = await partyOfSix('gift card');
+		await Promise.all([p.change(1), p.change(2)]);
+		expect(await p.credited()).toBe(3500);
+	});
+
+	it.each([
+		['cancelled', 'annulée'],
+		['expired', 'expirée'],
+	])('nobody promises the money of a card that was %s: it goes to À traiter', async (state, word) => {
+		const p = await partyOfSix('gift card');
+		await (state === 'cancelled' ? p.cancelCard() : p.expireCard());
+
+		const result = await p.change(1);
+		expect(result).toMatchObject({ ok: true, refunded: 0, owedOtherwise: 3500 });
+		if (result.ok) expect(partySizeChangedFr(result).replace(/\s/g, ' ')).toContain(`· Carte cadeau ${word} : 35,00 € à rendre autrement.`);
+		expect(await p.credited()).toBe(0);
+		expect(sendReservationModifiedEmailMock.mock.calls[0][0].partyChange).toEqual({ quantity: 1, balanceDue: 0, currency: 'EUR' });
+		expect(await p.alerts()).toMatchObject([{ kind: 'gift_card_lost', reservationId: p.id, amount: 3500, currency: 'EUR' }]);
+
+		// Once someone gives it back by hand, the app must not offer it again,
+		// even when the card can be used again.
+		await testDb.update(giftCards).set({ status: 'active', expiresAt: new Date('2199-01-01') });
+		await p.change(3);
+		expect(await p.change(1)).toMatchObject({ ok: true, refunded: 0, owedOtherwise: 0 });
+		expect(await p.credited()).toBe(0);
+	});
+
+	it('Stripe gives back what it can when the gift card of a Deposit paid by both was cancelled', async () => {
+		const p = await partyOfSix('both');
+		await p.cancelCard();
+		expect(await p.change(1)).toMatchObject({ ok: true, refunded: 3000, owedOtherwise: 500 });
+		expect(await p.refunded()).toBe(3000);
+		expect(await p.alerts()).toMatchObject([{ kind: 'gift_card_lost', amount: 500 }]);
+	});
+
+	it('a refund that Stripe refuses is still in À traiter, next to what the gift card could not take', async () => {
+		const p = await partyOfSix('both');
+		await p.cancelCard();
+		createRefundMock.mockRejectedValueOnce(new Error('Stripe is down'));
+		await p.change(1);
+		expect(await p.alerts()).toMatchObject([
+			{ kind: 'refund_failed', amount: 3000 },
+			{ kind: 'gift_card_lost', amount: 500 },
+		]);
 	});
 });

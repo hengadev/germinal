@@ -24,6 +24,7 @@ import {
 	closeTestDatabase,
 	TEST_DATABASE_URL,
 } from '../fixtures/database';
+import { giftCardShareOf, MEANS, payDepositBy } from '../fixtures/deposits';
 
 const testDb = getTestDatabase();
 
@@ -358,6 +359,7 @@ describe('changeParty (staff)', () => {
 				balanceSettledAmount: 17000,
 			})
 			.where(eq(reservations.id, alice.id));
+		await testDb.delete(payments).where(eq(payments.reservationId, alice.id));
 		const change = (quantity: number) =>
 			service.changeParty({
 				access: accessFor(WITH_PERMISSION, dates),
@@ -370,5 +372,37 @@ describe('changeParty (staff)', () => {
 
 		expect(await change(1)).toMatchObject({ ok: true, onSite: { alreadyPaid: 17000, toCollect: 0, toGiveBack: 8500 } });
 		expect(await change(3)).toMatchObject({ ok: true, onSite: { alreadyPaid: 8500, toCollect: 17000 } });
+	});
+
+	describe.each(MEANS)('with a Deposit paid by %s', (means) => {
+		async function paid() {
+			const s = await seed();
+			const deposit = await payDepositBy(testDb, s.alice.id, means);
+			const change = (who: StaffWho) =>
+				service.changeParty({
+					access: accessFor(who, s.dates), eventId: s.event.id, reservationId: s.alice.id,
+					quantity: 1, refundAmount: 1500, actorId: s.actor.id, now: NOW,
+				});
+			return { ...s, ...deposit, change };
+		}
+
+		it('the sheet knows what was paid, and the over-paid amount goes back', async () => {
+			const p = await paid();
+			const { getDayGuestList, withPartySizeInfo } = await import('../../src/lib/server/services/day-guest-list');
+			const access = accessFor(WITH_REFUND, p.dates);
+			const list = await withPartySizeInfo(access, p.event.id, (await getDayGuestList(access, p.event.id))!);
+			expect(list.seatings.flatMap((seating) => seating.parties).find((party) => party.id === p.alice.id)?.depositPaid).toBe(4000);
+
+			expect(await p.change(WITH_REFUND)).toMatchObject({ ok: true, balance: 0, refunded: 1500 });
+			const byGiftCard = Math.min(1500, giftCardShareOf(means, 4000));
+			expect(await p.credited()).toBe(byGiftCard);
+			expect(await p.refunded()).toBe(1500 - byGiftCard);
+		});
+
+		it('is not touched without cancel_refund', async () => {
+			const p = await paid();
+			expect(await p.change(WITH_PERMISSION)).toMatchObject({ ok: false, error: expect.stringContaining('« Annuler et rembourser »') });
+			expect((await p.credited()) + (await p.refunded())).toBe(0);
+		});
 	});
 });

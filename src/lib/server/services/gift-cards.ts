@@ -569,7 +569,7 @@ async function findGiftCardByStripeReferenceIn(
 
 /** How much of a Reservation's gift-card share was already credited back
  * (its `refund` ledger rows): the guard that keeps a credit-back once. */
-export async function refundedGiftCardShare(
+async function refundedGiftCardShare(
 	runner: typeof db,
 	reservationId: string
 ): Promise<number> {
@@ -585,7 +585,7 @@ export async function refundedGiftCardShare(
 
 /** What a Reservation's gift card can still be credited back: its recorded
  * card share minus what was already refunded to the card. */
-export async function creditableGiftCardShare(
+async function creditableGiftCardShare(
 	runner: typeof db,
 	reservationId: string
 ): Promise<number> {

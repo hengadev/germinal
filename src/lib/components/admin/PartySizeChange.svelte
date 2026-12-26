@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { AlertCircle, Users } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import { enhance } from '$app/forms';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
+	import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
 	import type { RefundPolicy } from '#lib/utils/refund-policy.ts';
 
 	/**
@@ -35,6 +37,8 @@
 		/** What the quote needs beyond the Reservation (issue 046). */
 		party: {
 			depositPaid: number;
+			/** Where it would go back, gift card or bank card. */
+			depositHeld?: DepositHeld;
 			checkedIn: number;
 			availableCapacity: number | null;
 			totalCapacity: number | null;
@@ -191,6 +195,7 @@
 							class="w-full px-3 py-2 border border-border-input rounded-lg text-sm bg-background text-foreground"
 						/>
 					</label>
+					<GiftCardOwed held={party.depositHeld} amount={refundAmount} currency={reservation.currency} />
 				</div>
 			{/if}
 			{#if overflow > 0}

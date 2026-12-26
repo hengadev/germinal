@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '#lib/utils/cancellation-refund.ts';
 import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { extrasTotalOf, loadReservationExtras } from '#lib/server/services/event-extras.ts';
+import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 
 /** Only an active Reservation gets the cancel screen's pre-fill. */
@@ -58,7 +59,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		return {
 			cancellation,
 			party: {
-				depositPaid: 0,
+				depositPaid: refundableAmount(mockPayment),
+				depositHeld: { giftCard: 0, bankCard: refundableAmount(mockPayment), lost: 0, giftCardRefusal: null } as DepositHeld,
 				checkedIn: 0,
 				availableCapacity: null as number | null,
 				totalCapacity: null as number | null,
@@ -80,6 +82,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				balanceAmount: (reservation as { balanceAmount?: number }).balanceAmount ?? null,
 				discountAmount: (reservation as { discountAmount?: number }).discountAmount ?? 0,
 				giftCardAmount: 0,
+				giftCardRefunded: 0,
+				giftCardOwedOtherwise: 0,
 				giftCardDoorRedemptions: [],
 				extrasAmount: 0,
 				extras: [] as { extraId: string; nameFr: string; unit: 'per_person' | 'per_unit'; unitPrice: number; quantity: number }[],
@@ -199,9 +203,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const checkedIn = checkInsHistory
 			.filter((c) => c.undoneAt === null)
 			.reduce((sum, c) => sum + c.guests, 0);
-		const depositPaid = reservation.payment
-			? reservation.payment.amount - (reservation.payment.refundedAmount ?? 0)
-			: 0;
+		const { depositPaid } = await import('#lib/server/services/deposit.ts');
+		const { heldTotal } = await import('#lib/utils/deposit-refund.ts');
+		const deposit = await depositPaid(db, params.id);
 
 		// The cancel screen's pre-fill from the Event's Refund Policy (issue 028).
 		let cancellation: CancellationPreFill | null = null;
@@ -222,7 +226,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		return {
 			cancellation,
 			party: {
-				depositPaid,
+				depositPaid: heldTotal(deposit.held),
+				depositHeld: deposit.held,
 				checkedIn,
 				availableCapacity: seating?.availableCapacity ?? null,
 				totalCapacity: seating?.totalCapacity ?? null,
@@ -242,6 +247,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				discountAmount: reservation.discountAmount,
 				// Issue 065: the share of the Deposit a gift card paid.
 				giftCardAmount: reservation.giftCardAmount,
+				giftCardRefunded: deposit.giftCardRefunded,
+				giftCardOwedOtherwise: deposit.owedOtherwise,
 				// Issue 066: gift cards redeemed at the door for the Balance.
 				giftCardDoorRedemptions,
 				// The Extras chosen at booking (issue 068), and their share of
@@ -344,7 +351,7 @@ export const actions: Actions = {
 
 		try {
 			const { cancelWithRefund } = await import('#lib/server/services/cancellation.ts');
-			const result = await cancelWithRefund(params.id, { cancelledBy, amount });
+			const result = await cancelWithRefund(params.id, { cancelledBy, amount, actorId: locals.user!.id });
 
 			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
 			await recordAuditLog({
@@ -356,17 +363,13 @@ export const actions: Actions = {
 					cancelledBy: result.cancelledBy,
 					suggestedAmount: result.suggestedAmount,
 					appliedAmount: result.appliedAmount,
+					...(result.owedOtherwise > 0 ? { owedOtherwise: result.owedOtherwise } : {}),
 					refundable: result.refundable,
 				},
 			});
 
-			const { formatCurrency } = await import('#lib/utils/currency.ts');
-			return {
-				success: true,
-				message: result.appliedAmount > 0
-					? `Réservation annulée, ${formatCurrency(result.appliedAmount, result.currency, 'fr-FR')} remboursés`
-					: 'Réservation annulée, sans remboursement'
-			};
+			const { cancelledFr } = await import('#lib/utils/deposit-refund.ts');
+			return { success: true, message: cancelledFr(result) };
 		} catch (err) {
 			const { CancellationError } = await import('#lib/server/services/cancellation.ts');
 			if (err instanceof CancellationError) return fail(400, { error: err.message });
@@ -405,16 +408,29 @@ export const actions: Actions = {
 
 		try {
 			const { processRefund } = await import('#lib/server/services/reservations.ts');
-			await processRefund(params.id, amount);
+			const { refund } = await processRefund(params.id, amount, { actorId: locals.user!.id });
 
 			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-			await recordAuditLog({
-				adminId: locals.user!.id,
-				action: 'reservation.refund',
-				entityType: 'reservation',
-				entityId: params.id,
-				metadata: amount ? { amount } : null,
-			});
+			// What is to be given back otherwise has its own line already.
+			if (refund.amount > 0) {
+				await recordAuditLog({
+					adminId: locals.user!.id,
+					action: 'reservation.refund',
+					entityType: 'reservation',
+					entityId: params.id,
+					metadata: {
+						amount: refund.amount,
+						...(refund.giftCardAmount > 0 ? { giftCardAmount: refund.giftCardAmount } : {}),
+					},
+				});
+			}
+
+			if (refund.owedOtherwise > 0) {
+				const { formatCurrency } = await import('#lib/utils/currency.ts');
+				const { owedOtherwiseFr } = await import('#lib/utils/deposit-refund.ts');
+				const given = refund.amount > 0 ? `${formatCurrency(refund.amount, refund.currency, 'fr-FR')} remboursés. ` : '';
+				return { success: true, message: given + owedOtherwiseFr(refund.giftCardRefusal, refund.owedOtherwise, refund.currency) };
+			}
 
 			return {
 				success: true,

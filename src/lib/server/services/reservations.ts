@@ -20,7 +20,9 @@ import { dietaryAnswerOf, needsDietaryConsent } from '#lib/utils/dietary-require
 import { subscribeFromReservation } from './subscribers';
 import { cancelReservationTransition, expireReservationOnHoldTimeout } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
-import { creditableGiftCardShare, findUsableGiftCard, redeemGiftCard, type GiftCardUnusableReason } from './gift-cards';
+import { depositPaid } from './deposit';
+import { heldTotal } from '#lib/utils/deposit-refund.ts';
+import { findUsableGiftCard, redeemGiftCard, type GiftCardUnusableReason } from './gift-cards';
 import { resolveBookingExtras, type ReservationExtraSnapshot } from './event-extras';
 import { splitDeposit } from '#lib/utils/gift-card.ts';
 import { nameColumns } from '#lib/utils/person-name.ts';
@@ -868,7 +870,8 @@ export async function cancelReservationWithRefund(reservationId: string) {
 	}
 	// A Reservation fully paid by gift card has no Payment row (issue 065);
 	// its refund goes back to the card, not through Stripe.
-	if (!reservation.payment && reservation.giftCardAmount <= 0) {
+	const { held, payment } = await depositPaid(db, reservationId);
+	if (!payment && reservation.giftCardAmount <= 0) {
 		throw new Error('Payment not found for this reservation');
 	}
 
@@ -882,13 +885,9 @@ export async function cancelReservationWithRefund(reservationId: string) {
 	// share is credited back to the card first, Stripe refunds the rest.
 	// A Reservation fully paid by card has no Payment row — its whole
 	// Deposit is refunded to the card.
-	const cardShare = await creditableGiftCardShare(db, reservationId);
-	const stripeRemaining = reservation.payment
-		? reservation.payment.amount - reservation.payment.refundedAmount
-		: 0;
-	const remaining = cardShare + stripeRemaining;
+	const remaining = heldTotal(held);
 	const refund = remaining > 0
-		? await applyRefundWithGiftCard(reservation, reservation.payment ?? null, remaining, `admin-cancel-refund-${reservationId}`)
+		? await applyRefundWithGiftCard(reservation, payment, remaining, `admin-cancel-refund-${reservationId}`)
 		: null;
 
 	// The combined cancellation + refund notification (or a plain
@@ -1018,6 +1017,8 @@ export async function processRefund(
 		/** Refuse a Reservation that is already cancelled (a cancellation
 		 * with refund, issue 028) instead of refunding it again. */
 		cancelling?: boolean;
+		/** Who gives back, for the Journal. */
+		actorId?: string;
 	} = {}
 ) {
 	const reservation = await loadReservationForCancel(reservationId);
@@ -1026,35 +1027,20 @@ export async function processRefund(
 		throw new Error('Reservation is already cancelled');
 	}
 
-	// A Reservation fully paid by gift card has no Payment row (issue 065);
-	// its refundable amount is its card share, credited back to the card.
-	const cardShare = await creditableGiftCardShare(db, reservationId);
-	if (!reservation.payment) {
-		if (cardShare <= 0) {
+	// Both shares of the Deposit count (issue 065). One that a gift card paid
+	// alone has no Payment.
+	const { held, payment } = await depositPaid(db, reservationId);
+	const giftCardShare = held.giftCard + held.lost;
+	if (giftCardShare === 0) {
+		if (!payment) {
 			throw new Error('Payment not found for this reservation');
 		}
-		if (reservation.status !== 'cancelled') {
-			const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed', 'pending'] });
-			if (outcome.won) await notifyWaitlistOfFreedSeats(outcome);
-			else if (options.cancelling) throw new Error('Reservation is already cancelled');
+		if (payment.status !== 'succeeded' && payment.status !== 'partially_refunded') {
+			throw new Error('Can only refund successful payments');
 		}
-		const refund = await applyRefundWithGiftCard(reservation, null, cardShare, `refund-${reservationId}-card-${cardShare}`);
-		if (!refund) {
-			throw new Error('The refund failed; the Reservation is cancelled, retry the refund');
-		}
-		await notifyGuestOfCancellation(reservation, refund);
-		return { success: true, refund };
 	}
-
-	if (reservation.payment.status !== 'succeeded' && reservation.payment.status !== 'partially_refunded') {
-		throw new Error('Can only refund successful payments');
-	}
-
-	// Check if already fully refunded — including the gift card's share
-	// (issue 065), which refunds to the card before Stripe's remainder.
-	const alreadyRefunded = reservation.payment.refundedAmount || 0;
-	const remainingBalance = reservation.payment.amount - alreadyRefunded + cardShare;
-	if (remainingBalance <= 0) {
+	const refundable = heldTotal(held);
+	if (refundable <= 0) {
 		throw new Error('Payment has already been fully refunded');
 	}
 
@@ -1062,18 +1048,20 @@ export async function processRefund(
 		if (!Number.isFinite(amount) || amount <= 0) {
 			throw new Error('Refund amount must be greater than zero');
 		}
-		if (amount > remainingBalance) {
+		if (amount > refundable) {
 			throw new Error('Refund amount exceeds the remaining refundable balance');
 		}
 	}
 
 	// Default to refunding the full remaining balance; otherwise refund
 	// exactly the requested (already-validated) partial amount.
-	const refundAmount = amount ?? remainingBalance;
+	const refundAmount = amount ?? refundable;
 
 	// If not already cancelled, cancel the reservation (once).
+	let cancelledNow = false;
 	if (reservation.status !== 'cancelled') {
 		const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed', 'pending'] });
+		cancelledNow = outcome.won;
 		if (outcome.won) {
 			await notifyWaitlistOfFreedSeats(outcome);
 		} else if (options.cancelling) {
@@ -1083,17 +1071,21 @@ export async function processRefund(
 
 	const refund = await applyRefundWithGiftCard(
 		reservation,
-		reservation.payment,
+		payment,
 		refundAmount,
-		`refund-${reservation.payment.id}-${alreadyRefunded}-${refundAmount}`
+		`refund-${payment?.id ?? reservationId}-${payment?.refundedAmount ?? 0}-${refundAmount}`,
+		{
+			actorId: options.actorId,
+			// Only one request cancels, but several can refund a cancelled
+			// Reservation. Stripe tells them apart by the key, a gift card by this.
+			giftCardShareSeen: cancelledNow ? undefined : giftCardShare,
+		}
 	);
 	if (!refund) {
 		throw new Error('The refund failed; the Reservation is cancelled, retry the refund');
 	}
 
-	await notifyGuestOfCancellation(reservation, refund, {
-		isPartialRefund: alreadyRefunded + (refund?.amount ?? 0) < reservation.payment.amount + reservation.giftCardAmount,
-	});
+	await notifyGuestOfCancellation(reservation, refund, { isPartialRefund: refund.amount < refundable });
 
 	return { success: true, refund };
 }

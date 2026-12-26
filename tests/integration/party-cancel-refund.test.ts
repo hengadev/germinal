@@ -29,6 +29,7 @@ import {
 	closeTestDatabase,
 	TEST_DATABASE_URL,
 } from '../fixtures/database';
+import { MEANS, payDepositBy } from '../fixtures/deposits';
 
 const testDb = getTestDatabase();
 
@@ -710,11 +711,17 @@ describe('refundParty', () => {
 			const seeded = await seed();
 			await paidByGiftCard(seeded, 4000, 0);
 			await testDb.update(giftCards).set({ status: 'cancelled' });
-			expect(await giveBack(seeded, 1500)).toEqual({
-				ok: false,
-				error: 'La carte cadeau ne peut plus être créditée. Rien n’a été rendu : prévenez un administrateur.',
-			});
+			const owed = `Carte cadeau annulée : ${euros(1500)} à rendre autrement.`;
+			expect(await giveBack(seeded, 1500)).toEqual({ ok: true, message: `${owed} La réservation reste valable.` });
 			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+			expect(await moneyAlerts(NOW)).toMatchObject([{ kind: 'gift_card_lost', amount: 1500, detail: owed }]);
+
+			// Asked again after a lost answer: neither done twice, nor called done.
+			expect(await giveBack(seeded, 1500)).toEqual({
+				ok: true,
+				message: `Ce remboursement de ${euros(1500)} était déjà enregistré. ${owed} La réservation reste valable.`,
+			});
+			expect(await moneyAlerts(NOW)).toMatchObject([{ amount: 1500 }]);
 		});
 
 		it('gives back what the bank card can, and says what is missing, when the gift card can no longer receive its share', async () => {
@@ -722,14 +729,15 @@ describe('refundParty', () => {
 			await paidByGiftCard(seeded, 1000, 3000);
 			await testDb.update(giftCards).set({ status: 'cancelled' });
 			expect(await giveBack(seeded, 4000)).toEqual({
-				ok: false,
-				error: `${euros(3000)} sont rendus. La carte cadeau ne peut pas recevoir ${euros(1000)} : prévenez un administrateur.`,
-				refundable: 1000,
-				missing: 1000,
+				ok: true,
+				message: `${euros(3000)} remboursés. Carte cadeau annulée : ${euros(1000)} à rendre autrement. La réservation reste valable.`,
 			});
 			expect(left()).toBe(3000);
 			expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 3000, isPartialRefund: true });
-			expect(await journalOf(seeded)).toMatchObject([{ action: 'reservation.refund_failed', metadata: { amount: 3000, missing: 1000 } }]);
+			expect(await journalOf(seeded)).toMatchObject([
+				{ action: 'reservation.refund_failed', adminId: seeded.actor.id, metadata: { amount: 0, owedOtherwise: 1000 } },
+				{ action: 'reservation.refund', metadata: { amount: 3000 } },
+			]);
 		});
 	});
 
@@ -759,7 +767,7 @@ describe('refundParty', () => {
 			await testDb.update(giftCards).set({ status: 'cancelled' });
 			await giveBack(seeded, 4000);
 			expect((await stateOf(seeded)).payment.status).toBe('refunded');
-			expect(await alerts()).toEqual([]);
+			expect(await alerts()).toEqual(['gift_card_lost']);
 		});
 
 		it('still asks when the rest was given back by hand in Stripe', async () => {
@@ -839,5 +847,31 @@ describe('withRefundInfo', () => {
 		const walkIn = annotated.seatings.flatMap((s) => s.parties).find((p) => p.guestName === 'Walkin')!;
 		expect(walkIn.paidOnline).toBe(0);
 		expect(walkIn.refundable).toBe(0);
+	});
+
+	it.each(MEANS)('reads and cancels the same Deposit paid by %s', async (means) => {
+		const { event, alice, actor, dates } = await seed();
+		const paid = await payDepositBy(testDb, alice.id, means);
+		const access = accessFor(WITH_PERMISSION, dates);
+		const { getDayGuestList } = await import('../../src/lib/server/services/day-guest-list');
+		const list = await service.withRefundInfo(access, event.id, (await getDayGuestList(access, event.id))!, NOW);
+		expect(list.seatings.flatMap((s) => s.parties).find((p) => p.guestName === 'Alice')).toMatchObject({ paidOnline: 4000, refundable: 4000 });
+
+		const result = await service.cancelParty({
+			access, eventId: event.id, reservationId: alice.id, cancelledBy: 'guest', amount: 1000, actorId: actor.id, now: NOW,
+		});
+		expect(result).toEqual({ ok: true, message: `Réservation annulée, ${euros(1000)} remboursés` });
+		expect((await paid.credited()) + (await paid.refunded())).toBe(1000);
+	});
+
+	it('cancels a party whose gift card expired, and says what to give back otherwise', async () => {
+		const { event, alice, actor, dates } = await seed();
+		const paid = await payDepositBy(testDb, alice.id, 'gift card');
+		await paid.expireCard();
+		const result = await service.cancelParty({
+			access: accessFor(WITH_PERMISSION, dates), eventId: event.id, reservationId: alice.id, cancelledBy: 'guest', amount: 1000, actorId: actor.id, now: NOW,
+		});
+		expect(result).toEqual({ ok: true, message: `Réservation annulée. Carte cadeau expirée : ${euros(1000)} à rendre autrement.` });
+		expect(await paid.credited()).toBe(0);
 	});
 });

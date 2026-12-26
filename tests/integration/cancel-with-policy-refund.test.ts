@@ -14,6 +14,7 @@ import {
 	seedServiceForSession,
 	TEST_DATABASE_URL,
 } from '../fixtures/database';
+import { giftCardShareOf, MEANS, payDepositBy, type Means } from '../fixtures/deposits';
 import { createRefund } from '../../src/lib/server/services/stripe';
 import type { RefundTier } from '../../src/lib/utils/refund-policy';
 
@@ -537,5 +538,88 @@ describe('Admin cancellation through the Reservation transitions', () => {
 		const state = await stateOf(reservation.id, payment!.id, session.id);
 		expect(state.payment!.refundedAmount).toBe(1500);
 		expect(state.session.availableCapacity).toBe(20);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// The same Deposit, paid by bank card, by gift card, or by both
+// ---------------------------------------------------------------------------
+
+describe('a cancellation, whatever paid the Deposit', () => {
+	async function booked(means: Means) {
+		const { session } = await seedSeating({ policy: 'rules', hoursAhead: 31 }); // 50 %
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		const paid = await payDepositBy(testDb, reservation.id, means);
+		const alerts = async () => (await import('../../src/lib/server/services/money-alerts')).moneyAlerts(NOW);
+		return { id: reservation.id, ...paid, alerts };
+	}
+	const statusOf = async (id: string) => (await testDb.query.reservations.findFirst({ where: eq(reservations.id, id) }))!.status;
+
+	it.each(MEANS)('the Ticket announces what the Guest then gets, paid by %s', async (means) => {
+		const b = await booked(means);
+		const terms = await cancellation.getGuestCancellationTerms(b.id, NOW);
+		expect(terms).toMatchObject({ canCancel: true, refundAmount: 2000, currency: 'EUR' });
+		expect(await cancellation.cancelByGuest(b.id, NOW)).toEqual({ refundAmount: 2000, currency: 'EUR' });
+		const byGiftCard = Math.min(2000, giftCardShareOf(means, 4000));
+		expect(await b.credited()).toBe(byGiftCard);
+		expect(await b.refunded()).toBe(2000 - byGiftCard);
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 2000 });
+		expect(notifications.sendRefundEmail.mock.calls[0][0].giftCardAmount ?? 0).toBe(byGiftCard);
+	});
+
+	it.each(MEANS)('an Admin who gives back 10.00 of it gives back 10.00, paid by %s', async (means) => {
+		const b = await booked(means);
+		expect((await cancellation.getCancellationQuote(b.id, NOW)).refundable).toBe(4000);
+		expect(await cancellation.cancelWithRefund(b.id, { cancelledBy: 'guest', amount: 1000, now: NOW })).toMatchObject({ appliedAmount: 1000, owedOtherwise: 0 });
+		expect((await b.credited()) + (await b.refunded())).toBe(1000);
+		expect(notifications.sendRefundEmail.mock.calls[0][0]).toMatchObject({ amount: 1000, isPartialRefund: true });
+	});
+
+	it('a partial refund on a gift card, sent twice at once on a cancelled Reservation, is credited once', async () => {
+		const b = await booked('gift card');
+		await cancellation.cancelWithRefund(b.id, { cancelledBy: 'guest', amount: 0, now: NOW });
+		const { processRefund } = await import('../../src/lib/server/services/reservations');
+		const results = await Promise.allSettled([processRefund(b.id, 1000), processRefund(b.id, 1000)]);
+		expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+		expect(await b.credited()).toBe(1000);
+	});
+
+	it('five Guests\u2019 cancels at once credit the card once', async () => {
+		const b = await booked('gift card');
+		await Promise.allSettled(Array.from({ length: 5 }, () => cancellation.cancelByGuest(b.id, NOW)));
+		expect(await b.credited()).toBe(2000);
+		expect(notifications.sendRefundEmail).toHaveBeenCalledOnce();
+	});
+
+	describe('when the gift card was cancelled', () => {
+		it('the Guest is promised nothing, and À traiter says what to give back otherwise', async () => {
+			const b = await booked('gift card');
+			await b.cancelCard();
+			const terms = await cancellation.getGuestCancellationTerms(b.id, NOW);
+			expect(terms).toMatchObject({ canCancel: true, refundAmount: 0, owedOtherwise: 2000 });
+			expect(await cancellation.cancelByGuest(b.id, NOW)).toEqual({ refundAmount: 0, currency: 'EUR' });
+			expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+			expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+			expect(await b.alerts()).toMatchObject([{ kind: 'gift_card_lost', amount: 2000 }]);
+		});
+
+		it('of a Deposit paid by both, the Ticket announces what Stripe gives back', async () => {
+			const b = await booked('both');
+			await b.cancelCard();
+			await testDb.update(events).set({ refundPolicyTiers: [{ hoursBefore: 0, percent: 100 }] });
+			expect(await cancellation.getGuestCancellationTerms(b.id, NOW)).toMatchObject({ refundAmount: 2000, owedOtherwise: 2000 });
+			expect(await cancellation.cancelByGuest(b.id, NOW)).toEqual({ refundAmount: 2000, currency: 'EUR' });
+			expect(await b.refunded()).toBe(2000);
+		});
+
+		it('an Admin still cancels, and reads what was not given back', async () => {
+			const b = await booked('gift card');
+			await b.expireCard();
+			const result = await cancellation.cancelWithRefund(b.id, { cancelledBy: 'germinal', now: NOW });
+			expect(result).toMatchObject({ appliedAmount: 0, owedOtherwise: 4000, giftCardRefusal: 'expired' });
+			expect(await statusOf(b.id)).toBe('cancelled');
+			expect(await b.credited()).toBe(0);
+			expect(await b.alerts()).toMatchObject([{ kind: 'gift_card_lost', amount: 4000 }]);
+		});
 	});
 });

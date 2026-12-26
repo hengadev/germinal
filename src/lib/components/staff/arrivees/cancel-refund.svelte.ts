@@ -4,6 +4,8 @@
  * passe donc par ce module plutôt que par des props. `target` null =
  * fermée. Le formulaire vit dans la carte de chaque partie.
  */
+import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
+
 export interface CancelRefundTarget {
 	reservationId: string;
 	guestName: string | null;
@@ -14,6 +16,8 @@ export interface CancelRefundTarget {
 	paidOnline: number;
 	/** Ce qui reste remboursable, en centimes. */
 	refundable: number;
+	/** Où il retournerait, carte cadeau ou carte bancaire. */
+	depositHeld?: DepositHeld;
 	/** Ce que la politique d'annulation suggère, en centimes (null : politique manuelle). */
 	suggested: number | null;
 	currency: string;

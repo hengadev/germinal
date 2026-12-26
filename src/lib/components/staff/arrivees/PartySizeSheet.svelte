@@ -14,6 +14,7 @@
 	import { AlertCircle, LoaderCircle, Users, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
@@ -245,6 +246,7 @@
 									class="min-h-11 w-full rounded-md border border-border-input bg-background px-3 py-2 text-sm tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
 								/>
 							</label>
+							<GiftCardOwed held={target.depositHeld} amount={refundAmount} currency={target.currency} />
 						</div>
 					{/if}
 					{#if overflow > 0}

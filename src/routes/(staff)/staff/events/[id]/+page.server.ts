@@ -18,6 +18,7 @@ import { getEventBrief } from '#lib/server/services/staff-brief.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { moveReservation } from '#lib/server/services/moves.ts';
 import { cancelParty, refundParty, withRefundInfo } from '#lib/server/services/party-cancel-refund.ts';
+import { depositPaid } from '#lib/server/services/deposit.ts';
 import { changeParty } from '#lib/server/services/party-size.ts';
 import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
 import { AMOUNT_REFUSAL, parseAmountInput } from '#lib/utils/currency.ts';
@@ -587,7 +588,10 @@ export const actions: Actions = {
 		});
 		if (!result.ok) {
 			const { error, refundable, missing } = result;
-			return fail(422, { error, refundable, missing, reservationId });
+			// Where what is left would go back: the sheet stays open on it.
+			const { db } = await import('#lib/server/db/index.ts');
+			const depositHeld = refundable === undefined ? undefined : (await depositPaid(db, reservationId)).held;
+			return fail(422, { error, refundable, missing, depositHeld, reservationId });
 		}
 		return { refundReservation: true, reservationId, message: result.message };
 	},

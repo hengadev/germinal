@@ -47,6 +47,7 @@
 			seatingLabel,
 			paidOnline: party.paidOnline ?? 0,
 			refundable,
+			depositHeld: party.depositHeld,
 			suggested: party.suggestedRefund ?? null,
 			currency: party.currency ?? 'EUR'
 		});
@@ -92,6 +93,7 @@
 								balanceSettledAmount: party.balanceSettledAmount ?? 0,
 								giftCardPaidAtDoor: party.giftCardPaidAtDoor ?? 0,
 								depositPaid: party.depositPaid ?? 0,
+								depositHeld: party.depositHeld,
 								checkedIn: party.arrived ?? 0,
 								isComp: party.isComp ?? false,
 								currency: party.currency ?? 'EUR',

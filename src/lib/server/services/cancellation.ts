@@ -18,16 +18,16 @@ import { db } from '../db';
 import { reservations } from '../db/schema';
 import { cancelReservationTransition } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
-import { creditableGiftCardShare } from './gift-cards';
+import { depositPaid } from './deposit';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import {
 	cancellationPreFill,
 	guestCancellationTerms,
-	refundableAmount,
 	type CancellationPreFill,
 	type CancelledBy,
 	type GuestCancellationTerms,
 } from '#lib/utils/cancellation-refund.ts';
+import { heldTotal, splitRefund, type GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
 import { cancelReservation, processRefund } from './reservations';
 
 /** A cancellation refused for a reason the Admin can act on (French). */
@@ -70,9 +70,7 @@ export async function getCancellationQuote(reservationId: string, now: Date = ne
 			policy: refundPolicyOf(reservation.eventSession.event),
 			seatingStart,
 			now,
-			// The gift card's share of the Deposit refunds to the card too
-			// (issue 065), so it counts toward what is refundable.
-			refundable: refundableAmount(reservation.payment) + await creditableGiftCardShare(db, reservationId),
+			refundable: heldTotal((await depositPaid(db, reservationId)).held),
 		}),
 	};
 }
@@ -83,6 +81,9 @@ export interface CancelWithRefundResult {
 	suggestedAmount: number | null;
 	/** What was actually refunded, minor units. */
 	appliedAmount: number;
+	/** What a gift card could not take back: in À traiter, minor units. */
+	owedOtherwise: number;
+	giftCardRefusal: GiftCardRefusal | null;
 	refundable: number;
 	currency: string;
 }
@@ -97,7 +98,7 @@ export interface CancelWithRefundResult {
  */
 export async function cancelWithRefund(
 	reservationId: string,
-	options: { cancelledBy: CancelledBy; amount?: number; now?: Date }
+	options: { cancelledBy: CancelledBy; amount?: number; actorId?: string; now?: Date }
 ): Promise<CancelWithRefundResult> {
 	const quote = await getCancellationQuote(reservationId, options.now);
 	if (quote.status === 'cancelled') throw new CancellationError('Cette réservation est déjà annulée');
@@ -105,26 +106,27 @@ export async function cancelWithRefund(
 
 	const suggestedAmount = options.cancelledBy === 'germinal' ? quote.germinalAmount : quote.suggestedAmount;
 
-	let appliedAmount: number;
+	let amount: number;
 	if (options.cancelledBy === 'germinal') {
-		appliedAmount = quote.germinalAmount;
+		amount = quote.germinalAmount;
 	} else if (options.amount !== undefined) {
-		appliedAmount = options.amount;
+		amount = options.amount;
 	} else if (suggestedAmount !== null) {
-		appliedAmount = suggestedAmount;
+		amount = suggestedAmount;
 	} else {
 		throw new CancellationError('Indiquez le montant à rembourser (politique manuelle)');
 	}
 
-	if (!Number.isInteger(appliedAmount) || appliedAmount < 0) {
+	if (!Number.isInteger(amount) || amount < 0) {
 		throw new CancellationError('Le montant à rembourser doit être positif ou nul');
 	}
-	if (appliedAmount > quote.refundable) {
+	if (amount > quote.refundable) {
 		throw new CancellationError('Le montant à rembourser dépasse le montant remboursable');
 	}
 
-	if (appliedAmount > 0) {
-		await processRefund(reservationId, appliedAmount, { cancelling: true });
+	let given = { amount: 0, owedOtherwise: 0, giftCardRefusal: null as GiftCardRefusal | null };
+	if (amount > 0) {
+		given = (await processRefund(reservationId, amount, { cancelling: true, actorId: options.actorId })).refund;
 	} else {
 		await cancelReservation(reservationId);
 	}
@@ -132,26 +134,42 @@ export async function cancelWithRefund(
 	return {
 		cancelledBy: options.cancelledBy,
 		suggestedAmount,
-		appliedAmount,
+		appliedAmount: given.amount,
+		owedOtherwise: given.owedOtherwise,
+		giftCardRefusal: given.giftCardRefusal,
 		refundable: quote.refundable,
 		currency: quote.currency,
 	};
 }
 
-/** Whether the guest may cancel from their Ticket now, and the refund. */
-export async function getGuestCancellationTerms(
-	reservationId: string,
-	now: Date = new Date()
-): Promise<GuestCancellationTerms & { currency: string }> {
+/** The terms of a Guest's cancellation now, and the Deposit they apply to. */
+async function guestTermsOf(reservationId: string, now: Date) {
 	const reservation = await loadForCancellation(reservationId);
+	const deposit = await depositPaid(db, reservationId);
 	const terms = guestCancellationTerms({
 		status: reservation.status,
 		policy: refundPolicyOf(reservation.eventSession.event),
 		seatingStart: reservation.eventSession.startTime,
 		now,
-		refundable: refundableAmount(reservation.payment),
+		refundable: heldTotal(deposit.held),
 	});
-	return { ...terms, currency: reservation.currency };
+	return { reservation, deposit, terms };
+}
+
+/**
+ * Whether the guest may cancel from their Ticket now, and the refund. What
+ * their gift card can no longer take back is left out of the amount, and told
+ * apart (`owedOtherwise`): nobody promises it to them.
+ */
+export async function getGuestCancellationTerms(
+	reservationId: string,
+	now: Date = new Date()
+): Promise<GuestCancellationTerms & { currency: string; owedOtherwise: number }> {
+	const { reservation, deposit, terms } = await guestTermsOf(reservationId, now);
+	const { currency } = reservation;
+	if (!terms.canCancel) return { ...terms, currency, owedOtherwise: 0 };
+	const { giftCard, bankCard, otherwise } = splitRefund(deposit.held, terms.refundAmount);
+	return { ...terms, refundAmount: giftCard + bankCard, currency, owedOtherwise: otherwise };
 }
 
 /**
@@ -172,16 +190,7 @@ export async function cancelByGuest(
 	reservationId: string,
 	now: Date = new Date()
 ): Promise<{ refundAmount: number; currency: string }> {
-	const reservation = await loadForCancellation(reservationId);
-	const cardShare = await creditableGiftCardShare(db, reservationId);
-	const terms = guestCancellationTerms({
-		status: reservation.status,
-		policy: refundPolicyOf(reservation.eventSession.event),
-		seatingStart: reservation.eventSession.startTime,
-		now,
-		// The gift card's share refunds to the card too (issue 065).
-		refundable: refundableAmount(reservation.payment) + cardShare,
-	});
+	const { reservation, deposit, terms } = await guestTermsOf(reservationId, now);
 	if (!terms.canCancel) throw new CancellationError(terms.reason);
 
 	const outcome = await cancelReservationTransition(reservationId);
@@ -193,7 +202,7 @@ export async function cancelByGuest(
 	// only the remainder (a fully card-paid Reservation has no Payment row).
 	const refund =
 		terms.refundAmount > 0
-			? await applyRefundWithGiftCard(reservation, reservation.payment ?? null, terms.refundAmount, `guest-cancel-refund-${reservationId}`)
+			? await applyRefundWithGiftCard(reservation, deposit.payment, terms.refundAmount, `guest-cancel-refund-${reservationId}`)
 			: null;
 
 	await notifyGuestOfCancellation(reservation, refund);

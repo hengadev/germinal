@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
-import { cancelRefundForm, closeCancelRefund, openCancelRefund } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
+import { cancelRefundForm, closeCancelRefund, openCancelRefund, type CancelRefundTarget } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
 import PartyActionsMenu from '../../src/lib/components/staff/arrivees/PartyActionsMenu.svelte';
 import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import Bookings from '../../src/routes/(admin)/admin/reservations/+page.svelte';
@@ -61,7 +61,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 	const target = { reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR' };
 	const STAYS = /^La réservation reste valable\./;
 
-	function open(changes: Partial<typeof target> = {}) {
+	function open(changes: Partial<CancelRefundTarget> = {}) {
 		render(WithToasts, { component: CancelRefundSheet });
 		flushSync(() => openCancelRefund('refund', { ...target, ...changes }));
 	}
@@ -81,6 +81,17 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		expect(amounts()).toEqual([4000, 1500].map((cents) => euros(cents).replace(/\s/g, ' ')));
 		expect(plain(screen.getByText(/^maximum/))).toBe(`maximum : ${euros(2500).replace(/\s/g, ' ')}`);
 		expect(screen.getByText(STAYS)).toBeVisible();
+	});
+
+	it('says beforehand what a cancelled gift card cannot take back, whatever the amount typed', async () => {
+		open({ depositHeld: { giftCard: 0, bankCard: 1000, lost: 3000, giftCardRefusal: 'cancelled' } });
+		const owed = () => screen.getByText(/à rendre autrement/);
+		expect(owed()).toHaveClass('invisible');
+		await fireEvent.input(field(), { target: { value: '10' } });
+		expect(owed()).toHaveClass('invisible');
+		await fireEvent.input(field(), { target: { value: '15' } });
+		expect(owed()).not.toHaveClass('invisible');
+		expect(plain(owed())).toBe('Carte cadeau annulée : 5,00 € à rendre autrement.');
 	});
 
 	it('leaves the amount to choose: a hurried tap gives nothing back', async () => {
@@ -146,9 +157,9 @@ describe('in the admin area', () => {
 			id, paymentStatus, status: 'confirmed', guestName: id, guestEmail: `${id}@example.com`, quantity: 2, totalAmount: 5000, depositAmount: 4000, balanceAmount: 1000,
 			currency: 'EUR', eventTitle: 'Dîner', sessionTime: '2099-01-22T18:30:00Z', createdAt: '2099-01-01T10:00:00Z',
 		});
-		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none')], events: [], sessions: [], seatings: [] } } as never);
+		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], events: [], sessions: [], seatings: [] } } as never);
 		// Drawn twice: for a computer, and for a phone.
-		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun']) expect(screen.getAllByText(label)).toHaveLength(2);
+		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun', 'Carte cadeau']) expect(screen.getAllByText(label)).toHaveLength(2);
 	});
 
 	it('the Journal names a refund that did not go through', () => {
