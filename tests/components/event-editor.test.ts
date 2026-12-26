@@ -300,6 +300,50 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(Object.keys(prices())).toHaveLength(2);
 	});
 
+	/** One key in a field that has the cursor, and nothing more. */
+	async function key(target: HTMLElement, value: string) {
+		await fireEvent.focusIn(target);
+		await fireEvent.input(target, { target: { value } });
+		await looked();
+	}
+
+	/** The times of the dinners, as they would be saved. */
+	const times = () => JSON.parse(field('services').value)[0].seatings.map((seating: { start: string }) => seating.start);
+
+	it('saves the hour typed in one go, the cursor never leaving its field', async () => {
+		openKept(original);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		await press(panel('dates-seances').getByRole('button', { name: 'Séance', hidden: true }));
+		const [first] = times();
+		const second = times()[1];
+		expect(first).toBe('19:30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+
+		// What a browser gives while « 2200 » is typed: a whole time at each key.
+		for (const value of ['02:30', '22:30', '22:00', '22:00']) await key(hour, value).then(() => fireEvent.change(hour));
+		expect(document.activeElement).toBe(hour);
+		expect(hour).toHaveValue('22:00');
+		expect(times()).toEqual(['19:30', second]);
+
+		hour.blur();
+		await looked();
+		expect(times()).toEqual([second, '22:00']);
+		// The same field, gone to its place.
+		expect(panel('dates-seances').getByLabelText('Séance de 22h00')).toBe(hour);
+	});
+
+	it('saves by itself, on a draft, an hour typed once its field is left', async () => {
+		openKept(copy);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		hour.blur();
+		await waitFor(() => expect(received.some((sent) => sent.has('services'))).toBe(true));
+		expect(times()).toEqual(['20:00']);
+	});
+
 	it('saves by itself, on a draft, a new day and then its price', async () => {
 		openKept(copy);
 		await press(day(/^mercredi 24 février/));
@@ -333,6 +377,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		const hour = panel('dates-seances').getByLabelText('Séance de 19h30');
 		await fireEvent.focusIn(hour);
 		await fireEvent.change(hour, { target: { value: '20:00' } });
+		await fireEvent.blur(hour);
 
 		// A promo code was created, say.
 		await show(structuredClone(original));

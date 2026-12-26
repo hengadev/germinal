@@ -371,7 +371,8 @@
 	}
 	function blurForm(domEvent: Event) {
 		const unit = unitOf(domEvent.target);
-		if (unit) saves.blurred(unit.id);
+		// A field may write its value as it is left (a Seating's time): look once it has.
+		if (unit) setTimeout(() => saves.blurred(unit.id));
 	}
 	// A save button posts through the controller, which never runs two
 	// saves of a form at once. Its own post goes through untouched.
