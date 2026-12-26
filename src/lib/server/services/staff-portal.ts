@@ -8,7 +8,15 @@ import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, eventStaff, events, staffRoles } from '../db/schema';
-import { staffAccess, activeDay, hasDayAhead, type StaffAccess, type StaffWho } from '#lib/staff/access.ts';
+import {
+	staffAccess,
+	activeDay,
+	effectivePermissions,
+	hasDayAhead,
+	type StaffAccess,
+	type StaffWho,
+} from '#lib/staff/access.ts';
+import { getStaffForEvent } from './event-staff';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { StaffPermission } from '#lib/staff/permissions.ts';
 
@@ -99,6 +107,31 @@ export async function getStaffEventAccess(
 	}
 
 	return { event, staffRoleName, staffRoleId, ...staffAccess(who, dates, event.timeZone, now) };
+}
+
+/** Someone of the Event's team, as the portal names them to their colleagues. */
+export interface StaffColleague {
+	firstName: string;
+	staffRoleName: string;
+}
+
+/**
+ * Who, of the people assigned to the Event, holds a permission: the first one
+ * assigned, for whoever does not hold it to turn to. Null when nobody does.
+ */
+export async function colleagueWith(eventId: string, permission: StaffPermission): Promise<StaffColleague | null> {
+	const colleague = (await getStaffForEvent(eventId)).find(
+		(assignment) =>
+			// A closed account may still be assigned.
+			assignment.user.role !== 'user' &&
+			effectivePermissions({
+				kind: 'assignment',
+				rolePermissions: assignment.staffRole.permissions,
+				granted: assignment.grantedPermissions,
+				withdrawn: assignment.withdrawnPermissions,
+			}).includes(permission)
+	);
+	return colleague ? { firstName: colleague.user.firstName, staffRoleName: colleague.staffRole.name } : null;
 }
 
 /** One row of the portal's Assignments list. */

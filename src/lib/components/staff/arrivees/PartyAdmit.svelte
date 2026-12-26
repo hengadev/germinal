@@ -1,0 +1,159 @@
+<script lang="ts">
+	/**
+	 * « Faire entrer », the button the door uses most, and what it opens: how
+	 * many are arriving, pre-filled with the Guests still expected.
+	 */
+	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
+	import { LoaderCircle, UserCheck } from '@lucide/svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import type { DayGuestParty } from '#lib/server/services/day-guest-list.ts';
+	import { onlineState, markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { enqueueArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+	import { addPendingArrival } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+	import { guests as guestsLabel } from './helpers';
+	import { answered } from './party-answer.ts';
+	import { ROW_BUTTON } from './party-actions.ts';
+
+	let {
+		party,
+		expected,
+		onadmitted
+	}: {
+		party: DayGuestParty;
+		/** The Guests who have not arrived yet. */
+		expected: number;
+		onadmitted: () => void;
+	} = $props();
+
+	// The page is drawn twice (phone and computer): ids unique per copy.
+	const uid = $props.id();
+	const toast = getToastContext();
+
+	let admitting = $state(false);
+	let stepper = $state(0);
+	let submitting = $state(false);
+	// Id of the arrival attempt in progress (issue 059): a double tap or a
+	// retried request with the same id counts once.
+	let checkInClientId = $state(crypto.randomUUID());
+
+	function openStepper() {
+		stepper = Math.max(1, expected);
+		admitting = true;
+	}
+
+	// Issue 061: an arrival made without network goes to the phone's queue
+	// and counts on screen (and in the Day's copy) straight away.
+	function queueOffline() {
+		if (!party.id) return;
+		const guests = stepper;
+		enqueueArrival({
+			clientId: checkInClientId,
+			eventId: page.params.id ?? '',
+			reservationId: party.id,
+			guestName: party.guestName ?? null,
+			guests,
+			method: 'manual',
+			queuedAt: new Date().toISOString()
+		});
+		applyArrivalToSnapshot(page.params.id ?? '', party.id, guests);
+		addPendingArrival(party.id, guests);
+		admitting = false;
+		onadmitted();
+		checkInClientId = crypto.randomUUID();
+	}
+</script>
+
+{#if admitting}
+	<form
+		method="POST"
+		action="?/checkIn"
+		class="flex min-w-60 basis-full flex-wrap items-center justify-end gap-2"
+		use:enhance={({ cancel }) => {
+			// Issue 061: offline, the arrival waits in the phone's queue.
+			if (!onlineState.online) {
+				cancel();
+				queueOffline();
+				return;
+			}
+			submitting = true;
+			return async ({ result, update }) => {
+				if (result.type === 'error') {
+					submitting = false;
+					// The request never got an answer: queue it with the same
+					// id — if the server did record it, the replay is a duplicate.
+					markOffline();
+					queueOffline();
+					return;
+				}
+				// Busy until the list is read again: nothing else reads it meanwhile.
+				await answered(toast, party.guestName, result, update);
+				submitting = false;
+				admitting = false;
+				if (result.type === 'success') {
+					onadmitted();
+					// A fresh attempt gets a fresh id.
+					checkInClientId = crypto.randomUUID();
+				}
+			};
+		}}
+	>
+		<input type="hidden" name="reservationId" value={party.id} />
+		<input type="hidden" name="clientId" value={checkInClientId} />
+		<label for="{uid}-guests" class="text-sm font-medium text-foreground">Entrées</label>
+		<span class="inline-flex items-center rounded-lg border border-border-card">
+			<button
+				type="button"
+				onclick={() => (stepper = Math.max(1, stepper - 1))}
+				aria-label="Une personne de moins"
+				class="min-h-11 px-3 text-lg font-semibold text-foreground hover:bg-muted"
+			>−</button
+			>
+			<input
+				id="{uid}-guests"
+				name="guests"
+				type="number"
+				inputmode="numeric"
+				min="1"
+				max={expected}
+				bind:value={stepper}
+				required
+				class="w-14 border-x border-border-card bg-background py-2 text-center text-lg font-semibold tabular-nums text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
+			/>
+			<button
+				type="button"
+				onclick={() => (stepper = Math.min(expected, stepper + 1))}
+				aria-label="Une personne de plus"
+				class="min-h-11 px-3 text-lg font-semibold text-foreground hover:bg-muted"
+			>+</button
+			>
+		</span>
+		<button
+			type="submit"
+			disabled={submitting}
+			aria-busy={submitting}
+			class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background transition-colors hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60"
+		>
+			{#if submitting}<LoaderCircle size={16} class="animate-spin" aria-hidden="true" />
+			{:else}<UserCheck size={16} aria-hidden="true" />{/if}
+			Confirmer
+		</button>
+		<button
+			type="button"
+			onclick={() => (admitting = false)}
+			class="min-h-11 rounded-lg px-3 text-base font-medium text-foreground-alt hover:text-foreground"
+		>Fermer</button
+		>
+	</form>
+{:else}
+	<button
+		type="button"
+		onclick={openStepper}
+		class="{ROW_BUTTON} border-foreground bg-foreground font-semibold text-background hover:bg-foreground/85"
+		aria-label="Faire entrer {party.guestName}"
+	>
+		<UserCheck size={16} aria-hidden="true" />
+		Faire entrer{party.quantity !== undefined && expected < party.quantity ? ` (${guestsLabel(expected)} attendue${expected === 1 ? '' : 's'})` : ''}
+	</button>
+{/if}

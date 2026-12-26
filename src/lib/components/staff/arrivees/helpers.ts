@@ -2,7 +2,7 @@
  * Shared bits of the Arrivées screen: display helpers over the
  * permission-shaped party rows.
  */
-import { balanceToCollect } from '#lib/utils/balance-due.ts';
+import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { searchScore, searchTerms } from '#lib/utils/fuzzy-search.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
@@ -32,6 +32,14 @@ export function capacityLabel(seating: DayGuestSeating): { text: string; over: b
 	};
 }
 
+/** What is left of a Seating, for whoever moves a party there; empty when it has no limit. */
+export function seatsLeftLabel(seating: DayGuestSeating): string {
+	if (seating.totalCapacity === null) return '';
+	const left = seating.totalCapacity - seating.booked;
+	if (left > 0) return `${left} ${left === 1 ? 'place libre' : 'places libres'}`;
+	return left === 0 ? 'Complet' : `Complet, ${guests(-left)} de trop`;
+}
+
 /** « 1 personne », « 4 personnes ». */
 export function guests(count: number): string {
 	return `${count} ${count === 1 ? 'personne' : 'personnes'}`;
@@ -56,6 +64,16 @@ export function balanceDueCents(party: DayGuestParty): number {
 			giftCardPaidAtDoor: party.giftCardPaidAtDoor,
 		}) ?? 0
 	);
+}
+
+/** What was already paid on site while something is still owed, or null. */
+export function partlyPaid(party: DayGuestParty): string | null {
+	const paid = paidOnSite({
+		balanceSettledAmount: party.balanceSettledAmount,
+		giftCardPaidAtDoor: party.giftCardPaidAtDoor,
+	});
+	if (paid === 0 || balanceDueCents(party) === 0 || !party.currency) return null;
+	return formatCurrency(paid, party.currency, 'fr-FR');
 }
 
 /** When a Balance was settled, the way the door says it: « 20 h 05 ». */

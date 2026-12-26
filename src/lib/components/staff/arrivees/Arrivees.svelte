@@ -22,7 +22,8 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { holdPlace } from './hold-place.ts';
 	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
-	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
+	import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
+	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
 	import PartyCard from './PartyCard.svelte';
 	import {
 		capacityLabel,
@@ -46,6 +47,7 @@
 		canMove = false,
 		canCancelRefund = false,
 		canChangeParty = false,
+		letsInByHand = null,
 		upToDate,
 		onshown,
 	}: {
@@ -58,6 +60,8 @@
 		canMove?: boolean;
 		canCancelRefund?: boolean;
 		canChangeParty?: boolean;
+		/** Who lets in a Guest without a Ticket, for someone who cannot. */
+		letsInByHand?: StaffColleague | null;
 		/** « À jour à … », next to the counters. */
 		upToDate?: Snippet;
 		/** The meal on screen, and the hour when one is picked: the ⋮ forms open on them. */
@@ -167,9 +171,31 @@
 		'inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none pointer-fine:h-9';
 	const SELECTED = 'border-foreground bg-foreground text-background';
 	const IDLE = 'border-border-card bg-background text-foreground hover:bg-muted';
+	// Two columns from left to right, like the keyboard. A card that opens leaves its neighbour as it is.
+	const CARDS = 'grid grid-cols-1 items-start gap-2 lg:grid-cols-2';
 </script>
 
-<div class="space-y-4" bind:this={root}>
+{#snippet card(party: DayGuestParty, seating: DayGuestSeating, time: string)}
+	<PartyCard
+		{party}
+		{fields}
+		{timeZone}
+		{canCheckIn}
+		{canCorrect}
+		{canSettle}
+		{canMove}
+		{canCancelRefund}
+		{canChangeParty}
+		{letsInByHand}
+		{seating}
+		refundPolicy={list.refundPolicy ?? null}
+		seatingLabel={time}
+		moveTargets={moveTargetsOf(list.seatings, party)}
+	/>
+{/snippet}
+
+<!-- On a phone, the scan button floats over the end of the page: the last card can be scrolled above it. -->
+<div class="space-y-4 pb-16 lg:pb-0" bind:this={root}>
 	{#if services.length > 1}
 		<nav class="flex gap-1.5" aria-label="Service">
 			{#each services as s (s.id)}
@@ -360,17 +386,17 @@
 							aria-hidden="true"
 						/>
 					</summary>
-					<ul class="mt-2 space-y-2">
+					<ul class="mt-2 {CARDS}">
 						{#each folded as party, i (party.id ?? i)}
 							<li animate:flip={{ duration: motion(200) }}>
-								<PartyCard {party} {fields} {timeZone} canCheckIn={canCheckIn} canCorrect={canCorrect} canSettle={canSettle} canMove={canMove} canCancelRefund={canCancelRefund} canChangeParty={canChangeParty} seating={seating} refundPolicy={list.refundPolicy ?? null} seatingLabel={time} moveTargets={moveTargetsOf(list.seatings, party)} />
+								{@render card(party, seating, time)}
 							</li>
 						{/each}
 					</ul>
 				</details>
 			{/if}
 			{#if stillExpected.length > 0}
-				<ul class="space-y-2">
+				<ul class={CARDS}>
 					{#each stillExpected as party, i (party.id ?? i)}
 						<!-- A fully arrived party collapses into the folded line
 						     instead of vanishing, and the list closes the gap
@@ -380,7 +406,7 @@
 							animate:flip={{ duration: motion(200) }}
 							out:slide={{ duration: motion(200), easing: cubicOut }}
 						>
-							<PartyCard {party} {fields} {timeZone} canCheckIn={canCheckIn} canCorrect={canCorrect} canSettle={canSettle} canMove={canMove} canCancelRefund={canCancelRefund} canChangeParty={canChangeParty} seating={seating} refundPolicy={list.refundPolicy ?? null} seatingLabel={time} moveTargets={moveTargetsOf(list.seatings, party)} />
+							{@render card(party, seating, time)}
 						</li>
 					{/each}
 				</ul>
