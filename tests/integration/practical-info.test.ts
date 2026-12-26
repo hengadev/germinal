@@ -37,6 +37,7 @@ vi.mock('../../src/lib/server/services/stripe', () => ({
 }));
 
 vi.mock('../../src/lib/server/services/sms', () => ({
+	isTwilioEnabled: () => false,
 	sendTicketConfirmationSMS: vi.fn().mockResolvedValue(undefined),
 	sendEventReminderSMS: vi.fn().mockResolvedValue(undefined),
 }));

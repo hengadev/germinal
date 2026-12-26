@@ -6,6 +6,7 @@ import { env } from '#lib/server/env.ts';
 import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '#lib/mock-data.ts';
 import type { TalentWithMedia } from '#lib/types/talents.ts';
 import { followFrench } from '#lib/server/services/event-translation.ts';
+import { isTwilioEnabled } from '#lib/server/services/sms.ts';
 import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
 
 type CategoryNames = { displayNameEn: string; displayNameFr: string };
@@ -49,6 +50,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			categories: MOCK_TALENT_CATEGORIES,
 			currentUserId,
 			englishAuto: isTranslationEnabled(),
+			textMessages: isTwilioEnabled(),
 			staffRoles: [],
 		};
 	}
@@ -68,6 +70,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		categories,
 		currentUserId,
 		englishAuto: isTranslationEnabled(),
+		textMessages: isTwilioEnabled(),
 		staffRoles,
 	};
 };

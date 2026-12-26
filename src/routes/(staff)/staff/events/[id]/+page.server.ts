@@ -22,6 +22,7 @@ import { changeParty } from '#lib/server/services/party-size.ts';
 import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
 import { formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
 import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
+import { phoneProblem } from '#lib/utils/phone.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 
 // The French refusal shown in place of a check-in button.
@@ -674,6 +675,10 @@ export const actions: Actions = {
 		}
 		if (!email || !email.includes('@')) {
 			return fail(400, { error: 'Un email valide est requis : le billet est envoyé par email.', invite: true });
+		}
+		const wrongPhone = phoneProblem(phone ?? '');
+		if (wrongPhone) {
+			return fail(400, { error: wrongPhone, invite: true });
 		}
 		if (!Number.isInteger(quantity) || quantity < 1) {
 			return fail(400, { error: 'Le nombre d\u2019invités doit être un entier positif.', invite: true });

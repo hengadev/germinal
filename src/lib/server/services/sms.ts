@@ -1,10 +1,16 @@
+import { createRequire } from 'node:module';
 import { formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
 import { env } from '../env';
 import { staffLink } from '../app-urls.ts';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { textablePhone } from '#lib/utils/phone.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
+
+// An ES module has no `require` of its own. Not an `import`: Twilio's types are
+// so many that the type check runs out of memory on them.
+const require = createRequire(import.meta.url);
 
 let twilioClient: any = null;
 
@@ -23,6 +29,8 @@ function getTwilioClient() {
 		// = Twilio's default region (US1).
 		twilioClient = twilio(env.TWILIO_API_KEY_SID, env.TWILIO_API_KEY_SECRET, {
 			accountSid: env.TWILIO_ACCOUNT_SID,
+			// An admin waits for the answer. Twilio's own limit is 30 seconds.
+			timeout: 10_000,
 			...(env.TWILIO_REGION ? { region: env.TWILIO_REGION } : {}),
 			...(env.TWILIO_EDGE ? { edge: env.TWILIO_EDGE } : {}),
 		});
@@ -72,26 +80,43 @@ export async function sendSMS(options: {
 	}
 }
 
+/** The basic SMS alphabet, with its second table (« € », brackets). */
+const BASIC_LETTERS =
+	/^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
+
+/** What stands for the signs it lacks and that are not a letter with an accent. */
+const PLAIN: Record<string, string> = {
+	'’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '\u2011': '-', '…': '...', '·': '.', '°': 'o', œ: 'oe', Œ: 'OE',
+};
+
 /**
- * Format phone number to E.164 format
- * This is a simple implementation - consider using a library like libphonenumber-js
+ * A text is paid by the part: 153 characters each in the basic SMS alphabet,
+ * 67 as soon as one sign is not in it, « ê », « ’ » or an emoji. So those are
+ * written more simply: « Dîner d’été » leaves as « Diner d'été ». With a sign
+ * that has no simple form, a name in Greek or in Arabic, nothing is changed.
  */
-export function formatPhoneNumber(phone: string): string {
-	// Remove all non-numeric characters
-	let cleaned = phone.replace(/\D/g, '');
+export function plainLetters(message: string): string {
+	const plain = [...message.normalize('NFC').replace(/«\s*|\s*»/g, '"')]
+		.map((sign) => {
+			if (BASIC_LETTERS.test(sign)) return sign;
+			if (/\s/.test(sign)) return ' ';
+			return PLAIN[sign] ?? sign.normalize('NFD')[0];
+		})
+		.join('');
+	return BASIC_LETTERS.test(plain) ? plain : message;
+}
 
-	// If starts with 0 (local format), assume country code from env or default
-	if (cleaned.startsWith('0')) {
-		cleaned = cleaned.substring(1);
+/**
+ * Send a message to a number as it was typed. When no text can reach it,
+ * nothing leaves and the log says so: an email says the same.
+ */
+async function sendText(phone: string, message: string): Promise<void> {
+	const to = textablePhone(phone);
+	if (!to) {
+		logger.warn('SMS not sent: the phone number on file cannot receive one');
+		return;
 	}
-
-	// Add + if not present
-	if (!cleaned.startsWith('+')) {
-		// Default to +1 (US) if no country code, but you should customize this
-		cleaned = '+1' + cleaned;
-	}
-
-	return cleaned;
+	await sendSMS({ to, message: plainLetters(message) });
 }
 
 /**
@@ -111,6 +136,15 @@ function eventTitleOf(
 		: event.titleEn || event.titleFr || '';
 }
 
+/** « dimanche 27 décembre à 19:30 », on the Event's clock (ADR 0006), never the server's. */
+function dateAndTime(start: Date, timeZone: string, lang: 'fr' | 'en'): string {
+	const date = formatSeatingDate(start, timeZone, lang, { weekday: 'long', day: 'numeric', month: 'long' });
+	return `${date} ${lang === 'fr' ? 'à' : 'at'} ${formatSeatingTime(start, timeZone, lang)}`;
+}
+
+// The messages below start with Germinal: the number they come from tells nobody
+// who is writing. Their words have none of the letters `plainLetters` changes.
+
 /**
  * Send ticket confirmation SMS
  */
@@ -126,38 +160,23 @@ export async function sendTicketConfirmationSMS(options: {
 	locale?: SmsLocale;
 }): Promise<void> {
 	const lang = options.locale ?? 'en';
-	// On the Event's clock (ADR 0006), never the server's.
-	const formattedDate = formatSeatingDate(options.sessionStartTime, options.timeZone, lang, {
-		month: 'short',
-		day: 'numeric',
-	});
-	const formattedTime = formatSeatingTime(options.sessionStartTime, options.timeZone, lang);
+	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.sessionStartTime, options.timeZone, lang)}`;
+	const ticketUrl = `${env.PUBLIC_URL}/tickets/${options.accessToken}`;
 
-	const message =
+	await sendText(
+		options.phone,
 		lang === 'fr'
-			? `🎫 ${eventTitleOf(options.event, lang)}
+			? `Germinal : bonjour ${options.guestName}, votre réservation est confirmée.
 
-Bonjour ${options.guestName} ! Vos billets sont confirmés.
+${seating}
 
-📅 ${formattedDate} à ${formattedTime}
+Votre billet, à présenter à l'entrée : ${ticketUrl}`
+			: `Germinal: hello ${options.guestName}, your booking is confirmed.
 
-Vos billets : ${env.PUBLIC_URL}/tickets/${options.accessToken}
+${seating}
 
-Présentez votre QR code à l'entrée. À bientôt !`
-			: `🎫 ${eventTitleOf(options.event, lang)}
-
-Hi ${options.guestName}! Your tickets are confirmed.
-
-📅 ${formattedDate} at ${formattedTime}
-
-View your tickets: ${env.PUBLIC_URL}/tickets/${options.accessToken}
-
-Present your QR code at the entrance. See you there!`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+Your ticket, to show at the entrance: ${ticketUrl}`
+	);
 }
 
 /**
@@ -176,66 +195,53 @@ export async function sendEventReminderSMS(options: {
 	locale?: SmsLocale;
 }): Promise<void> {
 	const lang = options.locale ?? 'en';
-	// On the Event's clock (ADR 0006), never the server's.
-	const formattedDate = formatSeatingDate(options.sessionStartTime, options.timeZone, lang, {
-		month: 'short',
-		day: 'numeric',
-	});
-	const formattedTime = formatSeatingTime(options.sessionStartTime, options.timeZone, lang);
+	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.sessionStartTime, options.timeZone, lang)}`;
+	const ticketUrl = `${env.PUBLIC_URL}/tickets/${options.accessToken}`;
+	const tomorrow = options.daysUntil === 1;
 
-	const timePhrase =
-		options.daysUntil === 1 ? 'tomorrow' : `in ${options.daysUntil} days`;
-	const timePhraseFr =
-		options.daysUntil === 1 ? 'demain' : `dans ${options.daysUntil} jours`;
-
-	const message =
+	await sendText(
+		options.phone,
 		lang === 'fr'
-			? `🔔 Rappel : ${eventTitleOf(options.event, lang)}
+			? `Germinal : bonjour ${options.guestName}, nous vous attendons ${tomorrow ? 'demain' : `dans ${options.daysUntil} jours`}.
 
-Bonjour ${options.guestName} ! Votre événement a lieu ${timePhraseFr}.
+${seating}
 
-📅 ${formattedDate} à ${formattedTime}
+Votre billet : ${ticketUrl}`
+			: `Germinal: hello ${options.guestName}, we look forward to seeing you ${tomorrow ? 'tomorrow' : `in ${options.daysUntil} days`}.
 
-Vos billets : ${env.PUBLIC_URL}/tickets/${options.accessToken}`
-			: `🔔 Reminder: ${eventTitleOf(options.event, lang)}
+${seating}
 
-Hi ${options.guestName}! Your event is coming up ${timePhrase}.
-
-📅 ${formattedDate} at ${formattedTime}
-
-View your tickets: ${env.PUBLIC_URL}/tickets/${options.accessToken}`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+Your ticket: ${ticketUrl}`
+	);
 }
 
 /**
- * Send waitlist notification SMS
+ * Send waitlist notification SMS. In both languages: the Waitlist does not
+ * keep the one the Guest was reading.
  */
 export async function sendWaitlistNotificationSMS(options: {
 	phone: string;
 	name: string;
-	eventTitle: string;
+	event: { id: string; titleEn?: string | null; titleFr?: string | null };
+	sessionStartTime: Date;
+	/** The Event's Time Zone. */
+	timeZone: string;
 }): Promise<void> {
-	const message = `🎉 Good news ${options.name}!
+	await sendText(
+		options.phone,
+		`Germinal : bonjour ${options.name}, des places se libèrent. Elles ne sont pas gardées, réservez vite.
+Places are available again, book soon.
 
-Tickets are now available for ${options.eventTitle}!
+${eventTitleOf(options.event, 'fr')}
+${dateAndTime(options.sessionStartTime, options.timeZone, 'fr')}
 
-Book now: ${env.PUBLIC_URL}/events
-
-This link is valid for 24 hours.`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+${env.PUBLIC_URL}/events/${options.event.id}`
+	);
 }
 
 /**
- * Send ticket reminder SMS (alias for sendEventReminderSMS with defaults)
- * This is used by the reservations service when resending ticket confirmations
+ * Send ticket reminder SMS, with the email that brings the Ticket again:
+ * « Envoyer un Rappel » on a Reservation.
  */
 export async function sendTicketReminderSMS(options: {
 	phone: string;
@@ -248,34 +254,22 @@ export async function sendTicketReminderSMS(options: {
 	locale?: SmsLocale;
 }): Promise<void> {
 	const lang = options.locale ?? 'en';
-	// On the Event's clock (ADR 0006), never the server's.
-	const formattedDate = formatSeatingDate(options.eventTime, options.timeZone, lang, {
-		month: 'short',
-		day: 'numeric',
-	});
-	const formattedTime = formatSeatingTime(options.eventTime, options.timeZone, lang);
+	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.eventTime, options.timeZone, lang)}`;
 
-	const message =
+	await sendText(
+		options.phone,
 		lang === 'fr'
-			? `🔔 Rappel billets : ${eventTitleOf(options.event, lang)}
+			? `Germinal : bonjour ${options.name}, un rappel de votre réservation.
 
-Bonjour ${options.name} ! Voici un rappel pour votre événement à venir.
+${seating}
 
-📅 ${formattedDate} à ${formattedTime}
+Votre billet vient de repartir par email.`
+			: `Germinal: hello ${options.name}, a reminder of your booking.
 
-N'oubliez pas vos billets ! À bientôt.`
-			: `🔔 Ticket Reminder: ${eventTitleOf(options.event, lang)}
+${seating}
 
-Hi ${options.name}! Here's a reminder for your upcoming event.
-
-📅 ${formattedDate} at ${formattedTime}
-
-Don't forget to bring your tickets! See you there.`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+We have just sent your ticket again by email.`
+	);
 }
 
 /**
@@ -293,30 +287,22 @@ export async function sendCancellationSMS(options: {
 	locale?: SmsLocale;
 }): Promise<void> {
 	const lang = options.locale ?? 'en';
-	// On the Event's clock (ADR 0006), never the server's.
-	const formattedDate = formatSeatingDate(options.sessionStartTime, options.timeZone, lang, {
-		month: 'short',
-		day: 'numeric',
-	});
-	const formattedTime = formatSeatingTime(options.sessionStartTime, options.timeZone, lang);
+	const seating = `${eventTitleOf(options.event, lang)}\n${dateAndTime(options.sessionStartTime, options.timeZone, lang)}`;
 
-	const message =
+	await sendText(
+		options.phone,
 		lang === 'fr'
-			? `Réservation annulée : ${eventTitleOf(options.event, lang)}
+			? `Germinal : bonjour ${options.name}, votre réservation est annulée.
 
-Bonjour ${options.name}, votre réservation du ${formattedDate} à ${formattedTime} a été annulée.
+${seating}
 
-Une question ? Contactez-nous.`
-			: `Reservation Cancelled: ${eventTitleOf(options.event, lang)}
+Une question ? ${env.CONTACT_EMAIL}`
+			: `Germinal: hello ${options.name}, your booking is cancelled.
 
-Hi ${options.name}, your reservation for ${formattedDate} at ${formattedTime} has been cancelled.
+${seating}
 
-Questions? Contact us.`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+A question? ${env.CONTACT_EMAIL}`
+	);
 }
 
 /**
@@ -350,112 +336,99 @@ export async function sendRefundSMS(options: {
 					unmentioned: `we have refunded ${money}.`,
 				}[state];
 
-	const message =
+	await sendText(
+		options.phone,
 		lang === 'fr'
-			? `💳 Remboursement effectué : ${eventTitleOf(options.event, lang)}
+			? `Germinal : bonjour ${options.name}, ${body}
 
-Bonjour ${options.name}, ${body}
+${eventTitleOf(options.event, lang)}
 
 Comptez 5 à 10 jours ouvrables pour le voir sur votre relevé.`
-			: `💳 Refund Processed: ${eventTitleOf(options.event, lang)}
+			: `Germinal: hello ${options.name}, ${body}
 
-Hi ${options.name}, ${body}
+${eventTitleOf(options.event, lang)}
 
-It may take 5-10 business days to appear on your statement.`;
-
-	await sendSMS({
-		to: formatPhoneNumber(options.phone),
-		message,
-	});
+It may take 5-10 business days to appear on your statement.`
+	);
 }
 
 /**
- * Send staff invitation SMS with password reset link.
- * This text and the next one keep to the letters of the basic SMS alphabet (no
- * emoji, no « ê », no curly apostrophe): with any other, they take 5 parts, not 2.
+ * Send staff invitation SMS with password reset link
  */
 export async function sendStaffInviteSMS(options: {
-    phone: string;
-    firstName: string;
-    resetToken: string;
+	phone: string;
+	firstName: string;
+	resetToken: string;
 }): Promise<void> {
-    const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
+	const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
 
-    const message = `Germinal : bonjour ${options.firstName}, votre compte staff est ouvert.
+	await sendText(
+		options.phone,
+		`Germinal : bonjour ${options.firstName}, votre compte staff est ouvert.
 
 Choisissez votre mot de passe (lien valable 24 heures) : ${resetUrl}
 
-Ensuite, connectez-vous ici : ${staffLink('/staff')}`;
-
-    await sendSMS({
-        to: formatPhoneNumber(options.phone),
-        message,
-    });
+Ensuite, connectez-vous ici : ${staffLink('/staff')}`
+	);
 }
 
 /**
  * Send staff password reset SMS
  */
 export async function sendStaffPasswordResetSMS(options: {
-    phone: string;
-    resetToken: string;
+	phone: string;
+	resetToken: string;
 }): Promise<void> {
-    const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
+	const resetUrl = staffLink(`/staff/reset-password/${options.resetToken}`);
 
-    const message = `Germinal : choisissez un nouveau mot de passe pour le portail staff (lien valable 24 heures) : ${resetUrl}
+	await sendText(
+		options.phone,
+		`Germinal : choisissez un nouveau mot de passe pour le portail staff (lien valable 24 heures) : ${resetUrl}
 
-Si vous n'avez rien demandé, prévenez un administrateur.`;
-
-    await sendSMS({
-        to: formatPhoneNumber(options.phone),
-        message,
-    });
+Si vous n'avez rien demandé, prévenez un administrateur.`
+	);
 }
 
 /**
  * Send staff event assignment SMS
  */
 export async function sendStaffAssignmentSMS(options: {
-    phone: string;
-    firstName: string;
-    event: NotifiedEvent;
-    roleName: string;
+	phone: string;
+	firstName: string;
+	event: NotifiedEvent;
+	roleName: string;
 }): Promise<void> {
-    const { firstName, event, roleName } = options;
+	const { firstName, event, roleName } = options;
 
-    const message = `Germinal : bonjour ${firstName}, vous êtes dans l’équipe de cet événement.
+	await sendText(
+		options.phone,
+		`Germinal : bonjour ${firstName}, vous travaillez sur cet événement.
 
 ${[event.title, event.dates].filter(Boolean).join(', ')}
-Rôle : ${roleName}
+Poste : ${roleName}
 
-${staffLink(`/staff/events/${event.id}`)}`;
-
-    await sendSMS({
-        to: formatPhoneNumber(options.phone),
-        message,
-    });
+${staffLink(`/staff/events/${event.id}`)}`
+	);
 }
 
 /**
  * Send staff task assignment SMS
  */
 export async function sendTaskAssignmentSMS(options: {
-    phone: string;
-    firstName: string;
-    event: NotifiedEvent;
-    taskTitle: string;
-    deadline: string | null;
+	phone: string;
+	firstName: string;
+	event: NotifiedEvent;
+	taskTitle: string;
+	deadline: string | null;
 }): Promise<void> {
-    const { firstName, event, taskTitle, deadline } = options;
+	const { firstName, event, taskTitle, deadline } = options;
 
-    const message = `Germinal : bonjour ${firstName}, vous avez une nouvelle tâche pour ${event.title}.
+	await sendText(
+		options.phone,
+		`Germinal : bonjour ${firstName}, à faire pour ${event.title} :
 
-${taskTitle}${deadline ? `\nÀ faire pour le ${deadline}` : ''}
+${taskTitle}${deadline ? `\nPour le ${deadline}` : ''}
 
-${staffLink('/staff/taches')}`;
-
-    await sendSMS({
-        to: formatPhoneNumber(options.phone),
-        message,
-    });
+${staffLink('/staff/taches')}`
+	);
 }

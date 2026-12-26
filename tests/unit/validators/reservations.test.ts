@@ -77,6 +77,32 @@ describe('createReservationSchema', () => {
 		const result = createReservationSchema.safeParse(invalidData);
 		expect(result.success).toBe(false);
 	});
+
+	describe('phone number', () => {
+		const phoneOf = (phone: string) =>
+			createReservationSchema.safeParse({
+				sessionId: '123e4567-e89b-12d3-a456-426614174000',
+				email: 'test@example.com',
+				name: 'John Doe',
+				quantity: 1,
+				phone,
+			});
+
+		it.each(['06.12.34.56.78', '06 12 34 56 78', '+44 (0)7700 900123', '01 42 68 53 00'])('takes « %s », and keeps it as typed', (phone) => {
+			expect(phoneOf(`  ${phone} `)).toMatchObject({ success: true, data: { phone } });
+		});
+
+		it.each(['12', '06 12 34 56', 'sur demande', '+'])('refuses « %s », which nobody can call', (phone) => {
+			expect(phoneOf(phone).error?.flatten().fieldErrors).toEqual({ phone: ['Invalid phone number'] });
+		});
+
+		it.each(['', '   '])('takes an empty one as none', (phone) => {
+			const { success, data } = phoneOf(phone);
+			expect(success).toBe(true);
+			expect(data?.phone).toBeUndefined();
+		});
+	});
+
 	describe('Dietary Requirements (issue 041)', () => {
 		const base = {
 			sessionId: '123e4567-e89b-12d3-a456-426614174000',

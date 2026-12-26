@@ -3,6 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS } from '#lib/mock-data.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { phoneProblem } from '#lib/utils/phone.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { NAME_PART_MAX_LENGTH, joinName, nameFromInput } from '#lib/utils/person-name.ts';
@@ -98,6 +99,11 @@ export const actions: Actions = {
 		}
 		if (!email || !email.includes('@')) {
 			return fail(400, { error: "Un email d'invité valide est requis" });
+		}
+
+		const wrongPhone = phoneProblem(phone ?? '');
+		if (wrongPhone) {
+			return fail(400, { error: wrongPhone });
 		}
 
 		const quantity = parseInt(quantityRaw ?? '1', 10);

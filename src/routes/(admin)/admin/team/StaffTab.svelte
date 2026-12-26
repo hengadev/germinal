@@ -17,12 +17,15 @@
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
+    import PhoneField from "#lib/components/ui/PhoneField.svelte";
 
     interface Props {
         form?: ActionData;
+        /** Text messages can leave: without them, an invitation only goes by email. */
+        textMessages: boolean;
     }
 
-    let { form }: Props = $props();
+    let { form, textMessages }: Props = $props();
 
     const toast = getToastContext();
 
@@ -52,6 +55,7 @@
     let newStaffLastName = $state('');
     let newStaffEmail = $state('');
     let newStaffPhone = $state('');
+    let phoneField = $state<PhoneField>();
     let newStaffPassword = $state('');
     let showPassword = $state(false);
     let inviteMethod = $state<'email' | 'sms'>('email');
@@ -123,19 +127,10 @@
             return;
         }
 
-        // Phone is required for SMS
-        if (inviteMethod === 'sms' && (!newStaffPhone || newStaffPhone.length === 0)) {
-            createFormError = 'Le numéro de téléphone est requis pour l\'envoi par SMS';
-            return;
-        }
-
-        if (newStaffPhone && newStaffPhone.length > 50) {
-            createFormError = 'Le numéro de téléphone ne peut pas dépasser 50 caractères';
-            return;
-        }
+        createFormError = null;
+        if (!phoneField?.check()) return;
 
         processingAction = 'create';
-        createFormError = null;
 
         try {
             const formData = new FormData();
@@ -157,7 +152,11 @@
                 throw new Error(result.error || 'Échec de la création du staff');
             }
 
-            toast.success('Succès', result.success || 'Membre du staff créé avec succès');
+            if (result.warning) {
+                toast.warning('Le SMS n’est pas parti', result.warning, 12_000);
+            } else {
+                toast.success('Compte créé', result.success);
+            }
             newStaffFirstName = '';
             newStaffLastName = '';
             newStaffEmail = '';
@@ -330,16 +329,17 @@
                             <span class="text-xs text-muted-foreground">(optionnel)</span>
                         {/if}
                     </label>
-                    <input
+                    <PhoneField
+                        bind:this={phoneField}
                         id="staff-phone"
-                        type="tel"
                         bind:value={newStaffPhone}
-                        placeholder="+33 6 12 34 56 78"
+                        forTexts={inviteMethod === 'sms'}
                         class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         disabled={processingAction === 'create'}
                     />
                 </div>
 
+                {#if textMessages}
                 <div>
                     <label class="block text-sm font-medium text-foreground mb-2">
                         Méthode d'envoi de l'invitation
@@ -369,6 +369,7 @@
                         </label>
                     </div>
                 </div>
+                {/if}
 
                 <div>
                     <label for="staff-password" class="block text-sm font-medium text-foreground mb-1">

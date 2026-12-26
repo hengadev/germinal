@@ -12,6 +12,7 @@
 	import { untrack } from 'svelte';
 	import { LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
 	import { currentSeatingId, seatingTime } from '#lib/components/staff/arrivees/helpers.ts';
 	import { spotForm, closeSpotForm } from './spot-form.svelte';
@@ -178,7 +179,7 @@
 					</div>
 					<div>
 						<label class={LABEL} for="{uid}-phone">Téléphone (facultatif)</label>
-						<input id="{uid}-phone" name="phone" type="tel" bind:value={phone} class={INPUT} />
+						<PhoneField id="{uid}-phone" name="phone" bind:value={phone} class={INPUT} />
 					</div>
 				</div>
 				{#if error}

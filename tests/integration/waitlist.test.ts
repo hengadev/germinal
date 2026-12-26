@@ -362,7 +362,14 @@ describe('notifyWaitlist', () => {
 		await notifyWaitlist(session.id, 5);
 
 		expect(queueEmailMock).not.toHaveBeenCalled();
-		expect(sendWaitlistNotificationSMSMock).toHaveBeenCalledOnce();
+		// The Event itself, for its page and for its title in the language of the text.
+		expect(sendWaitlistNotificationSMSMock).toHaveBeenCalledExactlyOnceWith({
+			phone: '+33612345678',
+			name: 'Test Guest',
+			event: expect.objectContaining({ id: event.id, titleFr: 'Événement Test Liste', titleEn: 'Waitlist Test Event' }),
+			sessionStartTime: session.startTime,
+			timeZone: event.timeZone,
+		});
 	});
 
 	it('both preference — sends email and SMS when phone is provided', async () => {

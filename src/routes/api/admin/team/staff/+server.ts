@@ -5,6 +5,7 @@ import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
 import { isAppError } from '#lib/server/errors.ts';
+import { phoneProblem, readablePhone, textablePhone } from '#lib/utils/phone.ts';
 
 // GET /api/admin/team/staff - Get all staff users
 export const GET: RequestHandler = async ({ locals }) => {
@@ -46,45 +47,41 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
         // Validate firstName
         if (!firstName || typeof firstName !== 'string' || firstName.length < 1 || firstName.length > 100) {
-            return Response.json({ error: 'First name is required and must be 1-100 characters' }, { status: 400 });
+            return Response.json({ error: 'Le prénom est requis (1-100 caractères)' }, { status: 400 });
         }
 
         // Validate lastName
         if (!lastName || typeof lastName !== 'string' || lastName.length < 1 || lastName.length > 100) {
-            return Response.json({ error: 'Last name is required and must be 1-100 characters' }, { status: 400 });
+            return Response.json({ error: 'Le nom est requis (1-100 caractères)' }, { status: 400 });
         }
 
         if (!email || typeof email !== 'string') {
-            return Response.json({ error: 'Email is required' }, { status: 400 });
+            return Response.json({ error: 'L’email est requis' }, { status: 400 });
         }
 
         if (!password || typeof password !== 'string') {
-            return Response.json({ error: 'Password is required' }, { status: 400 });
+            return Response.json({ error: 'Le mot de passe est requis' }, { status: 400 });
         }
 
         if (password.length < 8) {
-            return Response.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+            return Response.json({ error: 'Le mot de passe doit contenir au moins 8 caractères' }, { status: 400 });
         }
 
         if (email.includes('germinal.com')) {
-            return Response.json({ error: 'Email cannot contain "germinal.com"' }, { status: 400 });
+            return Response.json({ error: 'L’email ne peut pas contenir « germinal.com »' }, { status: 400 });
         }
 
         // Validate invite method
         const validInviteMethods = ['email', 'sms'];
         const method = inviteMethod?.toString() || 'email';
         if (!validInviteMethods.includes(method)) {
-            return Response.json({ error: 'Invalid invite method. Must be "email" or "sms"' }, { status: 400 });
+            return Response.json({ error: 'Choisissez « Email » ou « SMS »' }, { status: 400 });
         }
 
-        // Phone is required for SMS
-        if (method === 'sms' && (!phone || typeof phone !== 'string' || phone.length === 0)) {
-            return Response.json({ error: 'Phone number is required when sending invitation via SMS' }, { status: 400 });
-        }
-
-        // Validate phone (optional for email, max 50 chars)
-        if (phone && typeof phone === 'string' && phone.length > 50) {
-            return Response.json({ error: 'Phone number must be 50 characters or less' }, { status: 400 });
+        // Optional for an invitation by email. By SMS, a mobile.
+        const wrongPhone = phoneProblem(phone?.toString() ?? '', method === 'sms');
+        if (wrongPhone) {
+            return Response.json({ error: wrongPhone }, { status: 400 });
         }
 
         // Check if user already exists
@@ -95,7 +92,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             .limit(1);
 
         if (existing) {
-            return Response.json({ error: 'User with this email already exists' }, { status: 400 });
+            return Response.json({ error: 'Un compte existe déjà avec cet email' }, { status: 400 });
         }
 
         // Hash password
@@ -113,7 +110,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
                 firstName,
                 lastName,
                 email,
-                phone: phone?.toString() || null,
+                phone: phone?.toString().trim() || null,
                 passwordHash,
                 passwordResetToken: hashResetToken(resetToken),
                 passwordResetExpires: resetExpires,
@@ -121,18 +118,16 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             })
             .returning();
 
-        // Send invite via selected method (non-blocking)
-        if (method === 'sms' && newUser.phone) {
-            const { sendStaffInviteSMS } = await import('#lib/server/services/sms.ts');
-            sendStaffInviteSMS({
-                phone: newUser.phone,
-                firstName: newUser.firstName,
-                resetToken,
-            }).catch(err => {
-                console.error('Failed to send staff invite SMS:', err);
-                // Don't fail the request if SMS fails
-            });
-        } else {
+        // The answer waits for the text to leave: when it does not, the
+        // invitation goes by email, and the admin reads which one it was.
+        const mobile = method === 'sms' ? textablePhone(newUser.phone ?? '') : null;
+        let texted = false;
+        if (mobile) {
+            const { isTwilioEnabled, sendStaffInviteSMS } = await import('#lib/server/services/sms.ts');
+            texted = isTwilioEnabled() && await sendStaffInviteSMS({ phone: mobile, firstName: newUser.firstName, resetToken })
+                .then(() => true, () => false);
+        }
+        if (!texted) {
             const { sendStaffInviteEmail } = await import('#lib/server/services/email.ts');
             sendStaffInviteEmail({
                 firstName: newUser.firstName,
@@ -145,9 +140,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
             });
         }
 
-        const methodLabel = method === 'sms' ? 'SMS' : 'email';
+        const name = `${firstName} ${lastName}`;
         return Response.json({
-            success: `Staff account created for ${firstName} ${lastName}. An invitation has been sent via ${methodLabel}.`,
+            ...(mobile && !texted
+                ? { warning: `Le compte de ${name} est créé, et l’invitation est partie par email à ${email}.` }
+                : { success: `Invitation de ${name} envoyée par ${mobile ? `SMS au ${readablePhone(mobile)}` : `email à ${email}`}.` }),
             user: {
                 id: newUser.id,
                 email: newUser.email,

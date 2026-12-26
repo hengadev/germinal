@@ -33,6 +33,7 @@ vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({
 }));
 
 vi.mock('../../src/lib/server/services/sms', () => ({
+	isTwilioEnabled: vi.fn(() => false),
 	sendWaitlistNotificationSMS: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -282,6 +283,16 @@ describe('the Waitlist and the Booking Window', () => {
 		expect(await testDb.select().from(waitlist)).toHaveLength(0);
 	});
 
+	it('joining takes a phone number however it is written, kept as typed, and refuses what is not one', async () => {
+		const { seating } = await seedWindow({}, { startsInHours: 24, availableCapacity: 0 });
+		const { POST } = await import('../../src/routes/api/waitlist/join/+server');
+		const join = (phone: string) => POST(postJson('http://x/api/waitlist/join', { ...waitlistBody(seating.id), phone })) as Promise<Response>;
+
+		expect((await join('12')).status).toBe(400);
+		expect((await join('06.12.34.56.78')).status).toBe(201);
+		expect(await testDb.select({ phone: waitlist.phone }).from(waitlist)).toEqual([{ phone: '06.12.34.56.78' }]);
+	});
+
 	it('joining is refused after closing', async () => {
 		const { seating } = await seedWindow({ bookingClosesHoursBefore: 48 }, { startsInHours: 24, availableCapacity: 0 });
 		const { joinWaitlist } = await import('../../src/lib/server/services/waitlist');
@@ -356,6 +367,17 @@ describe('the public page and the Booking Window', () => {
 		const { load } = await import('../../src/routes/(public)/events/[id]/+page.server');
 		const data: any = await load({ params: { id: event.id }, locals: ANONYMOUS_LOCALS, setHeaders: () => {} } as any);
 		expect(data.sessions[0]).toMatchObject({ bookingRefusal: 'closed', bookingOpensAt: null, waitlistOpen: false });
+	});
+
+	it('says whether a text can leave for the number a Guest gives', async () => {
+		const { event } = await seedWindow({}, { startsInHours: 24 });
+		const { isTwilioEnabled } = await import('../../src/lib/server/services/sms');
+		const { load } = await import('../../src/routes/(public)/events/[id]/+page.server');
+		const open = async () => (await load({ params: { id: event.id }, locals: ANONYMOUS_LOCALS, setHeaders: () => {} } as any)) as any;
+
+		expect((await open()).textMessages).toBe(false);
+		vi.mocked(isTwilioEnabled).mockReturnValueOnce(true);
+		expect((await open()).textMessages).toBe(true);
 	});
 });
 

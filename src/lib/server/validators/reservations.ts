@@ -3,6 +3,7 @@ import { config } from '../env';
 import { MAX_EXTRA_QUANTITY } from '../services/event-extras';
 import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '#lib/utils/dietary-requirements.ts';
 import { NAME_PART_MAX_LENGTH } from '#lib/utils/person-name.ts';
+import { internationalPhone } from '#lib/utils/phone.ts';
 
 /** Letters of any alphabet (with their accents), spaces, apostrophes (' and
  * the typographic ’ phones type), hyphens and dots (« J.-P. »). */
@@ -15,6 +16,13 @@ const namePart = (what: string) =>
 		.min(1, `${what} is required`)
 		.max(NAME_PART_MAX_LENGTH, `${what} is too long`)
 		.regex(NAME_PATTERN, `${what} contains invalid characters`);
+
+/** A Guest's phone number, optional, kept as typed. */
+export const guestPhone = z.string()
+	.trim()
+	.refine((typed) => typed === '' || internationalPhone(typed) !== null, 'Invalid phone number')
+	.optional()
+	.transform((typed) => typed || undefined);
 
 export const createReservationSchema = z.object({
 	sessionId: z.string().uuid('Invalid session ID'),
@@ -31,11 +39,7 @@ export const createReservationSchema = z.object({
 		.max(255, 'Name is too long')
 		.regex(NAME_PATTERN, 'Name contains invalid characters')
 		.optional(),
-	phone: z.string()
-		.regex(/^\+?[0-9\s\-()]+$/, 'Invalid phone number format')
-		.max(50, 'Phone number is too long')
-		.optional()
-		.transform(v => v?.trim() ? v : null),
+	phone: guestPhone,
 	quantity: z.number()
 		.int('Quantity must be a whole number')
 		.min(1, 'Quantity must be at least 1')

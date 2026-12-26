@@ -14,6 +14,7 @@ import { eventAccess, isIndexed, seatingAvailability, viewerOf, type AccessEvent
 import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 import { projectCover, projectStream, visualsOf } from '#lib/utils/event-photos.ts';
 import { loadBookableExtras } from '#lib/server/services/event-extras.ts';
+import { isTwilioEnabled } from '#lib/server/services/sms.ts';
 import { loadEventDrinkCards } from '#lib/server/services/service-pricing.ts';
 
 /**
@@ -367,6 +368,8 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
       // The Event's active Extras (issue 080), resolved to the page's
       // language by EventAnnouncement; the mock branch returns none.
       extras: await loadBookableExtras(event.id),
+      // Whether a Guest who gives a phone number is really written to there.
+      textMessages: isTwilioEnabled(),
       // Which page this is: the announcement, or the Admin preview of a
       // Draft (issue 033) — the banner and disabled booking hang off it.
       view: access.view

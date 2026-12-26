@@ -225,6 +225,18 @@ describe('walk-ins', () => {
 		expect(result.ok).toBe(false);
 	});
 
+	it('is refused with a phone number that nobody can call; a landline will do', async () => {
+		const now = new Date(`${dayOf(new Date(), ZONE)}T19:30:00Z`);
+		const s = await seed(now);
+		const { createWalkIn } = await import('../../src/lib/server/services/walk-ins');
+		const seat = (phone: string) =>
+			createWalkIn({ access: actorAccess(now), eventId: s.event.id, seatingId: s.seating.id, name: 'Marie Dupont', quantity: 2, phone, actorId: s.actorId });
+
+		expect(await seat('06 12 34')).toEqual({ ok: false, error: expect.stringContaining('Numéro non valide.') });
+		expect(await testDb.select().from(reservations)).toHaveLength(0);
+		expect(await seat('01 42 68 53 00')).toMatchObject({ ok: true });
+	});
+
 	it('a Walk-in without an email breaks no export, reminder or purge path', async () => {
 		const now = new Date(`${dayOf(new Date(), ZONE)}T19:30:00Z`);
 		const s = await seed(now);

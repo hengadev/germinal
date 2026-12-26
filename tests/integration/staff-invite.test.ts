@@ -258,6 +258,37 @@ describe('the invite action (issue 040)', () => {
 	});
 });
 
+describe('the phone number of an invited guest', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		await setupTestDatabase();
+		await seedAdminUser();
+	});
+
+	/** « Nouvelle réservation » in Admin: the same invitation, from its own page. */
+	async function inviteInAdmin(_eventId: string, seatingId: string, { phone }: { phone: string }) {
+		const { actions } = await import('../../src/routes/(admin)/admin/reservations/new/+page.server');
+		const body = new FormData();
+		for (const [k, v] of Object.entries({ sessionId: seatingId, firstName: 'Alice', lastName: 'Martin', email: 'invite@example.com', quantity: '2', phone })) body.set(k, v);
+		return actions.create({ request: new Request('http://x/admin/reservations/new', { method: 'POST', body }), locals: { user: ADMIN } } as any);
+	}
+
+	it.each([
+		['the staff app', inviteViaAction],
+		['the admin app', inviteInAdmin],
+	])('in %s, is kept as typed, or refused with how to write it', async (_app, invite) => {
+		const event = await seedEvent();
+		const seating = await seedSeating(event.id);
+
+		const refused = await invite(event.id, seating.id, { phone: '06 12 34' });
+		expect(refused).toMatchObject({ status: 400, data: { error: expect.stringContaining('Numéro non valide.') } });
+		expect(await testDb.select().from(reservations)).toHaveLength(0);
+
+		await invite(event.id, seating.id, { phone: '06.12.34.56.78' });
+		expect(await testDb.select().from(reservations)).toMatchObject([{ guestPhone: '06.12.34.56.78', status: 'confirmed' }]);
+	});
+});
+
 describe('the invite permission (issue 040)', () => {
 	beforeEach(async () => {
 		await setupTestDatabase();

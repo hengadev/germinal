@@ -54,7 +54,7 @@
             <TalentsTab talents={data.talents} categories={data.categories} {form} />
         </TabsContent>
         <TabsContent value="staff" class="p-6">
-            <StaffTab {form} />
+            <StaffTab {form} textMessages={data.textMessages} />
         </TabsContent>
         <TabsContent value="admin" class="p-6">
             <AdminTab {form} currentUserId={data.currentUserId} />

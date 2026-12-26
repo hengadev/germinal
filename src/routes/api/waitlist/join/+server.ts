@@ -4,6 +4,7 @@ import { joinWaitlist, WaitlistNotAvailableError } from '#lib/server/services/wa
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { validateCsrfToken } from '#lib/server/csrf.ts';
 import type { RequestHandler } from './$types';
+import { guestPhone } from '#lib/server/validators/reservations.ts';
 import { NAME_PART_MAX_LENGTH } from '#lib/utils/person-name.ts';
 
 const joinWaitlistSchema = z.object({
@@ -14,7 +15,7 @@ const joinWaitlistSchema = z.object({
 	firstName: z.string().trim().min(1).max(NAME_PART_MAX_LENGTH).optional(),
 	lastName: z.string().trim().min(1).max(NAME_PART_MAX_LENGTH).optional(),
 	name: z.string().trim().min(1).max(255).optional(),
-	phone: z.string().optional(),
+	phone: guestPhone,
 	quantity: z.number().int().min(1).max(10),
 	notificationPreference: z.enum(['email', 'sms', 'both']).default('both')
 }).refine((d) => (d.firstName && d.lastName) || d.name, {

@@ -91,11 +91,11 @@ describe('someone who joins the team of an Event', () => {
 		expect(email.subject).toBe("Vous êtes dans l’équipe : Table d'hiver");
 		expect(email.htmlBody).toContain('<html lang="fr">');
 		expect(email.textBody).toContain("Table d'hiver\n25–26 décembre 2026");
-		expect(sms).toContain("Table d'hiver, 25–26 décembre 2026");
-		for (const message of [email.textBody, sms]) {
-			expect(message).toMatch(/bonjour Théo,/i);
-			expect(message).toContain('ôle : Bar');
-		}
+		expect(sms).toContain("Table d'hiver, 25-26 décembre 2026");
+		expect(sms).toMatch(/^Germinal : bonjour Théo, vous travaillez sur cet événement\./);
+		expect(email.textBody).toContain('Bonjour Théo,');
+		expect(email.textBody).toContain('Votre rôle : Bar');
+		expect(sms).toContain('Poste : Bar');
 		for (const message of [email.textBody, email.htmlBody, sms]) {
 			expect(links(message)).toEqual([`${STAFF_APP}/events/${event.id}`]);
 		}
@@ -108,16 +108,20 @@ describe('someone who joins the team of an Event', () => {
 
 		expect(email.subject).toBe('Vous êtes dans l’équipe : Spring');
 		expect(email.textBody).toMatch(/^Spring\n\nBonjour/);
-		expect(sms).toContain('Spring\nRôle : Bar');
+		expect(sms).toContain('Spring\nPoste : Bar');
 	});
 
-	it('gets the email alone without a phone number', async () => {
+	it.each([
+		['no phone number', null],
+		['a landline, which receives no text', '01 42 68 53 00'],
+	])('gets the email alone with %s', async (_what, phone) => {
 		const event = await seedEvent(winterTable);
-		await assign(event.id, (await seedPerson(null)).id);
+		await assign(event.id, (await seedPerson(phone)).id);
 
 		await vi.waitFor(() => expect(queueEmail).toHaveBeenCalledOnce());
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(texts()).toEqual([]);
+		expect(logger.error).not.toHaveBeenCalled();
 	});
 
 	it('is on the team, and gets the text, even when the email fails', async () => {
@@ -143,10 +147,9 @@ describe('someone who is given a Task', () => {
 		expect(email.subject).toBe('Nouvelle tâche : Mettre les vins au frais');
 		expect(email.htmlBody).toContain('<html lang="fr">');
 		expect(email.textBody).toContain("Table d'hiver, 25 décembre 2026");
-		expect(sms).toContain("une nouvelle tâche pour Table d'hiver.");
-		for (const message of [email.textBody, sms]) {
-			expect(message).toContain('Mettre les vins au frais\nÀ faire pour le vendredi 25 décembre 2026 à 22:00');
-		}
+		expect(email.textBody).toContain('Mettre les vins au frais\nÀ faire pour le vendredi 25 décembre 2026 à 22:00');
+		expect(sms).toMatch(/^Germinal : bonjour Théo, à faire pour Table d'hiver :/);
+		expect(sms).toContain('Mettre les vins au frais\nPour le vendredi 25 décembre 2026 à 22:00');
 		for (const message of [email.textBody, email.htmlBody, sms]) {
 			expect(links(message)).toEqual([`${STAFF_APP}/taches`]);
 		}
@@ -157,7 +160,7 @@ describe('someone who is given a Task', () => {
 		await giveTask(event.id, (await seedPerson()).id, { title: 'Peser <b>5 kg</b>' });
 		const { email, sms } = await received();
 
-		for (const message of [email.textBody, email.htmlBody, sms]) expect(message).not.toContain('À faire pour');
+		for (const message of [email.textBody, email.htmlBody, sms]) expect(message).not.toMatch(/pour le /i);
 		expect(email.htmlBody).toContain('Peser &lt;b&gt;5 kg&lt;/b&gt;');
 	});
 });

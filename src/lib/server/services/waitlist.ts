@@ -195,7 +195,9 @@ export async function notifyWaitlist(sessionId: string, availableCapacity: numbe
 }
 
 /** A Seating with its Event's id and Time Zone (ADR 0006: times on the Event's clock). */
-type SessionWithEvent = typeof eventSessions.$inferSelect & { event: { id: string; timeZone: string } };
+type SessionWithEvent = typeof eventSessions.$inferSelect & {
+	event: { id: string; timeZone: string; titleEn: string | null; titleFr: string | null };
+};
 
 /** Unit price from the Seating's Service (issue 022); null when not set. */
 type UnitPrice = { amount: number; currency: string } | null;
@@ -331,7 +333,9 @@ export async function sendWaitlistNotification(
 			await sendWaitlistNotificationSMS({
 				phone: entry.phone,
 				name: entry.name,
-				eventTitle: seatingTitle(session, 'en', { timeZone: session.event.timeZone }),
+				event: session.event,
+				sessionStartTime: session.startTime,
+				timeZone: session.event.timeZone,
 			});
 		} catch (error) {
 			logger.error({ err: error }, 'Failed to send waitlist notification SMS');

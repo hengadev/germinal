@@ -152,6 +152,8 @@
       "phone": "Téléphone",
       "optional": "facultatif",
       "phoneHint": "Pour vous prévenir le jour même, si besoin.",
+      "phoneTexts": "Pour vous écrire aussi par SMS. Hors de France, commencez par +.",
+      "phoneWrong": "Ce numéro n’est pas valide. Exemples : 06 12 34 56 78, +44 7700 900123.",
       "total": "Total",
       "full": "Complet",
       "fullFor": {

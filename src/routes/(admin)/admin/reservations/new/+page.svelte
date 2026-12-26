@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -13,6 +14,7 @@
 	let isSubmitting = $state(false);
 	let selectedSessionId = $state('');
 	let quantity = $state(1);
+	let phone = $state('');
 
 	let selectedSession = $derived(
 		data.sessions.find((s: (typeof data.sessions)[number]) => s.id === selectedSessionId)
@@ -177,10 +179,10 @@
 					<Phone size={14} class="inline mr-1" />
 					Téléphone (optionnel)
 				</label>
-				<input
+				<PhoneField
 					id="phone"
 					name="phone"
-					type="tel"
+					bind:value={phone}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
 			</div>

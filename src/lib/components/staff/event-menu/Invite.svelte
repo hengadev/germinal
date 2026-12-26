@@ -11,6 +11,7 @@
 	import { CalendarPlus, LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import PhoneField from '#lib/components/ui/PhoneField.svelte';
 	import type { StaffInviteSeating } from '#lib/server/services/staff-portal.ts';
 	import { inviteForm, closeInviteForm } from './invite-form.svelte';
 
@@ -240,7 +241,7 @@
 				</div>
 				<div>
 					<label class={LABEL} for="{uid}-phone">Téléphone <span class="font-normal text-muted-foreground">(facultatif)</span></label>
-					<input id="{uid}-phone" name="phone" type="tel" bind:value={phone}
+					<PhoneField id="{uid}-phone" name="phone" bind:value={phone}
 						autocomplete="tel" inputmode="tel" class={INPUT + ' mt-1'} />
 				</div>
 

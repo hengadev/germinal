@@ -32,6 +32,7 @@ vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({
 }));
 
 vi.mock('../../src/lib/server/services/sms', () => ({
+	isTwilioEnabled: () => false,
 	sendWaitlistNotificationSMS: vi.fn().mockResolvedValue(undefined),
 }));
 

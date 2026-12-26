@@ -10,6 +10,7 @@
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { siteLocale } from '#lib/i18n/index.ts';
+	import { internationalPhone } from '#lib/utils/phone.ts';
 	import type { EventPage } from '#lib/utils/event-page.ts';
 	import { describeRefundPolicy } from '#lib/utils/refund-policy.ts';
 	import type { Choice } from './choice.svelte';
@@ -51,6 +52,14 @@
 	let lastName = $state('');
 	let email = $state('');
 	let phone = $state('');
+
+	// A number nobody can call is said once the field is left, or the booking
+	// sent: the reason then takes the place of the hint below it.
+	let phoneField = $state<HTMLInputElement>();
+	let phoneLeft = $state(false);
+	const phoneFails = $derived(phone.trim() !== '' && !internationalPhone(phone));
+	const wrongPhone = $derived(phoneLeft && phoneFails);
+	$effect(() => phoneField?.setCustomValidity(phoneFails ? $t('events.booking.phoneWrong') : ''));
 
 	// ── Extras: a per-person one is for the whole table (yes / no), a
 	// per-unit one is counted.
@@ -234,8 +243,27 @@
 		</label>
 		<label class="flex flex-col gap-1.5">
 			<span class="text-sm">{$t('events.booking.phone')} <span class="text-muted-foreground">({$t('events.booking.optional')})</span></span>
-			<input class={field} type="tel" bind:value={phone} autocomplete="tel" />
-			<span class="text-xs text-muted-foreground">{$t('events.booking.phoneHint')}</span>
+			<input
+				bind:this={phoneField}
+				class={[field, wrongPhone && 'border-destructive! focus:border-destructive!']}
+				type="tel"
+				bind:value={phone}
+				autocomplete="tel"
+				aria-invalid={wrongPhone ? 'true' : undefined}
+				onchange={() => (phoneLeft = true)}
+				oninvalid={(event) => {
+					event.preventDefault();
+					phoneLeft = true;
+					phoneField?.focus();
+				}}
+			/>
+			<span class="min-h-8 text-xs sm:min-h-4">
+				{#if wrongPhone}
+					<span role="alert" class="text-destructive">{$t('events.booking.phoneWrong')}</span>
+				{:else}
+					<span class="text-muted-foreground">{$t(page.data.textMessages ? 'events.booking.phoneTexts' : 'events.booking.phoneHint')}</span>
+				{/if}
+			</span>
 		</label>
 	</fieldset>
 

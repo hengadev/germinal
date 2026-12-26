@@ -152,6 +152,8 @@
       "phone": "Phone",
       "optional": "optional",
       "phoneHint": "To reach you on the day, if need be.",
+      "phoneTexts": "So we can text you too. Outside France, start with +.",
+      "phoneWrong": "This number is not valid. Examples: 06 12 34 56 78, +44 7700 900123.",
       "total": "Total",
       "full": "Full",
       "fullFor": {

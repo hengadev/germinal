@@ -11,6 +11,7 @@ import type { StaffAccess } from '#lib/staff/access.ts';
 import { createStaffReservation } from './reservations';
 import { recordAuditLog } from './audit-log';
 import { NAME_PART_MAX_LENGTH, nameFromInput } from '#lib/utils/person-name.ts';
+import { phoneProblem } from '#lib/utils/phone.ts';
 
 export type WalkInResult = { ok: true; reservationId: string } | { ok: false; error: string };
 
@@ -41,8 +42,7 @@ export function spotPartyError(input: {
 			return "L'adresse e-mail n'est pas valide.";
 		}
 	}
-	if (input.phone !== undefined && input.phone.length > 50) return 'Le numéro de téléphone est trop long.';
-	return null;
+	return phoneProblem(input.phone ?? '') ?? null;
 }
 
 /**
