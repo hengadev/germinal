@@ -119,8 +119,14 @@
 		</div>
 
 		<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-			<!-- Under the sticky button, a field reached by the keyboard is scrolled clear of it. -->
-			<form method="POST" use:enhance={updateTalentEnhance} class="space-y-6 max-lg:[&_:is(input,textarea,select)]:scroll-mb-24">
+			<!-- What Tab reaches is scrolled clear of the sticky button: for a textarea, the browser only brings its caret into sight. -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<form
+				method="POST"
+				use:enhance={updateTalentEnhance}
+				onkeyup={({ key, target }) => key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
+				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
+			>
 				<!-- Photo de Profil Section -->
 				<div class="form-section">
 					<label class="block text-sm font-medium text-foreground-alt mb-2">

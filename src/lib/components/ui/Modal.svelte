@@ -186,6 +186,8 @@
 	}
 
 	.modal-title {
+		/* On two lines, the « ? » of a question is never alone on the second. */
+		text-wrap: balance;
 		font-size: 1.25rem;
 		font-weight: 600;
 		line-height: 1.75rem;

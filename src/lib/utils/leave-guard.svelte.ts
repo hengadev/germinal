@@ -2,6 +2,7 @@
  * Leaving with unsaved text asks first: `LeaveDialog` for a move inside the app, the
  * browser's own question to close or reload the tab, a new version of the app included.
  */
+import { browser } from '$app/env';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import type { BeforeNavigate } from '$app/navigation';
 import { inSight } from '#lib/actions/hold-tab.ts';
@@ -9,6 +10,22 @@ import { differsOnlyByHash } from '#lib/utils/editor-tab.ts';
 
 // Shared by the two copies of a page: once one has been told to leave, the other lets go too.
 let leaving = false;
+
+// An address or a phone number opens another app, and the page stays: the browser says all the
+// same, just after the click, that it is being left.
+let openingApp = false;
+if (browser) {
+	document.addEventListener(
+		'click',
+		({ target }) => {
+			const link = target instanceof Element && target.closest<HTMLAnchorElement>('a[href]');
+			if (!link || !['mailto:', 'tel:'].includes(link.protocol)) return;
+			openingApp = true;
+			setTimeout(() => (openingApp = false), 1000);
+		},
+		true
+	);
+}
 
 export function createLeaveGuard() {
 	let asking = $state(false);
@@ -39,8 +56,11 @@ export function createLeaveGuard() {
 		 * leaves the site: the browser asks by itself, and nothing is left to do.
 		 */
 		hold(navigation: BeforeNavigate): boolean {
+			if (navigation.type === 'leave' || !navigation.to) {
+				if (!openingApp) navigation.cancel();
+				return false;
+			}
 			navigation.cancel();
-			if (navigation.type === 'leave' || !navigation.to) return false;
 			const { url } = navigation.to;
 			const { type, willUnload } = navigation;
 			// Only a back/forward move has a delta (SvelteKit 3).

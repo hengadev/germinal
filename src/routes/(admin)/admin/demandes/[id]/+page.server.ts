@@ -52,7 +52,7 @@ async function saveDemande(adminId: string, id: string, formData: FormData) {
 		}
 	});
 
-	return { before, demande };
+	return demande;
 }
 
 export const actions: Actions = {
@@ -62,10 +62,10 @@ export const actions: Actions = {
 		const formData = await request.formData();
 
 		try {
-			const saved = await saveDemande(admin.id, params.id, formData);
-			if (!saved) return fail(404, { success: false, error: 'Demande introuvable.' });
+			const demande = await saveDemande(admin.id, params.id, formData);
+			if (!demande) return fail(404, { success: false, error: 'Demande introuvable.' });
 
-			return { success: true, demande: saved.demande };
+			return { success: true, demande };
 		} catch (err) {
 			logger.error({ err }, 'Failed to update demande');
 			return fail(400, { success: false, error: 'Impossible d’enregistrer la demande.' });
@@ -79,22 +79,18 @@ export const actions: Actions = {
 		const admin = locals.user!;
 
 		// What is on screen is saved first: an Event is never made while it would be lost.
-		let saved: Awaited<ReturnType<typeof saveDemande>>;
+		let demande: Awaited<ReturnType<typeof saveDemande>>;
 		try {
-			saved = await saveDemande(admin.id, params.id, await request.formData());
+			demande = await saveDemande(admin.id, params.id, await request.formData());
 		} catch (err) {
 			logger.error({ err }, 'Failed to update demande before creating its event');
 			return fail(400, { success: false, createError: 'Impossible d’enregistrer la demande : l’événement n’est pas créé.' });
 		}
-		if (!saved) return fail(404, { success: false, createError: 'Demande introuvable.' });
-		const { before, demande } = saved;
+		if (!demande) return fail(404, { success: false, createError: 'Demande introuvable.' });
 
 		let eventId: string;
 		try {
-			// A status just chosen is kept: only one left as it was moves to « en discussion ».
-			const { event, created } = await createEventFromDemande(params.id, {
-				keepStatus: demande.status !== before.status
-			});
+			const { event, created } = await createEventFromDemande(params.id);
 			eventId = event.id;
 
 			if (created) {

@@ -243,10 +243,11 @@ export class CreateEventFromDemandeError extends Error {
 /**
  * Turns a privatisation Demande into a Draft Event (issue 070): the
  * request's details go into the Event's Internal Notes, and the Demande is
- * linked to it and moved to « en discussion », unless its status is to be kept. Once-only: the contact row is
- * locked, and a Demande that already has an Event just returns it.
+ * linked to it and moved to « en discussion », unless it is already further.
+ * Once-only: the contact row is locked, and a Demande that already has an
+ * Event just returns it.
  */
-export async function createEventFromDemande(id: string, { keepStatus = false } = {}): Promise<{
+export async function createEventFromDemande(id: string): Promise<{
 	event: typeof events.$inferSelect;
 	created: boolean;
 }> {
@@ -296,8 +297,9 @@ export async function createEventFromDemande(id: string, { keepStatus = false } 
 			visibility: 'draft',
 		}).returning();
 
+		const further = demande.status === 'quote_sent' || demande.status === 'confirmed';
 		await tx.update(contactSubmissions)
-			.set({ eventId: event.id, ...(!keepStatus && { status: 'discussing' as const }), updatedAt: new Date() })
+			.set({ eventId: event.id, status: further ? demande.status : 'discussing', updatedAt: new Date() })
 			.where(eq(contactSubmissions.id, id));
 
 		return { event, created: true };

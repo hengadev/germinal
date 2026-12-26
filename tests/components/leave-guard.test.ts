@@ -147,6 +147,25 @@ describe.each([
 	});
 });
 
+describe('the address of the person who wrote', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('opens the mail app without a question: the page is not left', async () => {
+		vi.useFakeTimers();
+		render(RequestPage, { data: request(), form: null });
+		await write('Devis signé');
+		const address = screen.getByRole('link', { name: 'marc@example.com' });
+		address.addEventListener('click', (event) => event.preventDefault());
+
+		await fireEvent.click(address);
+		expect(await leave('/', 'leave')).toBe(true);
+		vi.advanceTimersByTime(1000);
+		expect(await leave('/', 'leave')).toBe(false);
+	});
+});
+
 describe('the two copies of a page', () => {
 	it('asks once, from the copy on screen, about what was typed in the other', async () => {
 		const put = document.createElement('div');

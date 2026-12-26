@@ -396,11 +396,15 @@ describe('« Créer l’événement » saves the note and the status first', () 
 		expect(await events()).toBe(1);
 	});
 
-	it('keeps a status chosen on the same screen', async () => {
+	it.each([
+		['quote_sent', 'quote_sent'],
+		['confirmed', 'confirmed'],
+		['lost', 'discussing'],
+	])('never takes a demande back: « %s » becomes « %s »', async (status, after) => {
 		const { id } = await demande();
-		await createEvent(id, { adminNote: '', status: 'confirmed' });
+		await createEvent(id, { adminNote: '', status });
 
-		expect(await stored(id)).toMatchObject({ status: 'confirmed', eventId: expect.any(String) });
+		expect(await stored(id)).toMatchObject({ status: after, eventId: expect.any(String) });
 	});
 
 	it('creates nothing when the note cannot be saved', async () => {
