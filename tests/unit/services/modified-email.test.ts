@@ -114,3 +114,32 @@ describe('the refund of a smaller party', () => {
 		expect(text).not.toContain('relevé');
 	});
 });
+
+describe('the refund of a smaller party that a gift card paid', () => {
+	const bodiesFor = async (locale: 'fr' | 'en', giftCardAmount: number) => {
+		queueEmailMock.mockClear();
+		await sendReservationModifiedEmail({
+			...base, locale, partyChange: { quantity: 1, balanceDue: 0, currency: 'EUR', refundedAmount: 3500, giftCardAmount },
+		});
+		const { textBody, htmlBody } = queueEmailMock.mock.calls[0][0];
+		return [textBody, htmlBody].map((body: string) => body.replace(/\u00a0|\u202f/g, ' '));
+	};
+
+	it('says that it is on the card, and no longer announces a bank statement', async () => {
+		for (const body of await bodiesFor('fr', 3500)) {
+			expect(body).toContain('35,00 € sont de nouveau disponibles sur votre carte cadeau.');
+			expect(body).not.toContain('relevé');
+		}
+		for (const body of await bodiesFor('en', 3500)) {
+			expect(body).toContain('€35.00 is available again on your gift card.');
+			expect(body).not.toContain('statement');
+		}
+	});
+
+	it('announces the bank statement for the rest only', async () => {
+		for (const body of await bodiesFor('fr', 3000)) {
+			expect(body).toContain('30,00 € sont de nouveau disponibles sur votre carte cadeau.');
+			expect(body).toContain('pour voir les 5,00 € restants sur votre relevé.');
+		}
+	});
+});

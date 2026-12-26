@@ -307,3 +307,32 @@ describe('notifyGuestOfCancellation passes the stored locale (issue 026)', () =>
 		expect(queueEmailMock.mock.calls[0][0].subject).toBe('Refund Processed - Dinner');
 	});
 });
+
+describe('refund email of a Deposit that a gift card paid', () => {
+	const bodiesFor = async (data: Partial<RefundEmailData>) => {
+		queueEmailMock.mockClear();
+		await sendRefundEmail({ ...refundBase, amount: 3500, ...data });
+		const { textBody, htmlBody } = queueEmailMock.mock.calls[0][0];
+		return [textBody, htmlBody].map((body: string) => body.replace(/\u00a0|\u202f/g, ' '));
+	};
+
+	it('says that the money is on the card, whether the Reservation stands or not', async () => {
+		for (const reservationState of [undefined, 'valid', 'unmentioned'] as const) {
+			for (const body of await bodiesFor({ locale: 'fr', giftCardAmount: 3500, reservationState })) {
+				expect(body).toContain('35,00 € sont de nouveau disponibles sur votre carte cadeau.');
+				expect(body).not.toContain('relevé');
+			}
+			for (const body of await bodiesFor({ locale: 'en', giftCardAmount: 3500, reservationState })) {
+				expect(body).toContain('€35.00 is available again on your gift card.');
+				expect(body).not.toContain('statement');
+			}
+		}
+	});
+
+	it('announces a bank statement for the rest only', async () => {
+		for (const body of await bodiesFor({ locale: 'en', giftCardAmount: 1000 })) {
+			expect(body).toContain('€10.00 is available again on your gift card.');
+			expect(body).toContain('for the remaining €25.00 to appear on your statement.');
+		}
+	});
+});

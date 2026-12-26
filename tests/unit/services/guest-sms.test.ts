@@ -223,6 +223,20 @@ It may take 5-10 business days to appear on your statement.`);
 		}
 	});
 
+	it('says that the money is back on the gift card, and announces a statement for the rest only', async () => {
+		const plain = () => sentMessage().replace(/\s/g, ' ');
+		await sendRefundSMS({ ...base, locale: 'fr', giftCardAmount: 5000 });
+		const fr = plain();
+		expect(fr).toContain('50,00 € sont de nouveau disponibles sur votre carte cadeau.');
+		expect(fr).not.toContain('relevé');
+		await sendRefundSMS({ ...base, locale: 'en', giftCardAmount: 5000 });
+		const en = plain();
+		expect(en).toContain('€50.00 is available again on your gift card.');
+		expect(en).not.toContain('statement');
+		await sendRefundSMS({ ...base, locale: 'fr', giftCardAmount: 2000 });
+		expect(plain()).toContain('20,00 € sont de nouveau disponibles sur votre carte cadeau. Comptez 5 à 10 jours ouvrés pour voir les 30,00 € restants');
+	});
+
 	it('says that a Reservation that stands is still valid, never that it was cancelled', async () => {
 		await sendRefundSMS({ ...base, locale: 'fr', reservationState: 'valid' });
 		const message = sentMessage();

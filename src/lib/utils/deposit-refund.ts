@@ -1,0 +1,94 @@
+/**
+ * Giving back a Deposit that a gift card, a bank card, or both paid: the
+ * gift card first, up to what it paid, then the bank card. What a gift card
+ * paid and can no longer take back is never promised: it is to be given
+ * back otherwise, by hand.
+ *
+ * Pure, so the sheets say beforehand what the server will do.
+ */
+import { formatCurrency } from './currency.ts';
+
+/** Why a gift card takes nothing back. `full`: it holds its first amount already. */
+export type GiftCardRefusal = 'cancelled' | 'expired' | 'full';
+
+/** What can still be given back of a Deposit, by where it goes, in minor units. */
+export interface DepositHeld {
+	/** Back on the gift card. */
+	giftCard: number;
+	/** Through Stripe. */
+	bankCard: number;
+	/** Paid by a gift card that can no longer take it. */
+	lost: number;
+	giftCardRefusal: GiftCardRefusal | null;
+}
+
+export function heldTotal(held: DepositHeld): number {
+	return held.giftCard + held.bankCard + held.lost;
+}
+
+/** Where an amount goes back, in minor units. */
+export interface RefundShares {
+	giftCard: number;
+	bankCard: number;
+	/** To give back by hand. */
+	otherwise: number;
+}
+
+export function splitRefund(held: DepositHeld, amount: number): RefundShares {
+	const giftCard = Math.min(amount, held.giftCard);
+	const bankCard = Math.min(amount - giftCard, held.bankCard);
+	return { giftCard, bankCard, otherwise: Math.min(amount - giftCard - bankCard, held.lost) };
+}
+
+const REFUSAL_FR: Record<GiftCardRefusal, string> = {
+	cancelled: 'annulée',
+	expired: 'expirée',
+	full: 'déjà pleine',
+};
+
+/** « Carte cadeau annulée : 35,00 € à rendre autrement. » */
+export function owedOtherwiseFr(refusal: GiftCardRefusal | null, cents: number, currency: string): string {
+	return `Carte cadeau ${REFUSAL_FR[refusal ?? 'cancelled']} : ${formatCurrency(cents, currency, 'fr-FR')} à rendre autrement.`;
+}
+
+/** What the Admin and the Staff read once a Reservation is cancelled. */
+export function cancelledFr(result: {
+	/** Really given back, in cents. */
+	appliedAmount: number;
+	owedOtherwise: number;
+	giftCardRefusal: GiftCardRefusal | null;
+	currency: string;
+}): string {
+	const { appliedAmount, owedOtherwise, giftCardRefusal, currency } = result;
+	const done =
+		appliedAmount > 0
+			? `Réservation annulée, ${formatCurrency(appliedAmount, currency, 'fr-FR')} remboursés`
+			: `Réservation annulée${owedOtherwise > 0 ? '' : ', sans remboursement'}`;
+	return owedOtherwise > 0 ? `${done}. ${owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)}` : done;
+}
+
+/**
+ * When and where a Guest finds the money, for the emails and the texts.
+ * `bankStatement` is the sentence of a message whose whole amount goes
+ * through the bank; a gift card has its share at once.
+ */
+export function refundArrival(
+	refund: { amount: number; giftCardAmount?: number; currency: string },
+	lang: 'fr' | 'en',
+	bankStatement: string
+): string {
+	const onGiftCard = refund.giftCardAmount ?? 0;
+	if (onGiftCard <= 0) return bankStatement;
+	const money = (cents: number) => formatCurrency(cents, refund.currency, lang === 'fr' ? 'fr-FR' : 'en-US');
+	const rest = refund.amount - onGiftCard;
+	if (lang === 'fr') {
+		const available = `${money(onGiftCard)} sont de nouveau disponibles sur votre carte cadeau.`;
+		return rest > 0
+			? `${available} Comptez 5 à 10 jours ouvrés pour voir les ${money(rest)} restants sur votre relevé.`
+			: available;
+	}
+	const available = `${money(onGiftCard)} is available again on your gift card.`;
+	return rest > 0
+		? `${available} It may take 5-10 business days for the remaining ${money(rest)} to appear on your statement.`
+		: available;
+}
