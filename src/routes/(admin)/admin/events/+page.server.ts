@@ -23,7 +23,8 @@ function parseFilter(value: string | null): EventListFilter {
     return parseVisibility(value) ?? 'all';
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, locals }) => {
+    requireAdmin(locals);
     // The search (`?q=`) is applied on the page, as it is typed.
     const filter = parseFilter(url.searchParams.get('filter'));
     const sort = parseEventListSort(url.searchParams.get('sort'));

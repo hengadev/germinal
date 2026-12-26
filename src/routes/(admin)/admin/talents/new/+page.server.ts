@@ -19,7 +19,8 @@ async function withEnglish(fields: TalentFormFields, stored: TalentText | null) 
 
 const TRANSLATION_FAILED = ' (la traduction anglaise a échoué : elle sera retentée au prochain enregistrement)';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+	requireAdmin(locals);
 	const englishAuto = isTranslationEnabled();
 	if (env.USE_MOCK_DATA) {
 		return { categories: MOCK_TALENT_CATEGORIES, englishAuto };

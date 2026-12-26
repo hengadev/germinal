@@ -1,3 +1,4 @@
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
@@ -9,7 +10,7 @@ import { getSessionCookieName } from '#lib/server/hostname.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	// This is already protected by the admin layout
+	requireAdmin(locals);
 	return {
 		user: locals.user
 	};

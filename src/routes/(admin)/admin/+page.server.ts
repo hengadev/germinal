@@ -1,4 +1,5 @@
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
@@ -204,7 +205,8 @@ async function getDbDashboardData() {
 	};
 }
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+	requireAdmin(locals);
 	const dashboard = env.USE_MOCK_DATA
 		? await getMockDashboardData()
 		: await getDbDashboardData();

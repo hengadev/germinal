@@ -164,7 +164,8 @@ async function englishPricing(payload: PricingPayload, stored: StoredPricingText
 	return english;
 }
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
+	requireAdmin(locals);
 	const { id } = params;
 
 	if (env.USE_MOCK_DATA) {

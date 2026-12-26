@@ -3,7 +3,8 @@ import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, locals }) => {
+	requireAdmin(locals);
 	if (env.USE_MOCK_DATA) {
 		// Mock mode - return empty array
 		return {

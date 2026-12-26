@@ -19,7 +19,8 @@ async function withEnglish(fields: TalentFormFields, stored: TalentText | null) 
 
 const TRANSLATION_FAILED = ' (la traduction anglaise a échoué : elle sera retentée au prochain enregistrement)';
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
+	requireAdmin(locals);
 	const { id } = params;
 
 	let talent;

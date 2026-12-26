@@ -35,7 +35,7 @@ async function seedEvent(title: string, visibility: 'draft' | 'private' | 'publi
 
 async function titlesFor(url: string) {
 	const { load } = await import('../../src/routes/(admin)/admin/events/+page.server');
-	const data = (await load({ url: new URL(url, 'http://localhost') } as never)) as {
+	const data = (await load({ url: new URL(url, 'http://localhost'), locals: { user: { id: 'a1', role: 'admin' } } } as never)) as {
 		events: { titleFr: string | null }[];
 		filter: string;
 	};

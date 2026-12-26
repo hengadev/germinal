@@ -127,7 +127,7 @@ async function seedPastEvent() {
 
 async function loadEditor(eventId: string) {
 	const { load } = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
-	return load({ params: { id: eventId } } as never) as Promise<{
+	return load({ params: { id: eventId }, locals: { user: { id: 'a1', role: 'admin' } } } as never) as Promise<{
 		lastSeatingStart: Date | null;
 		hasReservations: boolean;
 	}>;

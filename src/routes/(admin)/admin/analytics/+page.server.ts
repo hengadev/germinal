@@ -1,3 +1,4 @@
+import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
@@ -325,7 +326,8 @@ async function getDbAnalyticsData(range: DateRange): Promise<AnalyticsData> {
 	};
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, locals }) => {
+	requireAdmin(locals);
 	const range = (url.searchParams.get('range') as DateRange) || '30d';
 
 	const data = env.USE_MOCK_DATA

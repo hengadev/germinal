@@ -5,7 +5,8 @@ import { logger } from '#lib/server/logger.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { senderEmailSchema } from '#lib/server/validators/site-settings.ts';
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ locals }) => {
+    requireAdmin(locals);
     // The env override applies in mock mode too, so it is always surfaced.
     const maintenanceForcedByEnv = env.MAINTENANCE_MODE;
 

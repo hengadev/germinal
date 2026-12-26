@@ -38,7 +38,7 @@ const ZONE = 'Europe/Paris';
 
 async function loadCompleteness() {
 	const { load } = await import('../../src/routes/(admin)/admin/events/+page.server');
-	const data = (await load({ url: new URL('/admin/events', 'http://localhost') } as never)) as {
+	const data = (await load({ url: new URL('/admin/events', 'http://localhost'), locals: { user: { id: 'a1', role: 'admin' } } } as never)) as {
 		completeness: Record<string, EventCompleteness>;
 	};
 	return data.completeness;
