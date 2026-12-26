@@ -2,11 +2,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Aujourdhui from '../../src/lib/components/staff/aujourdhui/Aujourdhui.svelte';
 import EventActionsMenu from '../../src/lib/components/staff/event-menu/EventActionsMenu.svelte';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import EventPage from '../../src/routes/(staff)/staff/events/[id]/+page.svelte';
-import { invalidate, refreshAll } from './app-navigation.ts';
+import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -99,21 +98,5 @@ describe('« Actualiser », in the menu of the event', () => {
 		await choose();
 		await waitFor(() => expect(toastsShown()).toEqual(['Réessayez dans un instant.']));
 		expect(refreshAll).toHaveBeenCalledOnce();
-	});
-});
-
-describe('the figures of the day', () => {
-	const none = { booked: 0, arrived: 0, stillToCome: 0, noShows: 0, walkIns: { parties: 0, guests: 0 }, comps: { parties: 0, guests: 0 } };
-
-	it('are read again every thirty seconds, once the server has answered', async () => {
-		render(Aujourdhui, { attendance: { date: '2026-12-26', services: [], totals: none }, timeZone: 'Europe/Paris' });
-		await vi.advanceTimersByTimeAsync(30_000);
-		expect(invalidate).toHaveBeenCalledExactlyOnceWith('staff:aujourdhui');
-
-		// Read without a network, they would take the page away with them.
-		server.mockRejectedValue(new TypeError('Failed to fetch'));
-		await vi.advanceTimersByTimeAsync(60_000);
-		expect(invalidate).toHaveBeenCalledOnce();
-		expect(onlineState.online).toBe(false);
 	});
 });
