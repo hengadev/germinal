@@ -3,8 +3,9 @@
  * screen. When the data of a page does not come, SvelteKit puts an error page in its place:
  * at the door, the guest list would go with it. So the answer comes first, then the change.
  */
-import { goto, preloadData, refreshAll, type BeforeNavigate } from '$app/navigation';
+import { goto, preloadData, type BeforeNavigate } from '$app/navigation';
 import type { ToastState } from '#lib/components/toast/state.svelte.ts';
+import { readPage as readAgain } from '#lib/utils/read-page.ts';
 import { markOffline, markOnline } from './online-state.svelte.ts';
 
 let asking: Promise<boolean> | null = null;
@@ -54,42 +55,11 @@ export async function openPage(href: string, toast: ToastState): Promise<boolean
 	return true;
 }
 
-/** The readings under way: each one is told when its data does not come. */
-const readings = new Set<() => void>();
-let guarded: typeof fetch | null = null;
-
-/**
- * A weak network also drops between two answers. SvelteKit asks for the data of a page through
- * `window.fetch`, so that others can step in: while the page on screen is read again, either
- * its data comes whole, or the request stays without an answer and nothing on screen changes.
- */
-function guardData() {
-	if (window.fetch === guarded) return;
-	const { fetch } = window;
-	window.fetch = guarded = async (...request) => {
-		const { pathname } = new URL(request[0] instanceof Request ? request[0].url : request[0], location.href);
-		if (readings.size === 0 || pathname !== `${location.pathname}/__data.json`) return fetch(...request);
-		const answer = await fetch(...request)
-			.then(async (answer) => answer.status < 500 && new Response(await answer.arrayBuffer(), answer))
-			.catch(() => false as const);
-		if (answer) return answer;
-		markOffline();
-		for (const lost of readings) lost();
-		return new Promise<never>(() => {});
-	};
-}
-
 /** Reads the page on screen again, once the server has answered. False when its data does not come. */
 export async function readPage(): Promise<boolean> {
-	guardData();
-	let lost!: () => void;
-	const cut = new Promise<boolean>((resolve) => (lost = () => resolve(false)));
-	readings.add(lost);
-	try {
-		return await Promise.race([refreshAll().then(() => true), cut]);
-	} finally {
-		readings.delete(lost);
-	}
+	const read = await readAgain();
+	if (!read) markOffline();
+	return read;
 }
 
 /**

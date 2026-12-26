@@ -320,7 +320,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(waiting()).toBeNull();
 
 		await write(kitchen, 'Pain au four à 19 h');
-		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré L’équipe ne voit rien avant l’enregistrement.');
+		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré Le staff ne voit rien avant l’enregistrement.');
 		const question = await ask();
 		expect(question).toHaveTextContent('Onglet modifié : Brief');
 		expect(question).not.toHaveTextContent('billet');
@@ -361,7 +361,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		answerWith({ type: status === 200 ? 'success' : 'failure', status, location: '/', data } as Parameters<typeof answerWith>[0]);
 	/** The change that each save said it knew. */
 	const known = () => received.map((form) => form.get('knownChange'));
-	const CHANGED = 'Cet événement a été modifié sur un autre écran à 17 h 47.';
+	const CHANGED = 'Cet événement a été modifié sur un autre écran le 10 janvier à 17 h 47.';
 
 	it('asks before a save replaces what was changed on another screen, and keeps what was typed', async () => {
 		openKept(at(OPENED));
@@ -449,20 +449,39 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(received).toHaveLength(0);
 	});
 
-	it('leaves the page alone when a change waits, when it is out of sight, and when the server does not answer', async () => {
-		open(at(OPENED));
+	it('leaves the page alone when a change waits, when it is out of sight, and when the network drops', async () => {
+		const show = open(at(OPENED));
+		// As SvelteKit does: it asks for the data of the page, then shows what comes.
+		history.replaceState(null, '', '/admin/events/original');
+		const DATA = '/admin/events/original/__data.json';
+		refreshAll.mockImplementation(async () => {
+			await fetch(DATA);
+			await show(at(LATER, 'Table d’automne'));
+		});
+		const timesRead = () => asked().filter((request) => request === `GET ${DATA}`).length;
 		rects.mockReturnValue([]);
 		await comeBack();
+		expect(timesRead()).toBe(0);
+
 		rects.mockReturnValue([{}] as unknown as DOMRectList);
 		server.mockImplementation(async () => Promise.reject(new TypeError('no network')));
 		await comeBack();
-		server.mockImplementation(async () => new Response(null, { status: 401 }));
+		server.mockImplementation(async () => new Response('Bad gateway', { status: 502 }));
 		await comeBack();
+		expect(timesRead()).toBe(2);
+		expect(field('titleFr')).toHaveValue('Table d’hiver');
+
 		server.mockImplementation(async () => Response.json([]));
 		await type('titleFr', 'Table de printemps');
 		await comeBack();
-		expect(refreshAll).not.toHaveBeenCalled();
+		expect(timesRead()).toBe(2);
 		expect(field('titleFr')).toHaveValue('Table de printemps');
+
+		// Once the text is as it was, the network back, the page follows again.
+		await type('titleFr', 'Table d’hiver');
+		await comeBack();
+		await waitFor(() => expect(field('titleFr')).toHaveValue('Table d’automne'));
+		expect(timesRead()).toBe(3);
 	});
 
 	it('keeps an hour being typed when the Event as it is now comes in', async () => {

@@ -38,6 +38,7 @@
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot, type SaveOutcome } from '#lib/utils/editor-save.ts';
 	import { EDITOR_OWN_CHANGE_EVENT, EDITOR_SAVE_EVENT, formTab, type FormTab, type OwnChange } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
+	import { readPage } from '#lib/utils/read-page.ts';
 	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
@@ -446,14 +447,11 @@
 	}
 
 	// Someone comes back to the page: with nothing waiting to be saved, it shows
-	// the Event as it is now. The server is asked first whether it answers, as a
-	// computer just woken may have no network yet: SvelteKit would put an error
-	// page in the place of this one.
+	// the Event as it is now. A computer just woken may have no network yet:
+	// the page then stays as it is.
 	async function comeBack() {
 		if (!inSight() || savingAll || discarding || saves.isDirty()) return;
-		const answer = await fetch('/admin/ping', { cache: 'no-store' }).catch(() => null);
-		if (!answer?.ok || savingAll || discarding || saves.isDirty()) return;
-		await Promise.all([refreshAll(), teamTab?.reload(), tasksTab?.reload(), briefTab?.reload()]);
+		if (await readPage()) await Promise.all([teamTab?.reload(), tasksTab?.reload(), briefTab?.reload()]);
 	}
 
 	const UNSAVED_STATES = new Set(['dirty', 'saving', 'invalid', 'failed']);
@@ -1073,7 +1071,7 @@
 
 <Modal
 	bind:isOpen={outdatedOpen}
-	title={outdated ? changedElsewhere(outdated.changedAt, event.timeZone) : undefined}
+	title={outdated ? changedElsewhere(outdated.changedAt, event.timeZone, new Date(now)) : undefined}
 	description="Enregistrer remplacera ces changements."
 >
 	<div class="flex flex-wrap justify-end gap-3 mt-4">

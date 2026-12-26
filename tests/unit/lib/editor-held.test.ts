@@ -151,10 +151,18 @@ describe('saveAllToast', () => {
 
 describe('changedElsewhere', () => {
 	it('says the hour on the clock of the Event', () => {
-		expect(changedElsewhere('2099-01-10T16:47:12.345Z', 'Europe/Paris')).toBe(
+		const now = '2099-01-10T17:00:00.000Z';
+		expect(changedElsewhere('2099-01-10T16:47:12.345Z', 'Europe/Paris', now)).toBe(
 			'Cet événement a été modifié sur un autre écran à 17 h 47.'
 		);
-		expect(changedElsewhere('2099-01-10T08:05:00.000Z', 'Europe/Paris')).toMatch(/à 9 h 05\.$/);
+		expect(changedElsewhere('2099-01-10T08:05:00.000Z', 'Europe/Paris', now)).toMatch(/écran à 9 h 05\.$/);
+	});
+
+	it('says the day too when the page has stayed open since', () => {
+		// 23 h 30 in Paris on the 9th, read the next morning.
+		expect(changedElsewhere('2099-01-09T22:30:00.000Z', 'Europe/Paris', '2099-01-10T08:00:00.000Z')).toBe(
+			'Cet événement a été modifié sur un autre écran le 9 janvier à 23 h 30.'
+		);
 	});
 });
 
@@ -183,8 +191,8 @@ describe('the Brief, which only the team reads', () => {
 			saveAllToast({ saved: [essentiel, brief], unsaved: [] }).message,
 		];
 		expect(said).toEqual([
-			'Le brief est destiné à l’équipe : les visiteurs ne le voient pas.',
-			'L’équipe ne voit rien avant l’enregistrement.',
+			'Le brief est destiné au staff : les visiteurs ne le voient pas.',
+			'Le staff ne voit rien avant l’enregistrement.',
 			'Modifications enregistrées.',
 			'Modifications enregistrées.',
 		]);
@@ -192,7 +200,7 @@ describe('the Brief, which only the team reads', () => {
 
 	it('is set apart when it is saved with a tab that visitors read', () => {
 		expect(saveConsequence([essentiel, brief])).toBe(
-			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné à l’équipe.'
+			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné au staff.'
 		);
 		expect(saveConsequence([essentiel])).toBe('Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet.');
 		expect(heldNotice([essentiel, brief])).toBe('Rien n’est visible en ligne avant l’enregistrement.');

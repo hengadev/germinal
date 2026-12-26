@@ -9,7 +9,7 @@
  */
 import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
-import { clockOf, formatDayKey } from './event-time';
+import { clockOf, dayOf, formatDayKey } from './event-time';
 import type { ServiceKind } from './seating-times';
 
 /** A tab of the editor, as its labels name it. */
@@ -36,21 +36,21 @@ export function modifiedTabs(units: Readonly<Record<string, TabSaveState>>, tabs
 	return tabs.filter((tab) => modified.has(tab.id));
 }
 
-/** Tabs written for the team: saving them changes nothing online. */
-const TEAM_TABS: ReadonlySet<string> = new Set(['brief']);
-const isForTeam = (tab: HeldTab) => TEAM_TABS.has(tab.id);
+/** Tabs written for the staff: saving them changes nothing online. */
+const STAFF_TABS: ReadonlySet<string> = new Set(['brief']);
+const isForStaff = (tab: HeldTab) => STAFF_TABS.has(tab.id);
 
 /** What a save of the modified `tabs` changes, and for whom, before it is confirmed. */
 export function saveConsequence(tabs: readonly HeldTab[]): string {
-	if (tabs.length > 0 && tabs.every(isForTeam)) return 'Le brief est destiné à l’équipe : les visiteurs ne le voient pas.';
-	const except = tabs.some(isForTeam) ? ', sauf le brief, destiné à l’équipe' : '';
+	if (tabs.length > 0 && tabs.every(isForStaff)) return 'Le brief est destiné au staff : les visiteurs ne le voient pas.';
+	const except = tabs.some(isForStaff) ? ', sauf le brief, destiné au staff' : '';
 	return `Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet${except}.`;
 }
 
 /** Who sees nothing of the modified `tabs` until they are saved. */
 export function heldNotice(tabs: readonly HeldTab[]): string {
-	return tabs.length > 0 && tabs.every(isForTeam)
-		? 'L’équipe ne voit rien avant l’enregistrement.'
+	return tabs.length > 0 && tabs.every(isForStaff)
+		? 'Le staff ne voit rien avant l’enregistrement.'
 		: 'Rien n’est visible en ligne avant l’enregistrement.';
 }
 
@@ -58,14 +58,17 @@ export function heldNotice(tabs: readonly HeldTab[]): string {
 export function discardConsequence(tabs: readonly HeldTab[]): string {
 	// The window fades for a moment after the changes are gone.
 	if (tabs.length === 0) return '';
-	const version = tabs.some(isForTeam) ? 'à la version enregistrée' : 'à la version en ligne';
+	const version = tabs.some(isForStaff) ? 'à la version enregistrée' : 'à la version en ligne';
 	return `${tabs.map((tab) => tab.title).join(', ')} ${tabs.length === 1 ? 'revient' : 'reviennent'} ${version}.`;
 }
 
-/** « Cet événement a été modifié sur un autre écran à 17 h 47. », on the Event's clock. */
-export function changedElsewhere(changedAt: string, timeZone: string): string {
+/** « Cet événement a été modifié sur un autre écran à 17 h 47. », on the Event's clock; « le
+ * 9 janvier à 17 h 47 » when that was another day: a page can stay open for long. */
+export function changedElsewhere(changedAt: string, timeZone: string, now: Date | string): string {
 	const time = clockOf(changedAt, timeZone).replace(/^0/, '').replace(':', ' h ');
-	return `Cet événement a été modifié sur un autre écran à ${time}.`;
+	const day = dayOf(changedAt, timeZone);
+	const on = day === dayOf(now, timeZone) ? '' : `le ${formatDayKey(day, 'fr', { day: 'numeric', month: 'long' })} `;
+	return `Cet événement a été modifié sur un autre écran ${on}à ${time}.`;
 }
 
 /** « 1 onglet modifié », « 3 onglets modifiés ». */
@@ -148,7 +151,7 @@ export function saveAllReport(results: readonly TabSaveResult[], tabs: readonly 
 /** The one toast reporting a save of every held tab. */
 export function saveAllToast(report: SaveAllReport): { level: 'success' | 'error'; title: string; message: string } {
 	if (report.unsaved.length === 0) {
-		const online = report.saved.some(isForTeam) ? '' : ' et visibles en ligne';
+		const online = report.saved.some(isForStaff) ? '' : ' et visibles en ligne';
 		return { level: 'success', title: 'Succès', message: `Modifications enregistrées${online}.` };
 	}
 	const which = quoteList(report.unsaved.map((tab) => tab.title));
