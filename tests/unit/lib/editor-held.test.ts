@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+	discardConsequence,
 	heldNotice,
 	modifiedTabs,
 	modifiedTabsLabel,
@@ -144,6 +145,19 @@ describe('saveAllToast', () => {
 		expect(saveAllToast({ saved: [], unsaved: [TABS[1]] }).message).toBe(
 			'Non enregistré : « Lieu ». Ses modifications sont conservées.'
 		);
+	});
+});
+
+describe('discardConsequence', () => {
+	it('names the tabs that go back to the version online', () => {
+		expect(discardConsequence([TABS[0], TABS[3]])).toBe('Essentiel, Menus & tarifs reviennent à la version en ligne.');
+		expect(discardConsequence([TABS[1]])).toBe('Lieu revient à la version en ligne.');
+	});
+
+	it('does not say that the Brief is online', () => {
+		const brief = { id: 'brief', title: 'Brief' };
+		expect(discardConsequence([brief])).toBe('Brief revient à la version enregistrée.');
+		expect(discardConsequence([TABS[0], brief])).toBe('Essentiel, Brief reviennent à la version enregistrée.');
 	});
 });
 

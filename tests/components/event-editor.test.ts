@@ -180,8 +180,13 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		return screen.findByRole('dialog', { name: 'Enregistrer les modifications ?' });
 	}
 	const saveAll = async () => press(within(await ask()).getByRole('button', { name: 'Enregistrer' }));
-	async function cancel() {
-		await press(within(await bar()).getByRole('button', { name: 'Annuler' }));
+	/** « Abandonner les modifications », up to the question. */
+	async function askDiscard() {
+		await press(within(await bar()).getByRole('button', { name: 'Abandonner les modifications' }));
+		return screen.findByRole('dialog', { name: 'Abandonner les modifications ?' });
+	}
+	async function discard() {
+		await press(within(await askDiscard()).getByRole('button', { name: 'Abandonner' }));
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull());
 	}
 
@@ -256,19 +261,38 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200 });
 	});
 
-	it('takes the new day out of both tabs with « Annuler »', async () => {
+	it('takes the new day out of both tabs with « Abandonner les modifications »', async () => {
 		openKept(original);
 		await press(day(NEW_DAY));
 		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);
-		await cancel();
+		await discard();
 		expect(days()).toEqual(['2099-12-27', '2099-12-28']);
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
+	});
+
+	it('asks before it drops the changes, by the names of their tabs, and drops nothing until then', async () => {
+		openKept(original);
+		await type('titleFr', 'Table de printemps');
+		await press(dinner());
+		await key(price(), '80');
+		const question = await askDiscard();
+		expect(question).toHaveTextContent(
+			'Abandonner les modifications ? Essentiel, Menus & tarifs reviennent à la version en ligne.'
+		);
+		await press(within(question).getByRole('button', { name: 'Retour' }));
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		expect(await bar()).toHaveTextContent('2 onglets modifiés');
+
+		await discard();
+		expect(field('titleFr')).toHaveValue('Table d’hiver');
+		expect(Object.values(prices())).toEqual([7200, 7200]);
+		expect(received).toHaveLength(0);
 	});
 
 	/** The Event with its team: a cook and a waiter, and what the Brief says to the cook. */
 	const briefed = (visibility: 'draft' | 'public') => {
 		server.mockImplementation(async (url) =>
-			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, user: {}, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
+			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, user: { firstName: 'Ada', lastName: 'Roux' }, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
 		);
 		return { ...saved('briefed', 'Table d’hiver', visibility, ['2099-12-27']), staffBrief: { general: 'Portes à 18 h', roles: [{ staffRoleId: 'Cuisine', body: 'Pain au four' }] } };
 	};
@@ -337,7 +361,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(waiting()).toBeNull();
 	});
 
-	it('gives a day picked again the price it had, unless « Annuler » came between', async () => {
+	it('gives a day picked again the price it had, unless the changes were dropped between', async () => {
 		openKept(original);
 		await press(day(NEW_DAY));
 		await setPrice(NEW_DAY, '95');
@@ -349,7 +373,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		await setPrice(/^lundi 28 décembre/, '80');
 		await press(day(/^Retirer le mercredi 30 décembre/));
 		await press(day(/^Retirer le lundi 28 décembre/));
-		await cancel();
+		await discard();
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
 		await press(day(NEW_DAY));
 		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);

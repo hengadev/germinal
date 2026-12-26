@@ -54,6 +54,14 @@ export function heldNotice(tabs: readonly HeldTab[]): string {
 		: 'Rien n’est visible en ligne avant l’enregistrement.';
 }
 
+/** What dropping the changes of the modified `tabs` does, by their names. */
+export function discardConsequence(tabs: readonly HeldTab[]): string {
+	// The window fades for a moment after the changes are gone.
+	if (tabs.length === 0) return '';
+	const version = tabs.some(isForTeam) ? 'à la version enregistrée' : 'à la version en ligne';
+	return `${tabs.map((tab) => tab.title).join(', ')} ${tabs.length === 1 ? 'revient' : 'reviennent'} ${version}.`;
+}
+
 /** « 1 onglet modifié », « 3 onglets modifiés ». */
 export function modifiedTabsLabel(count: number): string {
 	return count === 1 ? '1 onglet modifié' : `${count} onglets modifiés`;

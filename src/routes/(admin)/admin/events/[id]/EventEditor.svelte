@@ -36,7 +36,7 @@
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
 	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
-	import { heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
+	import { discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	import Essentiel from './Essentiel.svelte';
@@ -286,7 +286,7 @@
 	const held = $derived(modeOf(event.visibility) === 'published');
 
 	const formUnits = new Map<HTMLFormElement, { id: string; tab: FormTab }>();
-	// Putting each unit back as saved (« Annuler », issue 020). A tab with
+	// Putting each unit back as saved, when its changes are dropped. A tab with
 	// several forms (« Portfolio ») has a unit per form.
 	const restorers: Record<string, () => void> = {
 		essentiel: () => essentielTab?.restore(),
@@ -433,12 +433,14 @@
 	// A published Event's held edits (issue 020): a bar counts the modified
 	// tabs; « Enregistrer » asks first, then saves them all in tab order
 	// (« Dates & séances » before « Menus & tarifs »), reloads the page data
-	// once and reports in one toast; « Annuler » puts them back as saved.
+	// once and reports in one toast; « Abandonner les
+	// modifications » asks too, then puts them back as saved.
 	const heldTabs = $derived(held ? modifiedTabs(saveState.tabs, tabs) : []);
 	// A meal picked in « Dates & séances » goes on sale at the usual price:
 	// the dialog says it, as « Menus & tarifs » may never have been opened.
 	const addedMeals = $derived(pricingTab?.addedMeals() ?? []);
 	let confirmSaveOpen = $state(false);
+	let confirmDiscardOpen = $state(false);
 	let discarding = $state(false);
 	// Tabs the last save of them all left unsaved, with why, while they
 	// still hold their edits.
@@ -483,6 +485,7 @@
 
 	async function discardHeld() {
 		if (savingAll || discarding) return;
+		confirmDiscardOpen = false;
 		discarding = true;
 		try {
 			// Uploads and photo deletions are stored at once: what is saved
@@ -932,14 +935,15 @@
 					<p class="text-muted-foreground">{heldNotice(heldTabs)}</p>
 				{/if}
 			</div>
-			<div class="flex gap-3 sm:ml-auto">
+			<div class="flex gap-3 sm:ml-auto sm:shrink-0">
 				<button
 					type="button"
-					onclick={() => void discardHeld()}
+					onclick={() => (confirmDiscardOpen = true)}
 					disabled={savingAll || discarding}
-					class="px-4 py-2 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors disabled:opacity-60"
+					aria-haspopup="dialog"
+					class="px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors disabled:opacity-60"
 				>
-					Annuler
+					Abandonner les modifications
 				</button>
 				<button
 					bind:this={saveAllButton}
@@ -992,6 +996,29 @@
 			class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
 		>
 			Enregistrer
+		</button>
+	</div>
+</Modal>
+
+<Modal
+	bind:isOpen={confirmDiscardOpen}
+	title="Abandonner les modifications ?"
+	description={discardConsequence(heldTabs)}
+>
+	<div class="flex justify-end gap-3 mt-4">
+		<button
+			type="button"
+			onclick={() => (confirmDiscardOpen = false)}
+			class="px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors"
+		>
+			Retour
+		</button>
+		<button
+			type="button"
+			onclick={() => void discardHeld()}
+			class="px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
+		>
+			Abandonner
 		</button>
 	</div>
 </Modal>
