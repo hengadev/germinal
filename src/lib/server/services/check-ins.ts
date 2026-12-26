@@ -9,13 +9,23 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db';
-import { checkIns, eventDays, eventServices, eventSessions, reservations, users } from '../db/schema';
-import type { StaffAccess } from '#lib/staff/access.ts';
+import { checkIns, eventDays, eventServices, eventSessions, events, reservations, users } from '../db/schema';
+import { activeDay, type StaffAccess } from '#lib/staff/access.ts';
 import { recordAuditLog } from './audit-log';
 
 export type CheckInResult =
 	| { ok: true; arrived: number; quantity: number; duplicate?: boolean }
 	| { ok: false; error: string };
+
+/**
+ * The hour at which an arrival that waited on a phone was recorded. The clock of the phone may
+ * be wrong, so it says only how long the arrival has waited, in milliseconds: counted back
+ * from the server's clock, and never in the future. Undefined for an arrival made just now.
+ */
+export function arrivalHour(waited: FormDataEntryValue | null, now = new Date()): Date | undefined {
+	if (waited === null) return undefined;
+	return new Date(now.getTime() - Math.max(0, Number(waited) || 0));
+}
 
 /**
  * Record a Check-in for `guests` of a Reservation, attributed to the
@@ -34,13 +44,18 @@ export async function recordCheckIn(input: {
 	/** Issue 059: id of the arrival attempt. A repeat with the same id
 	 * records nothing and answers as a duplicate (a success for the caller). */
 	clientId?: string;
+	/** For an arrival that waited on a phone: it is judged by this hour, not by the present one. */
+	recordedAt?: Date;
 }): Promise<CheckInResult> {
-	const { access, eventId, reservationId, guests, method, actorId, clientId } = input;
+	const { access, eventId, reservationId, guests, method, actorId, clientId, recordedAt } = input;
 
-	if (method === 'manual' && !access.can('manual_check_in')) {
+	// The Day may be over since: its own hour is checked below, and says so in its own words.
+	const may = (permission: 'manual_check_in' | 'scan_check_in') =>
+		recordedAt ? access.permissions.includes(permission) : access.can(permission);
+	if (method === 'manual' && !may('manual_check_in')) {
 		return { ok: false, error: "Vous n'avez pas la permission de faire entrer à la main." };
 	}
-	if (method === 'scan' && !access.can('scan_check_in')) {
+	if (method === 'scan' && !may('scan_check_in')) {
 		return { ok: false, error: "Vous n'avez pas la permission de faire entrer par scan." };
 	}
 	if (!Number.isInteger(guests) || guests < 1) {
@@ -56,11 +71,13 @@ export async function recordCheckIn(input: {
 				status: reservations.status,
 				eventId: eventSessions.eventId,
 				day: eventDays.date,
+				timeZone: events.timeZone,
 			})
 			.from(reservations)
 			.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
 			.innerJoin(eventServices, eq(eventSessions.serviceId, eventServices.id))
 			.innerJoin(eventDays, eq(eventServices.dayId, eventDays.id))
+			.innerJoin(events, eq(eventSessions.eventId, events.id))
 			.where(eq(reservations.id, reservationId))
 			// Only the Reservation's row: locking the joined Seating would queue
 			// every Check-in and online booking of that Seating behind this one.
@@ -95,7 +112,14 @@ export async function recordCheckIn(input: {
 		if (party.status !== 'confirmed') {
 			return { ok: false as const, error: 'Cette réservation n’est pas confirmée.' };
 		}
-		if (access.day === null || String(party.day) !== access.day) {
+		if (recordedAt) {
+			if (!activeDay([String(party.day)], party.timeZone, recordedAt)) {
+				return {
+					ok: false as const,
+					error: 'Cette réservation n’est pas pour le jour où l’arrivée a été enregistrée.',
+				};
+			}
+		} else if (access.day === null || String(party.day) !== access.day) {
 			return {
 				ok: false as const,
 				error: "Cette réservation n'est pas pour le jour en cours.",
@@ -114,7 +138,7 @@ export async function recordCheckIn(input: {
 
 		const inserted = await tx
 			.insert(checkIns)
-			.values({ reservationId, guests, method, checkedInBy: actorId, clientId })
+			.values({ reservationId, guests, method, checkedInBy: actorId, clientId, checkedInAt: recordedAt })
 			.onConflictDoNothing({ target: checkIns.clientId })
 			.returning({ id: checkIns.id });
 		const [row] = inserted;
@@ -133,7 +157,8 @@ export async function recordCheckIn(input: {
 			action: 'check_in.create',
 			entityType: 'check_in',
 			entityId: row.id,
-			metadata: { reservationId, guests, method },
+			// The line has the hour at which the arrival reached the server.
+			metadata: { reservationId, guests, method, ...(recordedAt && { recordedAt: recordedAt.toISOString() }) },
 		});
 
 		return { ok: true as const, arrived: arrived + guests, quantity: party.quantity };

@@ -108,8 +108,9 @@ describe('during a Day', () => {
 		['arrivals being sent', () => (queueState.sending = true), () => (queueState.sending = false)],
 	])('reads nothing with %s, then what has been held back', async (_what, start, end) => {
 		drawLayout();
+		await seconds(0);
 		flushSync(start);
-		await seconds(90);
+		await seconds(29);
 		screenOff(false);
 		await seconds(0);
 		expect(server).not.toHaveBeenCalled();

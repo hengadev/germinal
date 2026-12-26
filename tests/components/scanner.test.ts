@@ -5,9 +5,13 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Scanner from '../../src/lib/components/staff/scanner/Scanner.svelte';
+import { newPhone, phone, stored } from '../fixtures/phone-storage.ts';
+import { refreshQueueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
+import ScanResult from '../../src/lib/components/staff/scanner/ScanResult.svelte';
 import { findPartyByHash, getSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import { ticketReader } from '../../src/lib/staff/ticket-reader.ts';
+import { answerWith } from './app-forms.ts';
 import WithToasts from './WithToasts.svelte';
 
 vi.mock('#lib/staff/ticket-reader.ts', () => ({ ticketReader: vi.fn() }));
@@ -58,9 +62,12 @@ beforeEach(() => {
 	vi.stubGlobal('fetch', server);
 	shown = [];
 	onlineState.online = true;
+	newPhone();
 });
-afterEach(() => {
+afterEach(async () => {
 	cleanup();
+	phone.stores.clear();
+	await refreshQueueState();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
@@ -119,21 +126,62 @@ describe('a Ticket already used', () => {
 		expect(enter()).toBeNull();
 	});
 
-	it('says the same from the phone’s copy, without a network', async () => {
+	it('says it from the phone’s copy too, without a network', async () => {
 		onlineState.online = false;
 		vi.mocked(findPartyByHash).mockResolvedValue({ ...party, arrived: 3, enteredAt: '12 h 21' } as never);
 		draw();
 		shown = [ticket('un')];
 		await pictures(2);
 
-		await vi.waitFor(() => expect(said()).toBe(USED));
+		await vi.waitFor(() => expect(said()).toBe(`Tout le groupe est déjà entré. ${USED}`));
 		expect(enter()).toBeNull();
 		expect(server).not.toHaveBeenCalled();
+	});
+
+	it('lets nobody in a second time without a network, the arrival still waiting on the phone', async () => {
+		onlineState.online = false;
+		vi.mocked(getSnapshot).mockResolvedValue({ timeZone: 'Europe/Paris' } as never);
+		vi.mocked(findPartyByHash).mockResolvedValue({ ...party, quantity: 1 } as never);
+		draw();
+		shown = [ticket('un')];
+		await pictures(1);
+		await vi.waitFor(() => expect(enter()).toBeEnabled());
+		await fireEvent.click(enter()!);
+		await vi.waitFor(() => expect(said()).toBe('1 personne entrée.'));
+
+		shown = [];
+		await pictures(6);
+		shown = [ticket('un')];
+		await pictures(2);
+		await vi.waitFor(() => expect(said()).toBe('Tout le groupe est déjà entré. Paul Martin, 1 personne : déjà entrée à 20 h 30.'));
+		expect(enter()).toBeNull();
+	});
+
+	it('has nothing to press on its sheet', () => {
+		render(WithToasts, { component: ScanResult as never, eventId: 'e1', party: { ...party, arrived: 3 }, offline: true, onDone() {}, onDismiss() {} });
+		expect(screen.getByText('Tout le groupe est déjà entré.')).toBeInTheDocument();
+		expect(enter()).toBeNull();
+		expect(screen.queryByRole('spinbutton')).toBeNull();
+	});
+});
+
+describe('an arrival recorded with a network', () => {
+	it('is in the phone’s copy at once', async () => {
+		phone.stores.set('day-snapshots', new Map([['e1', { eventId: 'e1', timeZone: 'Europe/Paris', seatings: [{ parties: [{ ...party }] }] }]]));
+		server.mockImplementation(async () => found());
+		answerWith({ type: 'success', status: 200, location: '/', data: { arrived: 3 } });
+		draw();
+		shown = [ticket('un')];
+		await pictures(2);
+		await fireEvent.click(enter()!);
+		await vi.waitFor(() =>
+			expect(stored('day-snapshots')).toMatchObject([{ seatings: [{ parties: [{ arrived: 3, enteredAt: '20 h 30' }] }] }])
+		);
 	});
 });
 
 describe('a Ticket that the phone cannot find, without a network', () => {
-	it('is unknown only to a phone that holds a copy of the Day', async () => {
+	it('is never called unknown: the copy says how old it is, and a phone without one says so', async () => {
 		onlineState.online = false;
 		vi.mocked(findPartyByHash).mockResolvedValue(null);
 		draw();
@@ -141,10 +189,10 @@ describe('a Ticket that the phone cannot find, without a network', () => {
 		await pictures(1);
 		await vi.waitFor(() => expect(said()).toBe('Pas de réseau : ce billet n’a pas pu être vérifié.'));
 
-		vi.mocked(getSnapshot).mockResolvedValue({ seatings: [] } as never);
+		vi.mocked(getSnapshot).mockResolvedValue({ seatings: [], takenAt: '2099-01-22T11:53:00Z', timeZone: 'Europe/Paris' } as never);
 		shown = [ticket('deux')];
 		await pictures(1);
-		await vi.waitFor(() => expect(said()).toBe('Billet inconnu.'));
+		await vi.waitFor(() => expect(said()).toBe('Billet introuvable dans la copie de 12 h 53. Cherchez le nom dans la liste.'));
 	});
 });
 

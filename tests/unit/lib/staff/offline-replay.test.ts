@@ -60,6 +60,24 @@ describe('replayQueue', () => {
 		expect(conflicts).toEqual([]);
 	});
 
+	it('keeps the one that the server fails to record, and sends those behind it', async () => {
+		const entries = [entry('1'), entry('2', { eventId: 'evt-2' }), entry('3')];
+		const { remaining, conflicts, signedOut } = await replayQueue(entries, async (e) =>
+			e.clientId === '1' ? 'failed' : e.clientId === '3' ? 'signed-out' : 'ok'
+		);
+		expect(remaining).toEqual([entries[0], entries[2]]);
+		expect(conflicts).toEqual([]);
+		expect(signedOut).toBe(true);
+	});
+
+	it('keeps the account and the hour of a refusal, for it to be sent again as it was', async () => {
+		const mine = entry('1', { account: { id: 'u1', firstName: 'Camille' } });
+		const { conflicts } = await replayQueue([mine], async () => ({ conflict: 'Non.' }));
+		const [{ error, ...again }] = conflicts;
+		expect(again).toEqual(mine);
+		expect((await replayQueue([again], async () => 'ok')).remaining).toEqual([]);
+	});
+
 	it('does not take a network failure for the end of the session', async () => {
 		const { signedOut } = await replayQueue([entry('1')], async () => {
 			throw new TypeError('Failed to fetch');

@@ -15,6 +15,7 @@ import {
 	reservations,
 	users,
 	checkIns,
+	auditLog,
 } from '../../src/lib/server/db/schema';
 import { dayOf } from '../../src/lib/utils/event-time';
 import { staffAccess, type StaffWho } from '../../src/lib/staff/access';
@@ -365,5 +366,103 @@ describe('check-in client ids (issue 059)', () => {
 		expect(refused.ok).toBe(false);
 		if (!refused.ok) expect(refused.error).toContain('personne');
 		expect((await testDb.select().from(checkIns)).length).toBe(1);
+	});
+});
+
+describe('an arrival that has waited on a phone', () => {
+	const DAY = '2099-01-22';
+	/** An hour in Paris, in winter. */
+	const at = (day: string, hour: string) => new Date(`${day}T${hour}:00+01:00`);
+
+	/** A party of 4 of that Day, and what sends its arrival recorded at `recordedAt`. */
+	async function waited(opts: Parameters<Awaited<ReturnType<typeof seed>>['reservation']>[1] = {}) {
+		const s = await seed(at(DAY, '12:00'));
+		const party = await s.reservation('Alice Martin', { quantity: 4, ...opts });
+		const { recordCheckIn } = await svc();
+		const send = (recordedAt: Date, more: { clientId?: string; guests?: number; method?: 'scan' | 'manual' } = {}) =>
+			recordCheckIn({
+				// The morning after, no Day is under way any more.
+				access: accessFor({ kind: 'admin' }, [s.today], at('2099-01-23', '07:00')),
+				eventId: s.event.id,
+				reservationId: party.id,
+				guests: 2,
+				method: 'manual',
+				actorId: s.actor.id,
+				recordedAt,
+				...more,
+			});
+		return { ...s, party, send };
+	}
+	const rows = () => testDb.select().from(checkIns);
+	const REFUSED = { ok: false, error: 'Cette réservation n’est pas pour le jour où l’arrivée a été enregistrée.' };
+
+	it('counts at 7 in the morning when it was recorded at 21 h 00, and the Journal keeps both hours', async () => {
+		const { send, party } = await waited();
+		const evening = at(DAY, '21:00');
+		const before = Date.now();
+		expect(await send(evening)).toEqual({ ok: true, arrived: 2, quantity: 4 });
+
+		const [row] = await rows();
+		expect(row.checkedInAt).toEqual(evening);
+		const [line] = await testDb.select().from(auditLog).where(eq(auditLog.entityId, row.id));
+		expect(line.metadata).toEqual({ reservationId: party.id, guests: 2, method: 'manual', recordedAt: evening.toISOString() });
+		expect(line.createdAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
+	});
+
+	it('counts until 6 in the morning, on the Event’s clock, and not after', async () => {
+		const { send } = await waited();
+		expect(await send(at('2099-01-23', '05:59'))).toMatchObject({ ok: true });
+		expect(await send(at('2099-01-23', '06:00'))).toEqual(REFUSED);
+		expect(await send(at('2099-01-21', '23:59'))).toEqual(REFUSED);
+		expect(await send(new Date(NaN))).toEqual(REFUSED);
+		expect(await rows()).toHaveLength(1);
+	});
+
+	it('is refused once its party has been moved to another Day, or cancelled', async () => {
+		const moved = await waited();
+		await testDb.update(eventDays).set({ date: '2099-01-25' }).where(eq(eventDays.eventId, moved.event.id));
+		expect(await moved.send(at(DAY, '21:00'))).toEqual(REFUSED);
+
+		const cancelled = await waited({ status: 'cancelled' });
+		expect(await cancelled.send(at(DAY, '21:00'))).toEqual({ ok: false, error: 'Cette réservation n’est pas confirmée.' });
+		expect(await rows()).toEqual([]);
+	});
+
+	it('sent twice, even at once, counts once', async () => {
+		const { send } = await waited();
+		const clientId = crypto.randomUUID();
+		const answers = await Promise.all([send(at(DAY, '21:00'), { clientId }), send(at(DAY, '21:00'), { clientId })]);
+		expect(answers.every((answer) => answer.ok)).toBe(true);
+		expect(await send(at(DAY, '21:00'), { clientId })).toMatchObject({ ok: true, duplicate: true, arrived: 2 });
+		expect(await rows()).toHaveLength(1);
+	});
+
+	it('never lets in more people than the party has', async () => {
+		const { send } = await waited();
+		expect(await send(at(DAY, '20:00'), { guests: 3 })).toMatchObject({ ok: true });
+		expect(await send(at(DAY, '21:00'), { guests: 2 })).toEqual({ ok: false, error: 'Il ne reste que 1 personne attendue.' });
+	});
+
+	it('still asks for the permission', async () => {
+		const s = await waited();
+		const { recordCheckIn } = await svc();
+		const result = await recordCheckIn({
+			access: accessFor({ kind: 'assignment', rolePermissions: ['guest_list'] }, [s.today], at(DAY, '21:00')),
+			eventId: s.event.id,
+			reservationId: s.party.id,
+			guests: 1,
+			method: 'manual',
+			actorId: s.actor.id,
+			recordedAt: at(DAY, '21:00'),
+		});
+		expect(result).toEqual({ ok: false, error: "Vous n'avez pas la permission de faire entrer à la main." });
+	});
+
+	it('has its hour counted back from the server’s clock, never after it', async () => {
+		const { arrivalHour } = await svc();
+		const now = at(DAY, '21:00');
+		expect(arrivalHour(null, now)).toBeUndefined();
+		expect(arrivalHour('3600000', now)).toEqual(at(DAY, '20:00'));
+		for (const wrong of ['0', '-3600000', 'abc', '']) expect(arrivalHour(wrong, now)).toEqual(now);
 	});
 });

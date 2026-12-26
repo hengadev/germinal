@@ -10,6 +10,7 @@
 	 */
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -27,6 +28,7 @@
 	import { balanceDue, balanceDueCents, partlyPaid, settleTimeLabel, type ArriveesFields } from './helpers';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+	import { refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openGiftCard } from './gift-card-form.svelte';
 	import { openPartySize } from './party-size.svelte';
@@ -102,7 +104,10 @@
 		const result = await callAction(`?/${action}`, data);
 		// After a refusal, `answered` reads the list again itself.
 		await answered(toast, party.guestName, result, async () => {
-			if (result.type === 'success') await refreshAll();
+			if (result.type !== 'success') return;
+			// The phone's copy of the Day counted them: they are expected again there too.
+			if (action === 'undoCheckIn') void refreshSnapshot(page.params.id ?? '');
+			await refreshAll();
 		});
 		undoing = null;
 	}

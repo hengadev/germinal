@@ -8,10 +8,11 @@
 	import { Ban, Check, LoaderCircle, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
-	import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
+	import { isAllIn, settleTimeLabel, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, getSnapshot, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
+	import { withWaiting } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
 	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
 	import { openPage } from '#lib/staff/offline/pages.ts';
@@ -24,7 +25,7 @@
 	const toast = getToastContext();
 
 	/** What the scanner says, besides the party it has found. */
-	type Notice = { kind: 'refusal' | 'entered' | 'unrecognized'; message: string };
+	type Notice = { kind: 'refusal' | 'entered' | 'unrecognized'; message: string; detail?: string };
 
 	let result = $state<{ party: ScanParty; offline?: boolean } | null>(null);
 	let notice = $state<Notice | null>(null);
@@ -35,21 +36,28 @@
 	/** How long the server has to answer before the phone's copy does. */
 	const PATIENCE_MS = 5000;
 
-	const refuse = (message: string) => (notice = { kind: 'refusal', message });
+	const refuse = (message: string, detail?: string) => (notice = { kind: 'refusal', message, detail });
 	const UNCHECKED = 'Pas de réseau : ce billet n’a pas pu être vérifié.';
 
 	// Issue 060 : hors ligne, le scan cherche le groupe dans la copie du
 	// Jour stockée sur le téléphone (hachage Web Crypto, jamais le jeton).
 	async function handleOfflineScan(token: string) {
 		try {
-			const party = await findPartyByHash(eventId, await sha256Hex(token));
+			const copy = await getSnapshot(eventId);
+			const found = await findPartyByHash(eventId, await sha256Hex(token));
+			const party = found && (await withWaiting(found, copy?.timeZone));
 			if (party && isAllIn(party)) {
-				refuse(usedTicketMessage(party.guestName, party.quantity, party.enteredAt));
+				const allIn = 'Tout le groupe est déjà entré.';
+				const who = usedTicketMessage(party.guestName, party.quantity, party.enteredAt);
+				refuse(allIn, who === allIn ? undefined : who);
 			} else if (party) {
 				result = { party, offline: true };
+			} else if (copy) {
+				// Another Event, another day, cancelled, booked since: the copy cannot tell.
+				const taken = settleTimeLabel(new Date(copy.takenAt), copy.timeZone);
+				refuse(`Billet introuvable dans la copie de ${taken}. Cherchez le nom dans la liste.`);
 			} else {
-				// Without a copy of the Day on this phone, nobody can say that of a Ticket.
-				refuse((await getSnapshot(eventId)) ? 'Billet inconnu.' : UNCHECKED);
+				refuse(UNCHECKED);
 			}
 		} catch {
 			refuse(UNCHECKED);
@@ -141,7 +149,10 @@
 		{:else if notice?.kind === 'refusal'}
 			<p class="flex min-h-full items-center gap-2 rounded-lg border-2 border-foreground bg-background px-4 py-1 text-base leading-5 font-semibold text-foreground">
 				<Ban size={18} class="shrink-0" aria-hidden="true" />
-				<span class="min-w-0 break-words">{notice.message}</span>
+				<span class="min-w-0 break-words">
+					{notice.message}
+					{#if notice.detail}<span class="block text-sm leading-5 font-medium">{notice.detail}</span>{/if}
+				</span>
 			</p>
 		{:else if notice}
 			<p class="flex h-full items-center justify-center text-base font-medium text-amber-700 dark:text-amber-300">

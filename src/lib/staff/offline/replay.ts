@@ -7,6 +7,12 @@
  * IndexedDB, no network — the caller decides what « send » means.
  */
 
+/** Who recorded an arrival: enough to send it under the right name, and to say whose it is. */
+export interface ArrivalAccount {
+	id: string;
+	firstName: string;
+}
+
 /** One arrival made offline, waiting for the network. */
 export interface ArrivalEntry {
 	/** Issue 059: the id that makes a replay count once. */
@@ -17,8 +23,10 @@ export interface ArrivalEntry {
 	guestName: string | null;
 	guests: number;
 	method: 'scan' | 'manual';
-	/** ISO timestamp of when the door let the party in. */
+	/** ISO timestamp of when the door let the party in, on the phone's clock. */
 	queuedAt: string;
+	/** Missing from an arrival kept by an earlier version. */
+	account?: ArrivalAccount;
 }
 
 /** An entry the server refused: kept on the phone until it is seen. */
@@ -27,40 +35,38 @@ export interface ArrivalConflict extends ArrivalEntry {
 	error: string;
 }
 
-/** What a send came back with; a thrown error means the network failed. */
-export type ArrivalSendResult = 'ok' | 'duplicate' | 'signed-out' | { conflict: string };
+/**
+ * What a send came back with; a thrown error means the network failed. `failed`: the server
+ * broke on this one, which waits and lets the others leave.
+ */
+export type ArrivalSendResult = 'ok' | 'duplicate' | 'signed-out' | 'failed' | { conflict: string };
 
 /**
  * Replays `entries` (already sorted oldest first) through `send`.
  * Returns what is still waiting (the unsent, and the one whose send
  * threw or found the session ended), the conflicts the server answered
  * with, and whether the session has ended: nothing was refused then, and
- * the entries go once someone has signed in again.
+ * the entries go once their account has signed in again.
  */
 export async function replayQueue(
 	entries: ArrivalEntry[],
 	send: (entry: ArrivalEntry) => Promise<ArrivalSendResult>
 ): Promise<{ remaining: ArrivalEntry[]; conflicts: ArrivalConflict[]; signedOut: boolean }> {
-	const remaining = [...entries];
+	const failed: ArrivalEntry[] = [];
 	const conflicts: ArrivalConflict[] = [];
-	for (let i = 0; i < remaining.length; i++) {
-		const entry = remaining[i];
+	for (const [i, entry] of entries.entries()) {
 		let result: ArrivalSendResult;
 		try {
 			result = await send(entry);
 		} catch {
 			// The network failed: stop here, keep this entry and the rest.
-			return { remaining, conflicts, signedOut: false };
+			return { remaining: [...failed, ...entries.slice(i)], conflicts, signedOut: false };
 		}
-		if (result === 'signed-out') return { remaining, conflicts, signedOut: true };
-		if (result === 'ok' || result === 'duplicate') {
-			remaining.splice(i, 1);
-			i--;
-		} else {
-			conflicts.push({ ...entry, error: result.conflict });
-			remaining.splice(i, 1);
-			i--;
+		if (result === 'signed-out') {
+			return { remaining: [...failed, ...entries.slice(i)], conflicts, signedOut: true };
 		}
+		if (result === 'failed') failed.push(entry);
+		else if (typeof result === 'object') conflicts.push({ ...entry, error: result.conflict });
 	}
-	return { remaining, conflicts, signedOut: false };
+	return { remaining: failed, conflicts, signedOut: false };
 }

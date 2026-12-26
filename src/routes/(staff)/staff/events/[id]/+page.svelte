@@ -26,11 +26,7 @@ import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import { fly } from 'svelte/transition';
 import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
-import { readPage } from '#lib/staff/offline/pages.ts';
-import { replayQueue } from '#lib/staff/offline/replay.ts';
-import { sendArrival } from '#lib/staff/offline/send-arrivals.ts';
-import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
-import { markArrivalsSent, settleSentArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+import { settleSentArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 import { tick, untrack } from 'svelte';
 import {
@@ -204,45 +200,11 @@ import {
 		return () => clearInterval(timer);
 	});
 
-	// Issue 061 : le renvoi des arrivées enregistrées hors ligne, une par
-	// une, la plus ancienne d'abord — au chargement, au retour du réseau
-	// (l'événement « online » ou markOnline l'un et l'autre, via l'état
-	// réactif). Chaque entrée porte son id de tentative (059) : rien ne
-	// compte deux fois. Celles d'un autre événement partent aussi : elles
-	// attendraient sinon que quelqu'un l'ouvre, et cette page ne se relirait plus.
-	let replaying = false;
-	// Le téléphone cesse de compter celles qui sont parties quand la page est
-	// relue, même si ce n'est que plus tard, faute de réseau.
+	// The arrivals recorded without a network are sent by the layout. The phone stops counting
+	// those that have left once the page is read again, even much later, for lack of a network.
 	$effect.pre(() => {
 		data;
 		untrack(settleSentArrivals);
-	});
-	async function replayArrivals() {
-		if (replaying || !onlineState.online) return;
-		const entries = await getArrivalQueue();
-		if (entries.length === 0) return;
-		replaying = true;
-		queueState.sending = true;
-		try {
-			const { remaining, conflicts, signedOut } = await replayQueue(entries, sendArrival);
-			const done = entries.filter(
-				(entry) => !remaining.some((kept) => kept.clientId === entry.clientId)
-			);
-			await commitReplay(done, conflicts);
-			if (done.length > 0 || signedOut) {
-				// La page dit maintenant la vérité : on la recharge. Session
-				// terminée : ce rechargement ouvre la page de connexion, et le
-				// retour sur cette page envoie le reste.
-				markArrivalsSent(done);
-				await readPage();
-			}
-		} finally {
-			queueState.sending = false;
-			replaying = false;
-		}
-	}
-	$effect(() => {
-		if (onlineState.online) replayArrivals();
 	});
 
 	const title = $derived(data.event.titleFr || data.event.titleEn || 'Événement sans titre');

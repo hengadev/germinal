@@ -15,6 +15,7 @@ declare global {
 			user: {
 				id: string;
 				email: string;
+				firstName: string;
 				role: string;
 				createdAt: Date;
 			} | null;

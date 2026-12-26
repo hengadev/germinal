@@ -16,14 +16,16 @@
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
     import { markAppOpened } from "#lib/components/launch/session.ts";
     import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
-    import { clearSnapshots } from "#lib/staff/offline/snapshot-store.ts";
-    import { clearArrivalData, queueState } from "#lib/staff/offline/arrival-queue.svelte.ts";
+    import { queueState, signedInAs } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
-    import { getReadyFirst, refreshPage, sayNoNetwork, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import { getReadyFirst, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import { keepSending } from "#lib/staff/offline/send-arrivals.ts";
+    import { signOut } from "#lib/staff/offline/sign-out.svelte.ts";
     import { ticketReader } from "#lib/staff/ticket-reader.ts";
     import { keepUpToDate } from "#lib/staff/keep-up-to-date.ts";
     import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
     import ArrivalConflictsSheet from "#lib/components/staff/offline/ArrivalConflictsSheet.svelte";
+    import SignOutSheet from "#lib/components/staff/offline/SignOutSheet.svelte";
     import type { LayoutData } from "./$types";
 
     let {
@@ -44,9 +46,17 @@
     // Without a network, the page on screen stays, with the guest list.
     beforeNavigate((navigation) => getReadyFirst(navigation, toast));
 
+    // The arrivals kept on the phone belong to whoever recorded them.
+    const userId = $derived(data.user.id);
+    const firstName = $derived(data.user.firstName);
+    $effect(() => {
+        const account = { id: userId, firstName };
+        untrack(() => signedInAs(account));
+    });
+
     // The phone does not always know that the network is back: the server is asked until it
-    // answers. The page is then read again, for what has changed meanwhile. With arrivals to
-    // send, the event page does it once they have left: before, they would count twice.
+    // answers. What waits is then sent, of every event and from any page, and the page read
+    // again, for what has changed meanwhile. Someone else signed in has arrivals of their own.
     let missed = false;
     $effect(() => {
         if (!onlineState.online) {
@@ -54,7 +64,8 @@
             const timer = setInterval(serverAnswers, 10_000);
             return () => clearInterval(timer);
         }
-        if (missed && untrack(() => queueState.pending) === 0) refreshPage();
+        userId;
+        return untrack(() => keepSending(missed));
     });
 
     // During a Day, every tab of an event follows what colleagues do. Here, because this
@@ -69,9 +80,6 @@
     $effect(() => {
         if (data.scanTargets.length > 0 && onlineState.online) ticketReader().catch(() => {});
     });
-
-    // The arrivals that the server has refused, once the network was back.
-    let verifying = $state(false);
 
     // The launch screen plays once per opening of the app (root layout).
     onMount(markAppOpened);
@@ -107,7 +115,7 @@
             <div class="flex items-center justify-between gap-3 px-4 py-1.5">
                 <div class="min-w-0">
                     <h1 class="text-lg leading-6 font-semibold text-foreground">Portail Staff</h1>
-                    <OfflineState onverify={() => (verifying = true)} />
+                    <OfflineState onverify={() => (queueState.verifying = true)} />
                 </div>
                 <HeaderActions targets={data.headerActions} />
             </div>
@@ -133,7 +141,7 @@
                     <h1 class="text-xl font-bold text-foreground">Portail Staff</h1>
                     <HeaderActions targets={data.headerActions} />
                 </div>
-                <OfflineState onverify={() => (verifying = true)}>
+                <OfflineState onverify={() => (queueState.verifying = true)}>
                     <p class="text-sm text-muted-foreground">Germinal Events</p>
                 </OfflineState>
             </div>
@@ -204,14 +212,10 @@
                 <form
                     method="POST"
                     action="/logout"
-                    onsubmit={async (event) => {
+                    onsubmit={(event) => {
                         event.preventDefault();
                         const form = event.currentTarget;
-                        if (!(await serverAnswers())) return sayNoNetwork(toast);
-                        // The Day's copy, the arrival queue and its
-                        // conflicts are erased before the session ends.
-                        await Promise.all([clearSnapshots(), clearArrivalData()]);
-                        form.submit();
+                        signOut(toast, () => form.submit());
                     }}
                 >
                     <button
@@ -242,7 +246,10 @@
 <EventPicker />
 
 <!-- Les arrivées à vérifier, ouvertes depuis l'état du réseau, rendues une seule fois. -->
-<ArrivalConflictsSheet open={verifying} onClose={() => (verifying = false)} />
+<ArrivalConflictsSheet open={queueState.verifying} onClose={() => (queueState.verifying = false)} />
+
+<!-- La question avant de se déconnecter avec des arrivées non envoyées, rendue une seule fois. -->
+<SignOutSheet />
 
 <!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la
      barre mobile (et de son bouton Scanner) ou en bas à droite sur bureau. -->

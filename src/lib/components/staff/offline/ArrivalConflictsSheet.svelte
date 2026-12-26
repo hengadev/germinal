@@ -3,12 +3,15 @@
 	 * Issue 061 — la feuille des arrivées refusées par le serveur après un
 	 * envoi hors ligne : le groupe, combien de personnes, à quelle heure la
 	 * porte les a faites entrer, et le message du serveur. « Vu » retire la
-	 * ligne du téléphone. Le motif de la feuille vient de PartySizeSheet.
+	 * ligne du téléphone, « Renvoyer » envoie la même arrivée encore une fois.
+	 * Le motif de la feuille vient de PartySizeSheet.
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { AlertTriangle, Check, UserCheck } from '@lucide/svelte';
+	import { AlertTriangle, Check, LoaderCircle, RotateCw, UserCheck } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { queueState, dismissConflict } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { resendConflict } from '#lib/staff/offline/send-arrivals.ts';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let {
@@ -19,11 +22,38 @@
 		onClose: () => void;
 	} = $props();
 
+	const toast = getToastContext();
 	let sheetEl = $state<HTMLElement | null>(null);
+	/** The one that « Renvoyer » is sending. */
+	let resending = $state<string | null>(null);
+
+	async function seen(clientId: string) {
+		await dismissConflict(clientId);
+		closeWhenDone();
+	}
+
+	async function resend(clientId: string, guestName: string | null) {
+		if (resending) return;
+		resending = clientId;
+		const result = await resendConflict(clientId);
+		resending = null;
+		const name = guestName ?? 'Groupe';
+		if (result === 'ok') toast.success(name, 'Arrivée enregistrée.');
+		else if (typeof result === 'object') toast.error(name, result.conflict, 8000);
+		else if (result !== 'duplicate') toast.warning(name, 'Arrivée en attente du réseau.');
+		closeWhenDone();
+	}
+
+	function closeWhenDone() {
+		if (queueState.conflicts.length === 0) onClose();
+	}
 
 	$effect(() => {
 		if (open) sheetEl?.focus();
 	});
+
+	const BUTTON =
+		'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-border-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60';
 
 	function timeLabel(queuedAt: string): string {
 		return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
@@ -69,31 +99,41 @@
 		<ul class="space-y-3">
 			{#each queueState.conflicts as conflict (conflict.clientId)}
 				<li class="rounded-lg border border-border-card p-3">
-					<div class="flex items-start justify-between gap-3">
-						<div class="min-w-0">
-							<p class="font-semibold break-words text-foreground">
-								{conflict.guestName ?? 'Groupe'}
-							</p>
-							<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
-								<UserCheck size={14} aria-hidden="true" />
-								{conflict.guests}
-								{conflict.guests === 1 ? 'personne' : 'personnes'}
-								à {timeLabel(conflict.queuedAt)} par {conflict.method === 'scan' ? 'scan' : 'la main'}
-							</p>
-						</div>
+					<p class="font-semibold break-words text-foreground">
+						{conflict.guestName ?? 'Groupe'}
+					</p>
+					<p class="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+						<UserCheck size={14} aria-hidden="true" />
+						{conflict.guests}
+						{conflict.guests === 1 ? 'personne' : 'personnes'}
+						à {timeLabel(conflict.queuedAt)} par {conflict.method === 'scan' ? 'scan' : 'la main'}
+					</p>
+					<p class="mt-2 flex gap-2 rounded-md border border-foreground/80 px-3 py-2 text-sm text-foreground">
+						<AlertTriangle size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
+						{conflict.error}
+					</p>
+					<div class="mt-3 flex gap-2">
 						<button
 							type="button"
-							onclick={() => dismissConflict(conflict.clientId)}
-							class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-border-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+							onclick={() => resend(conflict.clientId, conflict.guestName)}
+							disabled={resending !== null}
+							aria-busy={resending === conflict.clientId}
+							class={BUTTON}
+						>
+							{#if resending === conflict.clientId}<LoaderCircle size={14} class="animate-spin" aria-hidden="true" />
+							{:else}<RotateCw size={14} aria-hidden="true" />{/if}
+							Renvoyer
+						</button>
+						<button
+							type="button"
+							onclick={() => seen(conflict.clientId)}
+							disabled={resending === conflict.clientId}
+							class={BUTTON}
 						>
 							<Check size={14} aria-hidden="true" />
 							Vu
 						</button>
 					</div>
-					<p class="mt-2 flex gap-2 rounded-md border border-foreground/80 px-3 py-2 text-sm text-foreground">
-						<AlertTriangle size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
-						{conflict.error}
-					</p>
 				</li>
 			{/each}
 		</ul>

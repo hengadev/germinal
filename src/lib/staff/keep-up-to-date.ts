@@ -20,7 +20,7 @@ function inTheWay(): boolean {
 		// Without a network, the layout already asks whether it is back.
 		!onlineState.online ||
 		queueState.sending ||
-		queueState.pending > 0 ||
+		queueState.pending > queueState.failing ||
 		document.querySelector('[role="dialog"], [aria-busy="true"]') !== null
 	);
 }
