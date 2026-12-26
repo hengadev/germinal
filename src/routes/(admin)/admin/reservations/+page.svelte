@@ -53,10 +53,14 @@
 				return { text: 'Payé', class: 'bg-green-50 text-green-700' };
 			case 'pending':
 				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700' };
+			case 'processing':
+				return { text: 'En cours', class: 'bg-yellow-50 text-yellow-700' };
 			case 'failed':
 				return { text: 'Échoué', class: 'bg-red-50 text-red-700' };
 			case 'refunded':
 				return { text: 'Remboursé', class: 'bg-muted text-foreground-alt' };
+			case 'partially_refunded':
+				return { text: 'Partiellement remboursé', class: 'bg-muted text-foreground-alt' };
 			default:
 				return { text: 'Aucun', class: 'bg-muted text-foreground-alt' };
 		}
