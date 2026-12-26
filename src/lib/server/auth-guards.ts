@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { getStaffUrl, isAdminDomain, isStaffDomain } from '#lib/server/hostname.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 import { logger } from '#lib/server/logger.ts';
 
 type Locals = App.Locals;
@@ -68,4 +69,16 @@ export function homeOf(role: string, hostname: string): string | null {
 export function redirectHome(role: string, { hostname }: URL): never {
 	// SvelteKit 3 redirects to another origin only if it is given: the Staff app may be on one.
 	redirect(302, homeOf(role, hostname) ?? '/login', { external: [getStaffUrl(hostname)] });
+}
+
+/**
+ * Lets only an Admin into the Admin app, at its own address: the others are sent to the
+ * login page or to their own app. For its layouts, and for the hook when only the data of
+ * a page is asked for.
+ */
+export function guardAdminApp({ locals, url }: { locals: Locals; url: URL }) {
+	if (!locals.isAdminDomain) error(404, 'Not Found');
+	if (!locals.user) redirect(302, loginFor(url));
+	if (locals.user.role !== 'admin') redirectHome(locals.user.role, url);
+	return locals.user;
 }

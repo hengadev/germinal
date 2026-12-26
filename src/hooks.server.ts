@@ -4,6 +4,7 @@ import { waitLocale } from 'svelte-i18n';
 import { setupI18n } from '#lib/i18n/index.ts';
 import { siteOf, withSiteHead } from '#lib/server/site-head.ts';
 import { validateSession, deleteExpiredSessions } from '#lib/server/session.ts';
+import { guardAdminApp } from '#lib/server/auth-guards.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '#lib/server/hostname.ts';
 import { initJobScheduler, stopJobScheduler } from '#lib/server/jobs/scheduler.ts';
@@ -112,6 +113,11 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	if (!event.locals.user && event.request.method === 'POST' && event.route.id?.startsWith('/(staff)/')) {
 		throw redirect(303, loginFor(event.url, { notSaved: true }));
 	}
+
+	// SvelteKit can be asked for the data of a page without running its layouts, where the
+	// Admin app checks who comes in: data is checked here. A page opened in full always goes
+	// through its layouts, which also draw the answer.
+	if (event.isDataRequest && event.route.id?.startsWith('/(admin)/')) guardAdminApp(event);
 
 	// The icons, colours and install links of the site and environment served
 	const site = siteOf(hostname, event.route.id);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Every page of the Admin app checks by itself who asks for its data, and who
+ * Every page of the Admin and Staff apps checks by itself who asks for its data, and who
  * sends its forms. The check of its layouts is not enough: SvelteKit can be asked for the
  * data of a page alone, and never runs a layout before a form.
  *
@@ -58,6 +58,13 @@ describe('the data of a page of the Admin app', () => {
 	});
 });
 
+describe('the data of a page of the Staff app', () => {
+	it.each(pagesOf('(staff)'))('leads a stranger to the login page: $address', async ({ address, open }) => {
+		const { load } = await open();
+		expect(await outcome(load!, address!, null)).toMatch(/^\/login/);
+	});
+});
+
 const formsOf = async (app: '(admin)' | '(staff)') => {
 	const pages = await Promise.all(pagesOf(app).map(async ({ address, open }) => ({ address: address!, actions: (await open()).actions })));
 	return pages.flatMap(({ address, actions = {} }) =>
@@ -71,5 +78,11 @@ describe('a form of the Admin app', async () => {
 		const ownPassword = address === '/admin/change-password';
 		expect(await outcome(send, address, null)).toSatisfy((answer) => answer === 401 || (ownPassword && /^\/login/.test(String(answer))));
 		if (!ownPassword) expect(await outcome(send, address, STAFF_MEMBER)).toBe(403);
+	});
+});
+
+describe('a form of the Staff app', async () => {
+	it.each(await formsOf('(staff)'))('records nothing for a stranger: $form', async ({ address, send }) => {
+		expect(await outcome(send, address, null)).toSatisfy((answer) => answer === 401 || /^\/login/.test(String(answer)));
 	});
 });
