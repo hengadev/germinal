@@ -279,9 +279,9 @@ describe('the figures of Aujourd’hui', () => {
 			attendance: { date: '2026-12-26', services: [{ kind: 'dinner', seatings: [full], totals: totals(1, 0) }], totals: totals(4, 6) },
 			timeZone: 'Europe/Paris',
 		});
-		const day = within(screen.getByRole('region', { name: 'Totaux du jour' }));
-		expect(day.getByText('Attendus 55, dont 4 walk-ins et 6 invitations · Arrivés 14 · À venir 41')).toBeInTheDocument();
-		expect(screen.getByText('Attendus 55, dont 1 walk-in · Arrivés 14 · À venir 41')).toBeInTheDocument();
+		const totalsOf = (name: string) => screen.getByRole('region', { name });
+		expect(totalsOf('Totaux du jour')).toHaveTextContent('Attendus 55, dont 4 walk-ins et 6 invitations · Arrivés 14 · À venir 41');
+		expect(totalsOf('Dîner : totaux')).toHaveTextContent('Attendus 55, dont 1 walk-in · Arrivés 14 · À venir 41');
 		expect(screen.getByText('3 personnes de trop')).toBeInTheDocument();
 	});
 });
