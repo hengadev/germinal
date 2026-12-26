@@ -56,6 +56,28 @@ export type BookingWindowParseResult =
 	| { ok: false; reason: 'invalid-opening' | 'invalid-closing-hours' };
 
 /**
+ * The instant of what a date-and-time field sends (`YYYY-MM-DDTHH:MM`), read as wall-clock
+ * time by `toInstant` — never by the clock of the server. Null when it is no date.
+ */
+export function readWallClock(value: string, toInstant: (day: string, minutes: number) => Date): Date | null {
+	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(value);
+	if (!match) return null;
+	const [, day, hours, minutes] = match;
+	const [year, month, date] = day.split('-').map(Number);
+	const check = new Date(Date.UTC(year, month - 1, date));
+	if (
+		check.getUTCFullYear() !== year ||
+		check.getUTCMonth() !== month - 1 ||
+		check.getUTCDate() !== date ||
+		Number(hours) > 23 ||
+		Number(minutes) > 59
+	) {
+		return null;
+	}
+	return toInstant(day, Number(hours) * 60 + Number(minutes));
+}
+
+/**
  * Parse the Booking Window posted by the « Dates & séances » form. The
  * opening date-time is typed as wall-clock time (`YYYY-MM-DDTHH:MM`) and
  * turned into an instant by `toInstant` (the Event's Time Zone); the
@@ -69,21 +91,8 @@ export function parseBookingWindow(
 	let opensAt: Date | null = null;
 	const opening = rawOpensAt?.trim() ?? '';
 	if (opening !== '') {
-		const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(opening);
-		if (!match) return { ok: false, reason: 'invalid-opening' };
-		const [, day, hours, minutes] = match;
-		const [year, month, date] = day.split('-').map(Number);
-		const check = new Date(Date.UTC(year, month - 1, date));
-		if (
-			check.getUTCFullYear() !== year ||
-			check.getUTCMonth() !== month - 1 ||
-			check.getUTCDate() !== date ||
-			Number(hours) > 23 ||
-			Number(minutes) > 59
-		) {
-			return { ok: false, reason: 'invalid-opening' };
-		}
-		opensAt = toInstant(day, Number(hours) * 60 + Number(minutes));
+		opensAt = readWallClock(opening, toInstant);
+		if (!opensAt) return { ok: false, reason: 'invalid-opening' };
 	}
 
 	let closesHoursBefore: number | null = null;
