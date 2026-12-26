@@ -14,7 +14,7 @@
 	import { AlertCircle, LoaderCircle, Users, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { describeBalanceRevisionFr } from '#lib/utils/balance-due.ts';
+	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { quotePartySize } from '#lib/utils/party-size.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
@@ -213,19 +213,14 @@
 								{formatCurrency(quote.quote.total, target.currency, 'fr-FR')}
 							</span>
 						</div>
-						{#if quote.quote.onSite.alreadyPaid > 0}
-							<!-- Two lines kept: the text changes length with the number. -->
-							<p class="min-h-10 font-semibold text-foreground tabular-nums">
-								{describeBalanceRevisionFr(quote.quote.onSite, target.currency)}
-							</p>
-						{:else}
+						{#each balanceRevisionLinesFr(quote.quote.onSite) as [label, cents] (label)}
 							<div class="flex items-center justify-between">
-								<span class="text-muted-foreground">Reste à payer sur place</span>
+								<span class="text-muted-foreground">{label}</span>
 								<span class="font-semibold text-foreground tabular-nums">
-									{formatCurrency(quote.quote.onSite.toCollect, target.currency, 'fr-FR')}
+									{formatCurrency(cents, target.currency, 'fr-FR')}
 								</span>
 							</div>
-						{/if}
+						{/each}
 					</div>
 					{#if overPaid > 0}
 						<div class="space-y-1 text-sm">

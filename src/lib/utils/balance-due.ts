@@ -114,9 +114,20 @@ export function reviseBalance(paid: PaidOnSite, newBalance: number): BalanceRevi
 }
 
 /**
- * A revision in the team's words, the same in the sheet before confirming
- * and in the message afterwards.
+ * A revision line by line, for the sheet, before confirming: what it is, and
+ * how much. Two lines as soon as something was paid, three only when the gift
+ * card and the terminal both give back.
  */
+export function balanceRevisionLinesFr(revision: BalanceRevision): [label: string, cents: number][] {
+	if (revision.alreadyPaid === 0) return [['Reste à payer sur place', revision.toCollect]];
+	const lines: [string, number][] = [['Déjà réglé sur place', revision.alreadyPaid]];
+	if (revision.giftCardCredit > 0) lines.push(['À recréditer sur la carte cadeau', revision.giftCardCredit]);
+	if (revision.toGiveBack > 0) lines.push(['À rendre sur place', revision.toGiveBack]);
+	if (lines.length === 1) lines.push(['À encaisser en plus', revision.toCollect]);
+	return lines;
+}
+
+/** The same in one sentence, for the message once it is done. */
 export function describeBalanceRevisionFr(revision: BalanceRevision, currency: string): string {
 	const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
 	if (revision.alreadyPaid === 0) return `Reste à payer sur place : ${money(revision.toCollect)}`;

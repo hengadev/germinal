@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svelte';
@@ -34,6 +34,11 @@ function openSheet(quantity: number, paid: { balanceSettledAmount?: number; gift
 	);
 }
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** The lines under the number, as they are read: « Déjà réglé sur place 255,00 € ». */
+const lines = () =>
+	[...screen.getByText('Nouveau total').parentElement!.parentElement!.children].map((line) =>
+		line.textContent!.replace(/\s+/g, ' ').trim()
+	);
 
 describe('« Modifier le nombre », once something was paid on site', () => {
 	beforeEach(() => {
@@ -48,7 +53,7 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 	it('says what to collect on top, before confirming', async () => {
 		openSheet(3, { balanceSettledAmount: 25500 });
 		await press('Une personne de plus');
-		expect(screen.getByRole('dialog')).toHaveTextContent('Déjà réglé : 255,00 € · À encaisser en plus : 85,00 €');
+		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Déjà réglé sur place 255,00 €', 'À encaisser en plus 85,00 €']);
 		expect(screen.getByRole('button', { name: 'Confirmer' })).toBeEnabled();
 	});
 
@@ -56,22 +61,37 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 		openSheet(4, { balanceSettledAmount: 34000 });
 		await press('Une personne de moins');
 		await press('Une personne de moins');
-		expect(screen.getByRole('dialog')).toHaveTextContent('Déjà réglé : 340,00 € · À rendre sur place : 170,00 €');
+		expect(lines()).toEqual(['Nouveau total 170,00 €', 'Déjà réglé sur place 340,00 €', 'À rendre sur place 170,00 €']);
 	});
 
 	it('says what goes back on the gift card', async () => {
 		openSheet(4, { giftCardPaidAtDoor: 34000 });
 		await press('Une personne de moins');
 		await press('Une personne de moins');
-		expect(screen.getByRole('dialog')).toHaveTextContent('170,00 € recrédités sur la carte cadeau');
-		expect(screen.getByRole('dialog')).not.toHaveTextContent('À rendre sur place');
+		expect(lines()).toEqual([
+			'Nouveau total 170,00 €',
+			'Déjà réglé sur place 340,00 €',
+			'À recréditer sur la carte cadeau 170,00 €',
+		]);
+	});
+
+	it('gives back on the gift card first, the rest on the terminal', async () => {
+		openSheet(4, { balanceSettledAmount: 24000, giftCardPaidAtDoor: 10000 });
+		await press('Une personne de moins');
+		await press('Une personne de moins');
+		expect(lines().slice(2)).toEqual(['À recréditer sur la carte cadeau 100,00 €', 'À rendre sur place 70,00 €']);
+	});
+
+	it('says that nothing more is due when what was paid is enough', async () => {
+		openSheet(3, { balanceSettledAmount: 34000 });
+		await press('Une personne de plus');
+		expect(lines().slice(1)).toEqual(['Déjà réglé sur place 340,00 €', 'À encaisser en plus 0,00 €']);
 	});
 
 	it('keeps its usual line when nothing was paid', async () => {
 		openSheet(3);
 		await press('Une personne de plus');
-		const line = screen.getByText('Reste à payer sur place').parentElement!;
-		expect(within(line).getByText(/^340,00/)).toBeVisible();
+		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Reste à payer sur place 340,00 €']);
 	});
 
 	it('says the same in the admin', async () => {
@@ -99,6 +119,6 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 		});
 		await press('Modifier le nombre');
 		await press('+');
-		expect(screen.getByText(/^Déjà réglé/)).toHaveTextContent('Déjà réglé : 255,00 € · À encaisser en plus : 85,00 €');
+		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Déjà réglé sur place 255,00 €', 'À encaisser en plus 85,00 €']);
 	});
 });
