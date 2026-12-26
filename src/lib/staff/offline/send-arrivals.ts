@@ -32,7 +32,8 @@ export async function sendArrival(entry: ArrivalEntry): Promise<ArrivalSendResul
 		}
 		return { conflict: 'Une erreur est survenue.' };
 	} catch (error) {
-		if (error instanceof TypeError) markOffline();
+		// No answer, or one that is not the app's: it goes again once the server answers.
+		markOffline();
 		throw error;
 	}
 }

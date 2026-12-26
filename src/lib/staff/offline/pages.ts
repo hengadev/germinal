@@ -54,14 +54,53 @@ export async function openPage(href: string, toast: ToastState): Promise<boolean
 	return true;
 }
 
+/** The readings under way: each one is told when its data does not come. */
+const readings = new Set<() => void>();
+let guarded: typeof fetch | null = null;
+
+/**
+ * A weak network also drops between two answers. SvelteKit asks for the data of a page through
+ * `window.fetch`, so that others can step in: while the page on screen is read again, either
+ * its data comes whole, or the request stays without an answer and nothing on screen changes.
+ */
+function guardData() {
+	if (window.fetch === guarded) return;
+	const { fetch } = window;
+	window.fetch = guarded = async (...request) => {
+		const { pathname } = new URL(request[0] instanceof Request ? request[0].url : request[0], location.href);
+		if (readings.size === 0 || pathname !== `${location.pathname}/__data.json`) return fetch(...request);
+		const answer = await fetch(...request)
+			.then(async (answer) => answer.status < 500 && new Response(await answer.arrayBuffer(), answer))
+			.catch(() => false as const);
+		if (answer) return answer;
+		markOffline();
+		for (const lost of readings) lost();
+		return new Promise<never>(() => {});
+	};
+}
+
+/** Reads the page on screen again, once the server has answered. False when its data does not come. */
+export async function readPage(): Promise<boolean> {
+	guardData();
+	let lost!: () => void;
+	const cut = new Promise<boolean>((resolve) => (lost = () => resolve(false)));
+	readings.add(lost);
+	try {
+		return await Promise.race([refreshAll().then(() => true), cut]);
+	} finally {
+		readings.delete(lost);
+	}
+}
+
 /**
  * Reads the page again. When the server does not answer, what is on screen stays. It stays
  * too when `keep` says so once the answer is there: the answer can be long to come.
  */
 export async function refreshPage(toast?: ToastState, keep?: () => boolean): Promise<void> {
-	if (!(await serverAnswers())) {
-		if (toast) sayNoNetwork(toast);
-	} else if (!keep?.()) await refreshAll();
+	const answers = await serverAnswers();
+	if (answers && keep?.()) return;
+	const read = answers && (await readPage());
+	if (!read && toast) sayNoNetwork(toast);
 }
 
 /** Back, or forward, once the server has answered: this time it is let through. */

@@ -31,6 +31,7 @@ function screenOff(off: boolean) {
 /** The layout around the page of an event, during a Day unless said otherwise. */
 function drawLayout(day: string | null = '2026-12-26') {
 	page.data = { access: { day } };
+	history.replaceState(null, '', '/staff/events/e1');
 	return render(StaffLayout, {
 		data: {
 			user: { email: 'camille@example.com', role: 'staff' },
@@ -59,6 +60,7 @@ afterEach(() => {
 		closeScanOverlay();
 	});
 	page.data = {};
+	refreshAll.mockReset();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
@@ -148,6 +150,49 @@ describe('during a Day', () => {
 		come(new Response(null, { status: 204 }));
 		await seconds(1);
 		expect(refreshAll).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['drops right after the server has answered', async () => Promise.reject(new TypeError('Failed to fetch'))],
+		['drops in the middle of the data', async () => new Response(new ReadableStream({ start: (data) => data.error(new TypeError('network error')) }))],
+		['is there, but not the server', async () => new Response('<h1>Bad Gateway</h1>', { status: 502 })],
+	])('keeps the page on screen when the network %s', async (_when, data) => {
+		// SvelteKit asks for the data, then draws the page again, or an error page.
+		let drawnAgain = 0;
+		refreshAll.mockImplementation(async () => {
+			await window.fetch(`${location.pathname}/__data.json?x-sveltekit-invalidated=11`).catch(() => {});
+			drawnAgain++;
+		});
+		server.mockImplementation(async (url) =>
+			String(url).includes('__data.json') ? data() : new Response(null, { status: 204 })
+		);
+		drawLayout();
+		await seconds(30);
+		expect(reads()).toBe(1);
+		expect(drawnAgain).toBe(0);
+		expect(onlineState.online).toBe(false);
+
+		// The layout asks whether the network is back, then the page is read.
+		server.mockImplementation(async (url) =>
+			String(url).includes('__data.json') ? Response.json({}) : new Response(null, { status: 204 })
+		);
+		await seconds(10);
+		expect(onlineState.online).toBe(true);
+		expect(drawnAgain).toBe(1);
+	});
+
+	it('lets the server refuse the page: whoever may no longer see it is told', async () => {
+		let status = 0;
+		refreshAll.mockImplementation(async () => {
+			status = (await window.fetch(`${location.pathname}/__data.json`)).status;
+		});
+		server.mockImplementation(async (url) =>
+			String(url).includes('__data.json') ? Response.json({}, { status: 403 }) : new Response(null, { status: 204 })
+		);
+		drawLayout();
+		await seconds(30);
+		expect(status).toBe(403);
+		expect(onlineState.online).toBe(true);
 	});
 
 	it('keeps the page on screen without an answer, and leaves the rest to the return of the network', async () => {

@@ -12,6 +12,7 @@ import {
 	openEventView
 } from '#lib/staff/event-view.svelte.ts';
 import { noteCount as countNotes } from '#lib/components/staff/arrivees/helpers.ts';
+import { scrollerOf } from '#lib/components/staff/arrivees/hold-place.ts';
 import { page } from '$app/state';
 import { ArrowLeft } from '@lucide/svelte';
 import EventActionsMenu from '#lib/components/staff/event-menu/EventActionsMenu.svelte';
@@ -22,14 +23,14 @@ import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
-import { refreshAll } from '$app/navigation';
 import { fly } from 'svelte/transition';
 import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
+import { readPage } from '#lib/staff/offline/pages.ts';
 import { replayQueue } from '#lib/staff/offline/replay.ts';
 import { sendArrival } from '#lib/staff/offline/send-arrivals.ts';
 import { commitReplay, getArrivalQueue, queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
-import { settlePendingArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
+import { markArrivalsSent, settleSentArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 import { tick, untrack } from 'svelte';
 import {
@@ -90,21 +91,18 @@ import {
 		untrack(() => openEventView(id, today));
 	});
 
-	/** What scrolls: the middle of the layout on a phone, the window on a computer. */
-	function scroller(): Element {
-		const main = tabPanel?.closest('main');
-		return main && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : document.documentElement;
-	}
 	// The page is drawn twice: the copy that is not displayed has no place to keep.
-	const displayed = () => tabPanel !== null && tabPanel.offsetParent !== null;
+	const scroller = () => (tabPanel?.offsetParent ? scrollerOf(tabPanel) : null);
 	function keepPlace() {
-		if (!displayed()) return;
-		eventView.places[activeTab] = scroller().scrollTop;
+		const at = scroller();
+		if (!at) return;
+		eventView.places[activeTab] = at.scrollTop;
 		keepEventView();
 	}
 	async function restorePlace() {
 		await tick();
-		if (displayed()) scroller().scrollTop = eventView.places[activeTab] ?? 0;
+		const at = scroller();
+		if (at) at.scrollTop = eventView.places[activeTab] ?? 0;
 	}
 	// An address written by the page itself leaves nothing. A Back says `shallow` too, when it
 	// goes to such an address: it does leave the page, or open it.
@@ -210,11 +208,18 @@ import {
 	// une, la plus ancienne d'abord — au chargement, au retour du réseau
 	// (l'événement « online » ou markOnline l'un et l'autre, via l'état
 	// réactif). Chaque entrée porte son id de tentative (059) : rien ne
-	// compte deux fois.
+	// compte deux fois. Celles d'un autre événement partent aussi : elles
+	// attendraient sinon que quelqu'un l'ouvre, et cette page ne se relirait plus.
 	let replaying = false;
+	// Le téléphone cesse de compter celles qui sont parties quand la page est
+	// relue, même si ce n'est que plus tard, faute de réseau.
+	$effect.pre(() => {
+		data;
+		untrack(settleSentArrivals);
+	});
 	async function replayArrivals() {
 		if (replaying || !onlineState.online) return;
-		const entries = (await getArrivalQueue()).filter((entry) => entry.eventId === data.event.id);
+		const entries = await getArrivalQueue();
 		if (entries.length === 0) return;
 		replaying = true;
 		queueState.sending = true;
@@ -225,12 +230,11 @@ import {
 			);
 			await commitReplay(done, conflicts);
 			if (done.length > 0 || signedOut) {
-				// La page dit maintenant la vérité : on la recharge, puis les
-				// compteurs locaux des entrées envoyées s'effacent. Session
+				// La page dit maintenant la vérité : on la recharge. Session
 				// terminée : ce rechargement ouvre la page de connexion, et le
 				// retour sur cette page envoie le reste.
-				await refreshAll();
-				settlePendingArrivals(done);
+				markArrivalsSent(done);
+				await readPage();
 			}
 		} finally {
 			queueState.sending = false;

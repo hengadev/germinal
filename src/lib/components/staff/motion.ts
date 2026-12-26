@@ -13,9 +13,25 @@ export function prefersReducedMotion(): boolean {
 	);
 }
 
+let still = 0;
+
+/** Whether the page changes by itself, for what colleagues did. */
+export const isStill = () => still > 0;
+
+/** For a change that nobody on this phone asked for: it takes its place at once, without motion. */
+export async function withoutMotion<T>(change: () => Promise<T>): Promise<T> {
+	still++;
+	try {
+		return await change();
+	} finally {
+		// Svelte asks for the durations while it draws the change, before anything else runs.
+		setTimeout(() => still--);
+	}
+}
+
 /** The duration to use, 0 when reduced motion is on. At most 250 ms. */
 export function motion(duration = 200): number {
-	return prefersReducedMotion() ? 0 : Math.min(duration, 250);
+	return isStill() || prefersReducedMotion() ? 0 : Math.min(duration, 250);
 }
 
 /**

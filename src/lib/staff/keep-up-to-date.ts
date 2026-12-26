@@ -5,6 +5,7 @@
 import { queueState } from './offline/arrival-queue.svelte.ts';
 import { onlineState } from './offline/online-state.svelte.ts';
 import { refreshPage } from './offline/pages.ts';
+import { withoutMotion } from '#lib/components/staff/motion.ts';
 
 const EVERY = 30_000;
 
@@ -31,7 +32,7 @@ export function keepUpToDate(): () => void {
 	function read() {
 		if (inTheWay()) return;
 		lastRead = Date.now();
-		refreshPage(undefined, inTheWay);
+		void withoutMotion(() => refreshPage(undefined, inTheWay));
 	}
 
 	// Looked at every second: what was held back leaves as soon as the way is clear.

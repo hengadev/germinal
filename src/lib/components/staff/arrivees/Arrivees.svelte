@@ -13,13 +13,14 @@
 	 * Parties fully arrived fold into one line under their Seating, last in
 	 * first, so the list shrinks as the Day goes (issue 017).
 	 */
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { address, eventView } from '#lib/staff/event-view.svelte.ts';
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { holdPlace } from './hold-place.ts';
 	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
 	import type { DayGuestList } from '#lib/server/services/day-guest-list.ts';
 	import PartyCard from './PartyCard.svelte';
@@ -128,6 +129,13 @@
 
 	$effect(() => onshown?.({ serviceId: service?.id, seatingId: shownId }));
 
+	let root = $state<HTMLElement | null>(null);
+	let bar = $state<HTMLElement | null>(null);
+	$effect.pre(() => {
+		list;
+		untrack(() => root && bar && holdPlace(root, bar));
+	});
+
 	// A party is still expected until every one of its Guests has arrived.
 	function isExpected(party: { quantity?: number; arrived?: number }): boolean {
 		return party.quantity === undefined || (party.arrived ?? 0) < party.quantity;
@@ -161,7 +169,7 @@
 	const IDLE = 'border-border-card bg-background text-foreground hover:bg-muted';
 </script>
 
-<div class="space-y-4">
+<div class="space-y-4" bind:this={root}>
 	{#if services.length > 1}
 		<nav class="flex gap-1.5" aria-label="Service">
 			{#each services as s (s.id)}
@@ -194,7 +202,7 @@
 	<div class="-mt-3">{@render upToDate?.()}</div>
 
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
-	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2">
+	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar}>
 		<div class="relative" role="search">
 			<label for="arrivees-search" class="sr-only">
 				{fields.contact ? 'Rechercher par nom, e-mail ou téléphone' : 'Rechercher par nom'}
@@ -368,6 +376,7 @@
 						     instead of vanishing, and the list closes the gap
 						     with flip (issue 033). -->
 						<li
+							data-party
 							animate:flip={{ duration: motion(200) }}
 							out:slide={{ duration: motion(200), easing: cubicOut }}
 						>

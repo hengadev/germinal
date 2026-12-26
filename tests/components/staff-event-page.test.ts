@@ -3,16 +3,28 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventActionsMenu from '../../src/lib/components/staff/event-menu/EventActionsMenu.svelte';
+import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
+import { addPendingArrival, pendingArrivalsFor } from '../../src/lib/staff/offline/pending-arrivals.svelte.ts';
+import type { ArrivalEntry } from '../../src/lib/staff/offline/replay.ts';
 import EventPage from '../../src/routes/(staff)/staff/events/[id]/+page.svelte';
 import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
-const stored = vi.hoisted(() => ({ copy: null as { day: string; takenAt: string } | null }));
+const stored = vi.hoisted(() => ({
+	copy: null as { day: string; takenAt: string } | null,
+	arrivals: [] as ArrivalEntry[],
+}));
 vi.mock('#lib/staff/offline/snapshot-store.ts', async (original) => ({
 	...(await original<object>()),
 	getSnapshot: async () => stored.copy,
+	// The arrivals waiting on the phone; none was ever refused.
+	withStore: async (name: string, _mode: string, run: (store: object) => unknown) =>
+		run({
+			getAll: () => (name === 'arrival-queue' ? [...stored.arrivals] : []),
+			delete: (id: string) => (stored.arrivals = stored.arrivals.filter((entry) => entry.clientId !== id)),
+		}),
 }));
 
 const server = vi.fn<typeof fetch>();
@@ -78,6 +90,61 @@ describe('the phone’s copy of the day', () => {
 		drawPage(false);
 		await vi.advanceTimersByTimeAsync(4 * 60_000);
 		expect(asked('/snapshot')).toBe(0);
+	});
+});
+
+describe('the arrivals recorded without a network', () => {
+	const arrival = (clientId: string, eventId: string, reservationId: string): ArrivalEntry => ({
+		clientId, eventId, reservationId, guestName: 'Greta Olsen', guests: 2, method: 'manual', queuedAt: `2026-12-26T19:0${clientId}:00Z`,
+	});
+	const pageOf = (id: string) => ({
+		event: { id, titleFr: 'Table d’hiver', titleEn: null, timeZone: 'Europe/Paris' },
+		access: { day: '2026-12-26', canManualCheckIn: true, permissions: [] },
+		staffRoleName: 'Accueil',
+		arrivees: null,
+		brief: { general: null, roles: [] },
+	});
+	const recorded = Response.json({ type: 'success', status: 200, data: '[{}]' });
+
+	beforeEach(() => {
+		stored.arrivals = [arrival('1', 'yesterday', 'r1'), arrival('2', 'e1', 'r2')];
+		for (const { reservationId, guests } of stored.arrivals) addPendingArrival(reservationId, guests);
+		server.mockImplementation(async () => recorded.clone());
+	});
+
+	it('all leave, those of another event too: this page would not be read again otherwise', async () => {
+		render(WithToasts, { component: EventPage as never, data: pageOf('e1') });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(asked('/staff/events/yesterday?/checkIn')).toBeGreaterThan(0);
+		expect(asked('/staff/events/e1?/checkIn')).toBeGreaterThan(0);
+		expect(stored.arrivals).toEqual([]);
+		expect(queueState.pending).toBe(0);
+	});
+
+	it('stay counted by the phone until the page that counts them has come', async () => {
+		// The data does not come: SvelteKit waits, and the page on screen stays.
+		refreshAll.mockImplementationOnce(() => new Promise(() => {}));
+		const { rerender } = render(WithToasts, { component: EventPage as never, data: pageOf('e1') });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(stored.arrivals).toEqual([]);
+		expect(pendingArrivalsFor('r2')).toBe(2);
+
+		await rerender({ component: EventPage as never, data: pageOf('e1') });
+		expect(pendingArrivalsFor('r2')).toBe(0);
+		expect(pendingArrivalsFor('r1')).toBe(0);
+	});
+
+	it('wait for the app when something else answers in its place, and go again', async () => {
+		server.mockImplementation(async () => new Response('<h1>Bad Gateway</h1>', { status: 502 }));
+		render(WithToasts, { component: EventPage as never, data: pageOf('e1') });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(stored.arrivals).toHaveLength(2);
+		expect(onlineState.online).toBe(false);
+
+		server.mockImplementation(async () => recorded.clone());
+		flushSync(() => (onlineState.online = true));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(stored.arrivals).toEqual([]);
 	});
 });
 
