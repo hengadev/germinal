@@ -20,6 +20,7 @@
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
     import { getReadyFirst, refreshPage, sayNoNetwork, serverAnswers } from "#lib/staff/offline/pages.ts";
     import { ticketReader } from "#lib/staff/ticket-reader.ts";
+    import { keepUpToDate } from "#lib/staff/keep-up-to-date.ts";
     import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
     import ArrivalConflictsSheet from "#lib/components/staff/offline/ArrivalConflictsSheet.svelte";
     import type { LayoutData } from "./$types";
@@ -53,6 +54,13 @@
             return () => clearInterval(timer);
         }
         if (missed && untrack(() => queueState.pending) === 0) refreshPage();
+    });
+
+    // During a Day, every tab of an event follows what colleagues do. Here, because this
+    // runs once, although the page is drawn twice.
+    const dayUnderWay = $derived(Boolean(page.data.access?.day));
+    $effect(() => {
+        if (dayUnderWay) return keepUpToDate();
     });
 
     // Some phones read the tickets with a file to download. Whoever may scan today gets it now,

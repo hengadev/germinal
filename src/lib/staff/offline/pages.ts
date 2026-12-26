@@ -54,10 +54,14 @@ export async function openPage(href: string, toast: ToastState): Promise<boolean
 	return true;
 }
 
-/** Reads the page again. When the server does not answer, what is on screen stays. */
-export async function refreshPage(toast?: ToastState): Promise<void> {
-	if (await serverAnswers()) await refreshAll();
-	else if (toast) sayNoNetwork(toast);
+/**
+ * Reads the page again. When the server does not answer, what is on screen stays. It stays
+ * too when `keep` says so once the answer is there: the answer can be long to come.
+ */
+export async function refreshPage(toast?: ToastState, keep?: () => boolean): Promise<void> {
+	if (!(await serverAnswers())) {
+		if (toast) sayNoNetwork(toast);
+	} else if (!keep?.()) await refreshAll();
 }
 
 /** Back, or forward, once the server has answered: this time it is let through. */
