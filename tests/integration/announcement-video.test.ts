@@ -155,7 +155,7 @@ describe('the announcement video (issue 078)', () => {
 			coverVideoPortrait: 'true',
 			coverShowsTitle: 'true',
 		});
-		expect(result).toEqual({ success: expect.any(String) });
+		expect(result).toMatchObject({ success: expect.any(String) });
 
 		const [row] = await testDb.select().from(events).where(eq(events.id, event.id));
 		expect(row.coverVideoId).toBe(video.id);

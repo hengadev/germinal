@@ -2,18 +2,18 @@
     import { untrack } from 'svelte';
     import { enhance } from "$app/forms";
     import { Loader2, CheckCircle2 } from "@lucide/svelte";
-    import type { PageData, ActionData } from "./$types";
+    import type { PageData } from "./$types";
+    import { handleTabResult } from "./editor-forms";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import type { StaffPermission } from "#lib/staff/permissions.ts";
 
     interface Props {
         data: PageData;
-        form?: ActionData;
         /** The Brief tab is open: the editor keeps every panel mounted. */
         active: boolean;
     }
 
-    let { data, form, active }: Props = $props();
+    let { data, active }: Props = $props();
 
     const toast = getToastContext();
 
@@ -45,7 +45,7 @@
 
     // The spinner only on the first load: a reload keeps the role fields
     // (keyed by role) and what the Admin is typing in them.
-    async function loadData() {
+    async function loadData(quiet = false) {
         try {
             const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
             if (staffResponse.ok) {
@@ -53,7 +53,7 @@
             }
         } catch (error) {
             console.error('Failed to load staff data:', error);
-            toast.error('Erreur', 'Échec du chargement des données du staff');
+            if (!quiet) toast.error('Erreur', 'Échec du chargement des données du staff');
         } finally {
             loading = false;
         }
@@ -61,8 +61,11 @@
 
     // Each time the tab opens, so roles just assigned in Team appear.
     $effect(() => {
-        if (active) untrack(loadData);
+        if (active) untrack(() => loadData());
     });
+
+    /** Someone comes back to the page: the roles as they are now, without a word. */
+    export const reload = () => (active ? loadData(true) : undefined);
 
     // Brief (issue 032): one part per Staff role assigned on the Event.
     const briefRoles = $derived(
@@ -70,21 +73,37 @@
             a.name.localeCompare(b.name, 'fr')
         )
     );
-    const brief = data.staffBrief ?? { general: null as string | null, roles: [] as { staffRoleId: string; body: string }[] };
+    const savedGeneral = () => data.staffBrief?.general ?? '';
+    const savedParts = (): Record<string, string> =>
+        Object.fromEntries((data.staffBrief?.roles ?? []).map((part) => [part.staffRoleId, part.body]));
 
+    let general = $state(savedGeneral());
+    let parts = $state(savedParts());
+    // The parts as they were before anything was typed, or as last saved from here.
+    let before = $state.raw(savedParts());
     let savingBrief = $state(false);
 
-    function briefRoleBody(roleId: string): string {
-        return brief.roles.find((r: { staffRoleId: string }) => r.staffRoleId === roleId)?.body ?? '';
+    // Only the parts that were changed are posted: the roles are read each time the
+    // tab opens, and one that appears then must not count as a change.
+    const changed = $derived(
+        new Set(briefRoles.map(({ id }) => id).filter((id) => (parts[id] ?? '') !== (before[id] ?? '')))
+    );
+
+    function saveEnhance() {
+        savingBrief = true;
+        const sent = Object.fromEntries([...changed].map((id) => [id, parts[id] ?? '']));
+        return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
+            savingBrief = false;
+            if (result.type === 'success') before = { ...before, ...sent };
+            await handleTabResult(result, toast, 'Brief enregistré.', formElement);
+        };
     }
 
-    async function submitBrief({ result }: { result: import('$app/forms').ActionResult }) {
-        savingBrief = false;
-        if (result.type === 'success') {
-            toast.success('Succès', ((result.data as { success?: string })?.success) ?? 'Brief enregistré.');
-        } else if (result.type === 'failure') {
-            toast.error('Erreur', ((result.data as { error?: string })?.error) ?? 'Échec de l\u2019enregistrement du brief.');
-        }
+    /** Back to the saved Brief, when a published Event's changes are dropped. */
+    export function restore() {
+        general = savedGeneral();
+        parts = savedParts();
+        before = savedParts();
     }
 </script>
 
@@ -94,7 +113,7 @@
         <p class="text-sm text-muted-foreground mb-4">
             Ce que le staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle assigné à l'événement.
         </p>
-        <form method="POST" action="?/saveBrief" use:enhance={() => { savingBrief = true; return submitBrief; }} class="space-y-4">
+        <form method="POST" action="?/saveBrief" use:enhance={saveEnhance} class="space-y-4">
             <div>
                 <label for="brief-general" class="block text-sm font-medium text-foreground mb-2">
                     Brief général
@@ -104,8 +123,8 @@
                     name="general"
                     rows="4"
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    disabled={savingBrief}
-                >{brief.general ?? ''}</textarea>
+                    bind:value={general}
+                ></textarea>
             </div>
             {#if loading}
                 <div class="py-4">
@@ -123,15 +142,16 @@
                         </label>
                         <textarea
                             id="brief-role-{role.id}"
-                            name="role_{role.id}"
+                            name={changed.has(role.id) ? `role_${role.id}` : undefined}
                             rows="3"
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={savingBrief}
-                        >{briefRoleBody(role.id)}</textarea>
+                            bind:value={() => parts[role.id] ?? '', (body) => (parts[role.id] = body)}
+                        ></textarea>
                     </div>
                 {/each}
             {/if}
-            <div>
+            <!-- Hidden on a Draft, which saves itself, and on a published Event, which saves through its bar. -->
+            <div data-editor-save>
                 <button
                     type="submit"
                     disabled={savingBrief}

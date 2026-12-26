@@ -56,12 +56,6 @@ export async function saveEventBrief(
 	eventId: string,
 	input: { general?: string; roles?: Record<string, string> }
 ): Promise<void> {
-	const general = input.general?.trim() ?? '';
-	await db
-		.update(events)
-		.set({ staffBrief: general === '' ? null : general })
-		.where(eq(events.id, eventId));
-
 	const roleIds = Object.keys(input.roles ?? {});
 	const parts = Object.entries(input.roles ?? {})
 		.map(([staffRoleId, body]) => ({ staffRoleId, body: (body ?? '').trim() }))
@@ -79,6 +73,13 @@ export async function saveEventBrief(
 			throw new UnassignedRoleError();
 		}
 	}
+
+	// Once nothing can be refused any more: a refusal saves no part of the Brief.
+	const general = input.general?.trim() ?? '';
+	await db
+		.update(events)
+		.set({ staffBrief: general === '' ? null : general })
+		.where(eq(events.id, eventId));
 
 	for (const part of parts) {
 		await db

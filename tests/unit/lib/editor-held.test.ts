@@ -1,12 +1,16 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+	changedElsewhere,
+	discardConsequence,
+	heldNotice,
 	modifiedTabs,
 	modifiedTabsLabel,
 	newMealLines,
 	quoteList,
 	saveAllReport,
 	saveAllToast,
+	saveConsequence,
 	tabOfUnit,
 } from '#lib/utils/editor-held.ts';
 
@@ -142,5 +146,55 @@ describe('saveAllToast', () => {
 		expect(saveAllToast({ saved: [], unsaved: [TABS[1]] }).message).toBe(
 			'Non enregistré : « Lieu ». Ses modifications sont conservées.'
 		);
+	});
+});
+
+describe('changedElsewhere', () => {
+	it('says the hour on the clock of the Event', () => {
+		expect(changedElsewhere('2099-01-10T16:47:12.345Z', 'Europe/Paris')).toBe(
+			'Cet événement a été modifié sur un autre écran à 17 h 47.'
+		);
+		expect(changedElsewhere('2099-01-10T08:05:00.000Z', 'Europe/Paris')).toMatch(/à 9 h 05\.$/);
+	});
+});
+
+describe('discardConsequence', () => {
+	it('names the tabs that go back to the version online', () => {
+		expect(discardConsequence([TABS[0], TABS[3]])).toBe('Essentiel, Menus & tarifs reviennent à la version en ligne.');
+		expect(discardConsequence([TABS[1]])).toBe('Lieu revient à la version en ligne.');
+	});
+
+	it('does not say that the Brief is online', () => {
+		const brief = { id: 'brief', title: 'Brief' };
+		expect(discardConsequence([brief])).toBe('Brief revient à la version enregistrée.');
+		expect(discardConsequence([TABS[0], brief])).toBe('Essentiel, Brief reviennent à la version enregistrée.');
+	});
+});
+
+describe('the Brief, which only the team reads', () => {
+	const [essentiel] = TABS;
+	const brief = { id: 'brief', title: 'Brief' };
+
+	it('is never said to be online', () => {
+		const said = [
+			saveConsequence([brief]),
+			heldNotice([brief]),
+			saveAllToast({ saved: [brief], unsaved: [] }).message,
+			saveAllToast({ saved: [essentiel, brief], unsaved: [] }).message,
+		];
+		expect(said).toEqual([
+			'Le brief est destiné à l’équipe : les visiteurs ne le voient pas.',
+			'L’équipe ne voit rien avant l’enregistrement.',
+			'Modifications enregistrées.',
+			'Modifications enregistrées.',
+		]);
+	});
+
+	it('is set apart when it is saved with a tab that visitors read', () => {
+		expect(saveConsequence([essentiel, brief])).toBe(
+			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné à l’équipe.'
+		);
+		expect(saveConsequence([essentiel])).toBe('Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet.');
+		expect(heldNotice([essentiel, brief])).toBe('Rien n’est visible en ligne avant l’enregistrement.');
 	});
 });

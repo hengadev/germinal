@@ -180,8 +180,13 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		return screen.findByRole('dialog', { name: 'Enregistrer les modifications ?' });
 	}
 	const saveAll = async () => press(within(await ask()).getByRole('button', { name: 'Enregistrer' }));
-	async function cancel() {
-		await press(within(await bar()).getByRole('button', { name: 'Annuler' }));
+	/** « Abandonner les modifications », up to the question. */
+	async function askDiscard() {
+		await press(within(await bar()).getByRole('button', { name: 'Abandonner les modifications' }));
+		return screen.findByRole('dialog', { name: 'Abandonner les modifications ?' });
+	}
+	async function discard() {
+		await press(within(await askDiscard()).getByRole('button', { name: 'Abandonner' }));
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull());
 	}
 
@@ -256,16 +261,233 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200 });
 	});
 
-	it('takes the new day out of both tabs with « Annuler »', async () => {
+	it('takes the new day out of both tabs with « Abandonner les modifications »', async () => {
 		openKept(original);
 		await press(day(NEW_DAY));
 		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);
-		await cancel();
+		await discard();
 		expect(days()).toEqual(['2099-12-27', '2099-12-28']);
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
 	});
 
-	it('gives a day picked again the price it had, unless « Annuler » came between', async () => {
+	it('asks before it drops the changes, by the names of their tabs, and drops nothing until then', async () => {
+		openKept(original);
+		await type('titleFr', 'Table de printemps');
+		await press(dinner());
+		await key(price(), '80');
+		const question = await askDiscard();
+		expect(question).toHaveTextContent(
+			'Abandonner les modifications ? Essentiel, Menus & tarifs reviennent à la version en ligne.'
+		);
+		await press(within(question).getByRole('button', { name: 'Retour' }));
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		expect(await bar()).toHaveTextContent('2 onglets modifiés');
+
+		await discard();
+		expect(field('titleFr')).toHaveValue('Table d’hiver');
+		expect(Object.values(prices())).toEqual([7200, 7200]);
+		expect(received).toHaveLength(0);
+	});
+
+	/** The Event with its team: a cook and a waiter, and what the Brief says to the cook. */
+	const briefed = (visibility: 'draft' | 'public') => {
+		server.mockImplementation(async (url) =>
+			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, user: { firstName: 'Ada', lastName: 'Roux' }, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
+		);
+		return { ...saved('briefed', 'Table d’hiver', visibility, ['2099-12-27']), staffBrief: { general: 'Portes à 18 h', roles: [{ staffRoleId: 'Cuisine', body: 'Pain au four' }] } };
+	};
+	/** What the bar says, in a word: the changes that wait. */
+	const waiting = () => screen.queryByRole('region', { name: 'Modifications en attente' });
+	async function openBrief() {
+		await press(screen.getByRole('tab', { name: /^Brief/ }));
+		return within(document.getElementById('panel-brief')!);
+	}
+	async function write(target: HTMLElement, value: string) {
+		await fireEvent.focusIn(target);
+		await fireEvent.input(target, { target: { value } });
+		await looked();
+	}
+
+	it('holds the Brief in the bar on a published Event, and never says that it is online', async () => {
+		openKept(briefed('public') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		const general = brief.getByLabelText('Brief général');
+		await fireEvent.focusIn(general);
+		// The roles come once the tab is open: that is not a change.
+		const kitchen = await brief.findByLabelText(/Cuisine/);
+		await looked();
+		expect(kitchen).toHaveValue('Pain au four');
+		expect(waiting()).toBeNull();
+
+		await write(kitchen, 'Pain au four à 19 h');
+		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré L’équipe ne voit rien avant l’enregistrement.');
+		const question = await ask();
+		expect(question).toHaveTextContent('Onglet modifié : Brief');
+		expect(question).not.toHaveTextContent('billet');
+		accept('Brief enregistré.');
+		await saveAll();
+		expect(await screen.findByRole('listitem', { name: 'Succès' })).toHaveTextContent(/^Modifications enregistrées\.$/);
+		// The waiter's part, left alone, is not sent: nothing of someone else's is replaced.
+		expect([...received[0].keys()]).toEqual(['general', 'role_Cuisine']);
+		expect(waiting()).toBeNull();
+	});
+
+	it('asks before the text of the Brief is lost', async () => {
+		openKept(briefed('public') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		await write(brief.getByLabelText('Brief général'), 'Portes à 19 h');
+		expect(leaveFor('/admin/events')).toBe(false);
+		expect(await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeVisible();
+	});
+
+	it('saves the Brief by itself on a draft, and lets the Admin go on writing', async () => {
+		openKept(briefed('draft') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		const general = brief.getByLabelText('Brief général');
+		await write(general, 'Portes à 19 h ');
+		await fireEvent.focusOut(general);
+		await waitFor(() => expect(received.map((form) => form.get('general'))).toEqual(['Portes à 19 h ']));
+		expect(general).toBeEnabled();
+		expect(general).toHaveValue('Portes à 19 h ');
+	});
+
+	const OPENED = '2099-01-10T16:00:00.000Z', LATER = '2099-01-10T16:47:00.000Z', LAST = '2099-01-10T17:00:00.000Z';
+	/** The Event as saved at that moment, under that title. */
+	const at = (updatedAt: string, titleFr = 'Table d’hiver', visibility: 'draft' | 'public' = 'public') => {
+		const event = saved('original', titleFr, visibility, ['2099-12-27', '2099-12-28']);
+		return { ...event, event: { ...event.event, updatedAt: new Date(updatedAt) } };
+	};
+	const answer = (data: object, status = 200) =>
+		answerWith({ type: status === 200 ? 'success' : 'failure', status, location: '/', data } as Parameters<typeof answerWith>[0]);
+	/** The change that each save said it knew. */
+	const known = () => received.map((form) => form.get('knownChange'));
+	const CHANGED = 'Cet événement a été modifié sur un autre écran à 17 h 47.';
+
+	it('asks before a save replaces what was changed on another screen, and keeps what was typed', async () => {
+		openKept(at(OPENED));
+		await type('titleFr', 'Table de printemps');
+		await press(dinner());
+		await key(price(), '80');
+		answer({ outdated: LATER }, 409);
+		await saveAll();
+
+		const question = await screen.findByRole('dialog', { name: CHANGED });
+		expect(question).toHaveTextContent(`${CHANGED} Enregistrer remplacera ces changements.`);
+		// One tab was refused: the other was not even sent.
+		expect(known()).toEqual([OPENED]);
+		expect(screen.queryByRole('listitem', { name: 'Erreur' })).toBeNull();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		// The other version opens beside this one, which keeps its changes.
+		const other = within(question).getByRole('link', { name: 'Voir la version actuelle' });
+		expect(other).toHaveAttribute('href', '/admin/events/original#essentiel');
+		expect(other).toHaveAttribute('target', '_blank');
+
+		answer({ success: 'Enregistré.' });
+		await press(within(question).getByRole('button', { name: 'Enregistrer quand même' }));
+		await waitFor(() => expect(waiting()).toBeNull());
+		expect(known()[1]).toBe(LATER);
+		expect(received[1].get('titleFr')).toBe('Table de printemps');
+		expect(received[2].has('pricing')).toBe(true);
+	});
+
+	it('does not ask after a save, or a choice in « Publication », of its own', async () => {
+		const show = open(at(OPENED));
+		refreshAll.mockImplementation(async () => show(at(LATER, 'Table de printemps')));
+		await type('titleFr', 'Table de printemps');
+		answer({ success: 'Enregistré.', changed: { from: OPENED, to: LATER } });
+		await saveAll();
+		await waitFor(() => expect(waiting()).toBeNull());
+
+		refreshAll.mockImplementation(async () => show(at(LAST, 'Table de printemps')));
+		await key(venueCapacity(), '6');
+		answer({ success: 'Publication enregistrée.', changed: { from: LATER, to: LAST } });
+		await press(screen.getByRole('button', { name: 'Public' }));
+		await press(await screen.findByRole('checkbox', { name: /À la une/ }));
+		await waitFor(() => expect(received).toHaveLength(2));
+		await looked();
+		await saveAll();
+		await waitFor(() => expect(received).toHaveLength(3));
+		// The choice says nothing of what it knows: it is not held back.
+		expect(known()).toEqual([OPENED, null, LAST]);
+	});
+
+	it('still asks when another screen’s change came in with the page’s own', async () => {
+		const show = open(at(OPENED));
+		await type('titleFr', 'Table de printemps');
+		// A promo code was created here, say: the page data is read again.
+		await show(at(LATER, 'Table d’automne'));
+		await looked();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+		await saveAll();
+		await waitFor(() => expect(known()).toEqual([OPENED]));
+	});
+
+	/** Someone leaves the page for another one, then comes back. */
+	async function comeBack() {
+		const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+		document.dispatchEvent(new Event('visibilitychange'));
+		state.mockRestore();
+		document.dispatchEvent(new Event('visibilitychange'));
+		await looked();
+		await looked();
+	}
+
+	it('shows the Event as it is now to someone who comes back, without a word', async () => {
+		const show = open(at(OPENED));
+		await openBrief();
+		refreshAll.mockImplementation(async () => {
+			const next = at(LATER, 'Table d’automne', 'draft');
+			next.pricing.services.forEach((service) => (service.priceAmount = 8000));
+			await show(next);
+		});
+		await comeBack();
+		await waitFor(() => expect(field('titleFr')).toHaveValue('Table d’automne'));
+		expect(Object.values(prices())).toEqual([8000, 8000]);
+		// The next choice in « Publication » must not bring the old one back.
+		expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
+		expect(screen.queryAllByRole('listitem', { name: /Succès|Erreur/ })).toEqual([]);
+		expect(received).toHaveLength(0);
+	});
+
+	it('leaves the page alone when a change waits, when it is out of sight, and when the server does not answer', async () => {
+		open(at(OPENED));
+		rects.mockReturnValue([]);
+		await comeBack();
+		rects.mockReturnValue([{}] as unknown as DOMRectList);
+		server.mockImplementation(async () => Promise.reject(new TypeError('no network')));
+		await comeBack();
+		server.mockImplementation(async () => new Response(null, { status: 401 }));
+		await comeBack();
+		server.mockImplementation(async () => Response.json([]));
+		await type('titleFr', 'Table de printemps');
+		await comeBack();
+		expect(refreshAll).not.toHaveBeenCalled();
+		expect(field('titleFr')).toHaveValue('Table de printemps');
+	});
+
+	it('keeps an hour being typed when the Event as it is now comes in', async () => {
+		const show = open(at(OPENED));
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		hour.focus();
+		await key(hour, '20:00');
+		await show(at(LATER, 'Table d’automne'));
+		await waitFor(() => expect(field('titleFr')).toHaveValue('Table d’automne'));
+		expect(times()).toEqual(['20:00']);
+		expect(await bar()).toHaveTextContent('1 onglet modifié');
+	});
+
+	it('saves by itself what waited, once a public Event is a draft again', async () => {
+		const show = openKept(original);
+		await type('titleFr', 'Table de printemps');
+		await bar();
+		await show({ ...original, event: { ...original.event, visibility: 'draft' } });
+		await waitFor(() => expect(received.map((form) => form.get('titleFr'))).toEqual(['Table de printemps']), { timeout: 5000 });
+		expect(await screen.findByText(/^Enregistré à l’instant/)).toBeVisible();
+		expect(waiting()).toBeNull();
+	});
+
+	it('gives a day picked again the price it had, unless the changes were dropped between', async () => {
 		openKept(original);
 		await press(day(NEW_DAY));
 		await setPrice(NEW_DAY, '95');
@@ -277,7 +499,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		await setPrice(/^lundi 28 décembre/, '80');
 		await press(day(/^Retirer le mercredi 30 décembre/));
 		await press(day(/^Retirer le lundi 28 décembre/));
-		await cancel();
+		await discard();
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
 		await press(day(NEW_DAY));
 		expect(Object.values(prices())).toEqual([7200, 7200, 7200]);

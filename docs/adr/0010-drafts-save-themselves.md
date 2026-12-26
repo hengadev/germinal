@@ -28,3 +28,4 @@ An Event is not created in one sitting: an Admin comes back to it many times bef
 - Empty Drafts need cleaning up (when the Admin leaves an untouched one, and a periodic sweep for the rest).
 - The new-Event code paths (the `/admin/events/new` actions, the first-save redirect, `mergeFormFields`) are removed.
 - Two Admins editing the same Draft at once may overwrite each other; accepted while there are few Admins.
+- A published Event is not overwritten without a question: a save goes only if the Event has not changed since the page was filled, or once the Admin has chosen to replace that change.

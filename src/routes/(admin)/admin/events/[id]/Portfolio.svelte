@@ -14,7 +14,7 @@
 	import { projectPhotosOf, projectVideosOf } from '#lib/utils/event-photos.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { canJoinPortfolio } from '#lib/utils/event-access.ts';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import { handleTabResult, reportOwnChange, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { reportChange } from '#lib/utils/editor-save-form.ts';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
@@ -127,6 +127,7 @@
 		try {
 			const res = await fetch('?/deletePhoto', { method: 'POST', body: fd });
 			const result = deserialize(await res.text());
+			reportOwnChange(photosFormEl, result);
 			if (result.type === 'success') {
 				toast.success('Succès', 'Photo supprimée');
 				resolveDelete?.(true);

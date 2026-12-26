@@ -5,7 +5,7 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { Media } from '#lib/types/media.ts';
-	import { handleTabResult } from './editor-forms';
+	import { handleTabResult, reportOwnChange } from './editor-forms';
 	import { reportChange } from '#lib/utils/editor-save-form.ts';
 	import { visualsOf } from '#lib/utils/event-photos.ts';
 	import type { VisualsValues } from '#lib/utils/event-warnings-live.ts';
@@ -98,6 +98,7 @@
 		try {
 			const res = await fetch('?/deletePhoto', { method: 'POST', body: fd });
 			const result = deserialize(await res.text());
+			reportOwnChange(formEl, result);
 			if (result.type === 'success') {
 				toast.success('Succès', 'Photo supprimée');
 				resolveDelete?.(true);

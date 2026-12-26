@@ -29,16 +29,19 @@ export type TabSaveState = 'clean' | 'dirty' | 'saving' | 'saved' | 'invalid' | 
 export type EditorSaveMode = 'draft' | 'published';
 
 /** How a tab's `submit()` went. `cancelled`: nothing was sent (a
- * confirmation was asked first, say); the tab keeps its changes. */
+ * confirmation was asked first, say); the tab keeps its changes.
+ * `outdated`: nothing was saved, as the Event has changed since the tab was
+ * filled, at `changedAt`; the tab keeps its changes. */
 export type SaveOutcome =
 	| { ok: true }
-	| { ok: false; reason: 'invalid' | 'failed' | 'cancelled'; message?: string; fields?: string[] };
+	| { ok: false; reason: 'invalid' | 'failed' | 'cancelled' | 'outdated'; message?: string; fields?: string[]; changedAt?: string };
 
 export interface EditorTab {
 	/** What the tab would save, comparable as a string. */
 	serialize(): string;
-	/** Save the tab's whole content as one unit. */
-	submit(): Promise<SaveOutcome>;
+	/** Save the tab's whole content as one unit, as an edit of the Event as it
+	 * was after the change `known`. */
+	submit(known?: string | null): Promise<SaveOutcome>;
 	/** Put the tab back as it was saved (published mode's « Annuler »). */
 	restore?(): void;
 	/** Whether `now` has nothing to save that `saved` did not have; by
@@ -59,6 +62,8 @@ export interface EditorSaveOptions {
 	debounceMs?: number;
 	now?: () => number;
 	timers?: EditorSaveTimers;
+	/** The last change of the Event that the page data shows. */
+	shown?: string | null;
 }
 
 export interface EditorSaveSnapshot {
@@ -99,6 +104,9 @@ interface TabEntry {
 	/** Tabs whose saves go first. */
 	after: string[];
 	state: TabSaveState;
+	/** The change of the Event that the tab was filled from. A tab holding
+	 * edits keeps its own when the page data moves on. */
+	known: string | null;
 	/** The tab as last saved, taken on first touch; null until then. */
 	baseline: string | null;
 	/** The serialization last seen, to tell a real change from a re-check. */
@@ -131,6 +139,7 @@ export class EditorSaveController {
 	private readonly now: () => number;
 	private readonly timers: EditorSaveTimers;
 	private lastSavedAt: number | null = null;
+	private shown: string | null;
 
 	constructor(options: EditorSaveOptions = {}) {
 		this.mode = options.mode ?? 'draft';
@@ -138,13 +147,14 @@ export class EditorSaveController {
 		this.debounceMs = options.debounceMs ?? 2000;
 		this.now = options.now ?? (() => Date.now());
 		this.timers = options.timers ?? DEFAULT_TIMERS;
+		this.shown = options.shown ?? null;
 	}
 
 	// ---- Registration and settings ------------------------------------------
 
 	/** Add a tab; returns its unregistration. Order matters for `saveAll`. */
 	register(id: string, handle: EditorTab, options: RegisterOptions = {}): () => void {
-		this.tabs.set(id, { handle, autosave: options.autosave ?? true, after: options.after ?? [], state: 'clean', baseline: null, lastSeen: null, timer: null, inFlight: null, queued: false, editedDuringSave: false });
+		this.tabs.set(id, { handle, autosave: options.autosave ?? true, after: options.after ?? [], state: 'clean', known: this.shown, baseline: null, lastSeen: null, timer: null, inFlight: null, queued: false, editedDuringSave: false });
 		this.emit();
 		return () => {
 			const entry = this.tabs.get(id);
@@ -162,8 +172,18 @@ export class EditorSaveController {
 	setMode(mode: EditorSaveMode): void {
 		if (mode === this.mode) return;
 		this.mode = mode;
-		// Held edits never save themselves.
-		if (mode === 'published') for (const entry of this.tabs.values()) this.cancelTimer(entry);
+		if (mode === 'published') {
+			// Held edits never save themselves.
+			for (const entry of this.tabs.values()) this.cancelTimer(entry);
+		} else {
+			// What was held saves itself, as any change of a draft.
+			this.refresh();
+			for (const [id, entry] of this.tabs) {
+				if (!UNSAVED.has(entry.state) || !this.autosaves(entry)) continue;
+				if (entry.state !== 'saving') this.schedule(id, entry);
+				else if (entry.editedDuringSave) entry.queued = true;
+			}
+		}
 		this.emit();
 	}
 
@@ -285,7 +305,8 @@ export class EditorSaveController {
 		return this.saveEach((entry) => entry.state === 'failed');
 	}
 
-	/** Save every tab holding changes, one after the other, in order. */
+	/** Save every tab holding changes, one after the other, in order. The first
+	 * one that is outdated stops them all: it is for the Admin to decide. */
 	saveAll(): Promise<TabSaveResult[]> {
 		this.refresh();
 		return this.saveEach((entry) => entry.state === 'dirty' || entry.state === 'invalid' || entry.state === 'failed');
@@ -308,11 +329,40 @@ export class EditorSaveController {
 		this.emit();
 	}
 
-	/** Bring every tab holding no change up to what is saved now: another
-	 * editor of the same Event has saved. */
-	followSaved(): void {
+	/** The page data shows the Event as it is after the change `shown`. */
+	show(shown: string | null): void {
+		this.shown = shown;
+	}
+
+	/** Whether a tab holding no change was filled from an older Event than the
+	 * page data shows. */
+	hasOlder(): boolean {
 		this.refresh();
-		for (const entry of this.tabs.values()) if (!UNSAVED.has(entry.state)) this.putBack(entry);
+		return [...this.tabs.values()].some((entry) => !UNSAVED.has(entry.state) && entry.known !== this.shown);
+	}
+
+	/** Bring every tab holding no change up to what is saved now: another
+	 * editor of the same Event has saved. `onlyOlder` leaves alone the tabs
+	 * already filled from what the page data shows. */
+	followSaved(onlyOlder = false): void {
+		this.refresh();
+		for (const entry of this.tabs.values()) {
+			if (UNSAVED.has(entry.state) || (onlyOlder && entry.known === this.shown)) continue;
+			this.putBack(entry);
+		}
+	}
+
+	/** This page has itself brought the Event from the change `from` to `to`, by
+	 * saving tab `savedId` if any: who knew the first knows the second. A tab
+	 * that knew an older one still does not know what came between. */
+	ownChange(from: string, to: string, savedId?: string): void {
+		for (const [id, entry] of this.tabs) if (id === savedId || entry.known === from) entry.known = to;
+	}
+
+	/** The Admin was told of the change `changedAt` and replaces it: every tab
+	 * holding changes may go over it, and over nothing later. */
+	replace(changedAt: string): void {
+		for (const entry of this.tabs.values()) if (UNSAVED.has(entry.state)) entry.known = changedAt;
 	}
 
 	// ---- What the editor reads -------------------------------------------------
@@ -356,6 +406,7 @@ export class EditorSaveController {
 
 	private putBack(entry: TabEntry): void {
 		entry.handle.restore?.();
+		entry.known = this.shown;
 		entry.baseline = null;
 		entry.lastSeen = null;
 	}
@@ -381,7 +432,11 @@ export class EditorSaveController {
 	private async saveEach(pick: (entry: TabEntry) => boolean): Promise<TabSaveResult[]> {
 		const ids = [...this.tabs].filter(([, entry]) => pick(entry)).map(([id]) => id);
 		const results: TabSaveResult[] = [];
-		for (const id of ids) results.push({ id, outcome: await this.save(id) });
+		for (const id of ids) {
+			const outcome = await this.save(id);
+			results.push({ id, outcome });
+			if (!outcome.ok && outcome.reason === 'outdated') break;
+		}
 		return results;
 	}
 
@@ -408,7 +463,7 @@ export class EditorSaveController {
 					entry.editedDuringSave = false;
 					entry.queued = false;
 				}
-				outcome = await entry.handle.submit();
+				outcome = await entry.handle.submit(entry.known);
 			} catch (error) {
 				outcome = { ok: false, reason: 'failed', message: error instanceof Error ? error.message : undefined };
 			}
@@ -430,7 +485,7 @@ export class EditorSaveController {
 					entry.lastSeen = null;
 					entry.state = 'saved';
 				}
-			} else if (outcome.reason === 'cancelled') {
+			} else if (outcome.reason === 'cancelled' || outcome.reason === 'outdated') {
 				entry.state = this.isSaved(entry, entry.handle.serialize()) ? 'clean' : 'dirty';
 			} else {
 				entry.state = outcome.reason;

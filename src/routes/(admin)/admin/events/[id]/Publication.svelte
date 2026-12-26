@@ -5,11 +5,12 @@
 	// status pill that opens the full controls in a popover.
 	// Not a unit of the editor's save controller (`data-editor-skip`): its
 	// changes are saved here, never marking a tab modified.
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { Popover } from 'bits-ui';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import { handleTabResult, reportOwnChange, type EditorEvent } from './editor-forms';
 	import { Sparkles, LayoutGrid } from '@lucide/svelte';
 	import {
 		VISIBILITIES,
@@ -72,6 +73,15 @@
 		isSpotlight = event?.isSpotlight ?? false;
 		isPortfolio = event?.isPortfolio ?? false;
 	}
+
+	// The Event may have been published, or taken back, on another screen: the
+	// next choice posts the three values, and must not bring back an old one.
+	$effect(() => {
+		void [event.visibility, event.isSpotlight, event.isPortfolio];
+		untrack(() => {
+			if (!publishing && !publishDialogOpen) resetPublication();
+		});
+	});
 
 	// Publishing confirmation (issue 038, ADR 0008): taking a Brouillon out
 	// of Draft with points missing asks first (« Publier quand même » /
@@ -142,6 +152,7 @@
 		publishing = true;
 		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
 			publishing = false;
+			reportOwnChange(publicationFormEl, result);
 			// No form passed: this save is not the save controller's to hear.
 			await handleTabResult(result, toast, 'Publication enregistrée');
 			// Follow what the server saved — or, after a refusal, what is

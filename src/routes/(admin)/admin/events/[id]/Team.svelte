@@ -64,8 +64,8 @@
         notify = true;
     }
 
-    async function loadData() {
-        loading = true;
+    async function loadData(quiet = false) {
+        if (!quiet) loading = true;
         try {
             // Load staff for this event
             const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
@@ -86,7 +86,7 @@
             }
         } catch (error) {
             console.error('Failed to load staff data:', error);
-            toast.error('Erreur', 'Échec du chargement des données du staff');
+            if (!quiet) toast.error('Erreur', 'Échec du chargement des données du staff');
         } finally {
             loading = false;
         }
@@ -95,6 +95,9 @@
     onMount(() => {
         loadData();
     });
+
+    /** Someone comes back to the page: the list as it is now, without a word. */
+    export const reload = () => loadData(true);
 
     async function assignStaff() {
         const person = selectedStaff;
