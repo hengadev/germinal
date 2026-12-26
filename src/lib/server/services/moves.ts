@@ -16,7 +16,9 @@ import { restoreCapacity } from './reservation-transitions';
 import { sendReservationModifiedEmail } from './email';
 import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
-export type MoveResult = { ok: true } | { ok: false; error: string };
+
+/** `email`: whether the Guest is told by email; null when they left no address. */
+export type MoveResult = { ok: true; email: 'sent' | 'failed' | null } | { ok: false; error: string };
 
 /**
  * Move a confirmed Reservation to another Seating of its Service on the
@@ -187,14 +189,13 @@ export async function moveReservation(input: {
 	if (!result.ok) return result;
 
 	const email = out.email;
-	if (email?.guestEmail) {
-		try {
-			await sendReservationModifiedEmail(email);
-		} catch (err) {
-			// The Move itself is done and durable: only the notification
-			// failed, and that must not fail the Move.
-			logger.error({ err, reservationId }, 'Failed to send the modified reservation email');
-		}
+	if (!email?.guestEmail) return { ok: true, email: null };
+	try {
+		return { ok: true, email: (await sendReservationModifiedEmail(email)) ? 'sent' : 'failed' };
+	} catch (err) {
+		// The Move itself is done and durable: only the notification
+		// failed, and that must not fail the Move.
+		logger.error({ err, reservationId }, 'Failed to send the modified reservation email');
+		return { ok: true, email: 'failed' };
 	}
-	return { ok: true };
 }

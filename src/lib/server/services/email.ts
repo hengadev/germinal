@@ -1235,9 +1235,9 @@ function generateModifiedHtmlTemplate(data: ModifiedEmailData): string {
  * the same Service (issue 022): same menu, same price — only the time
  * changed. Their Ticket keeps working, so the email links to it.
  */
-export async function sendReservationModifiedEmail(data: ModifiedEmailData): Promise<void> {
+export async function sendReservationModifiedEmail(data: ModifiedEmailData): Promise<boolean> {
 	// Without an email (e.g. a Walk-in) there is nobody to notify.
-	if (!data.guestEmail) return;
+	if (!data.guestEmail) return false;
 	const textBody = generateModifiedTextTemplate(data);
 	const htmlBody = generateModifiedHtmlTemplate(data);
 
@@ -1246,7 +1246,7 @@ export async function sendReservationModifiedEmail(data: ModifiedEmailData): Pro
 			to: data.guestEmail,
 			reservationId: data.reservationId,
 		}, '📧 Brevo not configured - modified email would be sent');
-		return;
+		return false;
 	}
 
 	const { queueEmail } = await import('../jobs/process-email-queue');
@@ -1264,6 +1264,7 @@ export async function sendReservationModifiedEmail(data: ModifiedEmailData): Pro
 		},
 	});
 	logger.info({ to: data.guestEmail }, '📋 Modified reservation email queued');
+	return true;
 }
 
 /**

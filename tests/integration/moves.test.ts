@@ -43,7 +43,7 @@ vi.mock('../../src/lib/server/env', () => ({
 }));
 
 // Email mocked at the service boundary (prior art: checkout-confirmation.test.ts).
-const sendReservationModifiedEmailMock = vi.fn().mockResolvedValue(undefined);
+const sendReservationModifiedEmailMock = vi.fn().mockResolvedValue(true);
 vi.mock('../../src/lib/server/services/email', () => ({
 	sendReservationModifiedEmail: sendReservationModifiedEmailMock,
 }));
@@ -181,7 +181,7 @@ describe('moveReservation', () => {
 			toSeatingId: s.late.id,
 			actorId: s.actor.id,
 		});
-		expect(result).toEqual({ ok: true });
+		expect(result).toEqual({ ok: true, email: 'sent' });
 
 		const [row] = await testDb.select().from(reservations).where(eq(reservations.id, party.id));
 		expect(row.eventSessionId).toBe(s.late.id);
@@ -230,7 +230,7 @@ describe('moveReservation', () => {
 			toSeatingId: s.late.id,
 			actorId: s.actor.id,
 		});
-		expect(result).toEqual({ ok: true });
+		expect(result).toEqual({ ok: true, email: 'sent' });
 
 		expect(sendReservationModifiedEmailMock).toHaveBeenCalledTimes(1);
 		const email = sendReservationModifiedEmailMock.mock.calls[0][0];
@@ -272,12 +272,32 @@ describe('moveReservation', () => {
 			});
 
 		// Into the full Seating (overflow, counter floored at 0), then back out.
-		expect(await move(s.late.id)).toEqual({ ok: true });
-		expect(await move(s.early.id)).toEqual({ ok: true });
+		expect(await move(s.late.id)).toEqual({ ok: true, email: 'sent' });
+		expect(await move(s.early.id)).toEqual({ ok: true, email: 'sent' });
 
 		// The 4 seats given back were never free: the booked party still holds them.
 		const [late] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, s.late.id));
 		expect(late.availableCapacity).toBe(0);
+	});
+
+	it.each([
+		['the queue refuses it', () => sendReservationModifiedEmailMock.mockRejectedValueOnce(new Error('down'))],
+		['emails are not set up', () => sendReservationModifiedEmailMock.mockResolvedValueOnce(false)],
+	])('moves the party, and says that the email did not leave, when %s', async (_when, fails) => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Alice Martin');
+		fails();
+		const result = await (await svc()).moveReservation({
+			access: accessFor({ kind: 'admin' }, [s.today], now),
+			eventId: s.event.id,
+			reservationId: party.id,
+			toSeatingId: s.late.id,
+			actorId: s.actor.id,
+		});
+		expect(result).toEqual({ ok: true, email: 'failed' });
+		const [row] = await testDb.select().from(reservations).where(eq(reservations.id, party.id));
+		expect(row.eventSessionId).toBe(s.late.id);
 	});
 
 	it('never emails a guest without an address', async () => {
@@ -292,7 +312,7 @@ describe('moveReservation', () => {
 			toSeatingId: s.late.id,
 			actorId: s.actor.id,
 		});
-		expect(result).toEqual({ ok: true });
+		expect(result).toEqual({ ok: true, email: null });
 		expect(sendReservationModifiedEmailMock).not.toHaveBeenCalled();
 	});
 
