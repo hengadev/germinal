@@ -198,7 +198,7 @@ One thing a **Staff** member may do or see at an **Event** (e.g. see the guest l
 - see the Event's **Tasks** and update their status
 - see the guest list (names, party size, **Seating**, **Balance** due)
 - check Guests in by scanning their **Ticket**
-- check Guests in by hand, without a Ticket (found by name)
+- check Guests in by hand, without a Ticket (found by name; among the starting Staff Roles, Responsable and Porte hold it)
 - mark a **Balance** as settled
 - correct a mistake: undo a Check-in or a settled Balance (for trusted people; among the starting Staff Roles, only Responsable holds it). Without it, whoever has just settled a Balance may still undo it themselves, for one minute: a wrong tap is seen at once
 - see **Dietary Requirements** (health data)

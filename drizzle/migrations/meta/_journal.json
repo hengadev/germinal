@@ -456,6 +456,13 @@
       "when": 1798325098714,
       "tag": "0064_balance_settled_by_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798325099280,
+      "tag": "0065_porte_checks_in_by_hand",
+      "breakpoints": true
     }
   ]
 }
