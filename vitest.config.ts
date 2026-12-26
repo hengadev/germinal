@@ -41,6 +41,7 @@ export default defineConfig({
 						'$app/env': fileURLToPath(new URL('./tests/components/app-env.ts', import.meta.url)),
 						'$app/state': fileURLToPath(new URL('./tests/components/app-state.ts', import.meta.url)),
 						'$app/navigation': fileURLToPath(new URL('./tests/components/app-navigation.ts', import.meta.url)),
+						'virtual:pwa-register': fileURLToPath(new URL('./tests/components/pwa-register.ts', import.meta.url)),
 					},
 				},
 				test: { name: 'components', include: ['tests/components/**/*.test.ts'] },

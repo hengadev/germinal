@@ -3,10 +3,12 @@
     import { setupI18n } from '#lib/i18n/index.ts';
     import { isLoading, locale } from 'svelte-i18n';
     import { browser } from '$app/env';
+    import { afterNavigate } from '$app/navigation';
     import { page } from '$app/state';
     import { onMount } from 'svelte';
     import Logo from '#lib/components/Logo.svelte';
     import LaunchScreen from '#lib/components/launch/LaunchScreen.svelte';
+    import { reloadIfReady, versionReady } from '#lib/pwa/new-version.svelte.ts';
 
     let { children } = $props();
 
@@ -20,10 +22,17 @@
     });
 
     // The service worker: it keeps the site's files in the browser, and the page that says "Pas de
-    // réseau" ready. On a new version it takes over and reloads the page by itself (`autoUpdate`).
+    // réseau" ready. A new version takes over at once (`autoUpdate`), in every open tab; the page
+    // is only told, so that nothing typed is lost.
     onMount(async () => {
         const { registerSW } = await import('virtual:pwa-register');
-        registerSW({ immediate: true });
+        registerSW({ immediate: true, onNeedReload: versionReady });
+    });
+
+    // The next change of page brings the new version. A change of the address on the same page,
+    // as a search box or a tab writes it, is not one.
+    afterNavigate(({ from, to, shallow }) => {
+        if (!shallow && from && from.url.pathname !== to?.url.pathname) reloadIfReady();
     });
 </script>
 

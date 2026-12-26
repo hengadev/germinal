@@ -12,6 +12,7 @@
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
 	import { openPage } from '#lib/staff/offline/pages.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -107,7 +108,7 @@
 	async function searchByName() {
 		result = null;
 		// Without a network, the scanner stays: it reads the phone's copy of the Day.
-		if (!(await openPage(`/staff/events/${eventId}?onglet=arrivees`, toast))) return;
+		if (!(await withoutReload(() => openPage(`/staff/events/${eventId}?onglet=arrivees`, toast)))) return;
 		closeScanOverlay();
 		await tick();
 		document.getElementById('arrivees-search')?.focus();
