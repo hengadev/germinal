@@ -7,7 +7,7 @@
  * Staff access on the server, and safe under concurrency: the
  * Reservation's row is locked before it is read.
  */
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
@@ -102,9 +102,10 @@ export function giftCardCreditRefusal(err: unknown): { ok: false; error: string 
 
 /**
  * Give back on the gift cards used at the door for a Reservation, up to
- * `amount`, in the caller's transaction and under the Reservation's lock.
- * The credit is a positive 'door' line: the 'door' lines of a card add up
- * to what it still paid, so nothing can be credited twice.
+ * `amount`, the one used last first, in the caller's transaction and under
+ * the Reservation's lock. The credit is a positive 'door' line: the 'door'
+ * lines of a card add up to what it still paid, so nothing can be credited
+ * twice.
  */
 async function creditDoorGiftCards(
 	tx: typeof db,
@@ -122,20 +123,27 @@ async function creditDoorGiftCards(
 			sql`${giftCardLedger.reservationId} = ${reservationId} and ${giftCardLedger.reason} = 'door'`
 		)
 		.groupBy(giftCards.code)
-		.orderBy(asc(giftCards.code));
+		.orderBy(desc(sql`max(${giftCardLedger.createdAt})`), asc(giftCards.code));
 	let left = input.amount;
+	const credits: { code: string; amount: number }[] = [];
 	for (const card of doorCards) {
 		const credit = Math.min(left, -Number(card.net));
 		if (credit <= 0) continue;
-		const credited = await creditGiftCard(card.code, {
-			amount: credit,
+		credits.push({ code: card.code, amount: credit });
+		left -= credit;
+	}
+	// Each credit locks its card: in the same order for everyone, or two
+	// Reservations paid with the same cards could wait for each other.
+	credits.sort((a, b) => (a.code < b.code ? -1 : 1));
+	for (const { code, amount } of credits) {
+		const credited = await creditGiftCard(code, {
+			amount,
 			reason: 'door',
 			reservationId,
 			actorId,
 			tx
 		});
 		if (!credited.ok) throw new GiftCardCreditRefused(credited.error);
-		left -= credit;
 	}
 }
 
@@ -156,6 +164,8 @@ export async function applyBalanceRevision(
 	}
 ): Promise<{
 	balanceSettledAmount: number;
+	balanceKeptAmount?: number;
+	balanceKeptGiftCardAmount?: number;
 	balanceSettledAt?: Date | null;
 	balanceSettledBy?: string | null;
 }> {
@@ -164,17 +174,26 @@ export async function applyBalanceRevision(
 		await creditDoorGiftCards(tx, { reservationId, actorId, amount: revision.giftCardCredit });
 	}
 	const { balanceSettledAmount } = revision;
-	// Something is owed again: no longer settled, but the amount stays.
+	// Something is owed again: no longer settled, but the amount stays, and a
+	// wrong tap on what comes next is undone down to it.
 	if (revision.toCollect > 0) {
-		return { balanceSettledAmount, balanceSettledAt: null, balanceSettledBy: null };
+		return {
+			balanceSettledAmount,
+			balanceSettledAt: null,
+			balanceSettledBy: null,
+			...(balanceSettledAt === null
+				? {}
+				: { balanceKeptAmount: balanceSettledAmount, balanceKeptGiftCardAmount: revision.alreadyPaid - balanceSettledAmount }),
+		};
 	}
-	// What was paid now covers the whole Balance: settled, by whoever made
-	// the change. Without it, nobody could undo it any more.
+	// What was paid now covers the whole Balance: one settlement again, by
+	// whoever made the change. Without it, nobody could undo it any more.
+	const covered = { balanceSettledAmount, balanceKeptAmount: 0, balanceKeptGiftCardAmount: 0 };
 	const stillPaid = revision.alreadyPaid - revision.giftCardCredit - revision.toGiveBack;
 	if (balanceSettledAt === null && stillPaid > 0) {
-		return { balanceSettledAmount, balanceSettledAt: now, balanceSettledBy: actorId };
+		return { ...covered, balanceSettledAt: now, balanceSettledBy: actorId };
 	}
-	return { balanceSettledAmount };
+	return covered;
 }
 
 /** What was paid on site for a Reservation whose row the caller locked. */
@@ -426,9 +445,10 @@ export async function settleBalanceWithGiftCard(input: {
 
 /**
  * Undo a settlement: who, when and how much are cleared. Requires the
- * "correct a mistake" permission (Admins hold every permission). Every gift
- * card redeemed at the door for this Reservation is credited back — net of
- * earlier credits, once — in the same transaction (issue 066).
+ * "correct a mistake" permission (Admins hold every permission). The gift
+ * cards it redeemed at the door are credited back — net of earlier credits,
+ * once — in the same transaction (issue 066). What a party had paid before
+ * it came to owe more is not part of it, and stays.
  */
 export async function undoSettleBalance(input: {
 	access: StaffAccess;
@@ -449,6 +469,8 @@ export async function undoSettleBalance(input: {
 				day: eventDays.date,
 				balanceSettledAt: reservations.balanceSettledAt,
 				balanceSettledAmount: reservations.balanceSettledAmount,
+				balanceKeptAmount: reservations.balanceKeptAmount,
+				balanceKeptGiftCardAmount: reservations.balanceKeptGiftCardAmount,
 			})
 			.from(reservations)
 			.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
@@ -468,8 +490,8 @@ export async function undoSettleBalance(input: {
 			return { ok: false as const, error: 'Le solde de cette réservation n’est pas réglé.' };
 		}
 
-		// Every gift card used at the door gets back what it still paid, once.
-		const creditedBack = await doorPaidSoFar(reservationId, tx);
+		// The gift cards of this settlement get back what they still paid, once.
+		const creditedBack = Math.max(0, (await doorPaidSoFar(reservationId, tx)) - party.balanceKeptGiftCardAmount);
 		await creditDoorGiftCards(tx, { reservationId, actorId, amount: creditedBack });
 
 		await tx
@@ -477,7 +499,7 @@ export async function undoSettleBalance(input: {
 			.set({
 				balanceSettledAt: null,
 				balanceSettledBy: null,
-				balanceSettledAmount: 0,
+				balanceSettledAmount: party.balanceKeptAmount,
 				updatedAt: new Date(),
 			})
 			.where(eq(reservations.id, reservationId));
@@ -489,7 +511,7 @@ export async function undoSettleBalance(input: {
 			entityId: reservationId,
 			metadata: {
 				reservationId,
-				collected: party.balanceSettledAmount,
+				collected: party.balanceSettledAmount - party.balanceKeptAmount,
 				giftCardCreditedBack: creditedBack,
 			},
 		});

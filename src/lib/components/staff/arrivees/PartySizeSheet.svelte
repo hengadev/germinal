@@ -209,14 +209,14 @@
 				{#if quote && quote.ok && changed}
 					<div class="space-y-1 text-sm">
 						<div class="flex items-center justify-between">
-							<span class="text-muted-foreground">Nouveau total</span>
+							<span class="text-foreground-alt">Nouveau total</span>
 							<span class="font-semibold text-foreground tabular-nums">
 								{formatCurrency(quote.quote.total, target.currency, 'fr-FR')}
 							</span>
 						</div>
 						{#each balanceRevisionLinesFr(quote.quote.onSite) as [label, cents] (label)}
 							<div class="flex items-center justify-between">
-								<span class="text-muted-foreground">{label}</span>
+								<span class="text-foreground-alt">{label}</span>
 								<span class="font-semibold text-foreground tabular-nums">
 									{formatCurrency(cents, target.currency, 'fr-FR')}
 								</span>
@@ -226,7 +226,7 @@
 					{#if overPaid > 0}
 						<div class="space-y-1 text-sm">
 							<div class="flex items-center justify-between">
-								<span class="text-muted-foreground">Trop-perçu</span>
+								<span class="text-foreground-alt">Trop-perçu</span>
 								<span class="font-semibold text-foreground tabular-nums">
 									{formatCurrency(overPaid, target.currency, 'fr-FR')}
 								</span>

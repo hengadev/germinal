@@ -3902,6 +3902,20 @@
           "notNull": true,
           "default": 0
         },
+        "balance_kept_amount": {
+          "name": "balance_kept_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "balance_kept_gift_card_amount": {
+          "name": "balance_kept_gift_card_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "dietary_requirements": {
           "name": "dietary_requirements",
           "type": "text",
@@ -4219,6 +4233,10 @@
         "reservations_balance_settled_amount_check": {
           "name": "reservations_balance_settled_amount_check",
           "value": "balance_settled_amount >= 0"
+        },
+        "reservations_balance_kept_check": {
+          "name": "reservations_balance_kept_check",
+          "value": "balance_kept_amount between 0 and balance_settled_amount and balance_kept_gift_card_amount >= 0"
         },
         "reservations_deposit_balance_check": {
           "name": "reservations_deposit_balance_check",

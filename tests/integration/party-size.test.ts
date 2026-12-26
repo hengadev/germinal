@@ -23,6 +23,7 @@ import {
 } from '../../src/lib/server/db/schema';
 import { balanceToCollect } from '../../src/lib/utils/balance-due';
 import { generateGiftCardCode, normaliseGiftCardCode } from '../../src/lib/utils/gift-card';
+import { staffAccess } from '../../src/lib/staff/access';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -470,7 +471,18 @@ describe('changeGuests after a payment on site', () => {
 				.where(eq(reservations.id, row.id));
 			return async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance;
 		};
-		return { ...s, id: row.id, read, change, settle, collected, settleWithCard };
+		/** What Staff do at the door, on the Day itself. */
+		const atTheDoor = {
+			access: staffAccess({ kind: 'admin' }, ['2030-05-01'], 'Europe/Paris', s.seating.startTime),
+			eventId: s.event.id,
+			reservationId: row.id,
+			actorId: s.actor.id,
+		};
+		const undo = async () => {
+			const { undoSettleBalance } = await import('../../src/lib/server/services/balance');
+			expect(await undoSettleBalance(atTheDoor)).toEqual({ ok: true });
+		};
+		return { ...s, id: row.id, read, change, settle, collected, settleWithCard, atTheDoor, undo };
 	}
 
 	it('3 settled, then 4: only the difference is due, until someone settles it', async () => {
@@ -513,6 +525,60 @@ describe('changeGuests after a payment on site', () => {
 		expect(row.balanceSettledAt).not.toBeNull();
 		expect(row.balanceSettledBy).toBe(p.actor.id);
 		expect(row.balanceSettledAmount).toBe(25500);
+	});
+
+	it('a wrong tap on the difference is undone alone: what was paid before stays', async () => {
+		const p = await party(3);
+		await p.settle();
+		await p.change(4);
+		await p.settle();
+		await p.undo();
+		expect(await p.read()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 25500 });
+		expect(await p.collected()).toBe(25500);
+		const [audit] = await testDb.select().from(auditLog).where(eq(auditLog.action, 'reservation.balance_settled_undo'));
+		expect(audit.metadata).toMatchObject({ collected: 8500 });
+
+		// Settled for good, then one more: the undo goes back to the four.
+		await p.settle();
+		await p.change(5);
+		await p.settle();
+		await p.undo();
+		expect(await p.read()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 34000 });
+
+		// Back to what was paid: one settlement again, and one undo for it.
+		await p.change(4);
+		await p.undo();
+		expect(await p.read()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 0 });
+	});
+
+	it('an undo credits the gift card that paid the difference, not the one that had paid before', async () => {
+		const p = await party(4);
+		const first = await p.settleWithCard();
+		expect(await first()).toBe(16000);
+		await p.change(5);
+		const [second] = await testDb
+			.insert(giftCards)
+			.values({ code: normaliseGiftCardCode(generateGiftCardCode()), initialAmount: 10000, balance: 10000, expiresAt: new Date('2199-01-01') })
+			.returning();
+		const { settleBalanceWithGiftCard } = await import('../../src/lib/server/services/balance');
+		expect(await settleBalanceWithGiftCard({ ...p.atTheDoor, code: second.code })).toMatchObject({ ok: true, applied: 8500, settled: true });
+		const left = async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, second.id)))[0].balance;
+		expect(await left()).toBe(1500);
+
+		await p.undo();
+		expect([await first(), await left()]).toEqual([16000, 10000]);
+		expect((await p.read()).balanceSettledAt).toBeNull();
+
+		// The same with the terminal: no card moves.
+		await p.settle();
+		await p.undo();
+		expect([await first(), await left()]).toEqual([16000, 10000]);
+		expect((await p.read()).balanceSettledAmount).toBe(0);
+
+		// A smaller party gives back on the card used last first.
+		await settleBalanceWithGiftCard({ ...p.atTheDoor, code: second.code });
+		expect(await p.change(3)).toMatchObject({ ok: true, onSite: { giftCardCredit: 17000 } });
+		expect([await first(), await left()]).toEqual([24500, 10000]);
 	});
 
 	it('settled with a gift card: the card is credited once, even when two people press at once', async () => {

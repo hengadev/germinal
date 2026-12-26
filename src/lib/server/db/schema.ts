@@ -1033,6 +1033,11 @@ export const reservations = pgTable('reservations', {
     // gift cards used at the door (the ledger holds those). It outlives
     // balance_settled_at, so a party that grows only owes the difference.
     balanceSettledAmount: integer('balance_settled_amount').default(0).notNull(),
+    // What had been paid on site, on the terminal and with gift cards, when a
+    // settled party last came to owe more: undoing the settlement that follows
+    // goes back to it, not to nothing.
+    balanceKeptAmount: integer('balance_kept_amount').default(0).notNull(),
+    balanceKeptGiftCardAmount: integer('balance_kept_gift_card_amount').default(0).notNull(),
     // Dietary Requirements (issue 041, CONTEXT.md): allergies or a diet the
     // Guest declared for the whole Reservation, on an Event that asks. Health
     // data: stored only with the instant the Guest consented, shown only to
@@ -1069,6 +1074,9 @@ export const reservations = pgTable('reservations', {
     discountCheck: check('reservations_discount_check', sql`discount_amount >= 0`),
     giftCardAmountCheck: check('reservations_gift_card_amount_check', sql`gift_card_amount >= 0`),
     balanceSettledAmountCheck: check('reservations_balance_settled_amount_check', sql`balance_settled_amount >= 0`),
+    balanceKeptCheck: check('reservations_balance_kept_check',
+        sql`balance_kept_amount between 0 and balance_settled_amount and balance_kept_gift_card_amount >= 0`
+    ),
     depositBalanceCheck: check('reservations_deposit_balance_check',
         sql`deposit_amount >= 0 AND balance_amount >= 0 AND deposit_amount + balance_amount = total_amount`
     ),
