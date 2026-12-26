@@ -578,8 +578,11 @@ export const actions: Actions = {
 	 * Mark the Balance as settled (issue 044): records who and when, like
 	 * the Staff portal's action, so the balance_unsettled alert clears.
 	 */
-	settleBalance: async ({ params, locals }) => {
+	settleBalance: async ({ params, request, locals }) => {
 		requireAdmin(locals);
+
+		const amountShown = Number((await request.formData()).get('amount') || NaN);
+		if (!Number.isInteger(amountShown)) return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
 
 		if (env.USE_MOCK_DATA) {
 			return { success: true, message: 'Solde réglé (données fictives)' };
@@ -589,7 +592,8 @@ export const actions: Actions = {
 			const { settleBalanceAsAdmin } = await import('#lib/server/services/balance.ts');
 			const result = await settleBalanceAsAdmin({
 				reservationId: params.id,
-				actorId: locals.user!.id
+				actorId: locals.user!.id,
+				amountShown
 			});
 			if (!result.ok) {
 				return fail(400, { error: result.error });
