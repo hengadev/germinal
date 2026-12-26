@@ -274,3 +274,39 @@ describe('scan check-in', () => {
 		expect(await testDb.select().from(checkIns)).toHaveLength(0);
 	});
 });
+
+describe.each([['scanCheckIn', 'scan'], ['checkIn', 'manual']] as const)('an arrival sent late to %s', (action, method) => {
+	async function late(body: Record<string, string>) {
+		const s = await seed(new Date());
+		const party = await s.reservation(s.seating.id, 'Alice Martin', { quantity: 4 });
+		const sentAt = Date.now();
+		const answer = (await (await pageActions())[action](
+			ctx(s.actor, s.event.id, { reservationId: party.id, guests: '2', clientId: 'c1', ...body, account: body.account ?? s.actor.id })
+		)) as any;
+		return { answer, sentAt, rows: await testDb.select().from(checkIns) };
+	}
+
+	it('is recorded at its own hour, from how long it has waited', async () => {
+		const { answer, sentAt, rows } = await late({ waited: '1000' });
+		expect(answer).toMatchObject({ arrived: 2 });
+		expect(rows).toHaveLength(1);
+		expect(rows[0].method).toBe(method);
+		const hour = rows[0].checkedInAt.getTime();
+		expect(hour).toBeGreaterThanOrEqual(sentAt - 1000);
+		expect(hour).toBeLessThan(sentAt + 5000);
+	});
+
+	it('is refused for its hour, not for a permission, when it comes from another day', async () => {
+		const { answer, rows } = await late({ waited: String(40 * 3600 * 1000) });
+		expect(answer.status).toBe(422);
+		expect(answer.data.error).toBe('Cette réservation n’est pas pour le jour où l’arrivée a été enregistrée.');
+		expect(rows).toEqual([]);
+	});
+
+	it('is not recorded under the name of somebody else', async () => {
+		const { answer, rows } = await late({ waited: '1000', account: crypto.randomUUID() });
+		expect(answer.status).toBe(409);
+		expect(answer.data.otherAccount).toBe(true);
+		expect(rows).toEqual([]);
+	});
+});

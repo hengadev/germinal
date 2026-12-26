@@ -11,7 +11,7 @@ import {
 import { getDayGuestList, dayGuestFields, lookupTicket, explainTicket, getTicketSeating } from '#lib/server/services/day-guest-list.ts';
 import { scanParty } from '#lib/server/services/scan-party.ts';
 import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
-import { recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
+import { arrivalHour, recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
 import { createWalkIn } from '#lib/server/services/walk-ins.ts';
 import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
 import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance, withOwnUndo } from '#lib/server/services/balance.ts';
@@ -150,6 +150,13 @@ async function loadArrivees(access: Awaited<ReturnType<typeof getStaffEventAcces
 	return list;
 }
 
+/** An arrival that waited on a shared phone, sent while somebody else is signed in: it keeps waiting. */
+function ofAnotherAccount(formData: FormData, userId: string): boolean {
+	const account = formData.get('account');
+	return account !== null && account !== userId;
+}
+const OTHER_ACCOUNT = { error: 'Cette arrivée attend la personne qui l’a enregistrée.', otherAccount: true };
+
 export const actions: Actions = {
 	checkIn: async ({ request, locals, params }) => {
 		if (!locals.user) return fail(401, { error: 'Non authentifié' });
@@ -161,7 +168,9 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const reservationId = formData.get('reservationId');
 		const guests = Number(formData.get('guests'));
-		if (!access.can('manual_check_in')) {
+		if (ofAnotherAccount(formData, locals.user.id)) return fail(409, OTHER_ACCOUNT);
+		const recordedAt = arrivalHour(formData.get('waited'));
+		if (!recordedAt && !access.can('manual_check_in')) {
 			return fail(403, {
 				error: "Vous n'avez pas la permission de faire entrer à la main.",
 				reservationId
@@ -180,8 +189,10 @@ export const actions: Actions = {
 			method: 'manual',
 			actorId: locals.user.id,
 			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
+			recordedAt,
 		});
 		if (!result.ok) return fail(422, { error: result.error, reservationId });
+		return { arrived: result.arrived };
 	},
 
 	walkIn: async ({ request, locals, params }) => {
@@ -308,7 +319,9 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const reservationId = formData.get('reservationId');
 		const guests = Number(formData.get('guests'));
-		if (!access.can('scan_check_in')) {
+		if (ofAnotherAccount(formData, locals.user.id)) return fail(409, OTHER_ACCOUNT);
+		const recordedAt = arrivalHour(formData.get('waited'));
+		if (!recordedAt && !access.can('scan_check_in')) {
 			return fail(403, {
 				error: "Vous n'avez pas la permission de faire entrer par scan.",
 				reservationId,
@@ -327,9 +340,13 @@ export const actions: Actions = {
 			method: 'scan',
 			actorId: locals.user.id,
 			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
+			recordedAt,
 		});
 		if (!result.ok) return fail(422, { error: result.error, reservationId });
-		return { scanCheckedIn: { guests, arrived: result.arrived, quantity: result.quantity } };
+		return {
+			arrived: result.arrived,
+			scanCheckedIn: { guests, arrived: result.arrived, quantity: result.quantity },
+		};
 	},
 
 	undoCheckIn: async ({ request, locals, params }) => {
