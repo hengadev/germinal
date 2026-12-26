@@ -6,6 +6,7 @@
 	import BalanceSettled from '#lib/components/admin/BalanceSettled.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
+	import { refundPanel } from '#lib/components/admin/refund-panel.svelte.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
@@ -125,6 +126,14 @@
 	let balanceDue = $derived(balanceToCollect(data.reservation));
 	let alreadyPaid = $derived(paidOnSite(data.reservation));
 	const money = (cents: number) => formatCurrency(cents, data.reservation.currency, 'fr-FR');
+
+	// On a phone, money to give back is said under the title, not at the bottom with the
+	// actions. An open panel stays where it was opened, whatever becomes of the alert.
+	let refundOnTop = $derived(
+		refundPanel.isOpen && refundPanel.reservationId === data.reservation.id && refundPanel.status === data.reservation.status
+			? refundPanel.hadAlert
+			: Boolean(data.refundOwed)
+	);
 
 	/** Why the last « comme réglé » did nothing. */
 	let settleRefusal = $state<{ reservationId: string; error: string } | null>(null);
@@ -308,6 +317,12 @@ END:VCALENDAR`;
 			</div>
 		</div>
 	</div>
+
+	{#if refundOnTop}
+		<div class="mb-6 space-y-3 lg:hidden">
+			<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+		</div>
+	{/if}
 
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 		<!-- Main Content (2 columns) -->
@@ -683,8 +698,11 @@ END:VCALENDAR`;
 			<!-- Actions -->
 			<div class="bg-background rounded-lg border border-border-card p-6">
 				<h2 class="text-lg font-semibold text-foreground mb-4">Actions</h2>
-				<div class="space-y-3">
-					<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+				<div class="flex flex-col gap-3">
+					<!-- `contents`, so that a panel with nothing to say takes no room. -->
+					<div class={refundOnTop ? 'hidden lg:contents' : 'contents'}>
+						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+					</div>
 
 					<!-- Admin Actions -->
 					{#if data.reservation.status === 'confirmed'}
@@ -897,7 +915,7 @@ END:VCALENDAR`;
 						/>
 					{/if}
 
-					<div class="border-t border-border-card my-3"></div>
+					<div class="border-t border-border-card"></div>
 
 					<!-- Utility Actions -->
 					<button

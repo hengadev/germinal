@@ -225,11 +225,34 @@ describe('on the page of the Reservation', () => {
 		return within(await screen.findByRole('dialog'));
 	};
 
-	it('has the alert and its panel', async () => {
+	/** The page is drawn for both sizes: the copy a class hides on one of them. */
+	const copies = () =>
+		screen.queryAllByText(/^Remboursement de/).map((alert) => (alert.closest('.lg\\:hidden') ? 'phone' : alert.closest('.hidden.lg\\:contents') ? 'computer' : 'both'));
+	const onPhone = () => within(document.querySelector<HTMLElement>('.lg\\:hidden')!);
+
+	it('has the alert and its panel under the title on a phone, and among the actions on a computer', async () => {
 		page();
-		expect(screen.getByText(/^Remboursement de/)).toBeVisible();
-		await open();
-		expect(field()).toHaveValue('43,20');
+		expect(copies()).toEqual(['phone', 'computer']);
+		const title = screen.getByRole('heading', { level: 1 });
+		const first = screen.getAllByText(/^Remboursement de/)[0];
+		expect(title.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(first.compareDocumentPosition(screen.getByText('Informations de l\'Invité')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		await fireEvent.click(onPhone().getByRole('button', { name: 'Traiter le remboursement' }));
+		expect(onPhone().getByRole('textbox', { name: 'Montant à rembourser' })).toHaveValue('43,20');
+	});
+
+	it('does not move while it is open, though nothing is owed any more', async () => {
+		const data = { reservation: { ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: REFUSED as object | null };
+		const { rerender } = render(WithToasts, { component: Booking, data });
+		await fireEvent.click(onPhone().getByRole('button', { name: 'Traiter le remboursement' }));
+		await rerender({ component: Booking, data: { ...data, refundOwed: null } });
+		expect(onPhone().getByRole('textbox', { name: 'Montant à rembourser' })).toBeInTheDocument();
+	});
+
+	it('is drawn once, among the actions, when nothing is owed', () => {
+		render(WithToasts, { component: Booking, data: { reservation: { ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: null } });
+		expect(screen.getAllByRole('button', { name: 'Traiter le remboursement' })).toHaveLength(1);
+		expect(document.querySelector('.lg\\:hidden')).toBeNull();
 	});
 
 	it('says who settled the Balance and when, on the Event’s clock', () => {
