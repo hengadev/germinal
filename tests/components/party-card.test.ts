@@ -12,6 +12,9 @@ import WithToasts from './WithToasts.svelte';
 
 const seating = (id: string, startTime: string, booked = 13) => ({ id, startTime, booked, totalCapacity: 24, parties: [] });
 
+// The browser of the tests does not scroll.
+Element.prototype.scrollIntoView ??= () => {};
+
 /** The card of Greta Olsen, at 19 h 00, for someone who has these permissions. */
 function drawCard(permissions: object, party: object = {}) {
 	return render(WithToasts, {
@@ -65,6 +68,14 @@ describe('the card of a party, when an action is refused', () => {
 	});
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it('brings the choice of another time into sight, however low the card is', async () => {
+		const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
+		drawCard({ canMove: true });
+		await press('Déplacer Greta Olsen');
+		expect(shown.mock.contexts[0]).toBe(screen.getByRole('button', { name: /^21 h 15/ }).closest('.scroll-mb-24'));
+		expect(shown).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' });
 	});
 
 	it('says why, even to someone who cannot let people in, and reads the list again', async () => {

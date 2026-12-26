@@ -7,7 +7,7 @@
 	import { enhance, type ActionResult } from '$app/forms';
 	import { slide } from 'svelte/transition';
 	import { ArrowRightLeft, LoaderCircle } from '@lucide/svelte';
-	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
+	import { cubicOut, motion, prefersReducedMotion } from '#lib/components/staff/motion.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import { seatingTime, seatsLeftLabel } from './helpers';
@@ -32,6 +32,9 @@
 	const name = $derived(party.guestName ?? 'cette réservation');
 	const hour = (seating: DayGuestSeating) => (timeZone ? seatingTime(seating, timeZone) : '');
 
+	/** An hour in a sentence: never cut between two lines. */
+	const whole = (time: string) => time.replaceAll(' ', '\u00a0');
+
 	let toId = $state<string | null>(null);
 	const to = $derived(targets.find((target) => target.id === toId));
 	let sending = $state(false);
@@ -52,9 +55,12 @@
 		'inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-base font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60';
 </script>
 
+<!-- Opened from the ⋮ of a card low on the screen, it would be under the bottom bar. -->
 <div
-	class="mt-3 border-t border-border-card pt-3"
+	class="mt-3 scroll-mb-24 border-t border-border-card pt-3"
 	transition:slide={{ duration: motion(200), easing: cubicOut }}
+	onintroend={(event) =>
+		event.currentTarget.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })}
 >
 	{#if to}
 		<form
@@ -77,7 +83,7 @@
 			<input type="hidden" name="reservationId" value={party.id} />
 			<input type="hidden" name="toSeatingId" value={to.id} />
 			<p class="text-sm font-medium text-foreground outline-none" tabindex="-1" {@attach focus}>
-				Déplacer {name} de {from} à {hour(to)}&nbsp;?{party.hasEmail ? ' Un email lui sera envoyé.' : ''}
+				Déplacer {name} de {whole(from)} à {whole(hour(to))}&nbsp;?{party.hasEmail ? ' Un email lui sera envoyé.' : ''}
 			</p>
 			<div class="mt-2 flex flex-wrap gap-2">
 				<button
