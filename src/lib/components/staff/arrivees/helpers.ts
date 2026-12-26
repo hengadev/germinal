@@ -4,6 +4,7 @@
  */
 import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { searchScore, searchTerms } from '#lib/utils/fuzzy-search.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 
 export type ArriveesFields = { guestList: boolean; dietary: boolean; contact: boolean };
@@ -72,12 +73,11 @@ export function settleTimeLabel(at: Date, timeZone?: string): string {
 
 /** What the search box matches: the name, plus phone and e-mail when they may be seen. */
 export function matches(party: DayGuestParty, query: string): boolean {
-	const q = query.trim().toLowerCase();
-	if (!q) return true;
-	const digits = q.replace(/\D/g, '');
+	const terms = searchTerms(query);
+	if (terms.length === 0) return true;
+	const digits = query.replace(/\D/g, '');
 	return (
-		(party.guestName ?? '').toLowerCase().includes(q) ||
-		(party.guestEmail ?? '').toLowerCase().includes(q) ||
+		searchScore(terms, [party.guestName, party.guestEmail]) > 0 ||
 		(digits.length >= 3 && (party.guestPhone ?? '').replace(/\D/g, '').includes(digits))
 	);
 }
