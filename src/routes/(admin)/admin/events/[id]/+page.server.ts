@@ -1204,6 +1204,7 @@ const editorActions: Actions = {
 // The saves that change what the Event holds mark it modified, whatever
 // they write: the Events list sorts by « Dernière modification ».
 const CONTENT_ACTIONS = new Set([
+	'saveBrief',
 	'updateEvent',
 	'updatePublication',
 	'updateMedia',

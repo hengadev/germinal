@@ -265,6 +265,78 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(prices()).toEqual({ 'original-2099-12-27': 7200, 'original-2099-12-28': 7200 });
 	});
 
+	/** The Event with its team: a cook and a waiter, and what the Brief says to the cook. */
+	const briefed = (visibility: 'draft' | 'public') => {
+		server.mockImplementation(async (url) =>
+			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, user: {}, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
+		);
+		return { ...saved('briefed', 'Table d’hiver', visibility, ['2099-12-27']), staffBrief: { general: 'Portes à 18 h', roles: [{ staffRoleId: 'Cuisine', body: 'Pain au four' }] } };
+	};
+	/** What the bar says, in a word: the changes that wait. */
+	const waiting = () => screen.queryByRole('region', { name: 'Modifications en attente' });
+	async function openBrief() {
+		await press(screen.getByRole('tab', { name: /^Brief/ }));
+		return within(document.getElementById('panel-brief')!);
+	}
+	async function write(target: HTMLElement, value: string) {
+		await fireEvent.focusIn(target);
+		await fireEvent.input(target, { target: { value } });
+		await looked();
+	}
+
+	it('holds the Brief in the bar on a published Event, and never says that it is online', async () => {
+		openKept(briefed('public') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		const general = brief.getByLabelText('Brief général');
+		await fireEvent.focusIn(general);
+		// The roles come once the tab is open: that is not a change.
+		const kitchen = await brief.findByLabelText(/Cuisine/);
+		await looked();
+		expect(kitchen).toHaveValue('Pain au four');
+		expect(waiting()).toBeNull();
+
+		await write(kitchen, 'Pain au four à 19 h');
+		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré L’équipe ne voit rien avant l’enregistrement.');
+		const question = await ask();
+		expect(question).toHaveTextContent('Onglet modifié : Brief');
+		expect(question).not.toHaveTextContent('billet');
+		accept('Brief enregistré.');
+		await saveAll();
+		expect(await screen.findByRole('listitem', { name: 'Succès' })).toHaveTextContent(/^Modifications enregistrées\.$/);
+		// The waiter's part, left alone, is not sent: nothing of someone else's is replaced.
+		expect([...received[0].keys()]).toEqual(['general', 'role_Cuisine']);
+		expect(waiting()).toBeNull();
+	});
+
+	it('asks before the text of the Brief is lost', async () => {
+		openKept(briefed('public') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		await write(brief.getByLabelText('Brief général'), 'Portes à 19 h');
+		expect(leaveFor('/admin/events')).toBe(false);
+		expect(await screen.findByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeVisible();
+	});
+
+	it('saves the Brief by itself on a draft, and lets the Admin go on writing', async () => {
+		openKept(briefed('draft') as ReturnType<typeof saved>);
+		const brief = await openBrief();
+		const general = brief.getByLabelText('Brief général');
+		await write(general, 'Portes à 19 h ');
+		await fireEvent.focusOut(general);
+		await waitFor(() => expect(received.map((form) => form.get('general'))).toEqual(['Portes à 19 h ']));
+		expect(general).toBeEnabled();
+		expect(general).toHaveValue('Portes à 19 h ');
+	});
+
+	it('saves by itself what waited, once a public Event is a draft again', async () => {
+		const show = openKept(original);
+		await type('titleFr', 'Table de printemps');
+		await bar();
+		await show({ ...original, event: { ...original.event, visibility: 'draft' } });
+		await waitFor(() => expect(received.map((form) => form.get('titleFr'))).toEqual(['Table de printemps']), { timeout: 5000 });
+		expect(await screen.findByText(/^Enregistré à l’instant/)).toBeVisible();
+		expect(waiting()).toBeNull();
+	});
+
 	it('gives a day picked again the price it had, unless « Annuler » came between', async () => {
 		openKept(original);
 		await press(day(NEW_DAY));

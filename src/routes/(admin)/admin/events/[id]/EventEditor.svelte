@@ -36,7 +36,7 @@
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
 	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
-	import { modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
+	import { heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	import Essentiel from './Essentiel.svelte';
@@ -209,6 +209,7 @@
 	let programmeTab: ReturnType<typeof Programme> | undefined = $state();
 	let practicalTab: ReturnType<typeof PracticalInfo> | undefined = $state();
 	let afterEventTab: ReturnType<typeof AfterEvent> | undefined = $state();
+	let briefTab: ReturnType<typeof Brief> | undefined = $state();
 	const unsavedValues: UnsavedEditorValues = $derived({
 		essentiel: essentielTab?.warningValues(),
 		lieu: lieuTab?.warningValues(),
@@ -257,7 +258,8 @@
 	);
 
 	// Save controller (issue 016, ADR 0010): each form of the Event's own
-	// tabs is a unit it saves — the operational tabs keep their own actions.
+	// tabs, and the Brief's, is a unit it saves — the other operational tabs
+	// keep their own actions.
 	// It gives the header its save status, the tab labels their « modifié »
 	// mark and the leave guard its answer. On a Draft, every tab saves
 	// itself (issues 018, 019) and loses its save button — Seatings and
@@ -265,7 +267,7 @@
 	// published Event holds every edit: no save buttons, one bar to save
 	// them all or discard them (issue 020).
 	const modeOf = (visibility: string) => (visibility === 'draft' ? 'draft' : 'published');
-	const AUTOSAVED_TABS: ReadonlySet<string> = new Set(['essentiel', 'lieu', 'dates-seances', 'tarifs', 'programme', 'visuels', 'pratique', 'portfolio']);
+	const AUTOSAVED_TABS: ReadonlySet<string> = new Set(['essentiel', 'lieu', 'dates-seances', 'tarifs', 'programme', 'visuels', 'pratique', 'portfolio', 'brief']);
 	// Pricing refers to Services « Dates & séances » saves: its save waits,
 	// and it follows the meals picked there.
 	const SAVED_AFTER: Record<string, string[]> = { tarifs: ['dates-seances'] };
@@ -295,6 +297,7 @@
 		visuels: () => visualsTab?.restore(),
 		pratique: () => practicalTab?.restore(),
 		'apres-evenement': () => afterEventTab?.restore(),
+		brief: () => briefTab?.restore(),
 		'portfolio:recap': () => portfolioTab?.restoreRecap(),
 		'portfolio:event-photos': () => portfolioTab?.restorePhotos(),
 	};
@@ -303,7 +306,7 @@
 		const root = rootEl;
 		if (!root) return;
 		// In tab order: « Dates & séances » saves before « Menus & tarifs ».
-		for (const { id } of EDITOR_TABS) {
+		for (const { id } of tabs) {
 			// A form marked `data-editor-skip` (« Publication », ADR 0010) saves
 			// on its own: never a unit, so its changes and its submit pass by.
 			const forms = [...(root.querySelector(`[data-editor-tab="${id}"]`)?.querySelectorAll<HTMLFormElement>('form:not([data-editor-skip])') ?? [])];
@@ -431,7 +434,7 @@
 	// tabs; « Enregistrer » asks first, then saves them all in tab order
 	// (« Dates & séances » before « Menus & tarifs »), reloads the page data
 	// once and reports in one toast; « Annuler » puts them back as saved.
-	const heldTabs = $derived(held ? modifiedTabs(saveState.tabs, portfolioOnly ? tabs : EDITOR_TABS) : []);
+	const heldTabs = $derived(held ? modifiedTabs(saveState.tabs, tabs) : []);
 	// A meal picked in « Dates & séances » goes on sale at the usual price:
 	// the dialog says it, as « Menus & tarifs » may never have been opened.
 	const addedMeals = $derived(pricingTab?.addedMeals() ?? []);
@@ -471,7 +474,7 @@
 			await finishSaveBatch(root, results.some((result) => result.outcome.ok));
 			savingAll = false;
 		}
-		const report = saveAllReport(results, EDITOR_TABS);
+		const report = saveAllReport(results, tabs);
 		unsavedAfterSave = report.unsaved;
 		const summary = saveAllToast(report);
 		if (summary.level === 'success') toast.success(summary.title, summary.message);
@@ -512,8 +515,8 @@
 
 	// Unsaved-changes guard (issue 037): leaving with an edited tab asks
 	// first — an in-page dialog for in-app moves, the browser's own prompt
-	// for closing or reloading. Switching tabs is not leaving. Only the
-	// Event's own tabs are guarded, not the operational ones.
+	// for closing or reloading. Switching tabs is not leaving. Only what the
+	// save controller saves is guarded, not the other operational tabs.
 	let leaveDialogOpen = $state(false);
 	let pendingLeave: (() => void) | null = null;
 	let leaving = false;
@@ -888,13 +891,13 @@
 
 	{#if !portfolioOnly}
 	{#snippet team()}<Team {data} {form} bind:eventStaff />{/snippet}
-	{#snippet brief()}<Brief {data} {form} active={activeTab === panelIndex('brief')} />{/snippet}
+	{#snippet brief()}<Brief bind:this={briefTab} {data} active={activeTab === panelIndex('brief')} />{/snippet}
 	{#snippet tasks()}<Tasks {data} {form} {eventStaff} />{/snippet}
 	{#snippet reservations()}<Reservations {data} />{/snippet}
 	{#snippet bilan()}<Bilan {data} />{/snippet}
 	{#snippet promotions()}<PromoCodes {data} {form} />{/snippet}
 	{@render panel('team', team, false)}
-	{@render panel('brief', brief, false)}
+	{@render panel('brief', brief)}
 	{@render panel('tasks', tasks, false)}
 	{@render panel('reservations', reservations, false)}
 	{@render panel('bilan', bilan, false)}
@@ -926,7 +929,7 @@
 						{/each}
 					</ul>
 				{:else}
-					<p class="text-muted-foreground">Rien n’est visible en ligne avant l’enregistrement.</p>
+					<p class="text-muted-foreground">{heldNotice(heldTabs)}</p>
 				{/if}
 			</div>
 			<div class="flex gap-3 sm:ml-auto">
@@ -956,7 +959,7 @@
 <Modal
 	bind:isOpen={confirmSaveOpen}
 	title="Enregistrer les modifications ?"
-	description="Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet."
+	description={saveConsequence(heldTabs)}
 >
 	<p class="text-sm text-foreground-alt">
 		{heldTabs.length === 1 ? 'Onglet modifié :' : 'Onglets modifiés :'}

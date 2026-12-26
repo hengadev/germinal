@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import {
+	heldNotice,
 	modifiedTabs,
 	modifiedTabsLabel,
 	newMealLines,
 	quoteList,
 	saveAllReport,
 	saveAllToast,
+	saveConsequence,
 	tabOfUnit,
 } from '#lib/utils/editor-held.ts';
 
@@ -142,5 +144,33 @@ describe('saveAllToast', () => {
 		expect(saveAllToast({ saved: [], unsaved: [TABS[1]] }).message).toBe(
 			'Non enregistré : « Lieu ». Ses modifications sont conservées.'
 		);
+	});
+});
+
+describe('the Brief, which only the team reads', () => {
+	const [essentiel] = TABS;
+	const brief = { id: 'brief', title: 'Brief' };
+
+	it('is never said to be online', () => {
+		const said = [
+			saveConsequence([brief]),
+			heldNotice([brief]),
+			saveAllToast({ saved: [brief], unsaved: [] }).message,
+			saveAllToast({ saved: [essentiel, brief], unsaved: [] }).message,
+		];
+		expect(said).toEqual([
+			'Le brief est destiné à l’équipe : les visiteurs ne le voient pas.',
+			'L’équipe ne voit rien avant l’enregistrement.',
+			'Modifications enregistrées.',
+			'Modifications enregistrées.',
+		]);
+	});
+
+	it('is set apart when it is saved with a tab that visitors read', () => {
+		expect(saveConsequence([essentiel, brief])).toBe(
+			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné à l’équipe.'
+		);
+		expect(saveConsequence([essentiel])).toBe('Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet.');
+		expect(heldNotice([essentiel, brief])).toBe('Rien n’est visible en ligne avant l’enregistrement.');
 	});
 });

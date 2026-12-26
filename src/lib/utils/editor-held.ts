@@ -36,6 +36,24 @@ export function modifiedTabs(units: Readonly<Record<string, TabSaveState>>, tabs
 	return tabs.filter((tab) => modified.has(tab.id));
 }
 
+/** Tabs written for the team: saving them changes nothing online. */
+const TEAM_TABS: ReadonlySet<string> = new Set(['brief']);
+const isForTeam = (tab: HeldTab) => TEAM_TABS.has(tab.id);
+
+/** What a save of the modified `tabs` changes, and for whom, before it is confirmed. */
+export function saveConsequence(tabs: readonly HeldTab[]): string {
+	if (tabs.length > 0 && tabs.every(isForTeam)) return 'Le brief est destiné à l’équipe : les visiteurs ne le voient pas.';
+	const except = tabs.some(isForTeam) ? ', sauf le brief, destiné à l’équipe' : '';
+	return `Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet${except}.`;
+}
+
+/** Who sees nothing of the modified `tabs` until they are saved. */
+export function heldNotice(tabs: readonly HeldTab[]): string {
+	return tabs.length > 0 && tabs.every(isForTeam)
+		? 'L’équipe ne voit rien avant l’enregistrement.'
+		: 'Rien n’est visible en ligne avant l’enregistrement.';
+}
+
 /** « 1 onglet modifié », « 3 onglets modifiés ». */
 export function modifiedTabsLabel(count: number): string {
 	return count === 1 ? '1 onglet modifié' : `${count} onglets modifiés`;
@@ -116,7 +134,8 @@ export function saveAllReport(results: readonly TabSaveResult[], tabs: readonly 
 /** The one toast reporting a save of every held tab. */
 export function saveAllToast(report: SaveAllReport): { level: 'success' | 'error'; title: string; message: string } {
 	if (report.unsaved.length === 0) {
-		return { level: 'success', title: 'Succès', message: 'Modifications enregistrées et visibles en ligne.' };
+		const online = report.saved.some(isForTeam) ? '' : ' et visibles en ligne';
+		return { level: 'success', title: 'Succès', message: `Modifications enregistrées${online}.` };
 	}
 	const which = quoteList(report.unsaved.map((tab) => tab.title));
 	const kept = report.unsaved.length === 1 ? 'Ses modifications sont conservées.' : 'Leurs modifications sont conservées.';

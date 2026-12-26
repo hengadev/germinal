@@ -92,6 +92,14 @@ describe('saveEventBrief', () => {
 		);
 	});
 
+	it('saves no part of a refused Brief', async () => {
+		const { saveEventBrief, getEventBrief } = await import('../../src/lib/server/services/staff-brief');
+		const { event, roleA, roleB } = await seed();
+		await saveEventBrief(event.id, { general: 'Général', roles: { [roleA.id]: 'Partie' } });
+		await expect(saveEventBrief(event.id, { general: 'Autre', roles: { [roleB.id]: 'nope' } })).rejects.toThrow();
+		expect((await getEventBrief(event.id)).general).toBe('Général');
+	});
+
 	it('clears an emptied general part and deletes an emptied role part', async () => {
 		const { saveEventBrief, getEventBrief } = await import('../../src/lib/server/services/staff-brief');
 		const { event, roleA } = await seed();
