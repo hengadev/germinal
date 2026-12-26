@@ -208,7 +208,8 @@ describe('refund_failed alerts', () => {
 			eventTitle: 'Événement alerte',
 			amount: payment.amount,
 			currency: 'EUR',
-			detail: 'Refund failed: Card declined',
+			detail: 'Refus de Stripe, voir le détail',
+			stripeSays: 'Card declined',
 			href: `/admin/reservations/${reservation.id}`
 		});
 		expect(found[0].seatingStart).toBeInstanceOf(Date);
@@ -237,6 +238,26 @@ describe('refund_failed alerts', () => {
 		expect(found[0]).toMatchObject({ kind: 'refund_failed', reservationId: reservation.id, amount: 2000 });
 	});
 
+	it.each([
+		['Refund failed: charge_already_refunded', 'Paiement déjà remboursé'],
+		['Refund failed: Charge ch_1 has already been refunded.', 'Paiement déjà remboursé'],
+		['Refund failed: Insufficient funds in your Stripe balance to refund this amount.', 'Plus assez d’argent sur le compte Stripe'],
+		['Refund failed: Charge ch_1 has been charged back; cannot issue a refund.', 'Paiement contesté par le client auprès de sa banque'],
+		['Refund failed: {"target":5000,"code":"expired_or_canceled_card","message":"expired_or_canceled_card"}', 'Carte bancaire du client fermée'],
+		['Refund failed: {"target":5000,"code":"insufficient_funds","message":"Something new"}', 'Plus assez d’argent sur le compte Stripe'],
+	])('gives the reason in French: %s', async (lastError, detail) => {
+		await seedReservation({ lastError });
+		expect(await alerts()).toMatchObject([{ detail, stripeSays: null, amount: 5000 }]);
+	});
+
+	it('keeps the rest of what is owed after a smaller refund, whoever makes it', async () => {
+		const { reservation, payment } = await seedReservation();
+		await reservationsService.processRefund(reservation.id, 1000);
+		expect(await alerts()).toMatchObject([{ kind: 'refund_failed', amount: 4000 }]);
+		await paymentsService.handleRefund({ payment_intent: payment.stripePaymentIntentId, amount: payment.amount, amount_refunded: 3000 } as any);
+		expect(await alerts()).toMatchObject([{ kind: 'refund_failed', amount: 2000 }]);
+	});
+
 	it('counts by kind for the sidebar badge', async () => {
 		await seedReservation();
 		const counts = await moneyAlertsService.moneyAlertCounts(NOW);
@@ -256,7 +277,7 @@ describe('a successful refund clears the recorded failure', () => {
 			payment.amount,
 			`retry-${payment.id}`
 		);
-		expect(result).not.toBeNull();
+		expect(result).toEqual({ amount: payment.amount, missing: null });
 		const after = await testDb.query.payments.findFirst({ where: eq(payments.id, payment.id) });
 		expect(after?.lastError).toBeNull();
 		expect(await alerts()).toHaveLength(0);

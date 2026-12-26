@@ -1,12 +1,21 @@
 import { db } from '../db';
 import { logger } from '#lib/server/logger.ts';
-import { payments } from '../db/schema';
+import { auditLog, payments } from '../db/schema';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { sendTicketNotifications } from './ticket-notifications';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import { confirmReservationForPayment, expireReservationForFailedPayment } from './reservation-transitions';
+import { OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION } from './deposit';
+import {
+	givenUpJournalId,
+	lastErrorAfterRefund,
+	readRefundFailure,
+	someRefundWasGivenUp,
+	targetAfter,
+	writeRefundFailure,
+} from './refund-failure';
 
 /**
  * Find the payment of a Stripe object by any of the ids it may be stored
@@ -337,30 +346,34 @@ export async function handleRefund(charge: Stripe.Charge) {
 		return;
 	}
 
-	const isFullyRefunded = charge.amount_refunded === charge.amount;
+	// Once Stripe has given a refund up, this event may still count it, all the
+	// more when it comes late: only the list of the refunds tells the truth.
+	const refundedSoFar = (await someRefundWasGivenUp(payment.reservationId))
+		? await (await import('./stripe')).refundedByStripe(payment.stripePaymentIntentId)
+		: charge.amount_refunded;
+	const isFullyRefunded = refundedSoFar === charge.amount;
 
 	// What this event adds to the refunds already recorded. Read under a lock,
 	// so an event delivered twice is announced once. Nothing to add: the app
 	// made this refund itself, or the event arrives late.
 	const newlyRefunded = await db.transaction(async (tx: typeof db) => {
-		const [{ recorded }] = await tx
-			.select({ recorded: payments.refundedAmount })
+		const [{ recorded, lastError }] = await tx
+			.select({ recorded: payments.refundedAmount, lastError: payments.lastError })
 			.from(payments)
 			.where(eq(payments.id, payment.id))
 			.for('update');
-		if (charge.amount_refunded <= recorded) return 0;
+		if (refundedSoFar <= recorded) return 0;
 
 		await tx.update(payments)
 			.set({
 				status: isFullyRefunded ? 'refunded' : 'partially_refunded',
-				refundedAmount: charge.amount_refunded,
-				// Issue 042: a refund that reached Stripe clears any recorded
-				// refund failure, so the « À traiter » alert disappears.
-				lastError: null,
+				refundedAmount: refundedSoFar,
+				// Less than what is owed leaves the rest in À traiter.
+				lastError: lastErrorAfterRefund(lastError, { amount: payment.amount, refundedAmount: refundedSoFar }),
 				updatedAt: new Date(),
 			})
 			.where(eq(payments.id, payment.id));
-		return charge.amount_refunded - recorded;
+		return refundedSoFar - recorded;
 	});
 
 	if (newlyRefunded === 0) {
@@ -423,4 +436,67 @@ export async function handleRefund(charge: Stripe.Charge) {
 			}
 		}
 	}
+}
+
+const idOf = (value: string | { id: string } | null | undefined) => (typeof value === 'string' ? value : (value?.id ?? null));
+
+/**
+ * Handle refund.failed: Stripe had accepted a refund, made here or in its
+ * dashboard, and gives it up, sometimes weeks later (the card was closed).
+ * The money is back on the Stripe account, so it is no longer refunded, and
+ * waits in À traiter. The Guest is not written to: a person has to find
+ * another way to pay them back first.
+ *
+ * Counted once per refund, by the id of its line in the Journal, and from the
+ * refund's own amount: Stripe does not document what becomes of the charge's.
+ */
+export async function handleRefundFailed(refund: Stripe.Refund) {
+	const paymentIntentId = idOf(refund.payment_intent);
+	const chargeId = idOf(refund.charge);
+	const ids = [
+		...(paymentIntentId ? [eq(payments.stripePaymentIntentId, paymentIntentId)] : []),
+		...(chargeId ? [eq(payments.stripeChargeId, chargeId)] : []),
+	];
+	const payment = ids.length > 0 ? await db.query.payments.findFirst({ where: or(...ids) }) : null;
+	if (!payment) {
+		logger.warn({ refundId: refund.id, paymentIntentId, chargeId }, 'Failed refund of an unknown Payment');
+		return;
+	}
+
+	await db.transaction(async (tx: typeof db) => {
+		const [now] = await tx.select().from(payments).where(eq(payments.id, payment.id)).for('update');
+		const reason = refund.failure_reason ?? 'unknown';
+		const counted = await tx
+			.insert(auditLog)
+			.values({
+				id: givenUpJournalId(refund.id),
+				action: REFUND_FAILED_ACTION,
+				entityType: 'reservation',
+				entityId: payment.reservationId,
+				metadata: { missing: refund.amount, reason, refundId: refund.id, by: 'stripe' },
+			})
+			.onConflictDoNothing()
+			.returning({ id: auditLog.id });
+		if (counted.length === 0) return;
+
+		// A refund that was never recorded here is not taken away from the others.
+		const wasRecorded = now.refundedAmount >= refund.amount;
+		const refundedAmount = wasRecorded ? now.refundedAmount - refund.amount : now.refundedAmount;
+		const previous = readRefundFailure(now.lastError);
+		await tx
+			.update(payments)
+			.set({
+				refundedAmount,
+				status: refundedAmount > 0 ? 'partially_refunded' : 'succeeded',
+				lastError: writeRefundFailure({
+					target: targetAfter(previous, refundedAmount + refund.amount),
+					code: reason,
+					message: reason,
+					// Every refund that is recorded here was announced.
+					...(wasRecorded || previous?.guestWasTold ? { guestWasTold: true } : {}),
+				}),
+				updatedAt: new Date(),
+			})
+			.where(eq(payments.id, payment.id));
+	});
 }

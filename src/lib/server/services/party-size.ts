@@ -34,7 +34,7 @@ import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { quotePartySize } from '#lib/utils/party-size.ts';
 import type { BalanceRevision } from '#lib/utils/balance-due.ts';
-import { heldTotal, type GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
+import { heldTotal, type GiftCardRefusal, type MissingRefund } from '#lib/utils/deposit-refund.ts';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 
 export type ChangeGuestsResult =
@@ -51,6 +51,8 @@ export type ChangeGuestsResult =
 			/** What a gift card could not take back: in À traiter. */
 			owedOtherwise: number;
 			giftCardRefusal: GiftCardRefusal | null;
+			/** What Stripe did not give back: in À traiter. */
+			missing: MissingRefund | null;
 	  }
 	| { ok: false; error: string };
 
@@ -72,7 +74,13 @@ export async function changeGuests(input: {
 	// Email data filled inside the transaction, sent only once it commits:
 	// a send failure must not fail the change. A box, so the transaction's
 	// assignment is visible after it.
-	const out: { email?: Parameters<typeof sendReservationModifiedEmail>[0] } = {};
+	const out: {
+		email?: Parameters<typeof sendReservationModifiedEmail>[0];
+		/** What the Journal says of the change, the refund apart. */
+		change?: Record<string, unknown>;
+		/** The gift card's part of the refund. */
+		giftCardAmount: number;
+	} = { giftCardAmount: 0 };
 	// What Stripe gives back (issue 047), decided inside the transaction,
 	// asked for after it.
 	const refund: {
@@ -191,7 +199,7 @@ export async function changeGuests(input: {
 			asked > 0
 				? await startRefund(tx, { reservationId, amount: asked, actorId })
 				: { giftCard: 0, bankCard: 0, otherwise: 0, giftCardRefusal: null };
-		const refunded = shares.giftCard + shares.bankCard;
+		out.giftCardAmount = shares.giftCard;
 		if (shares.bankCard > 0 && deposit.payment) {
 			refund.amount = shares.bankCard;
 			refund.payment = deposit.payment;
@@ -213,26 +221,18 @@ export async function changeGuests(input: {
 			})
 			.where(eq(reservations.id, reservationId));
 
-		await recordAuditLog({
-			adminId: actorId,
-			action: 'reservation.change_guests',
-			entityType: 'reservation',
-			entityId: reservationId,
-			metadata: {
-				reservationId,
-				before: {
-					quantity: party.quantity,
-					total: party.totalAmount,
-					balance: party.balanceAmount,
-				},
-				after: { quantity, total: quote.quote.total, balance: quote.quote.balance },
-				overflow,
-				...(onSite.giftCardCredit > 0 ? { giftCardCreditedBack: onSite.giftCardCredit } : {}),
-				...(onSite.toGiveBack > 0 ? { givenBackOnSite: onSite.toGiveBack } : {}),
-				...(refunded > 0 ? { refundAmount: refunded } : {}),
-				...(shares.giftCard > 0 ? { giftCardAmount: shares.giftCard } : {}),
+		out.change = {
+			reservationId,
+			before: {
+				quantity: party.quantity,
+				total: party.totalAmount,
+				balance: party.balanceAmount,
 			},
-		});
+			after: { quantity, total: quote.quote.total, balance: quote.quote.balance },
+			overflow,
+			...(onSite.giftCardCredit > 0 ? { giftCardCreditedBack: onSite.giftCardCredit } : {}),
+			...(onSite.toGiveBack > 0 ? { givenBackOnSite: onSite.toGiveBack } : {}),
+		};
 
 		// Issue 025: the email is written in the Guest's language, defaulting
 		// to English when it is unknown (null).
@@ -258,8 +258,6 @@ export async function changeGuests(input: {
 				quantity,
 				balanceDue: onSite.toCollect,
 				currency: party.currency,
-				...(refunded > 0 ? { refundedAmount: refunded } : {}),
-				...(shares.giftCard > 0 ? { giftCardAmount: shares.giftCard } : {}),
 			},
 		};
 
@@ -271,9 +269,10 @@ export async function changeGuests(input: {
 			balance: quote.quote.balance,
 			onSite,
 			currency: party.currency,
-			refunded,
+			refunded: shares.giftCard,
 			owedOtherwise: shares.otherwise,
 			giftCardRefusal: shares.giftCardRefusal,
+			missing: null as MissingRefund | null,
 		};
 	}).catch(giftCardCreditRefusal);
 
@@ -285,14 +284,30 @@ export async function changeGuests(input: {
 	// (which finds the quantity already changed and refunds nothing) can
 	// never refund twice.
 	if (refund.amount > 0 && refund.payment) {
-		try {
-			await refundAfterCancellation(refund.payment, refund.amount, refund.idempotencyKey!);
-		} catch (err) {
-			logger.error({ err, reservationId }, 'Party-size refund failed after the change');
-		}
+		const byStripe = await refundAfterCancellation(refund.payment, refund.amount, refund.idempotencyKey!, actorId);
+		result.refunded += byStripe.amount;
+		result.missing = byStripe.missing;
 	}
 
+	// The Journal and the Guest are told of what was really given back.
+	await recordAuditLog({
+		adminId: actorId,
+		action: 'reservation.change_guests',
+		entityType: 'reservation',
+		entityId: reservationId,
+		metadata: {
+			...out.change,
+			...(result.refunded > 0 ? { refundAmount: result.refunded } : {}),
+			...(out.giftCardAmount > 0 ? { giftCardAmount: out.giftCardAmount } : {}),
+			...(result.missing ? { missing: result.missing.amount } : {}),
+		},
+	});
+
 	const email = out.email;
+	if (email?.partyChange && result.refunded > 0) {
+		email.partyChange.refundedAmount = result.refunded;
+		if (out.giftCardAmount > 0) email.partyChange.giftCardAmount = out.giftCardAmount;
+	}
 	if (email?.guestEmail) {
 		try {
 			await sendReservationModifiedEmail(email);

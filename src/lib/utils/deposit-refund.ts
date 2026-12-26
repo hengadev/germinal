@@ -51,20 +51,52 @@ export function owedOtherwiseFr(refusal: GiftCardRefusal | null, cents: number, 
 	return `Carte cadeau ${REFUSAL_FR[refusal ?? 'cancelled']} : ${formatCurrency(cents, currency, 'fr-FR')} à rendre autrement.`;
 }
 
+/** What Stripe did not give back of a refund: still owed. */
+export interface MissingRefund {
+	/** In minor units. */
+	amount: number;
+	/** Stripe said no. Otherwise it did not answer, and nobody knows. */
+	refused: boolean;
+}
+
+/** Who reads it: an Admin finishes in À traiter, the Staff cannot. */
+export type RefundReader = 'admin' | 'staff';
+
+/** What Stripe did not give back, and who has to finish. */
+export function missingRefundFr(missing: MissingRefund, currency: string, reader: RefundReader): string {
+	const money = formatCurrency(missing.amount, currency, 'fr-FR');
+	if (reader === 'staff') {
+		return missing.refused
+			? `Le remboursement de ${money} n’est pas passé : prévenez un administrateur.`
+			: `Stripe n’a pas répondu pour le remboursement de ${money} : prévenez un administrateur.`;
+	}
+	return missing.refused
+		? `Stripe a refusé le remboursement de ${money} : il est à refaire dans À traiter.`
+		: `Stripe n’a pas répondu pour le remboursement de ${money} : il est à vérifier dans À traiter.`;
+}
+
 /** What the Admin and the Staff read once a Reservation is cancelled. */
-export function cancelledFr(result: {
-	/** Really given back, in cents. */
-	appliedAmount: number;
-	owedOtherwise: number;
-	giftCardRefusal: GiftCardRefusal | null;
-	currency: string;
-}): string {
-	const { appliedAmount, owedOtherwise, giftCardRefusal, currency } = result;
+export function cancelledFr(
+	result: {
+		/** Really given back, in cents. */
+		appliedAmount: number;
+		owedOtherwise: number;
+		giftCardRefusal: GiftCardRefusal | null;
+		missing?: MissingRefund | null;
+		currency: string;
+	},
+	reader: RefundReader
+): string {
+	const { appliedAmount, owedOtherwise, giftCardRefusal, missing, currency } = result;
+	const rest = [
+		...(owedOtherwise > 0 ? [owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)] : []),
+		...(missing ? [missingRefundFr(missing, currency, reader)] : []),
+	];
 	const done =
 		appliedAmount > 0
 			? `Réservation annulée, ${formatCurrency(appliedAmount, currency, 'fr-FR')} remboursés`
-			: `Réservation annulée${owedOtherwise > 0 ? '' : ', sans remboursement'}`;
-	return owedOtherwise > 0 ? `${done}. ${owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)}` : done;
+			: `Réservation annulée${rest.length > 0 ? '' : ', sans remboursement'}`;
+	return rest.length > 0 ? `${done}. ${rest.join(' ')}` : done;
 }
 
 /**

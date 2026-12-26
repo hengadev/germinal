@@ -6,7 +6,7 @@
 // rule-based Event.
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { events, eventSessions, reservations, payments } from '../../src/lib/server/db/schema';
+import { auditLog, events, eventSessions, reservations, payments, users } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -621,5 +621,176 @@ describe('a cancellation, whatever paid the Deposit', () => {
 			expect(await b.credited()).toBe(0);
 			expect(await b.alerts()).toMatchObject([{ kind: 'gift_card_lost', amount: 4000 }]);
 		});
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Stripe refuses
+// ---------------------------------------------------------------------------
+
+async function admin(firstName = 'Anne') {
+	const [user] = await testDb
+		.insert(users)
+		.values({ email: `${firstName}-${crypto.randomUUID()}@example.com`, firstName, lastName: 'Mine', passwordHash: 'x', role: 'admin' })
+		.returning();
+	return user;
+}
+const plain = (text: unknown) => String(text).replace(/\s/g, ' ');
+const moneyAlerts = async () => (await import('../../src/lib/server/services/money-alerts')).moneyAlerts(NOW);
+
+describe('a cancellation whose refund Stripe refuses', () => {
+	const refusal = () =>
+		Object.assign(new Error('Charge ch_1 has already been refunded.'), { type: 'StripeInvalidRequestError', code: 'charge_already_refunded' });
+
+	/** The two forms of the page of a Reservation, as the Admin sends them. */
+	async function send(action: 'cancel' | 'refund', reservationId: string, actorId: string, fields: Record<string, string>) {
+		const { actions } = await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server');
+		return (await actions[action]({
+			request: new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) }),
+			locals: { user: { id: actorId, role: 'admin' } },
+			params: { id: reservationId },
+		} as never)) as { status?: number; data?: { error: string }; message?: string; unfinished?: boolean };
+	}
+
+	it('the Admin reads that it is cancelled, and what is to be done again', async () => {
+		const { session } = await seedSeating({ policy: 'rules', hoursAhead: 72 });
+		const { reservation, payment } = await seedReservation(session.id, { deposit: 4000 });
+		const anne = await admin();
+		vi.mocked(createRefund).mockRejectedValue(refusal());
+
+		const answer = await send('cancel', reservation.id, anne.id, { cancelledBy: 'germinal' });
+		expect(plain(answer.message)).toBe('Réservation annulée. Stripe a refusé le remboursement de 40,00 € : il est à refaire dans À traiter.');
+		expect(answer.unfinished).toBe(true);
+		const state = await stateOf(reservation.id, payment!.id, session.id);
+		expect(state.reservation.status).toBe('cancelled');
+		expect(state.session.availableCapacity).toBe(20);
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+		expect(notifications.sendRefundEmail).not.toHaveBeenCalled();
+		const journal = await testDb.select().from(auditLog).where(eq(auditLog.entityId, reservation.id));
+		expect(journal).toMatchObject([
+			{ action: 'reservation.refund_failed', adminId: anne.id, metadata: { missing: 4000 } },
+			{ action: 'reservation.cancel', adminId: anne.id, metadata: { appliedAmount: 0, missing: 4000 } },
+		]);
+
+		// Refused again, from the same page.
+		const again = await send('refund', reservation.id, anne.id, { amount: '40' });
+		expect(again.status).toBe(400);
+		expect(plain(again.data!.error)).toBe('Stripe a refusé le remboursement de 40,00 € : il est à refaire dans À traiter.');
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+	});
+
+	it('a smaller refund leaves the rest in À traiter, until all of it is given back', async () => {
+		const { session } = await seedSeating({ policy: 'rules', hoursAhead: 31 }); // 50 %
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		vi.mocked(createRefund).mockRejectedValueOnce(refusal());
+		await cancellation.cancelByGuest(reservation.id, NOW);
+		const owed = async () => (await moneyAlerts()).filter((alert) => alert.kind === 'refund_failed').map((alert) => alert.amount);
+		expect(await owed()).toEqual([2000]);
+
+		const { processRefund } = await import('../../src/lib/server/services/reservations');
+		await processRefund(reservation.id, 1500);
+		expect(await owed()).toEqual([500]);
+		await processRefund(reservation.id, 500);
+		expect(await owed()).toEqual([]);
+	});
+
+	it('a Guest who cancels is promised nothing, and the Journal says that it was them', async () => {
+		const { session } = await seedSeating({ policy: 'manual', hoursAhead: 72 });
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		vi.mocked(createRefund).mockRejectedValueOnce(refusal());
+		expect(await cancellation.cancelByGuest(reservation.id, NOW)).toEqual({ refundAmount: 0, currency: 'EUR' });
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledOnce();
+		expect(await testDb.select().from(auditLog).where(eq(auditLog.entityId, reservation.id))).toMatchObject([
+			{ action: 'reservation.refund_failed', adminId: null, metadata: { missing: 4000, by: 'guest' } },
+		]);
+	});
+
+	it('the Admin API answers that it is cancelled, and what is missing', async () => {
+		const { session } = await seedSeating({ policy: 'manual', hoursAhead: 72 });
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		const anne = await admin();
+		vi.mocked(createRefund).mockRejectedValueOnce(refusal());
+		const { POST } = await import('../../src/routes/api/admin/reservations/[id]/cancel/+server');
+		const response = await POST({ params: { id: reservation.id }, locals: { user: { id: anne.id, role: 'admin' } } } as never);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({ success: true, refund: { amount: 0, missing: { amount: 4000, refused: true } } });
+	});
+});
+
+// ---------------------------------------------------------------------------
+// « C'est rendu »
+// ---------------------------------------------------------------------------
+
+describe('an amount to give back otherwise than on the gift card', () => {
+	/** Elio's gift card paid 40.00 and was cancelled, then so was his evening: 35.00 are owed. */
+	async function owed() {
+		const { session } = await seedSeating({ policy: 'rules', hoursAhead: 72 });
+		const { reservation } = await seedReservation(session.id, { deposit: 4000 });
+		await testDb.update(reservations).set({ guestName: 'Elio Conti' }).where(eq(reservations.id, reservation.id));
+		const paid = await payDepositBy(testDb, reservation.id, 'gift card');
+		await paid.cancelCard();
+		await cancellation.cancelWithRefund(reservation.id, { cancelledBy: 'guest', amount: 3500, now: NOW });
+		vi.clearAllMocks();
+		const { depositPaid } = await import('../../src/lib/server/services/deposit');
+		const deposit = () => depositPaid(testDb as never, reservation.id);
+		const journal = async () =>
+			(await testDb.select().from(auditLog).where(eq(auditLog.entityId, reservation.id))).filter((line) => line.action === 'reservation.given_otherwise');
+		return { id: reservation.id, deposit, journal, ...paid };
+	}
+	/** « Confirmer », in À traiter. */
+	async function confirm(actorId: string, reservationId: string, upTo: number) {
+		const { actions } = await import('../../src/routes/(admin)/admin/a-traiter/+page.server');
+		return (await actions.givenOtherwise({
+			request: new Request('http://x/', { method: 'POST', body: new URLSearchParams({ reservationId, upTo: String(upTo) }) }),
+			locals: { user: { id: actorId, role: 'admin' } },
+		} as never)) as { status?: number; data?: { error: string }; message?: string };
+	}
+
+	it('is closed once someone says that it was given back, and the Guest is not written to', async () => {
+		const o = await owed();
+		const anne = await admin();
+		const [alert] = await moneyAlerts();
+		expect(alert).toMatchObject({ kind: 'gift_card_lost', guestName: 'Elio Conti', amount: 3500, owedUpTo: 3500 });
+
+		expect(plain((await confirm(anne.id, o.id, alert.owedUpTo!)).message)).toBe('35,00 € rendus à Elio Conti : c’est noté.');
+		expect((await moneyAlerts()).filter((found) => found.kind === 'gift_card_lost')).toEqual([]);
+		expect(await o.journal()).toMatchObject([{ adminId: anne.id, metadata: { amount: 3500 } }]);
+		expect(await o.deposit()).toMatchObject({ owedOtherwise: 0, givenOtherwise: [{ amount: 3500, at: expect.any(Date) }] });
+		for (const send of Object.values(notifications)) expect(send).not.toHaveBeenCalled();
+	});
+
+	it('counts once, pressed twice or by two people at once', async () => {
+		const o = await owed();
+		const [anne, jean] = [await admin(), await admin('Jean')];
+		const answers = await Promise.all([confirm(anne.id, o.id, 3500), confirm(jean.id, o.id, 3500)]);
+		await confirm(anne.id, o.id, 3500);
+		expect(answers.map((answer) => plain(answer.message)).sort()).toEqual(['35,00 € rendus à Elio Conti : c’est noté.', 'C’était déjà noté.']);
+		expect(await o.journal()).toHaveLength(1);
+	});
+
+	it('is never offered again, even when the gift card can be used again', async () => {
+		const o = await owed();
+		await confirm((await admin()).id, o.id, 3500);
+		const { giftCards } = await import('../../src/lib/server/db/schema');
+		await testDb.update(giftCards).set({ status: 'active' });
+		// 5.00 of the 40.00 were not to be given back.
+		expect((await o.deposit()).held).toMatchObject({ giftCard: 500, lost: 0 });
+	});
+
+	it('leaves what became owed since the page was opened', async () => {
+		const o = await owed();
+		const anne = await admin();
+		const { processRefund } = await import('../../src/lib/server/services/reservations');
+		await processRefund(o.id, 500, { actorId: anne.id });
+		await confirm(anne.id, o.id, 3500);
+		await confirm(anne.id, o.id, 3500);
+		expect((await moneyAlerts()).filter((found) => found.kind === 'gift_card_lost')).toMatchObject([{ amount: 500, owedUpTo: 4000 }]);
+	});
+
+	it('refuses an amount that nobody owes', async () => {
+		const o = await owed();
+		const anne = await admin();
+		for (const upTo of [3501, 0, NaN]) expect((await confirm(anne.id, o.id, upTo)).status).toBe(400);
+		expect(await o.journal()).toEqual([]);
 	});
 });

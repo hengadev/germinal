@@ -224,6 +224,18 @@ export async function createRefund(
 }
 
 /**
+ * What Stripe has given back of a PaymentIntent, in minor units, without the
+ * refunds that it gave up.
+ */
+export async function refundedByStripe(paymentIntentId: string): Promise<number> {
+	const refunds = await getStripeClient().refunds.list({ payment_intent: paymentIntentId, limit: 100 });
+	return refunds.data.reduce(
+		(sum, refund) => (refund.status === 'failed' || refund.status === 'canceled' ? sum : sum + refund.amount),
+		0
+	);
+}
+
+/**
  * Create a Stripe Coupon object
  */
 export async function createStripeCoupon(params: {

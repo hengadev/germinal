@@ -159,7 +159,7 @@
 					submitting = false;
 					if (failure) return;
 					const form = page.form as
-						| { error?: string; reservationId?: string; changeParty?: boolean; message?: string }
+						| { error?: string; reservationId?: string; changeParty?: boolean; message?: string; unfinished?: boolean }
 						| null;
 					if (
 						form &&
@@ -168,7 +168,9 @@
 						!form.error &&
 						form.message
 					) {
-						toast.success('Nombre modifié', form.message);
+						// It asks for something: longer on screen than a simple success.
+						if (form.unfinished) toast.warning('Nombre modifié', form.message, 10_000);
+						else toast.success('Nombre modifié', form.message);
 						close();
 					}
 				};

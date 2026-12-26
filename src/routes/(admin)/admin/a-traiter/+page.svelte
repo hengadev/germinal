@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -23,13 +24,13 @@
 			kind: 'refund_failed',
 			title: 'Remboursements refusés',
 			whatToDo:
-				"Stripe a refusé le remboursement (annulation ou personnes en moins). Ouvrez la réservation et remboursez le montant dû à la main, ici ou dans Stripe."
+				'Stripe n’a pas rendu cet argent (annulation, personnes en moins, ou remboursement abandonné après coup). Ouvrez la réservation et remboursez le montant dû à la main, ici ou dans Stripe.'
 		},
 		{
 			kind: 'gift_card_lost',
 			title: 'À rendre autrement que sur la carte cadeau',
 			whatToDo:
-				'La carte cadeau qui a payé l’acompte est annulée ou n’est plus valable : rien n’y est retourné, et le client n’a pas été prévenu de ce montant. Contactez-le et rendez-le par un autre moyen.'
+				'La carte cadeau qui a payé l’acompte est annulée ou n’est plus valable : rien n’y est retourné, et le client n’a pas été prévenu de ce montant. Contactez-le, rendez-le par un autre moyen, puis appuyez sur « C’est rendu ».'
 		},
 		{
 			kind: 'paid_without_seat',
@@ -59,7 +60,9 @@
 
 	const alertsOf = (kind: Alert['kind']) => data.alerts.filter((alert) => alert.kind === kind);
 	const knownKinds = new Set(groups.map((g) => g.kind));
-	const isExternal = (href: string) => href.startsWith('http');
+
+	const BUTTON =
+		'inline-flex min-h-11 items-center px-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium whitespace-nowrap';
 </script>
 
 <svelte:head>
@@ -109,22 +112,41 @@
 								{#each alerts as alert (alert.reservationId)}
 									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-400' : ''}">
 										<td class="px-4 py-3 font-semibold whitespace-nowrap">
-											{formatCurrency(alert.amount, alert.currency)}
+											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
 										</td>
 										<td class="px-4 py-3">{alert.guestName}</td>
 										<td class="px-4 py-3">{alert.eventTitle}</td>
 										<td class="px-4 py-3 whitespace-nowrap">{formatDate(alert.seatingStart)}</td>
 										<td class="px-4 py-3 max-w-md">
 											<span class="line-clamp-2">{alert.detail}</span>
+											{#if alert.guestWasTold}
+												<p class="mt-1">Stripe l’avait d’abord accepté : le client a été prévenu d’un remboursement qui n’est pas venu.</p>
+											{/if}
+											{#if alert.stripeSays}
+												<details class="text-foreground-alt">
+													<summary class="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 lg:min-h-8">Détail</summary>
+													<p class="break-words" lang="en">{alert.stripeSays}</p>
+												</details>
+											{/if}
 										</td>
 										<td class="px-4 py-3 text-right">
-											<a
-												href={alert.href}
-												{...isExternal(alert.href) ? { target: '_blank', rel: 'noopener' } : {}}
-												class="inline-flex items-center px-3 py-1.5 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
-											>
-												Ouvrir
-											</a>
+											<div class="flex justify-end gap-2 text-left">
+												{#if alert.kind === 'dispute_open'}
+													<a href={alert.href} target="_blank" rel="noopener" class={BUTTON}>Répondre dans Stripe ↗</a>
+													<a href="/admin/reservations/{alert.reservationId}" class={BUTTON}>Voir la réservation</a>
+												{:else}
+													{#if alert.owedUpTo}
+														<GivenOtherwise
+															reservationId={alert.reservationId}
+															guestName={alert.guestName}
+															amount={alert.amount}
+															upTo={alert.owedUpTo}
+															currency={alert.currency}
+														/>
+													{/if}
+													<a href={alert.href} class={BUTTON}>Ouvrir</a>
+												{/if}
+											</div>
 										</td>
 									</tr>
 								{/each}

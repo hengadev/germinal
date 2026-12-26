@@ -30,12 +30,40 @@ describe('what the Admin and the Staff read', () => {
 
 	it('never says « sans remboursement » when money is still to be given back', () => {
 		const result = { appliedAmount: 0, owedOtherwise: 0, giftCardRefusal: null, currency: 'EUR' };
-		expect(cancelledFr(result)).toBe('Réservation annulée, sans remboursement');
-		expect(plain(cancelledFr({ ...result, owedOtherwise: 3500, giftCardRefusal: 'cancelled' }))).toBe(
+		expect(cancelledFr(result, 'admin')).toBe('Réservation annulée, sans remboursement');
+		expect(plain(cancelledFr({ ...result, owedOtherwise: 3500, giftCardRefusal: 'cancelled' }, 'staff'))).toBe(
 			'Réservation annulée. Carte cadeau annulée : 35,00 € à rendre autrement.'
 		);
-		expect(plain(cancelledFr({ ...result, appliedAmount: 1000, owedOtherwise: 500, giftCardRefusal: 'cancelled' }))).toBe(
+		expect(plain(cancelledFr({ ...result, appliedAmount: 1000, owedOtherwise: 500, giftCardRefusal: 'cancelled' }, 'staff'))).toBe(
 			'Réservation annulée, 10,00 € remboursés. Carte cadeau annulée : 5,00 € à rendre autrement.'
+		);
+	});
+
+	it('says what Stripe did not give back, and who has to finish', () => {
+		const missing = { amount: 4000, refused: true };
+		const result = { appliedAmount: 0, owedOtherwise: 0, giftCardRefusal: null, missing, currency: 'EUR' };
+		expect(plain(cancelledFr(result, 'admin'))).toBe(
+			'Réservation annulée. Stripe a refusé le remboursement de 40,00 € : il est à refaire dans À traiter.'
+		);
+		expect(plain(cancelledFr(result, 'staff'))).toBe(
+			'Réservation annulée. Le remboursement de 40,00 € n’est pas passé : prévenez un administrateur.'
+		);
+	});
+
+	it('names what was really given back when only a part went through', () => {
+		const result = { appliedAmount: 1000, owedOtherwise: 500, giftCardRefusal: 'expired' as const, missing: { amount: 2500, refused: true }, currency: 'EUR' };
+		expect(plain(cancelledFr(result, 'admin'))).toBe(
+			'Réservation annulée, 10,00 € remboursés. Carte cadeau expirée : 5,00 € à rendre autrement. Stripe a refusé le remboursement de 25,00 € : il est à refaire dans À traiter.'
+		);
+	});
+
+	it('does not say « refusé » when Stripe did not answer', () => {
+		const result = { appliedAmount: 0, owedOtherwise: 0, giftCardRefusal: null, missing: { amount: 4000, refused: false }, currency: 'EUR' };
+		expect(plain(cancelledFr(result, 'admin'))).toBe(
+			'Réservation annulée. Stripe n’a pas répondu pour le remboursement de 40,00 € : il est à vérifier dans À traiter.'
+		);
+		expect(plain(cancelledFr(result, 'staff'))).toBe(
+			'Réservation annulée. Stripe n’a pas répondu pour le remboursement de 40,00 € : prévenez un administrateur.'
 		);
 	});
 });

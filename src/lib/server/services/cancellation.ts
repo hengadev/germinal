@@ -27,7 +27,7 @@ import {
 	type CancelledBy,
 	type GuestCancellationTerms,
 } from '#lib/utils/cancellation-refund.ts';
-import { heldTotal, splitRefund, type GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
+import { heldTotal, splitRefund, type GiftCardRefusal, type MissingRefund } from '#lib/utils/deposit-refund.ts';
 import { cancelReservation, processRefund } from './reservations';
 
 /** A cancellation refused for a reason the Admin can act on (French). */
@@ -84,6 +84,8 @@ export interface CancelWithRefundResult {
 	/** What a gift card could not take back: in À traiter, minor units. */
 	owedOtherwise: number;
 	giftCardRefusal: GiftCardRefusal | null;
+	/** What Stripe did not give back: in À traiter. */
+	missing: MissingRefund | null;
 	refundable: number;
 	currency: string;
 }
@@ -124,7 +126,12 @@ export async function cancelWithRefund(
 		throw new CancellationError('Le montant à rembourser dépasse le montant remboursable');
 	}
 
-	let given = { amount: 0, owedOtherwise: 0, giftCardRefusal: null as GiftCardRefusal | null };
+	let given = {
+		amount: 0,
+		owedOtherwise: 0,
+		giftCardRefusal: null as GiftCardRefusal | null,
+		missing: null as MissingRefund | null,
+	};
 	if (amount > 0) {
 		given = (await processRefund(reservationId, amount, { cancelling: true, actorId: options.actorId })).refund;
 	} else {
@@ -137,6 +144,7 @@ export async function cancelWithRefund(
 		appliedAmount: given.amount,
 		owedOtherwise: given.owedOtherwise,
 		giftCardRefusal: given.giftCardRefusal,
+		missing: given.missing,
 		refundable: quote.refundable,
 		currency: quote.currency,
 	};
@@ -183,8 +191,8 @@ export async function getGuestCancellationTerms(
  * longer confirmed. Only the winner refunds — through the Stripe service,
  * after the commit, with an idempotency key derived from the Reservation —
  * and notifies the guest: a refund notification if a refund went through,
- * otherwise a plain cancellation one. A refund failure leaves the
- * Reservation cancelled and is logged for manual handling.
+ * otherwise a plain cancellation one. What Stripe does not give back leaves
+ * the Reservation cancelled and waits in À traiter.
  */
 export async function cancelByGuest(
 	reservationId: string,
