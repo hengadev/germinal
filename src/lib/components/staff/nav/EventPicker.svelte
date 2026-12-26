@@ -8,6 +8,7 @@
 	import { ChevronRight, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { eventPicker, closeEventPicker, type PickableEvent } from './event-picker.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let sheetEl = $state<HTMLElement | null>(null);
 
@@ -31,6 +32,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label={eventPicker.action}

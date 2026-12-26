@@ -13,6 +13,7 @@
 		refusal = '',
 		hint = '',
 		messageClass = 'min-h-9 w-0 min-w-full pt-1 text-xs leading-4',
+		typed = $bindable(null),
 		oninput,
 		onblur,
 		'aria-invalid': ariaInvalid,
@@ -21,6 +22,8 @@
 	}: Omit<HTMLInputAttributes, 'value' | 'min' | 'max' | 'type'> & {
 		/** In major units; null when empty, NaN when what is written is not an amount. */
 		value?: number | null;
+		/** The text as typed: bound where it is kept after the field is gone. */
+		typed?: string | null;
 		/** In major units, like the value; `currency` says how they are named. */
 		min?: number;
 		max?: number;
@@ -35,13 +38,12 @@
 
 	const uid = $props.id();
 	let input: HTMLInputElement | undefined = $state();
-	/** The text as typed, while it still says the value. */
-	let typed = $state<string | null>(null);
 	/** Nothing is refused while it is being typed. */
 	let typing = $state(false);
 	/** A send was tried with this required field empty. */
 	let asked = $state(false);
 
+	// What was typed is shown as long as it still says the value.
 	const shown = $derived(typed !== null && Object.is(readAmount(typed), value) ? typed : writeAmount(value));
 
 	const money = (amount: number) => formatCurrency(Math.round(amount * 100), currency, 'fr-FR');

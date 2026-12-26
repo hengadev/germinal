@@ -18,6 +18,7 @@
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import { emptyKeptText, keptText } from "#lib/utils/kept-text.svelte.ts";
     import { clockOf, dayOf, wallClockToInstant } from "#lib/utils/event-time.ts";
     import TellPerson, { whatWasSent } from "./TellPerson.svelte";
 
@@ -231,16 +232,58 @@
         deleteDialogOpen = true;
     }
 
+    // What was typed on a task is kept when its window is closed by accident, for that
+    // task only. Only what was changed: the rest follows what is saved since.
+    const editKey = (task: Task) => `task:${task.id}`;
+    const keptEdit = (task: Task) => keptText(editKey(task), () => ({ typed: {} as Partial<EditFields> }));
+
+    function savedFields(task: Task) {
+        return {
+            title: task.title,
+            description: task.description || '',
+            assignedTo: task.assignedTo || '',
+            dueDate: toField(task.dueDate),
+            priority: task.priority,
+            status: task.status,
+            notify: true,
+        };
+    }
+    type EditFields = ReturnType<typeof savedFields>;
+
     function openEditDialog(task: Task) {
         selectedTask = task;
-        editTitle = task.title;
-        editDescription = task.description || '';
-        editAssignedTo = task.assignedTo || '';
-        editDueDate = toField(task.dueDate);
-        editPriority = task.priority;
-        editStatus = task.status;
-        editNotify = true;
+        ({
+            title: editTitle,
+            description: editDescription,
+            assignedTo: editAssignedTo,
+            dueDate: editDueDate,
+            priority: editPriority,
+            status: editStatus,
+            notify: editNotify,
+        } = { ...savedFields(task), ...keptEdit(task).typed });
         editDialogOpen = true;
+    }
+
+    $effect(() => {
+        if (!editDialogOpen || !selectedTask) return;
+        const saved = savedFields(selectedTask);
+        const entered: EditFields = {
+            title: editTitle,
+            description: editDescription,
+            assignedTo: editAssignedTo,
+            dueDate: editDueDate,
+            priority: editPriority,
+            status: editStatus,
+            notify: editNotify,
+        };
+        keptEdit(selectedTask).typed = Object.fromEntries(
+            Object.entries(entered).filter(([name, value]) => value !== saved[name as keyof EditFields]),
+        );
+    });
+
+    function cancelEdit() {
+        if (selectedTask) emptyKeptText(editKey(selectedTask));
+        editDialogOpen = false;
     }
 
     async function updateTask() {
@@ -250,9 +293,10 @@
         }
 
         processing = true;
+        const edited = selectedTask;
 
         try {
-            const response = await fetch(`/api/admin/tasks/${selectedTask.id}`, {
+            const response = await fetch(`/api/admin/tasks/${edited.id}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
@@ -278,6 +322,7 @@
                 'Tâche modifiée',
                 editPerson && !samePerson ? whatWasSent(editPerson, data.textMessages, editNotify) : `« ${editTitle.trim()} »`,
             );
+            emptyKeptText(editKey(edited));
             editDialogOpen = false;
             await loadData();
         } catch (error) {
@@ -712,7 +757,7 @@
             <TellPerson person={editPerson} known={samePerson} textMessages={data.textMessages} bind:notify={editNotify} disabled={processing} />
 
             <div class="flex w-full justify-end gap-3 pt-2">
-                <button type="button" onclick={() => (editDialogOpen = false)}
+                <button type="button" onclick={cancelEdit}
                     class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
@@ -837,7 +882,7 @@
         </div>
 
         <div class="flex w-full justify-end gap-3 pt-6">
-            <button type="button" onclick={() => (editDialogOpen = false)}
+            <button type="button" onclick={cancelEdit}
                 class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
                 Annuler
             </button>

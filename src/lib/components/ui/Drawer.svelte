@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, getContext } from 'svelte';
 	import { browser } from '$app/env';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 	import { createVerticalSwipeHandler } from '#lib/utils/swipe.ts';
 
 	interface Props {
@@ -18,6 +19,8 @@
 	let renderChildren = $state(false);
 	let closeTimer: ReturnType<typeof setTimeout> | undefined;
 	let scrollLocked = false;
+	/** Focused before opening: focused again on close. */
+	let returnFocus: HTMLElement | null = null;
 
 	// Must match .drawer transition duration in <style>
 	const TRANSITION_MS = 300;
@@ -27,6 +30,23 @@
 		if (event.key === 'Escape') {
 			isOpen = false;
 		}
+	}
+
+	/** The window has the focus when it opens, and gives it back unless it went elsewhere. */
+	function takeFocus() {
+		if (drawerEl?.contains(document.activeElement)) return;
+		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		drawerEl?.focus({ preventScroll: true });
+	}
+
+	function giveFocusBack() {
+		const active = document.activeElement;
+		if (returnFocus && (active === document.body || drawerEl?.contains(active))) {
+			returnFocus.focus({ preventScroll: true });
+			// It cannot take it: never left on what is no longer on screen.
+			if (document.activeElement instanceof HTMLElement && drawerEl?.contains(document.activeElement)) document.activeElement.blur();
+		}
+		returnFocus = null;
 	}
 
 	function preventBodyTouchMove(e: TouchEvent) {
@@ -54,7 +74,9 @@
 			clearTimeout(closeTimer);
 			renderChildren = true;
 			if (lockBodyScroll) lockScroll();
+			takeFocus();
 		} else if (scrollLocked || renderChildren) {
+			giveFocusBack();
 			closeTimer = setTimeout(() => {
 				if (lockBodyScroll) unlockScroll();
 				renderChildren = false;
@@ -91,6 +113,7 @@
 <div
 	class="drawer"
 	bind:this={drawerEl}
+	{@attach isOpen && holdTab}
 	class:visible={isOpen}
 	use:closeSwipeAction.action
 	role="dialog"

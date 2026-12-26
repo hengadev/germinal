@@ -18,6 +18,7 @@
 	import { currentSeatingId, seatingTime } from '#lib/components/staff/arrivees/helpers.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { spotForm, closeSpotForm } from './spot-form.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let {
 		seatings,
@@ -102,6 +103,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label={isCompForm ? 'Offrir une invitation' : 'Ajouter un walk-in'}

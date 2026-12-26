@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { browser } from '$app/env';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	interface Props {
 		isOpen?: boolean;
@@ -13,6 +14,8 @@
 	let renderChildren = $state(false);
 	let closeTimer: ReturnType<typeof setTimeout> | undefined;
 	let scrollLocked = false;
+	/** Focused before opening: focused again on close. */
+	let returnFocus: HTMLElement | null = null;
 
 	// Must match .side-drawer / .overlay transition duration in <style>
 	const TRANSITION_MS = 300;
@@ -22,6 +25,23 @@
 		if (event.key === 'Escape') {
 			isOpen = false;
 		}
+	}
+
+	/** The window has the focus when it opens, and gives it back unless it went elsewhere. */
+	function takeFocus() {
+		if (drawerEl?.contains(document.activeElement)) return;
+		returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		drawerEl?.focus({ preventScroll: true });
+	}
+
+	function giveFocusBack() {
+		const active = document.activeElement;
+		if (returnFocus && (active === document.body || drawerEl?.contains(active))) {
+			returnFocus.focus({ preventScroll: true });
+			// It cannot take it: never left on what is no longer on screen.
+			if (document.activeElement instanceof HTMLElement && drawerEl?.contains(document.activeElement)) document.activeElement.blur();
+		}
+		returnFocus = null;
 	}
 
 	function preventBodyTouchMove(e: TouchEvent) {
@@ -52,7 +72,9 @@
 			clearTimeout(closeTimer);
 			renderChildren = true;
 			lockScroll();
+			takeFocus();
 		} else if (scrollLocked) {
+			giveFocusBack();
 			// Delay unlock and DOM removal until after the CSS transition.
 			// Removing DOM nodes or changing body styles synchronously on the
 			// same tick as the closing tap corrupts iOS Safari's touch dispatch.
@@ -87,6 +109,7 @@
 <div
 	class="side-drawer"
 	bind:this={drawerEl}
+	{@attach isOpen && holdTab}
 	class:visible={isOpen}
 	onkeydown={handleKeydown}
 	tabindex="-1"
@@ -129,6 +152,7 @@
 		box-shadow: -2px 0 10px rgba(0, 0, 0, 0.2);
 		z-index: 9999;
 		overflow-y: auto;
+		outline: none;
 		pointer-events: none;
 		transform: translateX(100%);
 		transition: transform 300ms;

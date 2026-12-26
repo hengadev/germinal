@@ -16,6 +16,7 @@
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { inviteForm, closeInviteForm } from './invite-form.svelte';
+	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { seatings, timeZone }: { seatings: StaffInviteSeating[]; timeZone: string } = $props();
 
@@ -161,6 +162,7 @@
 	></div>
 	<div
 		bind:this={sheetEl}
+		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
 		aria-label="Nouvelle invitation"
