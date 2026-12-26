@@ -5,9 +5,16 @@
 	 * le téléphone, les arrivées en attente, « Envoi… » pendant le renvoi, et
 	 * « N à vérifier », qui ouvre la feuille des refus. Il prend la place de ce qui est
 	 * écrit là le reste du temps : la page ne bouge pas quand il vient ou s'en va.
+	 * Sur la page d'un événement, une nouvelle version s'y annonce aussi.
 	 */
 	import type { Snippet } from 'svelte';
 	import { AlertTriangle, LoaderCircle, WifiOff } from '@lucide/svelte';
+	import { page } from '$app/state';
+	import NewVersion from '#lib/components/NewVersion.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { newVersion, reloadForNewVersion } from '#lib/pwa/new-version.svelte.ts';
+	import { sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
+	import { sendWaitingArrivals } from '#lib/staff/offline/send-arrivals.ts';
 	import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
 	import { queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
 
@@ -28,6 +35,23 @@
 	const pending = $derived(queueState.pending);
 	const conflicts = $derived(queueState.conflicts.length);
 	const waits = $derived(!onlineState.online || pending > 0 || queueState.sending);
+	// Offline, sending and refusals come first. Arrivals that only wait give their place to it:
+	// « Recharger » sends them.
+	const offersReload = $derived(
+		newVersion.ready &&
+			page.route.id === '/(staff)/staff/events/[id]' &&
+			onlineState.online &&
+			!queueState.sending &&
+			conflicts === 0
+	);
+
+	const toast = getToastContext();
+	async function reload() {
+		// Loaded again without a server, the guest list would give way to the offline page.
+		const ready = (await serverAnswers()) && (await sendWaitingArrivals().catch(() => false));
+		if (ready) reloadForNewVersion();
+		else sayNoNetwork(toast);
+	}
 
 	const PILL =
 		'inline-flex h-5 items-center gap-1.5 rounded bg-foreground px-1.5 text-xs font-semibold whitespace-nowrap text-background';
@@ -35,7 +59,10 @@
 
 <!-- Always there, empty at rest: a screen reader then says what comes in. -->
 <div role="status">
-	{#if waits || conflicts > 0}
+	{#if offersReload}
+		<NewVersion onreload={reload} />
+		{#if pending > 0}<span class="sr-only">{pending} en attente</span>{/if}
+	{:else if waits || conflicts > 0}
 		<div class="flex h-5 items-center gap-1.5">
 			{#if waits}
 				<span class={PILL}>
@@ -66,6 +93,6 @@
 		</div>
 	{/if}
 </div>
-{#if !waits && conflicts === 0}
+{#if !offersReload && !waits && conflicts === 0}
 	{@render children?.()}
 {/if}

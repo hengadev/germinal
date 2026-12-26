@@ -33,6 +33,8 @@
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
 	import { onMount, tick, untrack } from 'svelte';
+	import NewVersion from '#lib/components/NewVersion.svelte';
+	import { isReloading, newVersion, reloadForNewVersion } from '#lib/pwa/new-version.svelte.ts';
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot } from '#lib/utils/editor-save.ts';
 	import { formTab, type FormTab } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
@@ -341,7 +343,8 @@
 		// deletion so the page behind never shows the empty Draft.
 		emptyDraftLeaveSent.delete(event.id);
 		const pageLeaving = () => {
-			if (!saves.isDirty()) sendLeaveBeacon();
+			// Loaded again for a new version, the Event is not left: it is kept.
+			if (!saves.isDirty() && !isReloading()) sendLeaveBeacon();
 		};
 		document.addEventListener('pagehide', pageLeaving);
 		return () => {
@@ -619,7 +622,7 @@
 	onsubmitcapture={submitForm}
 	class="container mx-auto px-4 py-8 lg:py-12"
 >
-	<div class="flex flex-wrap items-start gap-3 mb-8">
+	<div class="relative flex flex-wrap items-start gap-3 mb-8">
 		<a
 			href="/admin/events"
 			aria-label="Retour aux événements"
@@ -750,6 +753,10 @@
 		<!-- Publication (issue 077): on the title row, from every tab. -->
 		<div class="shrink-0 ml-auto pt-1.5">
 			<Publication {event} lastSeatingStart={data.lastSeatingStart ?? null} warnings={portfolioOnly ? portfolioOnlyWarnings(publishingWarnings) : publishingWarnings} {portfolioOnly} />
+		</div>
+		<!-- In the margin under the title: nothing moves when it comes. -->
+		<div role="status" class="absolute top-full left-0 mt-1.5">
+			{#if newVersion.ready}<NewVersion onreload={reloadForNewVersion} />{/if}
 		</div>
 	</div>
 

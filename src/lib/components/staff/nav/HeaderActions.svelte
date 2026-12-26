@@ -21,6 +21,7 @@
 	import { pickEvent, type PickableEvent } from './event-picker.svelte';
 	import { clearSnapshots } from '#lib/staff/offline/snapshot-store.ts';
 	import { clearArrivalData } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
 	import { openPage, refreshPage, sayNoNetwork, serverAnswers } from '#lib/staff/offline/pages.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { HeaderActionTargets } from '#lib/server/services/staff-portal.ts';
@@ -39,7 +40,7 @@
 			return;
 		}
 		const go = async (event: PickableEvent) => {
-			if (await openPage(`/staff/events/${event.eventId}`, toast)) open();
+			if (await withoutReload(() => openPage(`/staff/events/${event.eventId}`, toast))) open();
 		};
 		if (events.length === 1) go(events[0]);
 		else pickEvent(action, events, go);
