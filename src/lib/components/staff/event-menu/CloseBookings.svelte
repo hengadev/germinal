@@ -8,7 +8,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { refreshAll } from '$app/navigation';
-	import { deserialize } from '$app/forms';
+	import { callAction } from '#lib/staff/call-action.ts';
 	import { LoaderCircle, Lock, LockOpen, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -103,19 +103,13 @@
 		checked = checked.includes(id) ? checked.filter((c) => c !== id) : [...checked, id];
 	}
 
-	// Les deux actions, appelées comme use:enhance le fait (en-tête
-	// x-sveltekit-action) : un succès ferme la feuille (ou rafraîchit), un
-	// échec montre le message du serveur.
+	// Les deux actions : un succès ferme la feuille (ou rafraîchit), un échec
+	// montre le message du serveur.
 	async function post(action: string, data: FormData): Promise<boolean> {
 		submitting = true;
 		error = null;
 		try {
-			const response = await fetch(`?/${action}`, {
-				method: 'POST',
-				body: data,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize(await response.text());
+			const result = await callAction(`?/${action}`, data);
 			if (result.type !== 'success') {
 				const payload = result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined;
 				error = payload?.error ?? 'Une erreur est survenue.';

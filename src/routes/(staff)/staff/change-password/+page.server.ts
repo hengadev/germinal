@@ -6,11 +6,12 @@ import { verifyPassword, hashPassword, verifyPasswordMock } from '#lib/server/au
 import { env } from '#lib/server/env.ts';
 import { revokeUserSessions } from '#lib/server/session.ts';
 import { getSessionCookieName } from '#lib/server/hostname.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	// Déjà protégé par le layout staff
-	if (!locals.user) throw redirect(302, '/login');
+	if (!locals.user) throw redirect(302, loginFor(url));
 	return { user: locals.user };
 };
 

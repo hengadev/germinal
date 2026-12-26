@@ -1,9 +1,9 @@
-import { fail, error, type Actions } from '@sveltejs/kit';
+import { redirect, fail, error, type Actions } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { eq } from 'drizzle-orm';
 import { verifyPassword, verifyPasswordForUnknownUser, verifyPasswordMock, getMockCredentials } from '#lib/server/auth.ts';
-import { createSession } from '#lib/server/session.ts';
+import { createSession, SESSION_COOKIE_MAX_AGE } from '#lib/server/session.ts';
 import { env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
 import {
@@ -12,10 +12,19 @@ import {
 } from '#lib/server/rate-limit.ts';
 import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
 import { homeOf, redirectHome } from '#lib/server/auth-guards.ts';
+import { pageToReturnTo } from '#lib/server/login-return.ts';
+import type { StaffPortalUser } from '#lib/server/services/staff-portal.ts';
 import type { PageServerLoad } from './$types';
 
-// Redirect to the user's landing page if already logged in
-export const load: PageServerLoad = async ({ locals, url }) => {
+// The page they had asked for, or the home page of their app
+async function letIn(user: StaffPortalUser, url: URL): Promise<never> {
+	const page = await pageToReturnTo(url, user);
+	if (page) throw redirect(302, page);
+	redirectHome(user.role, url);
+}
+
+// Let people in if already logged in
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	// SECURITY: Login only accessible from admin or staff subdomain
 	if (!locals.isAdminDomain && !locals.isStaffDomain) {
 		throw error(404, 'Not Found');
@@ -23,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	// A deactivated account opens no app: it stays here.
 	if (locals.user && homeOf(locals.user.role, url.hostname)) {
-		redirectHome(locals.user.role, url);
+		await letIn(locals.user, url);
 	}
 
 	const showMockCredentials = env.USE_MOCK_DATA;
@@ -33,6 +42,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		isAdminDomain: locals.isAdminDomain,
 		showMockCredentials,
 		mockCredentials,
+		// An action sent after the session had ended leads here, and recorded nothing.
+		notSaved: url.searchParams.has('a-refaire'),
+		// Signing out removes the cookie: one is left here only when its session has ended.
+		sessionExpired: !locals.user && Boolean(cookies.get(getSessionCookieName(url.hostname))),
 		csrfToken: locals.csrfToken
 	};
 };
@@ -96,7 +109,7 @@ export const actions: Actions = {
 				httpOnly: true,
 				sameSite: 'lax',
 				secure: true,
-				maxAge: 60 * 60 * 24 * 7
+				maxAge: SESSION_COOKIE_MAX_AGE
 			});
 
 			redirectHome(role, url);
@@ -137,9 +150,9 @@ export const actions: Actions = {
 			httpOnly: true,
 			sameSite: 'lax',
 			secure: true,
-			maxAge: 60 * 60 * 24 * 7 // 7 days
+			maxAge: SESSION_COOKIE_MAX_AGE
 		});
 
-		redirectHome(user.role, url);
+		await letIn(user, url);
 	}
 };

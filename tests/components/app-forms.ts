@@ -3,6 +3,7 @@
  * "sent" without a server, and gets the answer the test has prepared with
  * `accept` or `refuse`.
  */
+import { vi } from 'vitest';
 import type { ActionResult, SubmitFunction } from '$app/forms';
 
 let answer: ActionResult = { type: 'success', status: 200, location: '/' };
@@ -19,6 +20,12 @@ export function accept(success: string) {
 export function refuse(error: string) {
 	answer = { type: 'failure', status: 400, location: '/', data: { error } };
 }
+
+/** What the page was asked to do with an answer, a redirect to follow for instance. */
+export const applyAction = vi.fn(async (_result: ActionResult) => {});
+
+/** SvelteKit has a format of its own: here the answers of the server are plain JSON. */
+export const deserialize = (text: string): ActionResult => JSON.parse(text);
 
 export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 	const send = async (event: SubmitEvent) => {

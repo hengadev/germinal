@@ -2,6 +2,7 @@ import { redirect, error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { getStaffUrl } from '#lib/server/hostname.ts';
 import { redirectHome } from '#lib/server/auth-guards.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
@@ -14,7 +15,7 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest }) => 
 
 	// Block unauthenticated users
 	if (!locals.user) {
-		throw redirect(302, '/login');
+		throw redirect(302, loginFor(url));
 	}
 
 	// Send non-admin users to their own app

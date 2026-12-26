@@ -7,8 +7,8 @@
 	 * qui reste sur la carte. Le serveur revérifie la permission
 	 * « Régler un solde » et le jour en cours.
 	 */
-	import { deserialize } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
+	import { callAction } from '#lib/staff/call-action.ts';
 	import { fade, fly } from 'svelte/transition';
 	import { AlertCircle, Check, CreditCard, LoaderCircle, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -47,20 +47,13 @@
 
 	const eur = (cents: number) => formatCurrency(cents, 'EUR', 'fr-FR');
 
-	// Appelée comme use:enhance le fait (en-tête x-sveltekit-action) : le
-	// résultat désérialisé arrive sans recharger la page.
 	async function call(action: string, data: FormData): Promise<
 		| { type: 'success'; data: Record<string, unknown> }
 		| { type: 'failure'; error: string }
 		| { type: 'error' }
 	> {
 		try {
-			const response = await fetch(`?/${action}`, {
-				method: 'POST',
-				body: data,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize(await response.text());
+			const result = await callAction(`?/${action}`, data);
 			if (result.type === 'success') {
 				return { type: 'success', data: result.data as Record<string, unknown> };
 			}

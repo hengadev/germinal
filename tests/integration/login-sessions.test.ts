@@ -118,6 +118,45 @@ describe('login session store', () => {
 	});
 });
 
+describe('how long a session lasts', () => {
+	const DAY = 24 * 60 * 60 * 1000;
+
+	/** A session that ends in `ms`, and how many days it has left at any time. */
+	async function sessionEndingIn(ms: number) {
+		const user = await seedUser('staff');
+		const { id: token } = await store.createSession(user.id);
+		const row = eq(sessions.id, sha256(token));
+		await testDb.update(sessions).set({ expiresAt: new Date(Date.now() + ms) }).where(row);
+		const daysLeft = async () => {
+			const [{ expiresAt }] = await testDb.select().from(sessions).where(row);
+			return (expiresAt.getTime() - Date.now()) / DAY;
+		};
+		return { userId: user.id, token, daysLeft };
+	}
+
+	it('is 7 days from the last use, not from the sign-in', async () => {
+		const { userId, token, daysLeft } = await sessionEndingIn(1 * DAY);
+
+		expect((await store.validateSession(token))?.id).toBe(userId);
+		expect(await daysLeft()).toBeCloseTo(7, 1);
+	});
+
+	it('is written once an hour at most, and not at each page', async () => {
+		const halfAnHour = DAY / 48;
+		const { token, daysLeft } = await sessionEndingIn(7 * DAY - halfAnHour);
+
+		await store.validateSession(token);
+		expect(await daysLeft()).toBeLessThan(7 - 0.02);
+	});
+
+	it('does not start again once the session has ended', async () => {
+		const { token, daysLeft } = await sessionEndingIn(-60_000);
+
+		expect(await store.validateSession(token)).toBeNull();
+		expect(await daysLeft()).toBeLessThan(0);
+	});
+});
+
 describe('revocation', () => {
 	it('a password change revokes the user’s other sessions and keeps the current one', async () => {
 		const user = await seedUser('admin');

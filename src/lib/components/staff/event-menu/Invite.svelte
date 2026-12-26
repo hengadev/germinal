@@ -7,7 +7,7 @@
 	 */
 	import { fade, fly } from 'svelte/transition';
 	import { refreshAll } from '$app/navigation';
-	import { deserialize } from '$app/forms';
+	import { callAction } from '#lib/staff/call-action.ts';
 	import { CalendarPlus, LoaderCircle, Minus, Plus, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -98,22 +98,16 @@
 		error = null;
 	}
 
-	// L'action invite, appelée comme use:enhance le fait (en-tête
-	// x-sveltekit-action) : un succès ferme la feuille et rafraîchit (la
-	// liste des arrivées du jour montre alors l'invitation), un échec
-	// montre le message du serveur.
+	// L'action invite : un succès ferme la feuille et rafraîchit (la liste
+	// des arrivées du jour montre alors l'invitation), un échec montre le
+	// message du serveur.
 	async function submitInvite(event: SubmitEvent) {
 		event.preventDefault();
 		const form = event.currentTarget as HTMLFormElement;
 		submitting = true;
 		error = null;
 		try {
-			const response = await fetch('?/invite', {
-				method: 'POST',
-				body: new FormData(form),
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize(await response.text());
+			const result = await callAction('?/invite', new FormData(form));
 			if (result.type !== 'success') {
 				const payload =
 					result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined;

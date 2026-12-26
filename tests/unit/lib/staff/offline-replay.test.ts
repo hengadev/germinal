@@ -49,6 +49,24 @@ describe('replayQueue', () => {
 		expect(conflicts).toEqual([]);
 	});
 
+	it('stops when the session has ended, says so, and keeps what is not recorded', async () => {
+		const entries = [entry('1'), entry('2'), entry('3')];
+		const { remaining, conflicts, signedOut } = await replayQueue(entries, async (e) =>
+			e.clientId === '2' ? 'signed-out' : 'ok'
+		);
+		expect(signedOut).toBe(true);
+		expect(remaining).toEqual([entries[1], entries[2]]);
+		// Nothing was refused: there is nothing to check by hand.
+		expect(conflicts).toEqual([]);
+	});
+
+	it('does not take a network failure for the end of the session', async () => {
+		const { signedOut } = await replayQueue([entry('1')], async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		expect(signedOut).toBe(false);
+	});
+
 	it('sends the entries oldest first', async () => {
 		const order: string[] = [];
 		await replayQueue([entry('1'), entry('2')], async (e) => {

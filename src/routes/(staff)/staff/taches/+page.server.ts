@@ -1,10 +1,11 @@
-import { error, fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getTaskGroupsForUser, updateUserTaskStatus } from '#lib/server/services/staff-tasks.ts';
 import { taskStatusEnum } from '#lib/server/db/schema.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	if (!locals.user) throw error(401, 'Non authentifié');
+export const load: PageServerLoad = async ({ locals, url }) => {
+	if (!locals.user) throw redirect(302, loginFor(url));
 
 	return { groups: await getTaskGroupsForUser(locals.user) };
 };

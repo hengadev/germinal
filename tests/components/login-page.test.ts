@@ -7,7 +7,9 @@ import LoginPage from '../../src/routes/(auth)/login/+page.svelte';
 const WRONG_PASSWORD = 'Email ou mot de passe invalide';
 
 describe('the login page', () => {
-	const data = { isAdminDomain: false, showMockCredentials: false, mockCredentials: [], csrfToken: '' };
+	const data = { isAdminDomain: false, showMockCredentials: false, mockCredentials: [], csrfToken: '', notSaved: false, sessionExpired: false };
+	const EXPIRED = 'Votre session a expiré. Reconnectez-vous pour continuer.';
+	const NOT_SAVED = 'Votre session avait expiré : votre dernière action n’a pas été enregistrée. Reconnectez-vous, puis recommencez.';
 
 	beforeAll(async () => {
 		// The browser of the tests speaks English: its texts come first, then the French ones.
@@ -28,5 +30,24 @@ describe('the login page', () => {
 		render(LoginPage, { data, form: { error: 'Invalid email or password' } });
 
 		expect(screen.getByText(WRONG_PASSWORD)).toBeVisible();
+	});
+
+	it('says that the session has expired, and nothing of the kind when it has not', async () => {
+		const { rerender } = render(LoginPage, { data: { ...data, sessionExpired: true }, form: null });
+		expect(screen.getByText(EXPIRED)).toBeVisible();
+
+		await rerender({ data });
+		expect(screen.queryByText(EXPIRED)).toBeNull();
+	});
+
+	it('says above all that the last action was not recorded, until there is a wrong password to tell', async () => {
+		const ended = { ...data, sessionExpired: true, notSaved: true };
+		const { rerender } = render(LoginPage, { data: ended, form: null });
+		expect(screen.getByText(NOT_SAVED)).toBeVisible();
+		expect(screen.queryByText(EXPIRED)).toBeNull();
+
+		await rerender({ data: ended, form: { error: 'Invalid email or password' } });
+		expect(screen.getByText(WRONG_PASSWORD)).toBeVisible();
+		expect(screen.queryByText(NOT_SAVED)).toBeNull();
 	});
 });

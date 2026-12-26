@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { getDayAttendance, type TodaySeatingAttendance } from '#lib/server/services/attendance.ts';
 import type { Actions, PageServerLoad } from './$types';
 import {
@@ -22,6 +22,7 @@ import { changeParty } from '#lib/server/services/party-size.ts';
 import { withPartySizeInfo } from '#lib/server/services/day-guest-list.ts';
 import { formatCurrency, parseAmountInput } from '#lib/utils/currency.ts';
 import { joinName, nameFromInput } from '#lib/utils/person-name.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 
 // The French refusal shown in place of a check-in button.
 function refusalMessage(explanation: Awaited<ReturnType<typeof explainTicket>>): string {
@@ -66,8 +67,8 @@ async function loadAujourdhui(eventId: string, day: string, depends: (dep: `${st
 	};
 }
 
-export const load: PageServerLoad = async ({ locals, params, depends }) => {
-	if (!locals.user) throw error(401, 'Non authentifié');
+export const load: PageServerLoad = async ({ locals, params, depends, url }) => {
+	if (!locals.user) throw redirect(302, loginFor(url));
 
 	const access = await getStaffEventAccess(locals.user, params.id);
 

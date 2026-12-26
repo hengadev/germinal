@@ -37,6 +37,8 @@ export default defineConfig({
 					alias: {
 						'$app/forms': fileURLToPath(new URL('./tests/components/app-forms.ts', import.meta.url)),
 						'$app/env': fileURLToPath(new URL('./tests/components/app-env.ts', import.meta.url)),
+						'$app/state': fileURLToPath(new URL('./tests/components/app-state.ts', import.meta.url)),
+						'$app/navigation': fileURLToPath(new URL('./tests/components/app-navigation.ts', import.meta.url)),
 					},
 				},
 				test: { name: 'components', include: ['tests/components/**/*.test.ts'] },

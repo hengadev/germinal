@@ -1,6 +1,7 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Toaster from '../../src/lib/components/toast/Toaster.svelte';
 import AsksForToast from './AsksForToast.svelte';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
@@ -47,5 +48,19 @@ describe('a toast asked for by an effect', () => {
 
 		expect(onask).toHaveBeenCalledTimes(2);
 		expect(toastsShown()).toEqual(['Rôle « Accueil » créé', 'Rôle « Accueil » archivé']);
+	});
+});
+
+describe('the place of the toasts', () => {
+	it('is known to screen readers before the first one, which is then read aloud', () => {
+		render(WithToasts, { component: Toaster });
+
+		expect(screen.getByRole('status').textContent?.trim()).toBe('');
+	});
+
+	it('can be above the bottom bar of a phone', () => {
+		render(WithToasts, { component: Toaster, bottomOffset: '5rem' });
+
+		expect(screen.getByRole('status')).toHaveStyle({ bottom: '5rem' });
 	});
 });

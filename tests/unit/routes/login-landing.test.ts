@@ -17,14 +17,27 @@ vi.mock('#lib/server/rate-limit.ts', () => ({
 	resetLoginRateLimit: vi.fn(),
 }));
 const createSession = vi.hoisted(() => vi.fn(async () => ({ id: 's1' })));
-vi.mock('#lib/server/session.ts', () => ({ createSession, deleteSession: vi.fn() }));
+vi.mock('#lib/server/session.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/session.ts')>()),
+	createSession,
+	deleteSession: vi.fn(),
+}));
 vi.mock('argon2', () => ({ hash: vi.fn(async () => 'h'), verify: vi.fn(async () => true) }));
+// The staff member works on one Event.
+vi.mock('#lib/server/services/staff-portal.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/services/staff-portal.ts')>()),
+	listStaffEvents: async () => [{ event: { id: 'e1' } }],
+}));
 
 import { actions, load } from '../../../src/routes/(auth)/login/+page.server';
 import { POST as logout } from '../../../src/routes/(auth)/logout/+server';
 import * as adminLayout from '../../../src/routes/(admin)/+layout.server';
 import * as adminPagesLayout from '../../../src/routes/(admin)/admin/+layout.server';
 import * as staffLayout from '../../../src/routes/(staff)/+layout.server';
+import * as staffHome from '../../../src/routes/(staff)/staff/+page.server';
+import * as staffTasks from '../../../src/routes/(staff)/staff/taches/+page.server';
+import * as staffPassword from '../../../src/routes/(staff)/staff/change-password/+page.server';
+import * as staffEvent from '../../../src/routes/(staff)/staff/events/[id]/+page.server';
 
 const STAFF_DOMAIN = { host: 'staff-staging.germinalstudio.co', locals: { isAdminDomain: false, isStaffDomain: true } };
 const ADMIN_DOMAIN = { host: 'admin-staging.germinalstudio.co', locals: { isAdminDomain: true, isStaffDomain: false } };
@@ -42,16 +55,18 @@ async function outcome(answer: () => unknown): Promise<any> {
 	}
 }
 
-function loginAs(role: string, domain: typeof STAFF_DOMAIN) {
+const cookies = { get: vi.fn(), set: vi.fn(), delete: vi.fn() };
+
+function loginAs(role: string, domain: typeof STAFF_DOMAIN, loginPage = '/login') {
 	knownUser.value = { id: 'u1', email: 'a@example.com', role, passwordHash: 'h' };
 	const form = new FormData();
 	form.set('email', 'a@example.com');
 	form.set('password', 'secret');
-	const url = new URL(`https://${domain.host}/login`);
+	const url = new URL(loginPage, `https://${domain.host}`);
 	return outcome(() =>
 		actions.default({
 			request: new Request(url, { method: 'POST', body: form }),
-			cookies: { set: vi.fn() },
+			cookies,
 			locals: { ...domain.locals },
 			url,
 			getClientAddress: () => '198.51.100.9',
@@ -59,11 +74,12 @@ function loginAs(role: string, domain: typeof STAFF_DOMAIN) {
 	);
 }
 
-/** Opens a page with a session: the login page, or an app through its layout. */
-function openSignedInAs(role: string, page: { load: unknown }, domain: typeof STAFF_DOMAIN, path = '/login') {
-	const url = new URL(`https://${domain.host}${path}`);
-	return outcome(() => (page.load as (event: any) => unknown)({ locals: { ...domain.locals, user: { role } }, url }));
+/** Opens a page: the login page, or one of an app, through its layout or its own `load`. */
+function open(user: { role: string } | null, page: { load: unknown }, domain: typeof STAFF_DOMAIN, path: string) {
+	const url = new URL(path, `https://${domain.host}`);
+	return outcome(() => (page.load as (event: any) => unknown)({ locals: { ...domain.locals, user }, url, cookies, params: { id: 'e1' } }));
 }
+const openSignedInAs = (role: string, page: { load: unknown }, domain: typeof STAFF_DOMAIN, path = '/login') => open({ role }, page, domain, path);
 
 describe('where a login lands', () => {
 	it('sends everyone to the Staff portal on the staff subdomain, Admins included', async () => {
@@ -112,6 +128,58 @@ describe('an app opened with an account it is not for', () => {
 		for (const domain of [ADMIN_DOMAIN, STAFF_DOMAIN]) {
 			expect(await openSignedInAs('user', { load }, domain)).toHaveProperty('showMockCredentials');
 		}
+	});
+});
+
+describe('a page opened signed out', () => {
+	it.each([
+		['admin', '/admin/reservations?page=2', ADMIN_DOMAIN, [adminLayout, adminPagesLayout]],
+		['staff', '/staff/events/e1?onglet=brief', STAFF_DOMAIN, [staffLayout, staffEvent]],
+		['staff', '/staff/taches', STAFF_DOMAIN, [staffLayout, staffTasks]],
+		['staff', '/staff/change-password', STAFF_DOMAIN, [staffLayout, staffPassword]],
+		['staff', '/staff', STAFF_DOMAIN, [staffLayout, staffHome]],
+	] as const)('is the one that signing in leads to: %s, %s', async (role, path, domain, loads) => {
+		// They run together: whichever answers first, the way back is the same.
+		for (const page of loads) {
+			const loginPage = await open(null, page, domain, path);
+
+			expect(loginPage).toMatch(/^\/login/);
+			expect(await loginAs(role, domain, loginPage)).toBe(path);
+			expect(await openSignedInAs(role, { load }, domain, loginPage)).toBe(path);
+		}
+	});
+
+	it('gives way to the home page of the app when it is not for this account', async () => {
+		expect(await loginAs('staff', STAFF_DOMAIN, '/login?retour=/staff/events/e2')).toBe('/staff');
+		expect(await loginAs('staff', ADMIN_DOMAIN, '/login?retour=/admin/reservations')).toBe(STAFF_APP);
+		expect(await loginAs('admin', ADMIN_DOMAIN, '/login?retour=https://example.com/admin')).toBe('/admin');
+	});
+});
+
+describe('what the login page has to say', () => {
+	const loginPage = async (path: string, sessionCookie?: string) => {
+		cookies.get.mockReturnValueOnce(sessionCookie);
+		return open(null, { load }, STAFF_DOMAIN, path);
+	};
+
+	it('that the session has expired, when its cookie is still there', async () => {
+		expect(await loginPage('/login?retour=/staff/taches', 'token')).toMatchObject({ sessionExpired: true, notSaved: false });
+	});
+
+	it('that the last action was not recorded, when it led here', async () => {
+		expect(await loginPage('/login?retour=/staff/taches&a-refaire=', 'token')).toMatchObject({ notSaved: true });
+	});
+
+	it('nothing to someone who has signed out, or comes for the first time', async () => {
+		expect(await loginPage('/login')).toMatchObject({ sessionExpired: false, notSaved: false });
+	});
+
+	it('knows it because the cookie outlives the session, whose end is in the database', async () => {
+		cookies.set.mockClear();
+		await loginAs('staff', STAFF_DOMAIN);
+
+		const [, , { maxAge }] = cookies.set.mock.calls[0];
+		expect(maxAge / (24 * 60 * 60)).toBe(400);
 	});
 });
 

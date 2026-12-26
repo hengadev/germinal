@@ -189,6 +189,8 @@ import {
 				data?: { error?: string };
 			};
 			if (action.type === 'success') return 'ok';
+			// The answer to any form once the session has ended (hooks.server.ts).
+			if (action.type === 'redirect') return 'signed-out';
 			if (action.type === 'failure') {
 				return { conflict: action.data?.error ?? 'Une erreur est survenue.' };
 			}
@@ -205,14 +207,16 @@ import {
 		replaying = true;
 		queueState.sending = true;
 		try {
-			const { remaining, conflicts } = await replayQueue(entries, sendArrival);
+			const { remaining, conflicts, signedOut } = await replayQueue(entries, sendArrival);
 			const done = entries.filter(
 				(entry) => !remaining.some((kept) => kept.clientId === entry.clientId)
 			);
 			await commitReplay(done, conflicts);
-			if (done.length > 0) {
+			if (done.length > 0 || signedOut) {
 				// La page dit maintenant la vérité : on la recharge, puis les
-				// compteurs locaux des entrées envoyées s'effacent.
+				// compteurs locaux des entrées envoyées s'effacent. Session
+				// terminée : ce rechargement ouvre la page de connexion, et le
+				// retour sur cette page envoie le reste.
 				await refreshAll();
 				settlePendingArrivals(done);
 			}

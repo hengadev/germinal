@@ -195,6 +195,9 @@
 						// was recorded after all, the replay is a duplicate (059).
 						markOffline();
 						queueOffline();
+					} else if (result.type === 'redirect') {
+						// The session has ended: to the login page.
+						await update();
 					} else {
 						failure =
 							result.type === 'failure'

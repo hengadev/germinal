@@ -112,11 +112,10 @@
 			action={isCompForm ? '?/comp' : '?/walkIn'}
 			use:enhance={() => {
 				submitting = true;
-				return async ({ update }) => {
+				return async ({ result, update }) => {
 					await update();
 					submitting = false;
-					const form = page.form as { error?: string; walkIn?: boolean; comp?: boolean } | null;
-					if (!(form && form.error && (isCompForm ? form.comp : form.walkIn))) {
+					if (result.type === 'success') {
 						close();
 						onsaved?.();
 					}

@@ -10,12 +10,15 @@
 
 	function changePasswordEnhance() {
 		return ({ formElement }: { formElement: HTMLFormElement }) =>
-			async ({ result }: { result: import('$app/forms').ActionResult }) => {
+			async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
 				if (result.type === 'success') {
 					toast.success('Succès', (result.data as { message?: string })?.message ?? 'Mot de passe mis à jour');
 					formElement.reset();
 				} else if (result.type === 'failure') {
 					toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
+				} else if (result.type === 'redirect') {
+					// The session has ended: to the login page.
+					await update();
 				}
 			};
 	}

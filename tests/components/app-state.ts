@@ -1,0 +1,6 @@
+/** Stands in for SvelteKit's `$app/state` in the component tests: the page that is open. */
+export const page = {
+	url: new URL('http://localhost/'),
+	params: {} as Record<string, string>,
+	form: null as unknown,
+};

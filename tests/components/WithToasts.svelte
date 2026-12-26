@@ -12,6 +12,6 @@
 
 <ul aria-label="toasts">
 	{#each toast.toasts as shown (shown.id)}
-		<li>{shown.message}</li>
+		<li aria-label={shown.title}>{shown.message}</li>
 	{/each}
 </ul>

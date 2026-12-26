@@ -4,6 +4,7 @@ import { waitLocale } from 'svelte-i18n';
 import { setupI18n } from '#lib/i18n/index.ts';
 import { siteOf, withSiteHead } from '#lib/server/site-head.ts';
 import { validateSession, deleteExpiredSessions } from '#lib/server/session.ts';
+import { loginFor } from '#lib/server/login-return.ts';
 import { isAdminDomain, isStaffDomain, getCookieDomain, getSessionCookieName, getCsrfCookieName } from '#lib/server/hostname.ts';
 import { initJobScheduler, stopJobScheduler } from '#lib/server/jobs/scheduler.ts';
 import { runMigrations } from '#lib/server/db/index.ts';
@@ -100,18 +101,16 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 	// Initialize user as null
 	event.locals.user = null;
 
-	// If session cookie exists, validate it
+	// If session cookie exists, validate it. The cookie of an ended session stays:
+	// it is how the login page knows that the session has expired.
 	if (sessionId) {
-		const user = await validateSession(sessionId);
-		if (user) {
-			event.locals.user = user;
-		} else {
-			// Invalid/expired session - clear the cookie with correct domain
-			event.cookies.delete(sessionCookieName, {
-				path: '/',
-				domain: cookieDomain
-			});
-		}
+		event.locals.user = await validateSession(sessionId);
+	}
+
+	// A form of the Staff app sent after the session has ended (a check-in, a
+	// payment…) records nothing: the login page opens, says so, and leads back.
+	if (!event.locals.user && event.request.method === 'POST' && event.route.id?.startsWith('/(staff)/')) {
+		throw redirect(303, loginFor(event.url, { notSaved: true }));
 	}
 
 	// The icons, colours and install links of the site and environment served

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { AlertCircle, Eye, EyeOff } from '@lucide/svelte';
+	import { AlertCircle, Clock, Eye, EyeOff } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { t } from 'svelte-i18n';
 	import InstallCard from '#lib/components/install/InstallCard.svelte';
@@ -35,6 +35,12 @@
 				<div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-start gap-3">
 					<AlertCircle size={20} class="shrink-0 mt-0.5" />
 					<p class="text-sm">{'deactivated' in form ? form.error : $t('admin.login.invalidCredentials')}</p>
+				</div>
+			{:else if data.notSaved || data.sessionExpired}
+				<!-- Here from the start: it moves nothing while someone types. -->
+				<div class="bg-muted border border-border-card text-foreground px-4 py-3 rounded-lg flex items-start gap-3">
+					<Clock size={20} class="shrink-0 mt-0.5" aria-hidden="true" />
+					<p class="text-sm">{$t(data.notSaved ? 'admin.login.notSaved' : 'admin.login.sessionExpired')}</p>
 				</div>
 			{/if}
 

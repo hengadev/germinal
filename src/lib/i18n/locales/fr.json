@@ -701,6 +701,8 @@
       "signIn": "Se connecter",
       "rateLimited": "Limite de débit atteinte",
       "invalidCredentials": "Email ou mot de passe invalide",
+      "notSaved": "Votre session avait expiré : votre dernière action n’a pas été enregistrée. Reconnectez-vous, puis recommencez.",
+      "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer.",
       "errors": {
         "rateLimit": "Trop de tentatives de connexion. Réessayez dans {seconds} secondes.",
         "emailRequired": "L'email est requis",

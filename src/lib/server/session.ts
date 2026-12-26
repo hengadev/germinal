@@ -4,7 +4,15 @@ import { eq, and, gt, lt, ne } from 'drizzle-orm';
 import { createHash, randomBytes } from 'crypto';
 import { env } from './env';
 
-const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
+const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds, from the last use
+const RENEWAL_INTERVAL = 60 * 60 * 1000; // A session in use is renewed once an hour at most
+
+/**
+ * How long a browser keeps the cookie, in seconds: 400 days, the most it
+ * accepts. The database alone says when a session ends. The cookie outlives
+ * it, so that the login page can tell someone that their session has expired.
+ */
+export const SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
 // Mock session storage for development
 const mockSessions = new Map<string, { user: any; expiresAt: number }>();
@@ -65,7 +73,8 @@ export async function createSession(userId: string, role: 'admin' | 'staff' = 'a
 }
 
 /**
- * Validate a session and return the associated user
+ * Validate a session and return the associated user. A session in use does
+ * not end: each use gives it its 7 days again.
  * @param sessionId - The session ID from cookie
  * @returns User object if session is valid, null otherwise
  */
@@ -84,6 +93,7 @@ export async function validateSession(sessionId: string) {
 			return null;
 		}
 
+		sessionData.expiresAt = Date.now() + SESSION_DURATION;
 		return sessionData.user;
 	}
 
@@ -100,6 +110,11 @@ export async function validateSession(sessionId: string) {
 
 	if (!result) {
 		return null;
+	}
+
+	const expiresAt = new Date(Date.now() + SESSION_DURATION);
+	if (expiresAt.getTime() - result.session.expiresAt.getTime() > RENEWAL_INTERVAL) {
+		await db.update(sessions).set({ expiresAt }).where(eq(sessions.id, result.session.id));
 	}
 
 	return {

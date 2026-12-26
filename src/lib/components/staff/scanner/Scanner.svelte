@@ -5,7 +5,6 @@
 	 * refus en français. Noir et blanc, grandes cibles, comme Arrivées.
 	 */
 	import { tick } from 'svelte';
-	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { Ban, Check, Search } from '@lucide/svelte';
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
@@ -14,6 +13,7 @@
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { findPartyByHash, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { callAction } from '#lib/staff/call-action.ts';
 	import type { ScanParty } from './types';
 
 	let { eventId }: { eventId: string } = $props();
@@ -69,18 +69,13 @@
 		}
 		scanning = true;
 		try {
-			// A form action called by hand: SvelteKit answers JSON only when asked,
-			// in its own serialisation.
-			const res = await fetch(`/staff/events/${eventId}?/scan`, {
-				method: 'POST',
-				headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
-				body: new URLSearchParams({ token }),
-			});
-			markOnline();
-			const action = deserialize(await res.text()) as {
+			const action = (await callAction(`/staff/events/${eventId}?/scan`, new URLSearchParams({ token }))) as {
 				type: string;
 				data?: { scan?: { party: ScanParty }; scanRefusal?: string };
 			};
+			markOnline();
+			// The session has ended: the login page is open.
+			if (action.type === 'redirect') return;
 			if (action.type === 'success' && action.data?.scan) {
 				result = { kind: 'party', party: action.data.scan.party };
 			} else {

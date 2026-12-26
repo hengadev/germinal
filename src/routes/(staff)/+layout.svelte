@@ -23,6 +23,13 @@
         children,
     }: { data: LayoutData; children: import("svelte").Snippet } = $props();
 
+    // Above the bottom bar of a phone, and above its scan button when there is one
+    const aboveBottomBar = $derived(
+        data.scanTargets.length > 0
+            ? 'calc(8.5rem + env(safe-area-inset-bottom))'
+            : 'calc(5rem + env(safe-area-inset-bottom))',
+    );
+
     // Set up toast context for all staff pages
     setToastContext();
 
@@ -69,7 +76,7 @@
         <!-- Barre d'onglets en bas, avec le bouton Scanner flottant -->
         <BottomBar scanTargets={data.scanTargets} />
 
-        <Toaster />
+        <Toaster bottomOffset={aboveBottomBar} />
     </div>
 
     <!-- Mise en page bureau -->
@@ -188,12 +195,7 @@
 <!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la
      barre mobile (et de son bouton Scanner) ou en bas à droite sur bureau. -->
 {#if data.user}
-    <InstallCard
-        app="staff"
-        bottomOffset={data.scanTargets.length > 0
-            ? 'calc(8.5rem + env(safe-area-inset-bottom))'
-            : 'calc(5rem + env(safe-area-inset-bottom))'}
-    />
+    <InstallCard app="staff" bottomOffset={aboveBottomBar} />
 {/if}
 
 <!-- La feuille iOS de l'offre d'installation (issue 062), rendue une seule fois. -->

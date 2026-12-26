@@ -7,7 +7,8 @@
 	 * not printed (the search still finds it). Black and white, like the rest
 	 * of the back office.
 	 */
-	import { enhance } from '$app/forms';
+	import { enhance, type ActionResult } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { fly, slide } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -22,6 +23,7 @@
 	import { applyArrivalToSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { addPendingArrival, pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 	import { openGiftCard } from './gift-card-form.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let {
 		party,
@@ -58,16 +60,13 @@
 		seatingLabel?: string;
 	} = $props();
 
+	const toast = getToastContext();
+
 	const balance = $derived(balanceDue(party));
 	// Issue 061 : les arrivées en file hors ligne comptent tout de suite.
 	const arrived = $derived((party.arrived ?? 0) + (party.id ? pendingArrivalsFor(party.id) : 0));
 	const expected = $derived((party.quantity ?? 0) - arrived);
 	const allIn = $derived(party.quantity !== undefined && arrived >= party.quantity);
-
-	const result = $derived.by(() => {
-		const form = page.form as { error?: string; reservationId?: string } | null;
-		return form && form.reservationId === party.id && form.error ? form.error : null;
-	});
 
 	// « Faire entrer » opens a small stepper pre-filled with the Guests still expected.
 	let admitting = $state(false);
@@ -107,10 +106,21 @@
 	}
 
 	function flashOnSuccess() {
-		if (result) return;
 		flash = true;
 		if (flashTimer !== null) clearTimeout(flashTimer);
 		flashTimer = setTimeout(() => (flash = false), 400);
+	}
+
+	/**
+	 * The answer to one of the card's forms. After a refusal the list is read
+	 * again, because a colleague may have been faster. The reason goes in a
+	 * message outside of the card, which may then leave its place.
+	 */
+	async function answered(result: ActionResult, update: () => Promise<void>) {
+		await update();
+		if (result.type !== 'failure') return;
+		toast.error(party.guestName ?? 'Réservation', result.data?.error ?? 'Une erreur est survenue.', 8000);
+		await refreshAll();
 	}
 
 	function openStepper() {
@@ -225,8 +235,8 @@
 						class="contents"
 						use:enhance={() => {
 							undoingSettle = true;
-							return async ({ update }) => {
-								await update();
+							return async ({ result, update }) => {
+								await answered(result, update);
 								undoingSettle = false;
 								};
 							}}
@@ -257,8 +267,8 @@
 					action="?/settleBalance"
 					use:enhance={() => {
 						settling = true;
-						return async ({ update }) => {
-							await update();
+						return async ({ result, update }) => {
+							await answered(result, update);
 							settling = false;
 						};
 					}}
@@ -313,10 +323,11 @@
 							class="contents"
 							use:enhance={() => {
 								movingTo = true;
-								return async ({ update }) => {
-									await update();
+								return async ({ result, update }) => {
+									await answered(result, update);
 									movingTo = false;
-									moving = false;
+									// Refused, the other Seatings can still be chosen.
+									if (result.type === 'success') moving = false;
 								};
 							}}
 						>
@@ -395,8 +406,8 @@
 					class="contents"
 					use:enhance={() => {
 						undoing = true;
-						return async ({ update }) => {
-							await update();
+						return async ({ result, update }) => {
+							await answered(result, update);
 							undoing = false;
 						};
 					}}
@@ -439,7 +450,7 @@
 									queueOffline();
 									return;
 								}
-								await update();
+								await answered(result, update);
 								admitting = false;
 								if (result.type === 'success') {
 									flashOnSuccess();
@@ -510,7 +521,6 @@
 				{/if}
 			{/if}
 		</div>
-		{#if result}<p class="mt-2 text-end text-sm font-medium text-red-600" role="status">{result}</p>{/if}
 	{/if}
 
 	{#if fields.contact && party.guestPhone}
