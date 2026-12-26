@@ -109,9 +109,30 @@ describe('translatePricing', () => {
 		expect(value.menus[0].courses[1].dishes[0]).toMatchObject({ alternative: false, noteEn: null });
 	});
 
-	it('gives a Menu the French name when there is no translator', async () => {
+	it('leaves a Menu’s English name blank when there is no translator', async () => {
 		const { value } = await translatePricing(payload(), null, null);
-		expect(value.menus[0].nameEn).toBe('Menu dégustation');
+		expect(value.menus[0].nameEn).toBe('');
+	});
+
+	it('leaves the English name blank when the translation fails', async () => {
+		const { value, translationFailed } = await translatePricing(payload(), null, async () => {
+			throw new Error('down');
+		});
+		expect(translationFailed).toBe(true);
+		expect(value.menus[0].nameEn).toBe('');
+	});
+
+	it('translates a name left as a copy of the French', async () => {
+		const stored: StoredPricingText = {
+			menus: [{ id: MENU_ID, nameEn: 'Menu dégustation', nameFr: 'Menu dégustation', courses: [], descriptionEn: null, descriptionFr: null }],
+			refundPolicy: { textEn: null, textFr: null },
+		};
+		const { value } = await translatePricing(
+			payload({ menus: [menu({ id: MENU_ID, nameEn: 'Menu dégustation' })] }),
+			stored,
+			fakeTranslator()
+		);
+		expect(value.menus[0].nameEn).toBe('EN(Menu dégustation)');
 	});
 
 	it('leaves the Refund Policy out when the payload has none', async () => {

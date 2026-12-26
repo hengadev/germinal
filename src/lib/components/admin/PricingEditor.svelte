@@ -331,6 +331,9 @@
 	let deletingDrinkCard: DraftDrinkCard | null = $state(null);
 	let deleteDrinksOpen = $state(false);
 	let creatingDrinks: { key: string; use: (key: string) => void } | null = null;
+	/** A name was asked for and not given: said under its field. */
+	let menuRefused = $state(false);
+	let drinksRefused = $state(false);
 
 	const englishAuto = getEnglishAuto();
 
@@ -575,11 +578,41 @@
 		drinkCards.push(newDrinkCard(key));
 		shownDrinkCard = key;
 		drinksEnglish = false;
+		drinksRefused = false;
 		setTimeout(() => document.getElementById(`drink-${key}-nameFr`)?.focus(), MODAL_RENDER_MS);
 		return key;
 	}
 
+	/** Something was written in the card: it is worth keeping. */
+	function drinkCardTouched(card: DraftDrinkCard): boolean {
+		return Boolean(
+			card.nameFr.trim() || card.nameEn.trim() ||
+				card.sections.some((section) => section.drinks.some((drink) => drink.nameFr.trim() || drink.descriptionFr.trim()))
+		);
+	}
+
+	/** « Terminé »: the window stays open on what the save would refuse. A new
+	 * card left blank is simply dropped, as on any close. */
+	function doneDrinks() {
+		for (const card of drinkCards) {
+			if (card.key === creatingDrinks?.key && !drinkCardTouched(card)) continue;
+			const named = Boolean(card.nameFr.trim());
+			const priced = card.sections
+				.flatMap((section) => section.drinks.map((drink) => ({ section, drink })))
+				.find(({ drink }) => !isValidDrinkPrice(drink.price));
+			if (named && !priced) continue;
+			shownDrinkCard = card.key;
+			drinksEnglish = false;
+			drinksRefused = true;
+			const field = named && priced ? `section-${priced.section.key}-drink-${priced.drink.key}-price` : 'nameFr';
+			setTimeout(() => document.getElementById(`drink-${card.key}-${field}`)?.focus(), MODAL_RENDER_MS);
+			return;
+		}
+		drinksOpen = false;
+	}
+
 	function openDrinks() {
+		drinksRefused = false;
 		if (!drinkCards.some((card) => card.key === shownDrinkCard)) shownDrinkCard = drinkCards[0]?.key ?? null;
 		drinksOpen = true;
 	}
@@ -611,11 +644,7 @@
 		creatingDrinks = null;
 		const index = drinkCards.findIndex((card) => card.key === key);
 		if (index === -1) return;
-		const card = drinkCards[index];
-		const touched =
-			card.nameFr.trim() || card.nameEn.trim() ||
-			card.sections.some((section) => section.drinks.some((drink) => drink.nameFr.trim() || drink.descriptionFr.trim()));
-		if (touched) use(key);
+		if (drinkCardTouched(drinkCards[index])) use(key);
 		else drinkCards.splice(index, 1);
 	});
 
@@ -625,11 +654,37 @@
 		menus.push({ key, id: null, nameEn: '', nameFr: '', courses, descriptionEn: '', descriptionFr: '' });
 		shownMenu = key;
 		menuEnglish = false;
+		menuRefused = false;
 		setTimeout(() => document.getElementById(`menu-${key}-nameFr`)?.focus(), MODAL_RENDER_MS);
 		return key;
 	}
 
+	/** Something was written in the Menu: it is worth keeping. */
+	function menuTouched(menu: DraftMenu): boolean {
+		return Boolean(
+			menu.nameFr.trim() || menu.nameEn.trim() || menu.descriptionFr.trim() || menu.descriptionEn.trim() ||
+				menu.courses.some((c) => c.dishes.some((d) => (d.nameFr ?? '').trim() || (d.descriptionFr ?? '').trim()))
+		);
+	}
+
+	/** « Terminé »: the window stays open on a Menu without a name. A new one
+	 * left blank is simply dropped, as on any close. */
+	function doneMenus() {
+		const unnamed = menus.find((menu) => !menu.nameFr.trim() && !(menu.key === creating?.key && !menuTouched(menu)));
+		if (!unnamed) {
+			menusOpen = false;
+			return;
+		}
+		shownMenu = unnamed.key;
+		menuEnglish = false;
+		menuRefused = true;
+		setTimeout(() => document.getElementById(`menu-${unnamed.key}-nameFr`)?.focus(), MODAL_RENDER_MS);
+	}
+
 	function openMenus() {
+		// No Menu yet: straight to the name of the first one.
+		if (menus.length === 0) return createMenu(() => {});
+		menuRefused = false;
 		if (!menus.some((menu) => menu.key === shownMenu)) shownMenu = menus[0]?.key ?? null;
 		menusOpen = true;
 	}
@@ -661,10 +716,7 @@
 		creating = null;
 		const index = menus.findIndex((menu) => menu.key === key);
 		if (index === -1) return;
-		const menu = menus[index];
-		const touched =
-			menu.nameFr.trim() || menu.nameEn.trim() || menu.descriptionFr.trim() || menu.descriptionEn.trim() || menu.courses.some((c) => c.dishes.some((d) => (d.nameFr ?? '').trim() || (d.descriptionFr ?? '').trim()));
-		if (touched) use(key);
+		if (menuTouched(menus[index])) use(key);
 		else menus.splice(index, 1);
 	});
 
@@ -678,12 +730,14 @@
 			const menu = menus.find((m) => id.startsWith(`menu-${m.key}-`));
 			if (menu) shownMenu = menu.key;
 			menuEnglish = id.endsWith('En');
+			menuRefused = id.endsWith('nameFr');
 			menusOpen = true;
 		}
 		else if (id.startsWith('drink-')) {
 			const card = drinkCards.find((c) => id.startsWith(`drink-${c.key}-`));
 			if (card) shownDrinkCard = card.key;
 			drinksEnglish = id.endsWith('En');
+			drinksRefused = id.endsWith('nameFr');
 			drinksOpen = true;
 		}
 		else if (id.startsWith('deposit-')) depositOpen = true;
@@ -698,17 +752,10 @@
 			if (!menu.nameFr.trim()) {
 				return { id: `menu-${menu.key}-nameFr`, message: `Le menu ${index + 1} doit avoir un nom en français.` };
 			}
-			// Generated from the French when translation is on.
-			if (!englishAuto && !menu.nameEn.trim()) {
-				return { id: `menu-${menu.key}-nameEn`, message: `Le menu ${index + 1} doit avoir un nom en anglais.` };
-			}
 		}
 		for (const [index, card] of drinkCards.entries()) {
 			if (!card.nameFr.trim()) {
 				return { id: `drink-${card.key}-nameFr`, message: `La carte des boissons ${index + 1} doit avoir un nom en français.` };
-			}
-			if (!englishAuto && !card.nameEn.trim()) {
-				return { id: `drink-${card.key}-nameEn`, message: `La carte des boissons ${index + 1} doit avoir un nom en anglais.` };
 			}
 			for (const section of card.sections) {
 				for (const drink of section.drinks) {
@@ -836,6 +883,7 @@
 			bind:english={menuEnglish}
 			{englishAuto}
 			{menuLabel}
+			refused={menuRefused}
 			offering={servicesOffering}
 			onadd={() => addMenu()}
 		/>
@@ -849,7 +897,7 @@
 					<Trash2 size={16} aria-hidden="true" /> Supprimer ce menu
 				</button>
 			{/if}
-			{@render done(() => (menusOpen = false))}
+			{@render done(doneMenus)}
 		</div>
 	</Modal>
 
@@ -860,6 +908,7 @@
 			bind:english={drinksEnglish}
 			{englishAuto}
 			cardLabel={drinkCardLabel}
+			refused={drinksRefused}
 			offering={servicesOfferingDrinkCard}
 			onadd={() => addDrinkCard()}
 		/>
@@ -873,7 +922,7 @@
 					<Trash2 size={16} aria-hidden="true" /> Supprimer cette carte
 				</button>
 			{/if}
-			{@render done(() => (drinksOpen = false))}
+			{@render done(doneDrinks)}
 		</div>
 	</Modal>
 

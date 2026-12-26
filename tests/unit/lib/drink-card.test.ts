@@ -206,8 +206,9 @@ describe('translatePricing — the Drinks cards', () => {
 		expect(value.drinkCards).toEqual([
 			{
 				...posted,
-				// The posted English name was cleared: the French takes over.
-				nameEn: 'Boissons',
+				// The posted English name was cleared: it stays blank, and readers
+				// see the French.
+				nameEn: '',
 				sections: [
 					{
 						labelEn: 'Cocktails',

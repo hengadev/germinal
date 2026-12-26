@@ -220,6 +220,7 @@
 		lieu: lieuTab?.warningValues(),
 		seatings: seatingsTab?.warningValues(),
 		pricing: pricingTab?.warningValues(),
+		programme: programmeTab?.warningValues(),
 		visuels: visualsTab?.warningValues(),
 		portfolio: portfolioTab?.warningValues(),
 	});
@@ -250,6 +251,17 @@
 				: publishingWarnings
 	);
 	let warningsOpen = $state(false);
+	/** The « À vérifier » item being gone to, once the list has closed. */
+	let goingTo: EventWarning | null = null;
+
+	/** Open an item's tab and, where it names one, its field. */
+	async function goToWarning(warning: EventWarning) {
+		selectTab(warning.tab);
+		if (!warning.field) return;
+		await tick();
+		if (warning.tab === 'tarifs') pricingTab?.reveal(warning.field);
+		else if (warning.tab === 'programme') programmeTab?.reveal(warning.field);
+	}
 
 	// What is missing, per tab (issue 013's grouping): each tab label marks
 	// its own (issue 021) — Portfolio's only for a Portfolio Event, as above.
@@ -763,6 +775,14 @@
 						</Popover.Trigger>
 						<Popover.Portal>
 							<Popover.Content
+								onCloseAutoFocus={(closing) => {
+									const warning = goingTo;
+									goingTo = null;
+									if (!warning) return;
+									// A named field takes the focus; else the list's button does.
+									if (warning.field) closing.preventDefault();
+									void goToWarning(warning);
+								}}
 								side="bottom"
 								align="start"
 								sideOffset={8}
@@ -784,12 +804,15 @@
 											<button
 												type="button"
 												onclick={() => {
+													goingTo = warning;
 													warningsOpen = false;
-													selectTab(warning.tab);
 												}}
 												class="group w-full flex items-center justify-between gap-4 py-2.5 text-left text-sm text-foreground-alt hover:text-foreground transition-colors cursor-pointer"
 											>
-												<span>{warning.message}</span>
+												<span>
+													{warning.message}
+													{#if warning.detail}<span class="text-muted-foreground">· {warning.detail}</span>{/if}
+												</span>
 												<span class="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground whitespace-nowrap">
 													{tabs.find((tab) => tab.id === warning.tab)?.title}
 													<ChevronRight size={14} aria-hidden="true" />

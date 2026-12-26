@@ -172,6 +172,8 @@
 	// the cursor while the Admin types. An explicit save says it with a
 	// toast and goes to the field.
 	let refused = $state(false);
+	/** A save was refused: the Extras say what is missing under the field. */
+	let extrasAsked = $state(false);
 	const shownBlocking = $derived(refused ? (editor?.firstBlockingField() ?? extrasEditor?.firstBlockingField() ?? null) : null);
 
 	function savePricingEnhance({ cancel, formElement }: { cancel: () => void; formElement: HTMLFormElement }) {
@@ -179,6 +181,7 @@
 		if (blocking) {
 			cancel();
 			reportSave(formElement, { ok: false, reason: 'invalid', message: blocking.message });
+			extrasAsked = true;
 			if (formElement.closest(`[${AUTOSAVE_ATTRIBUTE}]`)) {
 				refused = true;
 				return;
@@ -188,6 +191,7 @@
 			return;
 		}
 		refused = false;
+		extrasAsked = false;
 		// Their Day could not be saved: their price waits with it.
 		if (unsavedMeals.length > 0) {
 			cancel();
@@ -248,6 +252,7 @@
 	 * « Annuler » (issue 020). A save keeps the drafts (`adoptSaved`). */
 	export function restore() {
 		refused = false;
+		extrasAsked = false;
 		dropped = new Map();
 		menus = toDraftMenus(data.pricing);
 		services = toDraftPricingServices(data.pricing);
@@ -262,7 +267,19 @@
 	/** What this tab holds now, saved or not: « À vérifier » and the tab
 	 * marks follow it as it is typed (issue 021). */
 	export function warningValues(): PricingValues {
-		return { services };
+		return {
+			services,
+			menus: menus.map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+			drinkCards: drinkCards.map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+			extras: extras.filter((extra) => extra.active).map(({ key, nameFr, nameEn }) => ({ key, nameFr, nameEn })),
+		};
+	}
+
+	/** Go to the field an « À vérifier » item asks for. */
+	export function reveal(field: string) {
+		const extra = /^extra-(.+)-(nameEn)$/.exec(field);
+		if (extra) extrasEditor?.reveal(extra[1], extra[2]);
+		else focusField(field);
 	}
 </script>
 
@@ -314,7 +331,7 @@
 	</PricingEditor>
 
 	{#if !menusOnly}
-		<ExtrasEditor bind:this={extrasEditor} bind:extras {currency} />
+		<ExtrasEditor bind:this={extrasEditor} bind:extras {currency} refused={extrasAsked} />
 	{/if}
 
 	<!-- Hidden on a Draft, which saves itself (issue 019), and on a published

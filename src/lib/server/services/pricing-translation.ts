@@ -49,7 +49,7 @@ export async function translatePricing(
 			en: norm(menu.nameEn),
 			storedFr: norm(saved?.nameFr),
 			storedEn: norm(saved?.nameEn),
-			required: true,
+			retryCopy: true,
 			maxLength: 255,
 		});
 		const courses = menu.courses.map((course, i) => {
@@ -110,7 +110,7 @@ export async function translatePricing(
 		})
 		: -1;
 
-	// The Drinks cards (issues 086, 087): their names (required), then each
+	// The Drinks cards (issues 086, 087): their names, then each
 	// text matched to the saved one at the same place — section by section,
 	// drink by drink — then the note.
 	const drinkCards = payload.drinkCards;
@@ -121,7 +121,7 @@ export async function translatePricing(
 			en: norm(card.nameEn),
 			storedFr: norm(saved?.nameFr),
 			storedEn: norm(saved?.nameEn),
-			required: true,
+			retryCopy: true,
 			maxLength: 255,
 		});
 		const sections = card.sections.map((section, s) => {
@@ -170,7 +170,7 @@ export async function translatePricing(
 		...payload,
 		menus: payload.menus.map((menu, m) => ({
 			...menu,
-			nameEn: at(menuAt[m].name) ?? menu.nameFr,
+			nameEn: at(menuAt[m].name) ?? '',
 			courses: menu.courses.map((course, c) => ({
 				...course,
 				labelEn: at(menuAt[m].courses[c].label) ?? '',
@@ -193,7 +193,7 @@ export async function translatePricing(
 	if (drinkCards) {
 		value.drinkCards = drinkCards.map((card, c) => ({
 			...card,
-			nameEn: at(drinkCardAt[c].name) ?? card.nameFr,
+			nameEn: at(drinkCardAt[c].name) ?? '',
 			sections: card.sections.map((section, s) => ({
 				...section,
 				labelEn: at(drinkCardAt[c].sections[s].label) ?? '',

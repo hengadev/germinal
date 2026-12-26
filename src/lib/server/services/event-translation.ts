@@ -21,6 +21,9 @@ export interface FrenchEnglishPair {
 	 * the French, and an English identical to the French counts as not
 	 * translated yet. */
 	required?: boolean;
+	/** An English identical to the French counts as not translated yet: a
+	 * copy made while the French stood in for it. */
+	retryCopy?: boolean;
 	/** Column length: a longer translation is cut. */
 	maxLength?: number;
 }
@@ -54,7 +57,8 @@ export async function followFrench(
 			english[i] = null;
 			return;
 		}
-		const untranslated = pair.storedEn === null || (pair.required && pair.storedEn === pair.storedFr);
+		const untranslated =
+			pair.storedEn === null || ((pair.required || pair.retryCopy) && pair.storedEn === pair.storedFr);
 		if (pair.fr === pair.storedFr && !untranslated) return;
 		if (pair.copy) english[i] = pair.fr;
 		else if (translator) pending.push(i);

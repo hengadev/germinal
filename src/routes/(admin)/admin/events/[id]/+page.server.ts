@@ -38,6 +38,7 @@ import {
 } from '#lib/server/services/event-draft.ts';
 import { fillEnglish } from '#lib/server/services/event-translation.ts';
 import { isPortfolioOnly } from '#lib/utils/event-access.ts';
+import { fillProgrammeEnglish } from '#lib/server/services/programme-translation.ts';
 import { translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
 import { translateSeatings } from '#lib/server/services/seating-translation.ts';
 import { isTwilioEnabled } from '#lib/server/services/sms.ts';
@@ -531,18 +532,18 @@ const editorActions: Actions = {
 
 		const formData = await request.formData();
 		// The English follows the French (DeepL), unless edited in this save.
-		const english = await fillEnglish(
-			readEventTextFields(formData),
-			await storedEventText(id),
-			getTranslator()
-		);
-		if (english.translationFailed) {
-			logger.error({ err: english.error, eventId: id }, 'Event English translation failed');
+		const stored = await storedEventText(id);
+		const english = await fillEnglish(readEventTextFields(formData), stored, getTranslator());
+		// The roles and time labels of the programme follow their French too.
+		const programme = await fillProgrammeEnglish(english.fields, stored, getTranslator());
+		const translationFailed = english.translationFailed || programme.translationFailed;
+		if (translationFailed) {
+			logger.error({ err: english.error ?? programme.error, eventId: id }, 'Event English translation failed');
 		}
-		const textFields = english.fields;
-		const savedMessage = english.translationFailed ? TRANSLATION_FAILED_MESSAGE : 'Modifications enregistrées.';
+		const textFields = programme.value;
+		const savedMessage = translationFailed ? TRANSLATION_FAILED_MESSAGE : 'Modifications enregistrées.';
 		// A Draft's autosave shows no success toast, except for this warning.
-		const translationWarning = english.translationFailed ? { translationFailed: true as const } : {};
+		const translationWarning = translationFailed ? { translationFailed: true as const } : {};
 		// The Dietary Requirements switch, from « Infos pratiques » (issue 041).
 		const askDietaryRequirements = readAskDietaryRequirements(formData);
 		let fields = askDietaryRequirements === undefined ? textFields : { ...textFields, askDietaryRequirements };

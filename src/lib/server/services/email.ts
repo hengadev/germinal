@@ -11,6 +11,7 @@ import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
 import { bookedUnitPriceAmount } from '#lib/utils/seating-price.ts';
+import { localizedText } from '#lib/utils/event-text.ts';
 import { localizedPracticalInfo } from '#lib/utils/practical-info.ts';
 
 // An Event may be published with English text missing (ADR 0008): the
@@ -310,7 +311,7 @@ ${practicalInfo ? `\n${L.practicalInfo}\n${practicalInfo}` : ''}
 
 ${L.tickets}
 ${data.reservation.quantity} × ${money(bookedUnitPriceAmount(data.reservation), data.reservation.currency)}${(data.extras ?? []).map((extra) => `
-${extra.quantity} × ${lang === 'fr' ? extra.nameFr : extra.nameEn} — ${money(extra.unitPrice * extra.quantity, data.reservation.currency)}`).join('')}
+${extra.quantity} × ${localizedText(extra.nameEn, extra.nameFr, lang)} — ${money(extra.unitPrice * extra.quantity, data.reservation.currency)}`).join('')}
 ${L.total}${money(data.reservation.totalAmount, data.reservation.currency)}${data.reservation.balanceAmount > 0 ? `
 ${L.depositPaid}${money(data.reservation.depositAmount, data.reservation.currency)}${data.reservation.giftCardAmount > 0 ? `
 ${L.giftCardPaid}${money(data.reservation.giftCardAmount, data.reservation.currency)}` : ''}
@@ -434,7 +435,7 @@ ${practicalInfo ? `
 ${(data.extras ?? []).map((extra) => `
       <tr>
         <td style="padding: 8px 0; border-bottom: 1px solid #e9ecef;">
-          ${L.extras} — ${escapeHtml(lang === 'fr' ? extra.nameFr : extra.nameEn)} × ${extra.quantity}
+          ${L.extras} — ${escapeHtml(localizedText(extra.nameEn, extra.nameFr, lang))} × ${extra.quantity}
         </td>
         <td style="padding: 8px 0; border-bottom: 1px solid #e9ecef; text-align: right;">
           ${money(extra.unitPrice * extra.quantity, data.reservation.currency)}

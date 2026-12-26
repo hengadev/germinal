@@ -55,10 +55,13 @@
 	let {
 		extras = $bindable(),
 		currency,
+		refused = false,
 	}: {
 		extras: DraftExtra[];
 		/** The Event's currency (issue 042): every extra's price is in it. */
 		currency: string;
+		/** A save was refused: what is missing is said under its field. */
+		refused?: boolean;
 	} = $props();
 	const uid = $props.id();
 
@@ -129,8 +132,8 @@
 	export function firstBlockingField(): { id: string; message: string } | null {
 		for (const [index, extra] of extras.entries()) {
 			const label = extra.nameFr.trim() || `l’extra ${index + 1}`;
-			if (!extra.nameFr.trim() || !extra.nameEn.trim()) {
-				return { id: `${uid}-extra-${extra.key}-${!extra.nameFr.trim() ? 'nameFr' : 'nameEn'}`, message: `« ${label} » doit avoir un nom en français et en anglais.` };
+			if (!extra.nameFr.trim()) {
+				return { id: `${uid}-extra-${extra.key}-nameFr`, message: `« ${label} » doit avoir un nom en français.` };
 			}
 			if (!isValidPrice(extra.price)) {
 				return { id: `${uid}-extra-${extra.key}-price`, message: `Prix invalide pour « ${label} » : saisissez un montant positif ou nul, au centime près.` };
@@ -140,6 +143,14 @@
 			}
 		}
 		return null;
+	}
+
+	/** Go to an Extra's field, its English block opened if folded. */
+	export function reveal(key: string, field: string) {
+		const input = document.getElementById(`${uid}-extra-${key}-${field}`);
+		const folded = input?.closest('details');
+		if (folded) folded.open = true;
+		input?.focus();
 	}
 </script>
 
@@ -209,7 +220,11 @@
 					<div class="grid gap-3 sm:grid-cols-2">
 						<div>
 							<label for="{uid}-extra-{extra.key}-nameFr" class={LABEL_CLASS}>Nom (français)</label>
-							<input id="{uid}-extra-{extra.key}-nameFr" type="text" maxlength="255" bind:value={extra.nameFr} class={INPUT_CLASS} />
+							<input id="{uid}-extra-{extra.key}-nameFr" type="text" maxlength="255" bind:value={extra.nameFr} aria-invalid={refused && !extra.nameFr.trim() ? 'true' : undefined} aria-describedby="{uid}-extra-{extra.key}-name-refusal" class={INPUT_CLASS} />
+							<!-- Its place is kept from the start: a refusal moves nothing. -->
+							<p id="{uid}-extra-{extra.key}-name-refusal" aria-live="polite" class="min-h-4 pt-1 text-xs leading-4 text-red-700 dark:text-red-300">
+								{refused && !extra.nameFr.trim() ? 'Un extra doit avoir un nom en français.' : ''}
+							</p>
 						</div>
 						<EnglishVersion>
 							<div>

@@ -123,11 +123,11 @@ describe('parseExtrasPayload', () => {
 		}
 	});
 
-	it('refuses a missing English name', () => {
-		const parsed = parseExtrasPayload(JSON.stringify({
-			extras: [{ key: 'a', id: null, nameFr: 'Vins', nameEn: '', priceAmount: 100, unit: 'per_person', stock: null, active: true }],
-		}));
-		expect(parsed).toEqual({ ok: false, reason: 'name' });
+	it('takes a blank English name, and refuses a blank French one', () => {
+		const extra = { key: 'a', id: null, nameFr: 'Vins', nameEn: ' ', priceAmount: 100, unit: 'per_person', stock: null, active: true };
+		const parsed = parseExtrasPayload(JSON.stringify({ extras: [extra] }));
+		expect(parsed.ok && parsed.payload.extras[0].nameEn).toBe('');
+		expect(parseExtrasPayload(JSON.stringify({ extras: [{ ...extra, nameFr: '' }] }))).toEqual({ ok: false, reason: 'name' });
 	});
 
 	it('refuses a negative price or stock', () => {

@@ -23,6 +23,7 @@
 		selected = $bindable(),
 		english = $bindable(false),
 		englishAuto,
+		refused = false,
 		cardLabel,
 		offering,
 		onadd,
@@ -32,6 +33,8 @@
 		selected: string | null;
 		english?: boolean;
 		englishAuto: boolean;
+		/** The host asked for a name that is missing. */
+		refused?: boolean;
 		cardLabel: (card: DraftDrinkCard, index: number) => string;
 		/** How many meals offer this card. */
 		offering: (card: DraftDrinkCard) => number;
@@ -148,13 +151,19 @@
 				aria-label="Nom de la carte"
 				maxlength="255"
 				required
+				aria-invalid={refused && !c.nameFr.trim() ? 'true' : undefined}
+				aria-describedby="drink-{c.key}-name-refusal"
 				bind:value={c.nameFr}
 				placeholder="Nom de la carte"
 				class="{BARE} text-3xl"
 				style="font-family: 'Gilda Display', serif"
 			/>
 		{/if}
-		<span class="mx-auto my-5 block h-px w-10 bg-foreground/40" aria-hidden="true"></span>
+		<!-- Its place is kept from the start: a refusal moves nothing. -->
+		<p id="drink-{c.key}-name-refusal" aria-live="polite" class="min-h-5 text-center text-xs leading-5 text-red-700 dark:text-red-300" style="font-family: var(--font-sans)">
+			{refused && !c.nameFr.trim() ? 'La carte des boissons doit avoir un nom en français.' : ''}
+		</p>
+		<span class="mx-auto mt-0 mb-5 block h-px w-10 bg-foreground/40" aria-hidden="true"></span>
 
 		<ol aria-label="Sections">
 			{#each c.sections as section, s (section.key)}

@@ -456,7 +456,7 @@ END:VCALENDAR`;
 							{#each data.reservation.extras as extra, i (i)}
 								<div class="flex items-center justify-between py-2.5 gap-4">
 									<dt class="text-sm text-muted-foreground">
-										{$t('tickets.extras')} — {$locale === 'fr' ? extra.nameFr : extra.nameEn}
+										{$t('tickets.extras')} — {localizedText(extra.nameEn, extra.nameFr, $locale)}
 										<span class="text-xs">× {extra.quantity}</span>
 									</dt>
 									<dd class="text-sm text-foreground">
