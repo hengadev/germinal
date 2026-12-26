@@ -136,11 +136,11 @@
 	const activeTab = $derived(tabIndexFromHash(openTab.hash, tabs));
 	let tabEls: HTMLButtonElement[] = $state([]);
 
-	// Follow the address hash in: when the editor opens, when another
-	// Event's editor loads over this one (the duplicate flow changes
-	// `page.url`), and when the hash changes from outside the editor (the
-	// address bar, a link). Opening a tab (below) writes the hash; it never
-	// comes through here.
+	// Follow the address hash in: when the editor opens, when the app moves
+	// to another address of the same Event (another Event gets an editor of
+	// its own, see +page.svelte), and when the hash changes from outside the
+	// editor (the address bar, a link). Opening a tab (below) writes the
+	// hash; it never comes through here.
 	$effect(() => {
 		void page.url;
 		readOpenTabFromAddress();

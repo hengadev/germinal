@@ -5,12 +5,13 @@
  *
  * The admin layout mounts the editor twice (mobile and desktop), so the
  * hash is shared module state: one address bar, one open tab, both
- * instances in step. It is read from the address when the editor opens,
- * when the page under it changes (the duplicate flow loads another
- * Event's editor over this one) and whenever the hash changes from
- * outside (the address bar, a link); opening a tab writes it, through
- * a shallow goto that replaces the history entry, so none is added. Client only —
- * every write happens from an effect or an event handler.
+ * instances in step. It is read from the address when the editor opens
+ * (each Event has its own, so a copy just made opens on its first tab),
+ * when the app moves to another address of the same Event and whenever
+ * the hash changes from outside (the address bar, a link); opening a tab
+ * writes it, through a shallow goto that replaces the history entry, so
+ * none is added. Client only — every write happens from an effect or an
+ * event handler.
  */
 export const openTab = $state({ hash: '' });
 
