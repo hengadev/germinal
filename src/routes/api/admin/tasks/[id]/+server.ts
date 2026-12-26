@@ -9,17 +9,18 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 
 	try {
 		const body = await request.json();
-		const { title, description, dueDate, priority, status, assignedTo } = body;
+		const { title, description, dueDate, priority, status, assignedTo, notify } = body;
 
 		const updateData: any = {};
 		if (title !== undefined) updateData.title = title;
 		if (description !== undefined) updateData.description = description;
-		if (dueDate !== undefined) updateData.dueDate = new Date(dueDate);
+		// No deadline stays none: a Date made from null is 1 January 1970.
+		if (dueDate !== undefined) updateData.dueDate = dueDate ? new Date(dueDate) : null;
 		if (priority !== undefined) updateData.priority = priority;
 		if (status !== undefined) updateData.status = status;
 		if (assignedTo !== undefined) updateData.assignedTo = assignedTo;
 
-		const task = await updateTask(params.id, updateData);
+		const task = await updateTask(params.id, updateData, { notify: notify !== false });
 		return Response.json(task);
 	} catch (error) {
 		console.error('Failed to update task:', error);

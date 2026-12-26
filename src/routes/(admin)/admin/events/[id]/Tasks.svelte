@@ -14,16 +14,21 @@
         Edit,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
+    import type { EventStaffWithUser } from "#lib/server/services/event-staff.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import { clockOf, dayOf, wallClockToInstant } from "#lib/utils/event-time.ts";
+    import TellPerson, { whatWasSent } from "./TellPerson.svelte";
 
     interface Props {
         data: PageData;
         form?: ActionData;
+        /** Who a task can go to: the list of « Team ». */
+        eventStaff: EventStaffWithUser[];
     }
 
-    let { data, form }: Props = $props();
+    let { data, form, eventStaff }: Props = $props();
 
     const toast = getToastContext();
 
@@ -43,6 +48,9 @@
             id: string;
             email: string;
             role: string;
+            firstName: string;
+            lastName: string;
+            phone: string | null;
         } | null;
     }
 
@@ -55,13 +63,12 @@
 
     let tasks = $state<Task[]>([]);
     let taskSummary = $state<TaskSummary>({ total: 0, pending: 0, inProgress: 0, done: 0 });
-    let eventStaff = $state<EventStaff[]>([]);
     let loading = $state(true);
     let showCreateForm = $state(false);
     let processing = $state(false);
     let deleteDialogOpen = $state(false);
     let editDialogOpen = $state(false);
-    let selectedTask: Task | null = $state(null);
+    let selectedTask = $state<Task | null>(null);
 
     // Mobile detection
     let isMobile = $state(false);
@@ -78,6 +85,9 @@
     let taskAssignedTo = $state('');
     let taskDueDate = $state('');
     let taskPriority = $state<'low' | 'medium' | 'high'>('medium');
+    let taskNotify = $state(true);
+    const team = $derived(eventStaff.map((staff) => staff.user));
+    const taskPerson = $derived(team.find((person) => person.id === taskAssignedTo));
 
     // Edit form state
     let editTitle = $state('');
@@ -86,17 +96,28 @@
     let editDueDate = $state('');
     let editPriority = $state<'low' | 'medium' | 'high'>('medium');
     let editStatus = $state<'pending' | 'in_progress' | 'done'>('pending');
+    let editNotify = $state(true);
+    // Someone who left the team keeps their tasks.
+    const leftTeam = $derived.by(() => {
+        const person = selectedTask?.assignedToUser;
+        return person && !team.some((member) => member.id === person.id) ? person : undefined;
+    });
+    const editPerson = $derived([...team, leftTeam].find((person) => person?.id === editAssignedTo));
+    const samePerson = $derived(editAssignedTo === (selectedTask?.assignedTo ?? ''));
 
-    interface EventStaff {
-        id: string;
-        userId: string;
-        staffRole: { id: string; name: string };
-        createdAt: Date;
-        user: {
-            id: string;
-            email: string;
-            role: string;
-        };
+    // A deadline is typed, shown and read back on the Event's clock (ADR 0006):
+    // saving a task must not move it.
+    const zone = $derived(data.event.timeZone);
+
+    function toField(deadline: Date | string | null): string {
+        return deadline ? `${dayOf(deadline, zone)}T${clockOf(deadline, zone)}` : '';
+    }
+
+    function fromField(typed: string): Date | null {
+        if (!typed) return null;
+        const [day, clock] = typed.split('T');
+        const [hours, minutes] = clock.split(':').map(Number);
+        return wallClockToInstant(day, hours * 60 + minutes, zone);
     }
 
     async function loadData() {
@@ -109,12 +130,6 @@
                 tasks = tasksData.tasks || [];
                 taskSummary = tasksData.summary || { total: 0, pending: 0, inProgress: 0, done: 0 };
             }
-
-            // Load staff for assignment dropdown
-            const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
-            if (staffResponse.ok) {
-                eventStaff = await staffResponse.json();
-            }
         } catch (error) {
             console.error('Failed to load tasks:', error);
             toast.error('Erreur', 'Échec du chargement des tâches');
@@ -126,6 +141,16 @@
     onMount(() => {
         loadData();
     });
+
+    function closeCreateForm() {
+        showCreateForm = false;
+        taskTitle = '';
+        taskDescription = '';
+        taskAssignedTo = '';
+        taskDueDate = '';
+        taskPriority = 'medium';
+        taskNotify = true;
+    }
 
     async function createTask() {
         if (!taskTitle.trim()) {
@@ -146,8 +171,9 @@
                     assignedTo: taskAssignedTo || null,
                     title: taskTitle.trim(),
                     description: taskDescription.trim() || null,
-                    dueDate: taskDueDate ? new Date(taskDueDate) : null,
+                    dueDate: fromField(taskDueDate),
                     priority: taskPriority,
+                    notify: taskNotify,
                 }),
             });
 
@@ -157,13 +183,11 @@
                 throw new Error(result.error || 'Échec de la création de la tâche');
             }
 
-            toast.success('Succès', 'Tâche créée avec succès');
-            taskTitle = '';
-            taskDescription = '';
-            taskAssignedTo = '';
-            taskDueDate = '';
-            taskPriority = 'medium';
-            showCreateForm = false;
+            toast.success(
+                'Tâche créée',
+                taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est assignée à personne.',
+            );
+            closeCreateForm();
             await loadData();
         } catch (error) {
             const errorMsg = error instanceof Error ? error.message : 'Échec de la création de la tâche';
@@ -209,9 +233,10 @@
         editTitle = task.title;
         editDescription = task.description || '';
         editAssignedTo = task.assignedTo || '';
-        editDueDate = task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 16) : '';
+        editDueDate = toField(task.dueDate);
         editPriority = task.priority;
         editStatus = task.status;
+        editNotify = true;
         editDialogOpen = true;
     }
 
@@ -233,9 +258,10 @@
                     assignedTo: editAssignedTo || null,
                     title: editTitle.trim(),
                     description: editDescription.trim() || null,
-                    dueDate: editDueDate ? new Date(editDueDate) : null,
+                    dueDate: fromField(editDueDate),
                     priority: editPriority,
                     status: editStatus,
+                    notify: editNotify,
                 }),
             });
 
@@ -245,9 +271,11 @@
                 throw new Error(result.error || 'Échec de la mise à jour de la tâche');
             }
 
-            toast.success('Succès', 'Tâche mise à jour avec succès');
+            toast.success(
+                'Tâche modifiée',
+                editPerson && !samePerson ? whatWasSent(editPerson, data.textMessages, editNotify) : `« ${editTitle.trim()} »`,
+            );
             editDialogOpen = false;
-            selectedTask = null;
             await loadData();
         } catch (error) {
             const errorMsg = error instanceof Error ? error.message : 'Échec de la mise à jour de la tâche';
@@ -289,7 +317,8 @@
             month: 'short',
             day: 'numeric',
             hour: '2-digit',
-            minute: '2-digit'
+            minute: '2-digit',
+            timeZone: zone
         });
     }
 </script>
@@ -374,8 +403,8 @@
                             disabled={processing}
                         >
                             <option value="">Non assigné</option>
-                            {#each eventStaff as staff}
-                                <option value={staff.userId}>{staff.user.email}</option>
+                            {#each team as person (person.id)}
+                                <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                             {/each}
                         </select>
                     </div>
@@ -410,6 +439,8 @@
                     />
                 </div>
 
+                <TellPerson person={taskPerson} textMessages={data.textMessages} bind:notify={taskNotify} disabled={processing} />
+
                 <div class="flex items-center gap-3">
                     {#if processing}
                         <button
@@ -429,14 +460,7 @@
                         </button>
                     {/if}
                     <button
-                        onclick={() => {
-                            showCreateForm = false;
-                            taskTitle = '';
-                            taskDescription = '';
-                            taskAssignedTo = '';
-                            taskDueDate = '';
-                            taskPriority = 'medium';
-                        }}
+                        onclick={closeCreateForm}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
                         disabled={processing}
                     >
@@ -482,7 +506,7 @@
                                     {statusBadge.label}
                                 </span>
                                 {#if task.assignedToUser}
-                                    <span>• {task.assignedToUser.email}</span>
+                                    <span>• {task.assignedToUser.firstName} {task.assignedToUser.lastName}</span>
                                 {:else}
                                     <span>• Non assigné</span>
                                 {/if}
@@ -628,9 +652,12 @@
                     disabled={processing}
                 >
                     <option value="">Non assigné</option>
-                    {#each eventStaff as staff}
-                        <option value={staff.userId}>{staff.user.email}</option>
+                    {#each team as person (person.id)}
+                        <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}
+                    {#if leftTeam}
+                        <option value={leftTeam.id}>{leftTeam.firstName} {leftTeam.lastName} (n’est plus dans l’équipe)</option>
+                    {/if}
                 </select>
             </div>
 
@@ -678,6 +705,8 @@
                     disabled={processing}
                 />
             </div>
+
+            <TellPerson person={editPerson} known={samePerson} textMessages={data.textMessages} bind:notify={editNotify} disabled={processing} />
 
             <div class="flex w-full justify-end gap-3 pt-2">
                 <button type="button" onclick={() => (editDialogOpen = false)}
@@ -745,9 +774,12 @@
                     disabled={processing}
                 >
                     <option value="">Non assigné</option>
-                    {#each eventStaff as staff}
-                        <option value={staff.userId}>{staff.user.email}</option>
+                    {#each team as person (person.id)}
+                        <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}
+                    {#if leftTeam}
+                        <option value={leftTeam.id}>{leftTeam.firstName} {leftTeam.lastName} (n’est plus dans l’équipe)</option>
+                    {/if}
                 </select>
             </div>
 
@@ -795,6 +827,10 @@
                     disabled={processing}
                 />
             </div>
+        </div>
+
+        <div class="pt-6">
+            <TellPerson person={editPerson} known={samePerson} textMessages={data.textMessages} bind:notify={editNotify} disabled={processing} />
         </div>
 
         <div class="flex w-full justify-end gap-3 pt-6">

@@ -20,6 +20,7 @@
 	import { isPortfolioOnly } from '#lib/utils/event-access.ts';
 	import { differsOnlyByHash, tabIndexFromHash } from '#lib/utils/editor-tab.ts';
 	import { liveEditorWarnings, type UnsavedEditorValues } from '#lib/utils/event-warnings-live.ts';
+	import type { EventStaffWithUser } from '#lib/server/services/event-staff.ts';
 	import type { MediaAltText } from '#lib/utils/media-alt.ts';
 	import { getToastContext, setQuietableToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
@@ -78,6 +79,9 @@
 	});
 
 	const event = $derived(data.event as EditorEvent);
+
+	// Who works on the Event: « Team » loads and changes the list, « Tasks » offers it.
+	let eventStaff = $state<EventStaffWithUser[]>([]);
 
 	// The Event tabs, shared with Draft completeness (issue 013).
 	const EDITOR_TABS = EVENT_EDITOR_TABS;
@@ -868,9 +872,9 @@
 	{@render panel('portfolio', portfolio)}
 
 	{#if !portfolioOnly}
-	{#snippet team()}<Team {data} {form} />{/snippet}
+	{#snippet team()}<Team {data} {form} bind:eventStaff />{/snippet}
 	{#snippet brief()}<Brief {data} {form} active={activeTab === panelIndex('brief')} />{/snippet}
-	{#snippet tasks()}<Tasks {data} {form} />{/snippet}
+	{#snippet tasks()}<Tasks {data} {form} {eventStaff} />{/snippet}
 	{#snippet reservations()}<Reservations {data} />{/snippet}
 	{#snippet bilan()}<Bilan {data} />{/snippet}
 	{#snippet promotions()}<PromoCodes {data} {form} />{/snippet}

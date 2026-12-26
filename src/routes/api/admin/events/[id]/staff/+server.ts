@@ -30,7 +30,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 
 	try {
 		const body = await request.json();
-		const { userId, staffRoleId } = body;
+		const { userId, staffRoleId, notify } = body;
 
 		if (!userId) {
 			return Response.json({ error: 'User ID is required' }, { status: 400 });
@@ -39,7 +39,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
 		}
 
-		const staff = await assignStaff(params.id, userId, staffRoleId);
+		const staff = await assignStaff(params.id, userId, staffRoleId, { notify: notify !== false });
 		return Response.json(staff, { status: 201 });
 	} catch (error) {
 		if (error instanceof StaffAssignmentError) {

@@ -60,12 +60,14 @@ export interface EventStaffWithEvent {
 }
 
 /**
- * Assign a staff member to an event
+ * Assign a staff member to an event. They are told by email and SMS, unless
+ * `notify` is false: the Admin chose to say nothing.
  */
 export async function assignStaff(
 	eventId: string,
 	userId: string,
-	staffRoleId: string
+	staffRoleId: string,
+	{ notify = true }: { notify?: boolean } = {}
 ): Promise<EventStaffWithUser> {
 	try {
 		// Validate user exists and has staff role
@@ -131,9 +133,11 @@ export async function assignStaff(
 		logger.info(`Assigned staff ${userId} to event ${eventId} with role ${staffRole.name}`);
 
 		// Notify the assigned staff member (non-blocking — must not fail the assignment)
-		notifyAssignment(fullStaff.user, eventId, staffRole.name).catch((err) => {
-			logger.error({ err }, 'Failed to send staff assignment notification');
-		});
+		if (notify) {
+			notifyAssignment(fullStaff.user, eventId, staffRole.name).catch((err) => {
+				logger.error({ err }, 'Failed to send staff assignment notification');
+			});
+		}
 
 		return {
 			...fullStaff,

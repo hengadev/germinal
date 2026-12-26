@@ -38,6 +38,7 @@ import { fillEnglish } from '#lib/server/services/event-translation.ts';
 import { isPortfolioOnly } from '#lib/utils/event-access.ts';
 import { translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
 import { translateSeatings } from '#lib/server/services/seating-translation.ts';
+import { isTwilioEnabled } from '#lib/server/services/sms.ts';
 import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
 import type { PricingPayload } from '#lib/types/pricing-editor.ts';
 import type { EditorService } from '#lib/types/seatings-editor.ts';
@@ -307,7 +308,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const seatingStarts = sessions.map((s) => new Date(s.startTime).getTime());
 		const lastSeatingStart = seatingStarts.length > 0 ? new Date(Math.max(...seatingStarts)) : null;
 
-		return { event, sessions, reservations, promoCodes: [], talents, days, schedule, venueCapacity, pricing, timeZones: listTimeZones(), timeZoneLocked: reservations.length > 0, hasReservations: reservations.length > 0, lastSeatingStart, englishAuto: isTranslationEnabled(), staffBrief: { general: null, roles: [] } };
+		return { event, sessions, reservations, promoCodes: [], talents, days, schedule, venueCapacity, pricing, timeZones: listTimeZones(), timeZoneLocked: reservations.length > 0, hasReservations: reservations.length > 0, lastSeatingStart, englishAuto: isTranslationEnabled(), textMessages: isTwilioEnabled(), staffBrief: { general: null, roles: [] } };
 	}
 
 	// Database mode - fetch from database
@@ -465,6 +466,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			lastSeatingStart,
 			// The English is generated from the French on save (DeepL).
 			englishAuto: isTranslationEnabled(),
+			// Whether the team can be told by SMS (Team, Tasks).
+			textMessages: isTwilioEnabled(),
 			// Staff Brief (issue 032), written in the Équipe tab.
 			staffBrief: await (await import('#lib/server/services/staff-brief.ts')).getEventBrief(id),
 		};

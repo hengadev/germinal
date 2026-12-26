@@ -9,7 +9,9 @@
         SlidersHorizontal,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
+    import type { EventStaffWithUser as EventStaff } from "#lib/server/services/event-staff.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import TellPerson, { whatWasSent } from "./TellPerson.svelte";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
@@ -20,9 +22,11 @@
     interface Props {
         data: PageData;
         form?: ActionData;
+        /** Read by « Tasks » too. */
+        eventStaff: EventStaff[];
     }
 
-    let { data, form }: Props = $props();
+    let { data, form, eventStaff = $bindable() }: Props = $props();
 
     const toast = getToastContext();
 
@@ -30,23 +34,6 @@
         id: string;
         name: string;
         permissions: StaffPermission[];
-    }
-
-    interface EventStaff {
-        id: string;
-        userId: string;
-        staffRole: StaffRole;
-        grantedPermissions: StaffPermission[];
-        withdrawnPermissions: StaffPermission[];
-        createdAt: Date;
-        user: {
-            id: string;
-            email: string;
-            firstName: string;
-            lastName: string;
-            phone: string | null;
-            role: string;
-        };
     }
 
     interface StaffMember {
@@ -58,7 +45,6 @@
         role: string;
     }
 
-    let eventStaff = $state<EventStaff[]>([]);
     let allStaff = $state<StaffMember[]>([]);
     let staffRoles = $state<StaffRole[]>([]);
     let loading = $state(true);
@@ -67,6 +53,16 @@
 
     let selectedStaffId = $state('');
     let selectedRoleId = $state('');
+    let notify = $state(true);
+
+    const selectedStaff = $derived(allStaff.find((s) => s.id === selectedStaffId));
+
+    function closeAddForm() {
+        showAddForm = false;
+        selectedStaffId = '';
+        selectedRoleId = '';
+        notify = true;
+    }
 
     async function loadData() {
         loading = true;
@@ -101,7 +97,8 @@
     });
 
     async function assignStaff() {
-        if (!selectedStaffId) {
+        const person = selectedStaff;
+        if (!person) {
             toast.error('Erreur', 'Veuillez sélectionner un membre du staff');
             return;
         }
@@ -117,8 +114,9 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    userId: selectedStaffId,
+                    userId: person.id,
                     staffRoleId: selectedRoleId,
+                    notify,
                 }),
             });
 
@@ -128,10 +126,8 @@
                 throw new Error(result.error || 'Échec de l\'assignation du staff');
             }
 
-            toast.success('Succès', 'Staff assigné avec succès');
-            selectedStaffId = '';
-            selectedRoleId = '';
-            showAddForm = false;
+            toast.success('Équipe mise à jour', whatWasSent(person, data.textMessages, notify));
+            closeAddForm();
             await loadData();
         } catch (error) {
             const errorMsg = error instanceof Error ? error.message : 'Échec de l\'assignation du staff';
@@ -336,6 +332,8 @@
                     </p>
                 </div>
 
+                <TellPerson person={selectedStaff} textMessages={data.textMessages} bind:notify disabled={processing} />
+
                 <div class="flex items-center gap-3">
                     {#if processing}
                         <button
@@ -355,11 +353,7 @@
                         </button>
                     {/if}
                     <button
-                        onclick={() => {
-                            showAddForm = false;
-                            selectedStaffId = '';
-                            selectedRoleId = '';
-                        }}
+                        onclick={closeAddForm}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
                         disabled={processing}
                     >

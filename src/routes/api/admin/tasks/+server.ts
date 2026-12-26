@@ -9,7 +9,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 	try {
 		const body = await request.json();
-		const { eventId, assignedTo, title, description, dueDate, priority } = body;
+		const { eventId, assignedTo, title, description, dueDate, priority, notify } = body;
 
 		if (!eventId || !title) {
 			return Response.json({ error: 'Event ID and title are required' }, { status: 400 });
@@ -19,15 +19,18 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			return Response.json({ error: 'User not authenticated' }, { status: 401 });
 		}
 
-		const task = await createTask({
-			eventId,
-			assignedTo: assignedTo || null,
-			createdBy: locals.user.id,
-			title,
-			description: description || null,
-			dueDate: dueDate ? new Date(dueDate) : null,
-			priority: priority || 'medium',
-		});
+		const task = await createTask(
+			{
+				eventId,
+				assignedTo: assignedTo || null,
+				createdBy: locals.user.id,
+				title,
+				description: description || null,
+				dueDate: dueDate ? new Date(dueDate) : null,
+				priority: priority || 'medium',
+			},
+			{ notify: notify !== false }
+		);
 
 		return Response.json(task, { status: 201 });
 	} catch (error) {

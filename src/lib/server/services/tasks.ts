@@ -60,9 +60,20 @@ export interface TaskWithEvent {
 }
 
 /**
+ * Tells the person of a task that it is theirs, unless the Admin chose to say
+ * nothing. Non-blocking: a message that fails never undoes the work.
+ */
+function tellPerson(task: TaskWithUser, notify: boolean) {
+	if (!notify || !task.assignedToUser) return;
+	notifyTask(task.assignedToUser, task).catch((err) => {
+		logger.error({ err }, 'Failed to send task assignment notification');
+	});
+}
+
+/**
  * Create a new task
  */
-export async function createTask(data: CreateTaskInput): Promise<TaskWithUser> {
+export async function createTask(data: CreateTaskInput, { notify = true }: { notify?: boolean } = {}): Promise<TaskWithUser> {
 	try {
 		const [task] = await db
 			.insert(tasks)
@@ -90,12 +101,7 @@ export async function createTask(data: CreateTaskInput): Promise<TaskWithUser> {
 
 		logger.info(`Created task ${task.id} for event ${data.eventId}`);
 
-		// Notify the assigned staff member, if any (non-blocking — must not fail task creation)
-		if (fullTask.assignedToUser) {
-			notifyTask(fullTask.assignedToUser, fullTask).catch((err) => {
-				logger.error({ err }, 'Failed to send task assignment notification');
-			});
-		}
+		tellPerson(fullTask, notify);
 
 		return fullTask;
 	} catch (error) {
@@ -106,9 +112,14 @@ export async function createTask(data: CreateTaskInput): Promise<TaskWithUser> {
 }
 
 /**
- * Update a task
+ * Update a task. Someone who did not have it before is told, as for a new
+ * one; no other change sends a message.
  */
-export async function updateTask(id: string, data: Partial<CreateTaskInput & { status: TaskStatus }>): Promise<TaskWithUser> {
+export async function updateTask(
+	id: string,
+	data: Partial<CreateTaskInput & { status: TaskStatus }>,
+	{ notify = true }: { notify?: boolean } = {}
+): Promise<TaskWithUser> {
 	try {
 		const { createdBy: _omit, ...fields } = data;
 		const updateData: Partial<CreateTaskInput & { status: TaskStatus; updatedAt: Date }> = {
@@ -116,15 +127,15 @@ export async function updateTask(id: string, data: Partial<CreateTaskInput & { s
 			updatedAt: new Date(),
 		};
 
-		const [task] = await db
-			.update(tasks)
-			.set(updateData)
-			.where(eq(tasks.id, id))
-			.returning();
-
-		if (!task) {
-			throw new Error('Task not found');
-		}
+		// Under a lock: two saves at once must not both find someone new.
+		const hadIt = await db.transaction(async (tx) => {
+			const [before] = await tx.select({ assignedTo: tasks.assignedTo }).from(tasks).where(eq(tasks.id, id)).for('update');
+			if (!before) {
+				throw new Error('Task not found');
+			}
+			await tx.update(tasks).set(updateData).where(eq(tasks.id, id));
+			return before.assignedTo;
+		});
 
 		// Fetch the full record with assigned user
 		const fullTask = await getTaskById(id);
@@ -134,6 +145,9 @@ export async function updateTask(id: string, data: Partial<CreateTaskInput & { s
 		}
 
 		logger.info(`Updated task ${id}`);
+
+		if (fullTask.assignedTo !== hadIt) tellPerson(fullTask, notify);
+
 		return fullTask;
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to update task');
@@ -154,6 +168,22 @@ export async function deleteTask(id: string): Promise<void> {
 	}
 }
 
+/** What is read of someone who has a task: never their password, nor what resets it. */
+const PERSON = {
+	columns: { id: true, email: true, role: true, firstName: true, lastName: true, phone: true },
+} as const;
+
+/**
+ * The id of a task's person, and the person beside it. Read together, the
+ * person takes the place of the id: the relation has the name of the column.
+ */
+function withPerson({
+	assignedTo: person,
+	...task
+}: Omit<TaskWithUser, 'assignedTo' | 'assignedToUser'> & { assignedTo: TaskWithUser['assignedToUser'] }): TaskWithUser {
+	return { ...task, assignedTo: person?.id ?? null, assignedToUser: person };
+}
+
 /**
  * Get a task by ID with assigned user
  */
@@ -162,25 +192,11 @@ async function getTaskById(id: string): Promise<TaskWithUser | null> {
 		const task = await db.query.tasks.findFirst({
 			where: eq(tasks.id, id),
 			with: {
-				assignedTo: true,
+				assignedTo: PERSON,
 			},
 		});
 
-		if (!task) {
-			return null;
-		}
-
-		return {
-			...task,
-			assignedToUser: task.assignedTo ? {
-				id: task.assignedTo.id,
-				email: task.assignedTo.email,
-				role: task.assignedTo.role,
-				firstName: task.assignedTo.firstName,
-				lastName: task.assignedTo.lastName,
-				phone: task.assignedTo.phone,
-			} : null,
-		};
+		return task ? withPerson(task) : null;
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to get task by ID');
 		throw error;
@@ -195,22 +211,12 @@ export async function getTasksForEvent(eventId: string): Promise<TaskWithUser[]>
 		const tasksData = await db.query.tasks.findMany({
 			where: eq(tasks.eventId, eventId),
 			with: {
-				assignedTo: true,
+				assignedTo: PERSON,
 			},
 			orderBy: [desc(tasks.createdAt)],
 		});
 
-		return tasksData.map(task => ({
-			...task,
-			assignedToUser: task.assignedTo ? {
-				id: task.assignedTo.id,
-				email: task.assignedTo.email,
-				role: task.assignedTo.role,
-				firstName: task.assignedTo.firstName,
-				lastName: task.assignedTo.lastName,
-				phone: task.assignedTo.phone,
-			} : null,
-		}));
+		return tasksData.map(withPerson);
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to get tasks for event');
 		throw error;
