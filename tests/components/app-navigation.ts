@@ -52,16 +52,19 @@ export function beforeNavigate(callback: (navigation: BeforeNavigate) => void) {
 	});
 }
 
-/** Leaves for another page, by a link or with Back, or for another site. Says whether the page lets it happen. */
-export function leaveFor(path: string, type: 'link' | 'popstate' = 'link'): boolean {
+/**
+ * Leaves for another page, by a link or with Back, or for another site; or closes or reloads
+ * the tab (`leave`), which has no page to go to. Says whether the page lets it happen.
+ */
+export function leaveFor(path: string, type: 'link' | 'popstate' | 'leave' = 'link'): boolean {
 	let kept = false;
 	const from = new URL(location.href), to = new URL(path, from);
 	const navigation = {
 		type,
 		...(type === 'popstate' && { delta: -1 }),
-		willUnload: to.origin !== from.origin,
+		willUnload: type === 'leave' || to.origin !== from.origin,
 		from: { url: from },
-		to: { url: to },
+		to: type === 'leave' ? null : { url: to },
 		cancel: () => (kept = true),
 	};
 	for (const tell of [...told]) tell(navigation as unknown as BeforeNavigate);

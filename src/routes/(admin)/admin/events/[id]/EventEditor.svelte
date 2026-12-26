@@ -29,6 +29,8 @@
 	import { beforeNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
+	import { createLeaveGuard } from '#lib/utils/leave-guard.svelte.ts';
 	import { Popover } from 'bits-ui';
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
@@ -594,12 +596,9 @@
 	);
 
 	// Unsaved-changes guard (issue 037): leaving with an edited tab asks
-	// first — an in-page dialog for in-app moves, the browser's own prompt
-	// for closing or reloading. Switching tabs is not leaving. Only what the
-	// save controller saves is guarded, not the other operational tabs.
-	let leaveDialogOpen = $state(false);
-	let pendingLeave: (() => void) | null = null;
-	let leaving = false;
+	// first. Switching tabs is not leaving. Only what the save controller
+	// saves is guarded, not the other operational tabs.
+	const guard = createLeaveGuard();
 
 	// Leaving an empty Draft deletes it (issue 015, ADR 0010): best
 	// effort, the server alone deciding emptiness — a Draft with anything
@@ -625,7 +624,7 @@
 	}
 
 	beforeNavigate((navigation) => {
-		if (leaving) return;
+		if (guard.leaving) return;
 		// A hash change (the open tab moving in the address, issue 011) is
 		// not a page change: it is never guarded, and it saves nothing.
 		if (differsOnlyByHash(navigation.from?.url, navigation.to?.url)) return;
@@ -638,55 +637,24 @@
 			// Closing or reloading has no navigation to wait for: its beacon
 			// fires on pagehide instead.
 			if (navigation.type !== 'leave' && navigation.to && emptyDraftLeavePending()) {
-				navigation.cancel();
-				const { type, willUnload, to } = navigation;
-				// Only a back/forward move has a delta (SvelteKit 3).
-				const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
-				pendingLeave = () => {
-					leaving = true;
-					if (type === 'popstate' && delta) history.go(delta);
-					else if (willUnload) location.assign(to.url);
-					else void goto(to.url).finally(() => (leaving = false));
-				};
-				void deleteEmptyDraftOnLeave().finally(() => leave());
+				guard.hold(navigation);
+				void deleteEmptyDraftOnLeave().finally(() => guard.leave());
 			}
 			return;
 		}
-		navigation.cancel();
-		// Closing, reloading or leaving the site: the browser asks.
-		if (navigation.type === 'leave' || !navigation.to) return;
-		const url = navigation.to.url;
-		const { type, willUnload } = navigation;
-		const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
-		pendingLeave = () => {
-			leaving = true;
-			if (type === 'popstate' && delta) history.go(delta);
-			else if (willUnload) location.assign(url);
-			else void goto(url).finally(() => (leaving = false));
-		};
+		if (!guard.hold(navigation)) return;
 		// Only saves on their way: leave once they are through, or ask if
 		// one of them fails. An empty Draft left once its saves are through
 		// is deleted first, as in the clean path above (issue 015).
 		if (Object.values(saves.snapshot().tabs).every((state) => !UNSAVED_STATES.has(state) || state === 'saving')) {
 			void saves.idle().then(() => {
-				if (saves.isDirty()) leaveDialogOpen = true;
-				else void deleteEmptyDraftOnLeave().finally(() => leave());
+				if (saves.isDirty()) guard.ask();
+				else void deleteEmptyDraftOnLeave().finally(() => guard.leave());
 			});
 			return;
 		}
-		leaveDialogOpen = true;
+		guard.ask();
 	});
-
-	function stay() {
-		pendingLeave = null;
-		leaveDialogOpen = false;
-	}
-	function leave() {
-		const proceed = pendingLeave;
-		pendingLeave = null;
-		leaveDialogOpen = false;
-		proceed?.();
-	}
 
 	// « Dupliquer » (issue 046): the copy's Days are asked first, each
 	// pre-ticked with the meals this Event serves.
@@ -1145,28 +1113,7 @@
 	</div>
 </Modal>
 
-<Modal
-	bind:isOpen={leaveDialogOpen}
-	title="Quitter sans enregistrer ?"
-	description="Les modifications non enregistrées de cet événement seront perdues."
->
-	<div class="flex justify-end gap-3 mt-4">
-		<button
-			type="button"
-			onclick={stay}
-			class="px-4 py-2 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors"
-		>
-			Rester
-		</button>
-		<button
-			type="button"
-			onclick={leave}
-			class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
-		>
-			Quitter
-		</button>
-	</div>
-</Modal>
+<LeaveDialog {guard} description="Les modifications non enregistrées de cet événement seront perdues." />
 
 <DuplicateEventDialog
 	bind:isOpen={duplicateDialogOpen}

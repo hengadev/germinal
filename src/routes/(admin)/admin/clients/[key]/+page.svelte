@@ -1,6 +1,10 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { ChevronLeft, Tag, Trash2 } from '@lucide/svelte';
+	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
+	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
+	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
+	import { CheckCircle, ChevronLeft, Tag, Trash2 } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
@@ -32,19 +36,30 @@
 		});
 	}
 
-	// Editable, so a suggestion can be added to what is typed.
-	let tagsValue = $state('');
-	$effect.pre(() => {
-		tagsValue = (form?.tags ?? data.guest.tags ?? []).join(', ');
-	});
-	const typedTags = $derived(tagsValue.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean));
+	// The note and the tags as typed: a suggestion can be added to them.
+	const fields = typedFields(
+		() => data.guest.email,
+		() => ({ note: data.guest.notes?.note ?? '', tags: (data.guest.tags ?? []).join(', ') }),
+		untrack(() => ({
+			// Without JavaScript, a refused form comes back with what was typed.
+			typed: {
+				note: form?.note ?? data.guest.notes?.note ?? '',
+				tags: (form?.tags ?? data.guest.tags ?? []).join(', ')
+			},
+			saved: !!form?.success
+		}))
+	);
+	const guard = guardForm(() => fields.dirty);
+	const refusal = $derived(fields.unanswered ?? form?.error ?? '');
+
+	const typedTags = $derived(fields.values.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean));
 	const unusedSuggestions = $derived(data.tagSuggestions.filter((t) => !typedTags.includes(t.toLowerCase())));
 
 	function addTag(tag: string) {
-		const current = tagsValue.split(',').map((t) => t.trim()).filter(Boolean);
-		tagsValue = [...current, tag].join(', ');
+		const current = fields.values.tags.split(',').map((t) => t.trim()).filter(Boolean);
+		fields.values.tags = [...current, tag].join(', ');
+		fields.typing();
 	}
-	const noteValue = $derived(form?.note ?? data.guest.notes?.note ?? '');
 
 	const statusLabels: Record<string, string> = {
 		confirmed: 'Confirmée',
@@ -128,19 +143,15 @@
 	<!-- Private note and tags (issue 050) -->
 	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
 		<h2 class="text-sm font-semibold text-foreground uppercase tracking-wider mb-3">Note et tags</h2>
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions (a key typed in a field takes « Enregistré » away) -->
 		<form
 			method="POST"
 			action="?/save"
-			use:enhance={() => {
-				return async ({ update }) => {
-					await update();
-				};
-			}}
+			use:enhance={fields.send}
+			oninput={fields.typing}
+			onkeydown={fields.typing}
 			class="space-y-4"
 		>
-			{#if form?.error}
-				<p class="text-sm text-red-600">{form.error}</p>
-			{/if}
 			<div>
 				<label for="{uid}-note" class="block text-sm font-medium text-foreground-alt mb-1">Note privée</label>
 				<textarea
@@ -149,9 +160,9 @@
 					rows="4"
 					maxlength="2000"
 					placeholder="Note visible des admins uniquement…"
+					bind:value={fields.values.note}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>{noteValue}</textarea
-				>
+				></textarea>
 			</div>
 			<div>
 				<label for="{uid}-tags" class="block text-sm font-medium text-foreground-alt mb-1">Tags (séparés par des virgules, 5 max)</label>
@@ -161,7 +172,7 @@
 						id="{uid}-tags"
 						type="text"
 						name="tags"
-						bind:value={tagsValue}
+						bind:value={fields.values.tags}
 						placeholder="Habitué, VIP…"
 						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
@@ -179,21 +190,29 @@
 					</div>
 				{/if}
 			</div>
-			<div class="flex items-center justify-between gap-4">
-				<p class="text-xs text-muted-foreground">
-					{#if data.guest.notes}
-						Modifiée le {formatDateTime(data.guest.notes.updatedAt)}
-						{#if data.guest.notes.updatedByEmail}par {data.guest.notes.updatedByEmail}{/if}
-					{:else}
-						Aucune note enregistrée
-					{/if}
-				</p>
-				<button
-					type="submit"
-					class="px-4 py-2 rounded-lg bg-foreground text-background text-sm font-medium hover:opacity-90"
-				>
-					Enregistrer
-				</button>
+			<div>
+				<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+					<p class="min-h-8 sm:min-h-0 text-xs text-muted-foreground">
+						{#if data.guest.notes}
+							Modifiée le {formatDateTime(data.guest.notes.updatedAt)}
+							{#if data.guest.notes.updatedByEmail}par {data.guest.notes.updatedByEmail}{/if}
+						{:else}
+							Aucune note enregistrée
+						{/if}
+					</p>
+					<div class="flex items-center justify-end gap-3">
+						<span role="status" class="inline-flex w-24 shrink-0 items-center justify-end gap-1 whitespace-nowrap text-sm text-green-700 dark:text-green-300">
+							{#if fields.justSaved}<CheckCircle size={16} /> Enregistré{/if}
+						</span>
+						<button
+							type="submit"
+							class="px-4 py-2 rounded-lg bg-foreground text-background text-sm font-medium hover:opacity-90"
+						>
+							Enregistrer
+						</button>
+					</div>
+				</div>
+				<p role="alert" class="mt-1 min-h-10 sm:min-h-5 text-sm text-red-700 dark:text-red-300">{refusal}</p>
 			</div>
 		</form>
 	</div>
@@ -280,8 +299,10 @@
 		action="?/erase"
 		use:enhance={() => {
 			erasing = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				erasing = false;
+				// The page leaves with the client's data: a note left on it is not asked about.
+				if (result.type === 'redirect' && !result.location.startsWith('/login')) fields.letGo();
 				await update();
 				eraseModalOpen = false;
 			};
@@ -305,3 +326,5 @@
 		</div>
 	</form>
 </Modal>
+
+<LeaveDialog {guard} />

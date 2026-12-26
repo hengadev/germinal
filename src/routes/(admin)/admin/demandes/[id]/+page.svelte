@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { ArrowLeft, CheckCircle, CalendarPlus } from '@lucide/svelte';
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
+	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
+	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -23,6 +27,15 @@
 	];
 
 	const demande = $derived(form?.demande ?? data.demande);
+
+	const fields = typedFields(
+		() => data.demande.id,
+		() => ({ status: demande.status as string, adminNote: demande.adminNote ?? '' }),
+		{ saved: untrack(() => !!form?.success) }
+	);
+	const guard = guardForm(() => fields.dirty);
+	const refusal = $derived(fields.unanswered ?? form?.error ?? '');
+	let saveButton = $state<HTMLButtonElement>();
 
 	function formatDate(date: Date): string {
 		return new Date(date).toLocaleDateString('fr-FR', {
@@ -99,39 +112,49 @@
 							<CalendarPlus size={14} /> Événement : {data.linkedEvent.titleFr ?? data.linkedEvent.titleEn ?? data.linkedEvent.id}
 						</a>
 					{:else}
-						<form
-							method="POST"
-							action="?/createEvent"
-							use:enhance={() => async ({ update }) => update({ reset: false })}
+						<!-- Part of the note's form: what is typed there is saved with it, first. -->
+						<button
+							type="submit"
+							form="{uid}-demande"
+							formaction="?/createEvent"
+							class="mt-1 inline-flex items-center gap-1 px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
 						>
-							<button
-								type="submit"
-								class="mt-1 inline-flex items-center gap-1 px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-							>
-								<CalendarPlus size={14} /> Créer l’événement
-							</button>
-						</form>
+							<CalendarPlus size={14} /> Créer l’événement
+						</button>
+						<p role="alert" class="mt-1 min-h-10 sm:min-h-5 text-sm text-red-700 dark:text-red-300">{form?.createError ?? ''}</p>
 					{/if}
 				</div>
 			{/if}
 		</div>
 
 		<div class="grid gap-6 content-start">
+			<!-- Enter on the status saves: « Créer l’événement », above, is not its button. -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form
+				id="{uid}-demande"
 				method="POST"
 				action="?/save"
 				class="bg-background rounded-lg border border-border-card p-4 sm:p-6 grid gap-4"
-				use:enhance={() => async ({ update }) => update({ reset: false })}
+				use:enhance={fields.send}
+				oninput={fields.typing}
+				onkeydown={(event) => {
+					fields.typing();
+					if (event.key === 'Enter' && event.target instanceof HTMLSelectElement) {
+						event.preventDefault();
+						event.currentTarget.requestSubmit(saveButton);
+					}
+				}}
 			>
 				<div>
 					<label for="{uid}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
 					<select
 						id="{uid}-status"
 						name="status"
+						bind:value={fields.values.status}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
 						{#each statusOptions as option (option.value)}
-							<option value={option.value} selected={demande.status === option.value}>{option.label}</option>
+							<option value={option.value}>{option.label}</option>
 						{/each}
 					</select>
 				</div>
@@ -142,25 +165,28 @@
 						name="adminNote"
 						rows="5"
 						placeholder="Note interne, jamais visible par le visiteur…"
+						bind:value={fields.values.adminNote}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>{demande.adminNote ?? ''}</textarea>
+					></textarea>
 				</div>
-				<div class="flex items-center gap-3">
-					<button
-						type="submit"
-						class="px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-					>
-						Enregistrer
-					</button>
-					{#if form?.success}
-						<span class="inline-flex items-center gap-1 text-sm text-green-700">
-							<CheckCircle size={16} /> Enregistré
+				<div>
+					<div class="flex items-center gap-2">
+						<button
+							bind:this={saveButton}
+							type="submit"
+							class="shrink-0 px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+						>
+							Enregistrer
+						</button>
+						<span role="status" class="inline-flex items-center gap-1 whitespace-nowrap text-sm text-green-700 dark:text-green-300">
+							{#if fields.justSaved}<CheckCircle size={16} /> Enregistré{/if}
 						</span>
-					{:else if form?.error}
-						<span class="text-sm text-red-600">{form.error}</span>
-					{/if}
+					</div>
+					<p role="alert" class="mt-1 min-h-10 text-sm text-red-700 dark:text-red-300">{refusal}</p>
 				</div>
 			</form>
 		</div>
 	</div>
 </div>
+
+<LeaveDialog {guard} />

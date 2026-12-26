@@ -6,7 +6,7 @@
 // note updates work; the sidebar badge counts only « nouvelle » demandes.
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { count, eq } from 'drizzle-orm';
-import { contactSubmissions, events as eventsTable } from '../../src/lib/server/db/schema';
+import { contactSubmissions, events as eventsTable, users } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -354,5 +354,61 @@ describe('demandes search, filters and sort (issue 074)', () => {
 
 		const afterNote = await (await load()).updateDemande(row.id, { adminNote: 'Rappeler.' });
 		expect(afterNote.updatedAt.getTime()).toBeGreaterThanOrEqual(afterStatus.updatedAt.getTime());
+	});
+});
+
+describe('« Créer l’événement » saves the note and the status first', () => {
+	/** The action, sent with what the form of the page holds. */
+	async function createEvent(id: string, fields: Record<string, string>) {
+		const [admin] = await testDb
+			.insert(users)
+			.values({ email: `admin-${crypto.randomUUID()}@example.com`, firstName: 'Ada', lastName: 'Roux', passwordHash: 'x', role: 'admin' })
+			.returning();
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		const { actions } = await import('../../src/routes/(admin)/admin/demandes/[id]/+page.server');
+		try {
+			return await actions.createEvent!({
+				locals: { user: { id: admin.id, role: 'admin' } },
+				params: { id },
+				request: new Request('http://x/admin/demandes?/createEvent', { method: 'POST', body }),
+			} as never);
+		} catch (redirect) {
+			return redirect as { status: number; location: string };
+		}
+	}
+	const demande = async () =>
+		(
+			await testDb
+				.insert(contactSubmissions)
+				.values({ name: 'Marc', email: 'marc@example.com', inquiryType: 'private_event', message: 'Un gala.' })
+				.returning()
+		)[0];
+	const events = async () => Number((await testDb.select({ value: count() }).from(eventsTable))[0].value);
+	const stored = async (id: string) => (await testDb.select().from(contactSubmissions).where(eq(contactSubmissions.id, id)))[0];
+
+	it('keeps the note typed, and moves a new demande to « en discussion »', async () => {
+		const { id } = await demande();
+		const answer = await createEvent(id, { adminNote: 'Devis signé, acompte reçu', status: 'new' });
+
+		expect(answer).toMatchObject({ status: 303, location: expect.stringContaining('/admin/events/') });
+		expect(await stored(id)).toMatchObject({ adminNote: 'Devis signé, acompte reçu', status: 'discussing' });
+		expect(await events()).toBe(1);
+	});
+
+	it('keeps a status chosen on the same screen', async () => {
+		const { id } = await demande();
+		await createEvent(id, { adminNote: '', status: 'confirmed' });
+
+		expect(await stored(id)).toMatchObject({ status: 'confirmed', eventId: expect.any(String) });
+	});
+
+	it('creates nothing when the note cannot be saved', async () => {
+		const { id } = await demande();
+		const answer = await createEvent(id, { adminNote: 'x'.repeat(5001), status: 'new' });
+
+		expect(answer).toMatchObject({ status: 400, data: { createError: expect.stringContaining('n’est pas créé') } });
+		expect(await events()).toBe(0);
+		expect(await stored(id)).toMatchObject({ adminNote: null, status: 'new', eventId: null });
 	});
 });

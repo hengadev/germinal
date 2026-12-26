@@ -28,6 +28,33 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 };
 
+/**
+ * Stores the note and the status that the form carries. Null for a submission flagged by the
+ * honeypot, which the inbox does not know.
+ */
+async function saveDemande(adminId: string, id: string, formData: FormData) {
+	const before = await getContactSubmissionById(id);
+	if (before.honeypot && before.honeypot.trim() !== '') return null;
+	const demande = await updateDemande(id, {
+		status: formData.get('status') ?? undefined,
+		adminNote: formData.get('adminNote') ?? undefined,
+	});
+
+	await recordAuditLog({
+		adminId,
+		action: 'demande.update',
+		entityType: 'contact_submission',
+		entityId: id,
+		// The note's text is private; the audit entry only records the change.
+		metadata: {
+			before: { status: before.status, hadNote: before.adminNote !== null },
+			after: { status: demande.status, hadNote: demande.adminNote !== null }
+		}
+	});
+
+	return { before, demande };
+}
+
 export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		requireAdmin(locals);
@@ -35,28 +62,10 @@ export const actions: Actions = {
 		const formData = await request.formData();
 
 		try {
-			const before = await getContactSubmissionById(params.id);
-			if (before.honeypot && before.honeypot.trim() !== '') {
-				return fail(404, { success: false, error: 'Demande introuvable.' });
-			}
-			const demande = await updateDemande(params.id, {
-				status: formData.get('status'),
-				adminNote: formData.get('adminNote'),
-			});
+			const saved = await saveDemande(admin.id, params.id, formData);
+			if (!saved) return fail(404, { success: false, error: 'Demande introuvable.' });
 
-			await recordAuditLog({
-				adminId: admin.id,
-				action: 'demande.update',
-				entityType: 'contact_submission',
-				entityId: params.id,
-				// The note's text is private; the audit entry only records the change.
-				metadata: {
-					before: { status: before.status, hadNote: before.adminNote !== null },
-					after: { status: demande.status, hadNote: demande.adminNote !== null }
-				}
-			});
-
-			return { success: true, demande };
+			return { success: true, demande: saved.demande };
 		} catch (err) {
 			logger.error({ err }, 'Failed to update demande');
 			return fail(400, { success: false, error: 'Impossible d’enregistrer la demande.' });
@@ -65,13 +74,27 @@ export const actions: Actions = {
 
 	// « Créer l'événement » (issue 070): a privatisation Demande becomes a
 	// Draft Event and the Admin lands in its editor.
-	createEvent: async ({ locals, params }) => {
+	createEvent: async ({ locals, params, request }) => {
 		requireAdmin(locals);
 		const admin = locals.user!;
 
+		// What is on screen is saved first: an Event is never made while it would be lost.
+		let saved: Awaited<ReturnType<typeof saveDemande>>;
+		try {
+			saved = await saveDemande(admin.id, params.id, await request.formData());
+		} catch (err) {
+			logger.error({ err }, 'Failed to update demande before creating its event');
+			return fail(400, { success: false, createError: 'Impossible d’enregistrer la demande : l’événement n’est pas créé.' });
+		}
+		if (!saved) return fail(404, { success: false, createError: 'Demande introuvable.' });
+		const { before, demande } = saved;
+
 		let eventId: string;
 		try {
-			const { event, created } = await createEventFromDemande(params.id);
+			// A status just chosen is kept: only one left as it was moves to « en discussion ».
+			const { event, created } = await createEventFromDemande(params.id, {
+				keepStatus: demande.status !== before.status
+			});
 			eventId = event.id;
 
 			if (created) {
@@ -86,10 +109,10 @@ export const actions: Actions = {
 			}
 		} catch (err) {
 			if (err instanceof CreateEventFromDemandeError) {
-				return fail(err.status, { success: false, error: err.message });
+				return fail(err.status, { success: false, demande, createError: err.message });
 			}
 			logger.error({ err }, 'Failed to create event from demande');
-			return fail(400, { success: false, error: 'Impossible de créer l\u2019événement.' });
+			return fail(400, { success: false, demande, createError: 'Impossible de créer l\u2019événement.' });
 		}
 		// Outside the try: redirect() throws, and the catch would take it for
 		// a failure.
