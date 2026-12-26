@@ -693,6 +693,24 @@
       "answer": "You can reach us through our contact page, by email at contact@germinalstudio.co, or via our Instagram @Germinal.studio. We typically respond within 48 hours."
     }
   },
+  "errorPage": {
+    "missing": {
+      "title": "This page does not exist, or no longer does.",
+      "text": "The link may be old, or the address incomplete."
+    },
+    "offline": {
+      "title": "No network.",
+      "text": "This page will open when it is back."
+    },
+    "broken": {
+      "title": "Something went wrong.",
+      "text": "Try again in a moment."
+    },
+    "home": "Back to the home page",
+    "retry": "Try again",
+    "retrying": "One moment…",
+    "stillNothing": "Still no answer."
+  },
   "admin": {
     "login": {
       "pageTitle": "Login | Germinal",

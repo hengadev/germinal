@@ -8,6 +8,7 @@ import { sql } from 'drizzle-orm';
 import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '#lib/utils/cancellation-refund.ts';
 import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { extrasTotalOf, loadReservationExtras } from '#lib/server/services/event-extras.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
 /** Only an active Reservation gets the cancel screen's pre-fill. */
 function isCancellable(status: string): boolean {
@@ -130,6 +131,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	// Database mode - use actual database
 	const { getReservationById } = await import('#lib/server/services/reservations.ts');
 
+	if (!isUuid(params.id)) throw error(404, 'Reservation not found');
 	try {
 		const reservation = await getReservationById(params.id);
 
@@ -292,7 +294,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			}
 		};
 	} catch (err) {
-		throw error(404, 'Reservation not found');
+		// Any other failure is one: the page must not say that the Reservation does not exist.
+		if (err instanceof Error && err.message === 'Reservation not found') throw error(404, 'Reservation not found');
+		throw err;
 	}
 };
 

@@ -19,6 +19,7 @@ import {
 } from '#lib/utils/gift-card.ts';
 import type Stripe from 'stripe';
 import { joinName, nameColumns, nameFromInput } from '#lib/utils/person-name.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
 /** A gift card's buyer or recipient name: first and last name, and the
  * full name the previous app version still reads; all null when none. */
@@ -356,6 +357,7 @@ export interface GiftCardLedgerRow {
 export async function getGiftCard(
 	id: string
 ): Promise<{ card: GiftCard; ledger: GiftCardLedgerRow[] } | null> {
+	if (!isUuid(id)) return null;
 	const [card] = await db
 		.select()
 		.from(giftCards)

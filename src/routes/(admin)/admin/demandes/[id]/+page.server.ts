@@ -5,9 +5,11 @@ import { getContactSubmissionById, updateDemande, createEventFromDemande, Create
 import { getEventById } from '#lib/server/services/events.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { logger } from '#lib/server/logger.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);
+	if (!isUuid(params.id)) throw error(404, 'Demande introuvable');
 	try {
 		const demande = await getContactSubmissionById(params.id);
 		// Honeypot-flagged submissions are invisible in the inbox (issue 069).
@@ -20,9 +22,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			: null;
 		return { demande, linkedEvent };
 	} catch (err) {
-		if (err && typeof err === 'object' && 'status' in err) throw err;
-		logger.error({ err }, 'Failed to load demande');
-		throw error(404, 'Demande introuvable');
+		// Any other failure is one: the page must not say that the Demande does not exist.
+		if (err instanceof Error && err.message === 'Contact submission not found') throw error(404, 'Demande introuvable');
+		throw err;
 	}
 };
 

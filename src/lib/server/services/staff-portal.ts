@@ -9,6 +9,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, eventStaff, events, staffRoles } from '../db/schema';
 import { staffAccess, activeDay, hasDayAhead, type StaffAccess, type StaffWho } from '#lib/staff/access.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import type { StaffPermission } from '#lib/staff/permissions.ts';
 
 /** The least the portal needs to know about the signed-in person. */
@@ -53,6 +54,7 @@ export async function getStaffEventAccess(
 	eventId: string,
 	now: Date = new Date()
 ): Promise<StaffEventAccess> {
+	if (!isUuid(eventId)) throw error(404, 'Événement introuvable');
 	const [event] = await db
 		.select(eventColumns)
 		.from(events)

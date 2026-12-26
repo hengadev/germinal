@@ -1,4 +1,4 @@
-import { fail, type Actions } from '@sveltejs/kit';
+import { error, fail, type Actions } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { logger } from '#lib/server/logger.ts';
 import { env } from '#lib/server/env.ts';
@@ -6,6 +6,7 @@ import { MOCK_TALENTS, MOCK_TALENT_CATEGORIES } from '#lib/mock-data.ts';
 import { parseTalentForm, talentFormIdsSchema, type TalentFormFields } from '#lib/server/validators/talents.ts';
 import { translateTalent, type TalentText } from '#lib/server/services/talent-translation.ts';
 import { getTranslator, isTranslationEnabled } from '#lib/server/services/translator.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 import type { PageServerLoad } from './$types';
 
 /** The form's fields with their English generated from the French (DeepL). */
@@ -31,7 +32,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const foundTalent = MOCK_TALENTS.find((t) => t.id === id);
 
 		if (!foundTalent) {
-			throw fail(404, { error: 'Talent introuvable' });
+			throw error(404, 'Talent introuvable');
 		}
 
 		// Parse social links
@@ -49,6 +50,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const { getTalentById } = await import('#lib/server/services/talents.ts');
 		const { getAllTalentCategories } = await import('#lib/server/services/talent-categories.ts');
 
+		if (!isUuid(id)) throw error(404, 'Talent introuvable');
 		try {
 			const talentData = await getTalentById(id);
 			const socialLinks = talentData.socialLinks
@@ -59,8 +61,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				...talentData,
 				socialLinks
 			};
-		} catch (error) {
-			throw fail(404, { error: 'Talent introuvable' });
+		} catch (err) {
+			if (err instanceof Error && err.message === 'Talent not found') throw error(404, 'Talent introuvable');
+			throw err;
 		}
 
 		const categoriesData = await getAllTalentCategories({ publishedOnly: false });

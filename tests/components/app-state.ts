@@ -4,4 +4,6 @@ export const page = {
 	params: {} as Record<string, string>,
 	data: {} as Record<string, unknown>,
 	form: null as unknown,
+	status: 200,
+	error: null as { message: string } | null,
 };

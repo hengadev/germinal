@@ -1,6 +1,9 @@
 /**
  * Hostname utility functions for domain-based routing
  * Supports multiple domain configurations for different environments
+ *
+ * The error pages also run in the browser, without this file: `appAt` in
+ * `lib/page-error.ts` knows Admin and Staff by the start of their address.
  */
 
 /**
