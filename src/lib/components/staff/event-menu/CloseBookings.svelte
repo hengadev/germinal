@@ -1,13 +1,19 @@
 <script lang="ts">
 	/**
 	 * La feuille « Fermer aux réservations » (issue 039), ouverte depuis le
-	 * menu ⋮. On choisit le Service (Déjeuner / Dîner ; pour un Admin, le
-	 * Jour d'abord), puis tout le service ou des séances précises ; les
-	 * séances déjà fermées se rouvrent une à une. Même feuille en bas
-	 * d'écran que le formulaire walk-in (issue 038).
+	 * menu ⋮. Elle s'ouvre sur le repas à l'écran, sinon sur le prochain
+	 * qui n'a pas commencé. On choisit le Service (Déjeuner / Dîner ; pour
+	 * un Admin, le Jour d'abord), puis tout le service ou des séances
+	 * précises ; le bouton nomme les heures qui seront fermées. Les séances
+	 * déjà fermées se rouvrent une à une. Même feuille en bas d'écran que
+	 * le formulaire walk-in (issue 038).
 	 */
 	import { fade, fly } from 'svelte/transition';
-	import { refreshAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { refreshPage } from '#lib/staff/offline/pages.ts';
+	import { wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
+	import { formatDayKey } from '#lib/utils/event-time.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { LoaderCircle, Lock, LockOpen, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -21,12 +27,15 @@
 	let {
 		seatings,
 		timeZone,
-		isAdmin
+		isAdmin,
+		shown = null
 	}: {
 		seatings: StaffBookingSeating[];
 		timeZone: string;
 		/** Un Admin choisit d'abord le Jour : il voit toutes les séances à venir. */
 		isAdmin: boolean;
+		/** Le repas à l'écran derrière la feuille. */
+		shown?: { serviceId?: string } | null;
 	} = $props();
 
 	const uid = $props.id();
@@ -39,6 +48,10 @@
 	/** true = tout le service ; sinon les séances cochées. */
 	let whole = $state(true);
 	let checked = $state<string[]>([]);
+	/** L'heure à laquelle la feuille a été ouverte : ce qui est fini ne se ferme plus. */
+	let openedAt = $state(0);
+	const over = (s: StaffBookingSeating) => Date.parse(s.endTime) <= openedAt;
+	const closable = (s: StaffBookingSeating) => !s.closed && !over(s);
 
 	const days = $derived.by(() => {
 		const seen = new Map<string, StaffBookingSeating[]>();
@@ -60,6 +73,8 @@
 		return [...seen.entries()];
 	});
 	const service = $derived(services.find(([id]) => id === serviceId)?.[1] ?? []);
+	/** Les séances que le bouton fermera. */
+	const selected = $derived(service.filter((s) => closable(s) && (whole || checked.includes(s.id))));
 
 	function dayLabel(d: string): string {
 		return new Intl.DateTimeFormat('fr-FR', {
@@ -80,25 +95,37 @@
 	}
 	const kindLabel = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
 
-	// Ouvrir la feuille : premier Jour (celui en cours pour un Staff) et
-	// premier Service par défaut. Pas relu à la recharge : le choix reste.
+	function choose() {
+		const next =
+			seatings.find((s) => s.serviceId === shown?.serviceId) ??
+			seatings.find((s) => Date.parse(s.startTime) > openedAt && !s.closed) ??
+			seatings[0];
+		dayDate = next?.dayDate ?? '';
+		serviceId = next?.serviceId ?? '';
+		whole = true;
+		checked = [];
+	}
+
+	// Le repas est choisi à l'ouverture. Pas relu à la recharge : le choix reste.
+	let wasOpen = false;
 	$effect(() => {
-		if (closeBookingsForm.open) {
-			if (!days.some(([d]) => d === dayDate)) {
-				dayDate = days[0]?.[0] ?? '';
-				serviceId = '';
-				whole = true;
-				checked = [];
-			}
-			if (!services.some(([id]) => id === serviceId)) serviceId = services[0]?.[0] ?? '';
-			sheetEl?.focus();
+		const open = closeBookingsForm.open;
+		const gone = !seatings.some((s) => s.serviceId === serviceId);
+		if (open && (!wasOpen || gone)) {
+			untrack(() => {
+				openedAt = Date.now();
+				choose();
+			});
 		}
+		wasOpen = open;
+	});
+
+	$effect(() => {
+		if (closeBookingsForm.open) sheetEl?.focus();
 	});
 
 	function close() {
 		closeCloseBookingsForm();
-		whole = true;
-		checked = [];
 		error = null;
 	}
 
@@ -106,40 +133,98 @@
 		checked = checked.includes(id) ? checked.filter((c) => c !== id) : [...checked, id];
 	}
 
-	// Les deux actions : un succès ferme la feuille (ou rafraîchit), un échec
-	// montre le message du serveur.
-	async function post(action: string, data: FormData): Promise<boolean> {
+	const FAILED = 'Une erreur est survenue.';
+	const refusal = (result: Awaited<ReturnType<typeof callAction>>) =>
+		(result.type === 'failure' ? (result.data as { error?: string } | undefined)?.error : null) ?? FAILED;
+
+	// Les deux actions de la feuille : un succès rend la réponse du serveur,
+	// un échec montre son message dans la feuille.
+	async function post(action: string, data: FormData): Promise<Record<string, unknown> | null> {
 		submitting = true;
 		error = null;
 		try {
 			const result = await callAction(`?/${action}`, data);
 			error = requestFailure(result);
-			if (error) return false;
+			if (error) return null;
 			if (result.type !== 'success') {
-				const payload = result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined;
-				error = payload?.error ?? 'Une erreur est survenue.';
-				return false;
+				error = refusal(result);
+				return null;
 			}
-			await refreshAll();
-			return true;
+			await refreshPage(toast);
+			return result.data ?? {};
 		} finally {
 			submitting = false;
 		}
 	}
 
+	/** « 19 h 00 et 21 h 15 », chaque heure d'un seul tenant. */
+	const hoursOf = (list: StaffBookingSeating[]) =>
+		wholeHours(new Intl.ListFormat('fr-FR').format(list.map(timeLabel)));
+	const mealWithArticle = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'le déjeuner' : 'le dîner');
+	const mealOfDay = (s: StaffBookingSeating) =>
+		`${kindLabel(s.serviceKind)} du ${formatDayKey(s.dayDate, 'fr', { day: 'numeric', month: 'long' })}`;
+
+	type Closure = { eventId: string; meal: string; hours: string; ids: string[]; closedAt: string };
+
+	/**
+	 * « Rouvrir » du message : les seules séances que ce geste a fermées. La
+	 * feuille est partie, et la page a pu changer : tout est dit par message.
+	 */
+	async function takeBack(closure: Closure) {
+		const data = new FormData();
+		for (const id of closure.ids) data.append('seatingId', id);
+		data.set('closedAt', closure.closedAt);
+		const result = await callAction(`/staff/events/${closure.eventId}?/reopenBookings`, data);
+		const failure = requestFailure(result);
+		const again = { label: 'Rouvrir', run: () => takeBack(closure) };
+		if (failure) return toast.error(closure.meal, failure, 10_000, again);
+		if (result.type === 'redirect') return;
+		if (result.type !== 'success') return toast.error(closure.meal, refusal(result), 8000);
+		const count = (result.data as { reopened: string[] }).reopened.length;
+		if (count === closure.ids.length) {
+			toast.success('Réservations rouvertes', `${closure.meal} · ${closure.hours}`);
+		} else {
+			toast.warning(
+				closure.meal,
+				count === 0
+					? 'Rien n’a été rouvert : les séances ont changé entre-temps.'
+					: 'Une séance a changé entre-temps : elle reste fermée.',
+				10_000
+			);
+		}
+		await refreshPage(toast);
+	}
+
 	async function submitClose(event: SubmitEvent) {
 		event.preventDefault();
-		const form = event.currentTarget as HTMLFormElement;
-		const data = new FormData(form);
-		// Une case non cochée ne doit pas partir : elle est retirée ici.
-		if (!whole) {
-			data.delete('seatingId');
-			for (const id of checked) data.append('seatingId', id);
-		}
-		if (await post('closeBookings', data)) {
-			toast.success('Réservations fermées', 'Les séances choisies sont fermées aux réservations.');
-			close();
-		}
+		// Lus avant l'envoi : la page relue ne les montrera plus ouvertes.
+		const asked = selected;
+		const meal = service;
+		const open = meal.filter(closable);
+		const data = new FormData();
+		for (const s of asked) data.append('seatingId', s.id);
+		const answer = await post('closeBookings', data);
+		if (!answer) return;
+		close();
+
+		const ids = (answer.closed ?? []) as string[];
+		const name = mealOfDay(meal[0]);
+		// Une séance restée ouverte : « Dîner fermé » le laisserait croire tout fermé.
+		const partly = open.some((s) => !asked.includes(s));
+		const title = partly
+			? `${name} : fermé aux réservations à ${hoursOf(asked)}`
+			: `${name} fermé aux réservations`;
+		// Un collègue a tout fermé entre-temps : rien à rouvrir pour ce geste.
+		if (ids.length === 0) return toast.success(title, 'C’était déjà fait.');
+
+		const closure = {
+			eventId: page.params.id ?? '',
+			meal: name,
+			hours: hoursOf(asked.filter((s) => ids.includes(s.id))),
+			ids,
+			closedAt: String(answer.closedAt)
+		};
+		toast.success(title, '', 10_000, { label: 'Rouvrir', run: () => takeBack(closure) });
 	}
 
 	async function submitReopen(event: SubmitEvent, s: StaffBookingSeating) {
@@ -201,7 +286,7 @@
 							id="{uid}-day"
 							bind:value={dayDate}
 							onchange={() => {
-								serviceId = '';
+								serviceId = services[0]?.[0] ?? '';
 								checked = [];
 							}}
 							class="min-h-11 w-full rounded-md border border-border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
@@ -251,38 +336,42 @@
 								<label class="flex min-h-11 items-center gap-3 text-sm text-foreground">
 									<input
 										type="checkbox"
-										checked={checked.includes(s.id)}
+										checked={checked.includes(s.id) && closable(s)}
+										disabled={!closable(s)}
 										onchange={() => toggle(s.id)}
 										class="size-5 accent-foreground"
 									/>
 									<span class="tabular-nums">{timeLabel(s)}</span>
-									{#if s.closed}<span class="text-xs font-medium text-muted-foreground">Fermée</span>{/if}
+									{#if !closable(s)}
+										<span class="text-xs font-medium text-foreground-alt">{s.closed ? 'Fermée' : 'Terminée'}</span>
+									{/if}
 								</label>
 							{/each}
 						</div>
 					{/if}
 				</fieldset>
 
-				{#if whole}
-					<!-- Envoyées en champs cachés : tout le service choisi. -->
-					{#each service as s (s.id)}
-						<input type="hidden" name="seatingId" value={s.id} />
-					{/each}
-				{/if}
-
 				<SheetMessage message={error} />
 
 				<button
 					type="submit"
-					disabled={submitting || service.length === 0 || (!whole && checked.length === 0)}
-					class={BTN + ' w-full border-foreground bg-foreground text-background disabled:opacity-50'}
+					disabled={submitting || selected.length === 0}
+					class={BTN + ' w-full border-foreground bg-foreground py-2 text-background disabled:opacity-50'}
 				>
 					{#if submitting}
-						<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+						<LoaderCircle class="size-4 shrink-0 animate-spin" aria-hidden="true" />
 					{:else}
-						<Lock class="size-4" aria-hidden="true" />
+						<Lock class="size-4 shrink-0" aria-hidden="true" />
 					{/if}
-					Fermer aux réservations
+					{#if service.length === 0}
+						Fermer aux réservations
+					{:else}
+						<span>
+							Fermer {mealWithArticle(service[0].serviceKind)}{selected.length > 0
+								? ` (${hoursOf(selected)})`
+								: ''}
+						</span>
+					{/if}
 				</button>
 			</form>
 

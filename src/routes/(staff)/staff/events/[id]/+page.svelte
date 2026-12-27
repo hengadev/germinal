@@ -148,7 +148,7 @@ import {
 		if (arrives) restorePlace();
 	});
 
-	// The meal on screen: the walk-in and the invitation of the ⋮ menu open on it.
+	// The meal on screen: the walk-in, the invitation and the closing of the ⋮ menu open on it.
 	let shown = $state<{ serviceId?: string; seatingId: string | null } | null>(null);
 	const onshown = (meal: { serviceId?: string; seatingId: string | null }) => (shown = meal);
 
@@ -488,6 +488,7 @@ import {
 			seatings={data.closeBookings}
 			timeZone={data.event.timeZone}
 			isAdmin={!data.staffRoleName}
+			shown={activeTab === 'arrivees' || activeTab === 'cuisine' ? shown : null}
 		/>
 	{/if}
 

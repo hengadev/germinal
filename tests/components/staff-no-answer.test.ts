@@ -24,7 +24,7 @@ import { closeScanOverlay, openScanOverlay, scanOverlay } from '../../src/lib/co
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import Tasks from '../../src/routes/(staff)/staff/taches/+page.svelte';
 import { accept, answerWith, received, update } from './app-forms.ts';
-import { goto, preloadData } from './app-navigation.ts';
+import { goto, preloadData, refreshAll } from './app-navigation.ts';
 import { page } from './app-state.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
@@ -56,8 +56,9 @@ function crash() {
 }
 function answers() {
 	accept('');
-	server.mockImplementation(async (_action, init) => {
-		received.push(init!.body as FormData);
+	server.mockImplementation(async (action, init) => {
+		// Before reading the page again, the app asks whether the server answers: no form.
+		if (action !== '/staff/ping') received.push(init!.body as FormData);
 		return Response.json({ type: 'success', status: 200, data: { giftCardBalance: 5000 } });
 	});
 }
@@ -108,11 +109,11 @@ const SHEETS: [string, Open, RegExp][] = [
 	[
 		'« Fermer aux réservations »',
 		() => {
-			draw(CloseBookings, { timeZone, isAdmin: false, seatings: [{ ...seating, closed: false }] });
+			draw(CloseBookings, { timeZone, isAdmin: false, seatings: [{ ...seating, endTime: '2099-01-22T20:30:00Z', closed: false }] });
 			flushSync(openCloseBookingsForm);
 			return openCloseBookingsForm;
 		},
-		/^Fermer aux réservations/,
+		/^Fermer le dîner/,
 	],
 	[
 		'« Modifier le nombre »',
@@ -277,7 +278,7 @@ describe('the status of a task', () => {
 		answers();
 		await choose('done');
 		await waitFor(() => expect(received.map((form) => form.get('status'))).toEqual(['done', 'done']));
-		await waitFor(() => expect(update).toHaveBeenCalledOnce());
+		await waitFor(() => expect(refreshAll).toHaveBeenCalledOnce());
 	});
 });
 

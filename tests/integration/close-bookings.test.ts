@@ -303,4 +303,46 @@ describe('the closeBookings and reopenBookings actions', () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 	});
+
+	async function reopenViaAction(eventId: string, seatingIds: string[], closedAt: string) {
+		const { actions } = await import('../../src/routes/(staff)/staff/events/[id]/+page.server');
+		const body = new FormData();
+		for (const id of seatingIds) body.append('seatingId', id);
+		body.set('closedAt', closedAt);
+		return (await actions.reopenBookings({
+			request: new Request(`http://x/staff/events/${eventId}`, { method: 'POST', body }),
+			locals: { user: ADMIN },
+			params: { id: eventId },
+		} as any)) as any;
+	}
+	const isClosed = async (id: string) =>
+		(await testDb.select().from(eventSessions).where(eq(eventSessions.id, id)))[0].bookingsClosedAt !== null;
+
+	it('« Rouvrir » opens again only what this tap closed, never what was closed before', async () => {
+		const event = await seedEvent();
+		const before = await seedSeating(event.id, { bookingsClosedAt: inHours(-1), bookingsClosedBy: ADMIN.id });
+		const open = await seedSeating(event.id, { startTime: inHours(52), endTime: inHours(54) });
+
+		const closed = (await closeViaAction(event.id, [before.id, open.id])) as any;
+		expect(closed.closed).toEqual([open.id]);
+
+		const reopened = await reopenViaAction(event.id, closed.closed, closed.closedAt);
+		expect(reopened.reopened).toEqual([open.id]);
+		expect(await isClosed(open.id)).toBe(false);
+		expect(await isClosed(before.id)).toBe(true);
+	});
+
+	it('« Rouvrir » leaves a Seating that someone has closed again since', async () => {
+		const event = await seedEvent();
+		const seating = await seedSeating(event.id);
+		const closed = (await closeViaAction(event.id, [seating.id])) as any;
+		await testDb
+			.update(eventSessions)
+			.set({ bookingsClosedAt: inHours(1) })
+			.where(eq(eventSessions.id, seating.id));
+
+		const reopened = await reopenViaAction(event.id, [seating.id], closed.closedAt);
+		expect(reopened.reopened).toEqual([]);
+		expect(await isClosed(seating.id)).toBe(true);
+	});
 });

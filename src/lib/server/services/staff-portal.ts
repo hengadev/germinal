@@ -4,7 +4,7 @@
  * Assignment, then delegates to the pure Staff access module. The UI only
  * reflects the answer.
  */
-import { and, asc, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, eventStaff, events, staffRoles } from '../db/schema';
@@ -451,6 +451,8 @@ export interface StaffBookingSeating {
 	serviceKind: 'lunch' | 'dinner';
 	/** ISO start time. */
 	startTime: string;
+	/** ISO end time: once it has passed, there is nothing left to close. */
+	endTime: string;
 	/** Whether the Seating is closed to bookings. */
 	closed: boolean;
 }
@@ -480,6 +482,7 @@ export async function seatingsForBookingClosure(
 			serviceId: eventServices.id,
 			serviceKind: eventServices.kind,
 			startTime: eventSessions.startTime,
+			endTime: eventSessions.endTime,
 			bookingsClosedAt: eventSessions.bookingsClosedAt
 		})
 		.from(eventSessions)
@@ -494,6 +497,7 @@ export async function seatingsForBookingClosure(
 			serviceId: string;
 			serviceKind: 'lunch' | 'dinner';
 			startTime: Date;
+			endTime: Date;
 			bookingsClosedAt: Date | null;
 		}) => ({
 			id: r.id,
@@ -501,6 +505,7 @@ export async function seatingsForBookingClosure(
 			serviceId: r.serviceId,
 			serviceKind: r.serviceKind,
 			startTime: r.startTime.toISOString(),
+			endTime: r.endTime.toISOString(),
 			closed: r.bookingsClosedAt !== null
 		})
 	);
@@ -510,7 +515,8 @@ export async function seatingsForBookingClosure(
  * Close (or reopen) Seatings to online bookings (issue 039). Refuses a
  * Seating of another Event, and — for a Staff member, who may only act
  * during a Day — one of another Day than the current. Returns the ids
- * actually written to, for the audit entry.
+ * actually written to: closing leaves a Seating already closed as it is,
+ * so that taking this closure back cannot reopen somebody else's.
  */
 export async function setSeatingBookingsClosed(input: {
 	eventId: string;
@@ -520,7 +526,9 @@ export async function setSeatingBookingsClosed(input: {
 	/** A Staff member acts only on the current Day's Seatings. */
 	day: string | null;
 	admin: boolean;
-}): Promise<{ ok: true; written: string[] } | { ok: false; error: string }> {
+	/** Reopen only what this person closed at that instant, and nobody has closed since. */
+	closedAt?: Date;
+}): Promise<{ ok: true; written: string[]; at: Date } | { ok: false; error: string }> {
 	if (input.seatingIds.length === 0) return { ok: false, error: 'Aucune séance choisie.' };
 	if (!input.admin && input.day === null) {
 		return { ok: false, error: "Aucun jour en cours : impossible de fermer aux réservations." };
@@ -539,16 +547,22 @@ export async function setSeatingBookingsClosed(input: {
 	if (rows.length !== input.seatingIds.length) {
 		return { ok: false, error: 'Séance introuvable pour cet événement.' };
 	}
-	const written = rows.map((r: { id: string }) => r.id);
-	await db
+	const at = new Date();
+	const only = input.closed
+		? [isNull(eventSessions.bookingsClosedAt)]
+		: input.closedAt
+			? [eq(eventSessions.bookingsClosedAt, input.closedAt), eq(eventSessions.bookingsClosedBy, input.actorId)]
+			: [];
+	const written = await db
 		.update(eventSessions)
 		.set(
 			input.closed
-				? { bookingsClosedAt: new Date(), bookingsClosedBy: input.actorId, updatedAt: new Date() }
-				: { bookingsClosedAt: null, bookingsClosedBy: null, updatedAt: new Date() }
+				? { bookingsClosedAt: at, bookingsClosedBy: input.actorId, updatedAt: at }
+				: { bookingsClosedAt: null, bookingsClosedBy: null, updatedAt: at }
 		)
-		.where(inArray(eventSessions.id, written));
-	return { ok: true, written };
+		.where(and(inArray(eventSessions.id, input.seatingIds), ...only))
+		.returning({ id: eventSessions.id });
+	return { ok: true, written: written.map((r: { id: string }) => r.id), at };
 }
 
 // ---------------------------------------------------------------------------

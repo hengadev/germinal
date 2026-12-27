@@ -93,7 +93,7 @@ describe('« Terminée »', () => {
 		fetched.mockReset();
 		fetched.mockImplementation(async () => new Response(JSON.stringify({ type: 'success', status: 200 })));
 		vi.stubGlobal('fetch', fetched);
-		answerWith({ type: 'success', status: 200, data: { success: true, undo } });
+		answerWith({ type: 'success', status: 200, location: '/', data: { success: true, undo } });
 	});
 	afterEach(() => {
 		vi.unstubAllGlobals();
