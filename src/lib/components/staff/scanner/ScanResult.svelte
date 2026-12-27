@@ -119,6 +119,11 @@
 					{party.dietaryRequirements}
 				</p>
 			</div>
+		{:else if party.dietaryDeclared}
+			<div class="mt-3 flex gap-2.5 rounded-md border border-foreground/80 px-3 py-2.5 text-sm text-foreground">
+				<ChefHat size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
+				<p class="font-semibold">Régime déclaré</p>
+			</div>
 		{/if}
 
 		{#if expected <= 0}
