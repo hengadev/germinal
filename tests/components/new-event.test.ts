@@ -36,9 +36,9 @@ const requestPage = () =>
 	});
 
 const DOORS = [
-	['the list of Events', eventList, 'Nouvel événement', '/admin/events'],
-	['the first page of the admin', dashboard, 'Nouvel événement', '/admin/events'],
-	['a request', requestPage, 'Créer l’événement', 'http://localhost'],
+	['the list of Events', eventList, 'Nouvel événement', '/admin/events?/createEvent'],
+	['the first page of the admin', dashboard, 'Nouvel événement', '/admin/events?/createEvent'],
+	['a request', requestPage, 'Créer l’événement', '?/createEvent'],
 ] as const;
 
 const dialog = () => screen.queryByRole('dialog', { name: 'Nouvel événement' });
@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe.each(DOORS)('the window opened from %s', (_door, draw, opener) => {
+describe.each(DOORS)('the window opened from %s', (_door, draw, opener, action) => {
 	const open = async () => {
 		draw();
 		await fireEvent.click(screen.getByRole('button', { name: opener }));
@@ -77,6 +77,13 @@ describe.each(DOORS)('the window opened from %s', (_door, draw, opener) => {
 		await open();
 		await fireEvent.click(answer(name));
 		await waitFor(() => expect(sent()).toEqual([payment]));
+	});
+
+	it('sends the answer to the action that creates', async () => {
+		await open();
+		const button = answer('Tout en ligne') as HTMLButtonElement;
+		expect(button.getAttribute('formaction') ?? button.form!.getAttribute('action')).toBe(action);
+		expect(button.form!.method).toBe('post');
 	});
 
 	it('a double click creates one Event', async () => {
