@@ -5,7 +5,7 @@ import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals, isDataRequest, url }) => {
+export const load: LayoutServerLoad = async ({ locals, isDataRequest, setHeaders, url }) => {
 	// The Staff app answers on its own address only: take there whoever comes by
 	// another one, as the links of older emails and texts do.
 	if (!locals.isStaffDomain) {
@@ -22,6 +22,10 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest, url }) => 
 	if (locals.user.role !== 'staff' && locals.user.role !== 'admin') {
 		throw redirect(302, '/login');
 	}
+
+	// The page holds all that this person may see, the text of a diet included. The browser would
+	// keep it, and show it to whoever presses Back once they have signed out.
+	setHeaders({ 'cache-control': 'private, no-store' });
 
 	// The floating Scan button (issue 034): the Events whose Day is under
 	// way and where the user may scan.

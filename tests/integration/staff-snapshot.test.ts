@@ -219,6 +219,15 @@ describe('the Day snapshot endpoint', () => {
 		expect(await doorDaysFor(door)).toEqual([]);
 	});
 
+	it('is all that stays: the browser keeps no page of the app', async () => {
+		const s = await seed(new Date());
+		const { load } = await import('../../src/routes/(staff)/+layout.server');
+		const setHeaders = vi.fn();
+		const url = new URL(`http://staff.example.com/staff/events/${s.event.id}`);
+		await load({ locals: { isStaffDomain: true, user: await s.staffMember(['scan_check_in']) }, isDataRequest: false, setHeaders, url } as any);
+		expect(setHeaders).toHaveBeenCalledWith({ 'cache-control': 'private, no-store' });
+	});
+
 	it('says what is really left to pay, for the scanner without a network', async () => {
 		const s = await seed(new Date());
 		const card = await s.reservation(s.seating.id, 'Carte', { balance: 9500 });
