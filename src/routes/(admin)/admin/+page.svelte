@@ -10,9 +10,12 @@
 		Plus,
 		AlertTriangle
 	} from '@lucide/svelte';
+	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	let creating = $state(false);
 
 	function formatCurrency(cents: number, currency = 'EUR'): string {
 		return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
@@ -65,16 +68,15 @@
 
 		<!-- Quick Actions -->
 		<div class="flex flex-wrap gap-3">
-			<!-- Creates the Draft at once (ADR 0010): a POST, never a link. -->
-			<form method="POST" action="/admin/events?/createEvent">
-				<button
-					type="submit"
-					class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium cursor-pointer"
-				>
-					<Plus size={15} />
-					<span class="whitespace-nowrap">Nouvel événement</span>
-				</button>
-			</form>
+			<!-- Asks how the guests pay, then creates the Draft (ADR 0010). -->
+			<button
+				type="button"
+				onclick={() => (creating = true)}
+				class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium cursor-pointer"
+			>
+				<Plus size={15} />
+				<span class="whitespace-nowrap">Nouvel événement</span>
+			</button>
 			<a
 				href="/admin/talents/new"
 				class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
@@ -272,3 +274,5 @@
 		</div>
 	</div>
 </div>
+
+<NewEventDialog bind:isOpen={creating} />

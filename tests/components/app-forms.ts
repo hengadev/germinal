@@ -39,8 +39,12 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 	const send = async (event: SubmitEvent) => {
 		event.preventDefault();
 		const sent = {
-			action: new URL(form.action, 'http://localhost'),
-			formData: new FormData(form),
+			// The button pressed may name the action, and adds its own field.
+			action: new URL(
+				event.submitter?.hasAttribute('formaction') ? (event.submitter as HTMLButtonElement).formAction : form.action,
+				'http://localhost'
+			),
+			formData: new FormData(form, event.submitter),
 			formElement: form,
 		};
 		let cancelled = false;

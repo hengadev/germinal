@@ -212,7 +212,10 @@ describe('the tags of a client', () => {
 });
 
 describe('« Créer l’événement »', () => {
-	const create = () => press('Créer l’événement');
+	const create = async () => {
+		await press('Créer l’événement');
+		await press('Tout en ligne');
+	};
 
 	it('sends the note and the status with it, and leaves without a question', async () => {
 		answerWith({ type: 'redirect', status: 303, location: '/admin/events/e1' });

@@ -215,7 +215,7 @@ describe('a Draft is not found', () => {
 		try {
 			await actions.createEvent!({
 				locals: ADMIN_LOCALS,
-				request: new Request('http://x/admin/events?/createEvent', { method: 'POST' }),
+				request: new Request('http://x/admin/events?/createEvent', { method: 'POST', body: new URLSearchParams({ payment: 'online' }) }),
 				params: {},
 				url: new URL('http://x/admin/events?/createEvent'),
 			} as any);

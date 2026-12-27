@@ -9,6 +9,7 @@ import type { EventWithMedia } from '#lib/types/events.ts';
 import type { ServiceKind } from '#lib/utils/event-time.ts';
 import { parsePickedDays, pickedDaysErrorMessage } from '#lib/server/services/event-schedule.ts';
 import { parseVisibility } from '#lib/utils/event-access.ts';
+import { parsePaymentWay, startingDepositRule } from '#lib/utils/pricing.ts';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { EVENT_TEXT_FIELDS } from '#lib/server/services/event-draft.ts';
 import type { EventCompleteness } from '#lib/utils/event-warnings.ts';
@@ -80,13 +81,16 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 
 export const actions: Actions = {
     /**
-     * « Nouvel événement » (ADR 0010, issue 014): create an empty Draft at
-     * once, in the default Time Zone, and open its editor. Posted from the
-     * Events list and the dashboard; never on a GET, so no prefetch creates
-     * one.
+     * « Nouvel événement » (ADR 0010, issue 014): the answer to « how do your
+     * clients pay? » creates an empty Draft with that Deposit rule, in the
+     * default Time Zone, and opens its editor. Posted from the Events list and
+     * the dashboard; never on a GET, so no prefetch creates one.
      */
-    createEvent: async ({ locals }) => {
+    createEvent: async ({ request, locals }) => {
         requireAdmin(locals);
+        const way = parsePaymentWay((await request.formData()).get('payment'));
+        if (!way) return fail(400, { error: 'Choisissez comment vos clients paient.' });
+        const deposit = startingDepositRule(way);
 
         let id: string;
         if (env.USE_MOCK_DATA) {
@@ -104,13 +108,15 @@ export const actions: Actions = {
                 id,
                 visibility: 'draft',
                 isSpotlight: false,
+                depositType: deposit.type,
+                depositValue: deposit.value,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             } as unknown as typeof MOCK_EVENTS[number]);
         } else {
             const { createDraftEvent } = await import('#lib/server/services/event-draft.ts');
             try {
-                id = await createDraftEvent({ timeZone: DEFAULT_EVENT_TIME_ZONE });
+                id = await createDraftEvent({ timeZone: DEFAULT_EVENT_TIME_ZONE, depositType: deposit.type, depositValue: deposit.value });
             } catch (error) {
                 logger.error({ err: error }, 'Error creating draft event');
                 return fail(500, { error: 'La création de l’événement a échoué.' });
