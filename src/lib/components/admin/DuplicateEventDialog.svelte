@@ -56,7 +56,7 @@
 <Modal
 	bind:isOpen
 	title="Dupliquer l’événement"
-	description="Choisissez les jours de la copie de « {eventTitle} ». Elle reprend les textes, le lieu, les menus, les tarifs, l’acompte, la politique de remboursement et le programme ; chaque déjeuner et dîner reçoit les séances du premier déjeuner ou dîner de l’original. La copie est un brouillon, sans visuels, photos, réservations, codes promo, tâches ni équipe."
+	description="Choisissez les jours de la copie de « {eventTitle} ». Elle reprend les textes, le lieu, les menus, les tarifs, la façon de payer, la politique de remboursement et le programme ; chaque déjeuner et dîner reçoit les séances du premier déjeuner ou dîner de l’original. La copie est un brouillon, sans visuels, photos, réservations, codes promo, tâches ni équipe."
 >
 	<form method="POST" action="/admin/events?/duplicateEvent" use:enhance={duplicateEnhance} class="space-y-6">
 		<input type="hidden" name="id" value={eventId ?? ''} />

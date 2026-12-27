@@ -5,6 +5,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ActionResult } from '$app/forms';
 import Dashboard from '../../src/routes/(admin)/admin/+page.svelte';
 import RequestPage from '../../src/routes/(admin)/admin/demandes/[id]/+page.svelte';
 import EventList from '../../src/routes/(admin)/admin/events/+page.svelte';
@@ -64,7 +65,7 @@ describe.each(DOORS)('the window opened from %s', (_door, draw, opener, action) 
 		const buttons = within(dialog()!).getAllByRole('button');
 		expect(buttons.map((button) => button.getAttribute('value'))).toEqual(['online', 'deposit', 'on_site', null]);
 		expect(answer('Tout en ligne')).toHaveAccessibleDescription('Ils paient tout en réservant. Rien à régler sur place.');
-		expect(answer('Un acompte en ligne, le reste sur place')).toHaveAccessibleDescription(/^L’acompte se fixe dans l’événement : 30\s% au départ\.$/);
+		expect(answer('Un acompte en ligne, le reste sur place')).toHaveAccessibleDescription(/^L’acompte se fixe dans l’événement\s: 30\s% au départ\.$/);
 		expect(answer('Tout sur place')).toHaveAccessibleDescription('Ils réservent sans payer.');
 		expect(sent()).toEqual([]);
 	});
@@ -123,6 +124,17 @@ describe('when no Event is made', () => {
 		await waitFor(() => expect(within(dialog()!).getByRole('alert')).toHaveTextContent(/Pas de réseau/));
 		expect(update).not.toHaveBeenCalled();
 		expect(sent()).toEqual(['online', 'online']);
+	});
+
+	it('on a request: the answer to « Enregistrer » leaves alone a window opened since', async () => {
+		let reply!: (answer: ActionResult) => void;
+		answerWith(new Promise((resolve) => (reply = resolve)));
+		requestPage();
+		await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Créer l’événement' }));
+		reply({ type: 'success', status: 200, location: '/' });
+		await waitFor(() => expect(update).toHaveBeenCalled());
+		expect(answer('Tout en ligne')).toBeVisible();
 	});
 
 	it('on a request: closes the window on what the page says, the note still there', async () => {

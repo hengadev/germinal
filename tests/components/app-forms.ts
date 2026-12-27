@@ -40,10 +40,7 @@ export function enhance(form: HTMLFormElement, submit?: SubmitFunction) {
 		event.preventDefault();
 		const sent = {
 			// The button pressed may name the action, and adds its own field.
-			action: new URL(
-				event.submitter?.hasAttribute('formaction') ? (event.submitter as HTMLButtonElement).formAction : form.action,
-				'http://localhost'
-			),
+			action: new URL(event.submitter?.getAttribute('formaction') ?? form.action, 'http://localhost'),
 			formData: new FormData(form, event.submitter),
 			formElement: form,
 		};

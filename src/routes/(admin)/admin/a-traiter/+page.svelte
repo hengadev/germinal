@@ -30,19 +30,19 @@
 			kind: 'gift_card_lost',
 			title: 'À rendre autrement que sur la carte cadeau',
 			whatToDo:
-				'La carte cadeau qui a payé l’acompte est annulée ou n’est plus valable : rien n’y est retourné, et le client n’a pas été prévenu de ce montant. Contactez-le, rendez-le par un autre moyen, puis appuyez sur « C’est rendu ».'
+				'La carte cadeau utilisée pour payer est annulée ou n’est plus valable : rien n’y est retourné, et le client n’a pas été prévenu de ce montant. Contactez-le, rendez-le par un autre moyen, puis appuyez sur « C’est rendu ».'
 		},
 		{
 			kind: 'paid_without_seat',
 			title: 'Payés sans place',
 			whatToDo:
-				'Une réservation expirée ou annulée garde un paiement non remboursé. Ouvrez la réservation et remboursez l’acompte à la main.'
+				'Une réservation expirée ou annulée garde un paiement non remboursé. Ouvrez la réservation et remboursez-le à la main.'
 		},
 		{
 			kind: 'refunded_but_active',
 			title: 'Remboursées mais toujours actives',
 			whatToDo:
-				"L'acompte a été remboursé (souvent à la main dans Stripe) mais la réservation reste confirmée : ses places restent prises. Ouvrez-la et annulez-la."
+				"Le paiement a été remboursé (souvent à la main dans Stripe) mais la réservation reste confirmée : ses places restent prises. Ouvrez-la et annulez-la."
 		},
 		{
 			kind: 'dispute_open',

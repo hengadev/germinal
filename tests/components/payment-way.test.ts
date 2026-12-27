@@ -10,23 +10,24 @@ import type { DepositRule } from '../../src/lib/utils/pricing.ts';
 import { received } from './app-forms.ts';
 import WithToasts from './WithToasts.svelte';
 
-const data = (deposit: DepositRule, hasReservations = false) => ({
+const data = (deposit: DepositRule, hasReservations = false, services: object[] = []) => ({
 	pricing: {
 		menus: [],
-		services: [],
+		services,
 		currency: 'EUR',
 		currencyLocked: hasReservations,
 		deposit,
 		refundPolicy: { type: 'rules', textEn: null, textFr: null, tiers: [{ hoursBefore: 48, percent: 100 }] },
 	} as never,
 });
-const draw = (deposit: DepositRule, hasReservations = false) =>
-	render(WithToasts, { component: Pricing as never, data: data(deposit, hasReservations) });
+const draw = (deposit: DepositRule, hasReservations = false, services: object[] = []) =>
+	render(WithToasts, { component: Pricing as never, data: data(deposit, hasReservations, services) });
 
 const ONLINE: DepositRule = { type: 'percent', value: 100 };
 const PART: DepositRule = { type: 'percent', value: 40 };
 const PER_PERSON: DepositRule = { type: 'fixed', value: 2000 };
 const ON_SITE: DepositRule = { type: 'none', value: 0 };
+const DINNER = { serviceId: 'dinner', date: '2099-03-12', kind: 'dinner', menuId: null, drinkCardId: null, priceAmount: 7200, seatingCount: 1, legacySeatings: [] };
 
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
 const line = () => plain(screen.getByRole('button', { name: 'Changer' }).parentElement!.textContent!);
@@ -67,6 +68,15 @@ describe('each stored rule', () => {
 		expect(posted().refundPolicy).toMatchObject({ type: 'rules', tiers: [{ hoursBefore: 48, percent: 100 }] });
 	});
 
+	it.each([
+		['online', ONLINE, /^Ce que le convive récupère de son paiement .* le paiement est toujours intégralement remboursé\.$/],
+		['a part online', PART, /^Ce que le convive récupère de son acompte .* l’acompte est toujours intégralement remboursé\.$/],
+	])('%s: « Remboursement » names what was paid', async (_, rule, said) => {
+		draw(rule);
+		await fireEvent.click(screen.getByRole('button', { name: /^Remboursement/ }));
+		expect(screen.getByRole('dialog', { name: 'Politique de remboursement' })).toHaveAccessibleDescription(said);
+	});
+
 	it('« Acompte » asks only the amount, in % du prix or in € par personne, up to 99 %', async () => {
 		draw(PART);
 		await fireEvent.click(screen.getByRole('button', { name: /^Acompte/ }));
@@ -85,6 +95,20 @@ describe('each stored rule', () => {
 		await fireEvent.click(window.getByRole('radio', { name: '€ par personne' }));
 		await fireEvent.input(window.getByRole('textbox'), { target: { value: '15' } });
 		expect(posted().deposit).toEqual({ type: 'fixed', value: 1500 });
+	});
+
+	it('« Acompte » keeps the place of its example while the amount is wrong', async () => {
+		draw(PART, false, [DINNER]);
+		await fireEvent.click(screen.getByRole('button', { name: /^Acompte/ }));
+		const window = within(screen.getByRole('dialog', { name: 'Acompte' }));
+		const example = () => window.getByText(/^Dîner/);
+		expect(plain(example().textContent!)).toBe('Dîner 72,00 € → 28,80 € en ligne, 43,20 € sur place');
+		expect(example().closest('.invisible')).toBeNull();
+		await fireEvent.input(window.getByRole('spinbutton'), { target: { value: '' } });
+		expect(example().closest('.invisible')).not.toBeNull();
+		await fireEvent.input(window.getByRole('spinbutton'), { target: { value: '50' } });
+		expect(plain(example().textContent!)).toBe('Dîner 72,00 € → 36,00 € en ligne, 36,00 € sur place');
+		expect(example().closest('.invisible')).toBeNull();
 	});
 });
 

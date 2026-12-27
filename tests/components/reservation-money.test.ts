@@ -24,7 +24,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { id: 'e1', titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
+const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { id: 'e1', titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris', depositType: 'fixed', depositValue: 1675 } };
 /** 200,00 €: 67,00 € of Deposit paid online, 133,00 € left for the evening. */
 const booking = {
 	id: 'r1', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR', guestName: 'Elio Conti', guestEmail: 'elio@example.com', guestPhone: null,
@@ -100,6 +100,12 @@ describe('« Informations de Paiement »', () => {
 		expect(due()).toBeNull();
 	});
 
+	it('a cancelled booking still says who settled it, and has nothing left to undo', () => {
+		show({ status: 'cancelled', balanceSettledAmount: 13300, balanceSettledAt: '2026-12-20T20:00:00Z' });
+		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 20 décembre à 21 h 00');
+		expect(screen.queryByRole('button', { name: 'Annuler le règlement du solde' })).toBeNull();
+	});
+
 	it('keeps the discount, and writes no amount the English way', () => {
 		show({ discountAmount: 1000 });
 		expect(plain(screen.getByText('Remise appliquée (déjà déduite)').parentElement!)).toBe('Remise appliquée (déjà déduite) −10,00 €');
@@ -113,15 +119,26 @@ describe('how the Event is paid', () => {
 		show({ ...changes, session: { ...seating, event: { ...seating.event, depositType, depositValue } as typeof seating.event } });
 	const onSite = () => screen.queryByRole('heading', { name: 'Solde sur place' });
 
-	it('online: nothing left is said once', () => {
+	it('online: nothing about the spot, where nothing is paid', () => {
 		paid('percent', 100, { depositAmount: 20000, balanceAmount: 0 });
-		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 200,00 €', 'Reste à régler sur place 0,00 €']);
+		expect(lines()).toEqual(['Total 200,00 €', 'Payé en ligne 200,00 €']);
 		expect(onSite()).toBeNull();
 		expect(screen.queryByText('Rien à régler sur place')).toBeNull();
+		expect(screen.getByText('Montant payé en ligne')).toBeVisible();
+		expect(document.body.textContent).not.toMatch(/acompte/i);
+	});
+
+	it('online: not paid yet, and an invitation', () => {
+		paid('percent', 100, { status: 'pending', depositAmount: 20000, balanceAmount: 0, payment: null });
+		expect(lines()).toEqual(['Total 200,00 €', 'À payer en ligne (pas encore payé) 200,00 €']);
+		cleanup();
+		paid('percent', 100, { isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0, payment: null });
+		expect(lines()).toEqual(['Total 0,00 €']);
 	});
 
 	it('online, a party without a booking: what is left, the button, then what was settled', () => {
 		paid('percent', 100, { depositAmount: 0, balanceAmount: 20000, payment: null });
+		expect(lines()).toEqual(['Total 200,00 €', 'Reste à régler sur place 200,00 €']);
 		expect(plain(due()!)).toBe('Solde non réglé : 200,00 €');
 		expect(settleButton()).not.toBeNull();
 		cleanup();

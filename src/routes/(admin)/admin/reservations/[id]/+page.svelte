@@ -130,9 +130,20 @@
 	let balanceDue = $derived(balanceToCollect(data.reservation));
 	let alreadyPaid = $derived(paidOnSite(data.reservation));
 	let paymentWay = $derived(paymentWayOf(depositRuleOf(data.reservation.session.event)));
-	// Paid on the spot, a Deposit of nothing has no line.
-	let showsDeposit = $derived(paymentWay !== 'on_site' || amounts.deposit > 0);
-	// Paid online with nothing left, « Reste à régler sur place » has said it: no second time.
+	// Only an Event that asks for a Deposit has a line for one of nothing.
+	let showsDeposit = $derived(paymentWay === 'deposit' || amounts.deposit > 0);
+	let depositSettled = $derived(
+		data.reservation.isComp ||
+		data.reservation.status === 'confirmed' ||
+		['succeeded', 'partially_refunded', 'refunded'].includes(data.reservation.payment?.status ?? '')
+	);
+	/** What the Guest pays online: the whole price is no Deposit. */
+	let paidOnlineFr = $derived(
+		paymentWay === 'online'
+			? depositSettled ? 'Payé en ligne' : 'À payer en ligne (pas encore payé)'
+			: depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'
+	);
+	// Everything is paid online: the spot only comes in for whoever owes, or paid, something there.
 	let showsOnSite = $derived(paymentWay !== 'online' || !!balanceDue || !!data.reservation.balanceSettledAt);
 	const money = (cents: number) => formatCurrency(cents, data.reservation.currency, 'fr-FR');
 
@@ -172,11 +183,6 @@
 			isSubmitting = false;
 		};
 	};
-	let depositSettled = $derived(
-		data.reservation.isComp ||
-		data.reservation.status === 'confirmed' ||
-		['succeeded', 'partially_refunded', 'refunded'].includes(data.reservation.payment?.status ?? '')
-	);
 
 	// --- Cancel screen (issue 028) ---
 	// Pre-filled from the Event's Refund Policy: the suggested refund for a
@@ -458,7 +464,7 @@ END:VCALENDAR`;
 					</div>
 					{#if showsDeposit}
 						<div class="flex items-center justify-between gap-3">
-							<dt class="text-foreground-alt">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</dt>
+							<dt class="text-foreground-alt">{paidOnlineFr}</dt>
 							<dd class="font-semibold text-foreground">{money(amounts.deposit)}</dd>
 						</div>
 					{/if}
@@ -468,12 +474,14 @@ END:VCALENDAR`;
 							<dd class="font-semibold text-foreground">{money(alreadyPaid)}</dd>
 						</div>
 					{/if}
-					<div class="flex items-center justify-between gap-3">
-						<dt class="text-foreground-alt">Reste à régler sur place</dt>
-						<dd class="font-semibold text-foreground">
-							{balanceDue === null ? 'Rien' : money(balanceDue)}
-						</dd>
-					</div>
+					{#if showsOnSite}
+						<div class="flex items-center justify-between gap-3">
+							<dt class="text-foreground-alt">Reste à régler sur place</dt>
+							<dd class="font-semibold text-foreground">
+								{balanceDue === null ? 'Rien' : money(balanceDue)}
+							</dd>
+						</div>
+					{/if}
 				</dl>
 
 				{#if showsOnSite}
@@ -483,7 +491,7 @@ END:VCALENDAR`;
 							<BalanceSettled
 								settledAt={data.reservation.balanceSettledAt}
 								settledByName={data.reservation.balanceSettledByName}
-								undoes={data.reservation.lastSettlement}
+								undoes={data.reservation.status === 'confirmed' ? data.reservation.lastSettlement : null}
 								currency={data.reservation.currency}
 								timeZone={data.reservation.session.event.timeZone}
 							/>
@@ -574,7 +582,7 @@ END:VCALENDAR`;
 								<span class="font-medium text-foreground">{getPaymentStatusLabel(data.reservation.payment.status)}</span>
 							</div>
 							<div class="flex items-center justify-between">
-								<span class="text-foreground-alt">Montant payé en ligne (acompte)</span>
+								<span class="text-foreground-alt">Montant payé en ligne{paymentWay === 'online' ? '' : ' (acompte)'}</span>
 								<span class="font-semibold text-foreground">
 									{formatCurrency(data.reservation.payment.amount, data.reservation.currency, 'fr-FR')}
 								</span>
@@ -790,7 +798,7 @@ END:VCALENDAR`;
 								{#if cancellation.refundable === 0}
 									<input type="hidden" name="amount" value="0" />
 									<p class="text-xs text-muted-foreground">
-										Rien à rembourser : aucun acompte n’a été payé en ligne (ou il a déjà été remboursé). L’annulation libère les places.
+										Rien à rembourser : rien n’a été payé en ligne (ou tout a déjà été remboursé). L’annulation libère les places.
 									</p>
 								{:else if cancelledBy === 'germinal'}
 									<p class="text-xs text-foreground-alt">{cancellation.germinalReasonFr}</p>

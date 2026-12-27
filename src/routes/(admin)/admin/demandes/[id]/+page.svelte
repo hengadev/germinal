@@ -45,6 +45,8 @@
 
 	const send: SubmitFunction = (submission) => {
 		const answer = fields.send(submission) as Exclude<Awaited<ReturnType<SubmitFunction>>, void>;
+		// « Enregistrer » is answered here too, and leaves alone a window opened since.
+		if (!submission.action.search.startsWith('?/createEvent')) return answer;
 		return async (answered) => {
 			await answer(answered);
 			// Refused or unanswered: the page says it, behind the window.
@@ -143,7 +145,7 @@
 		</div>
 
 		<div class="grid gap-6 content-start">
-			<!-- Enter on the status saves: « Créer l’événement », above, is not its button. -->
+			<!-- Enter on the status saves: the answers of the window, above, are not its button. -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form
 				id="{uid}-demande"

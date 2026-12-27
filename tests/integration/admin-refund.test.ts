@@ -149,7 +149,7 @@ async function booking(
 		(await (await page()).load({ params: { id }, locals: { user: { id: camille.id, role: 'admin' } } } as never)) as {
 			refundOwed: { kind: string; amount: number; detail: string } | null;
 			party: { depositPaid: number };
-			reservation: { status: string; balanceSettledAt: string | null; balanceSettledByName: string | null; lastSettlement: object };
+			reservation: { status: string; balanceSettledAt: string | null; balanceSettledByName: string | null; lastSettlement: object; session: { event: object } };
 		};
 	/** « Rembourser », as the panel sends it: the page is read first, unless a test says what it showed. */
 	const refund = async (amount: string, shown: Record<string, string> = {}) => {
@@ -166,6 +166,12 @@ async function booking(
 	const alerts = async () => (await (await import('../../src/lib/server/services/money-alerts')).moneyAlerts()).map(({ kind, amount }) => ({ kind, amount }));
 	return { id, camille, seating, ...paid, call, load, refund, settle, row, free, journal, alerts };
 }
+
+it.each([['fixed', 2500], ['none', 0], ['percent', 100]] as const)('the page of a Reservation is told how its Event is paid: %s %i', async (depositType, depositValue) => {
+	const b = await booking({ lastError: null });
+	await testDb.update(events).set({ depositType, depositValue });
+	expect((await b.load()).reservation.session.event).toMatchObject({ depositType, depositValue });
+});
 
 describe('from À traiter, the page of the Reservation', () => {
 	it.each([
@@ -440,6 +446,27 @@ describe('« Annuler » a settlement', () => {
 		await b.call('undoSettleBalance', { settledAt: reservation.balanceSettledAt! });
 		expect(await b.row()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 0 });
 		expect(await balance()).toBe(3500);
+	});
+
+	it('is over once the booking is cancelled: a card that can take money again does not take it twice', async () => {
+		const b = await booking({ lastError: null });
+		const balance = await paysAtTheDoor(b.id, 1500);
+		await testDb
+			.update(reservations)
+			.set({ balanceSettledAt: new Date(), balanceSettledBy: b.camille.id, balanceSettledByPayment: true, balanceSettledAmount: 2500, balanceKeptAmount: 2500 })
+			.where(eq(reservations.id, b.id));
+		const settledAt = (await b.load()).reservation.balanceSettledAt!;
+		await testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 1000) });
+		await b.call('cancel', { cancelledBy: 'germinal' });
+		// The 15.00 of the expired card are to be given back by hand.
+		expect(await b.alerts()).toEqual([{ kind: 'gift_card_lost', amount: 1500 }]);
+
+		await testDb.update(giftCards).set({ expiresAt: new Date('2199-01-01') });
+		const undone = await b.call('undoSettleBalance', { settledAt });
+		expect(undone).toMatchObject({ status: 400, data: { outdated: true } });
+		expect(undone.said).toBe('Cette réservation n’est plus confirmée : son règlement ne change plus.');
+		expect(await balance()).toBe(3500);
+		expect((await b.row()).balanceSettledAmount).toBe(2500);
 	});
 
 	it('leaves alone a settlement made since the page was opened', async () => {

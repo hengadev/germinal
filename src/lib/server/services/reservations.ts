@@ -836,6 +836,9 @@ export async function getReservationById(id: string): Promise<ReservationWithDet
 							cityFr: true,
 							countryEn: true,
 							countryFr: true,
+							// How it is paid: without them, a page reads « everything online ».
+							depositType: true,
+							depositValue: true,
 							// Issue 047: the Admin party-size dialog's refund suggestion.
 							refundPolicyType: true,
 							refundPolicyTextEn: true,
@@ -877,7 +880,7 @@ export async function cancelReservationWithRefund(reservationId: string, actorId
 		throw new Error('Payment not found for this reservation');
 	}
 
-	const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed'] });
+	const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed'], actorId });
 	if (!outcome.won) {
 		throw new Error('Only confirmed reservations can be cancelled');
 	}

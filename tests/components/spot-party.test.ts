@@ -49,6 +49,7 @@ const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull
 beforeEach(() => {
 	// Without animations, which the browser of the tests does not have.
 	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	Element.prototype.getAnimations = () => [];
 	vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
 	received.length = 0;
 	update.mockClear();
@@ -286,18 +287,23 @@ describe('the list, once a party is saved', () => {
 	it.each([
 		['turns « À régler » off for an invitation, which owes nothing', { origin: 'staff', isComp: true, balanceAmount: 0 }, 'false'],
 		['keeps « À régler » on for a party that owes', { origin: 'walk_in', isComp: false, balanceAmount: 25500 }, 'true'],
+		['has no « À régler » when nobody has anything to pay on site', { origin: 'staff', isComp: true, balanceAmount: 0 }, null],
 	])('%s', async (_what, party, pressed) => {
 		eventView.due = true;
+		const ana = { id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, currency: 'EUR', balanceSettledAmount: 0, giftCardPaidAtDoor: 0, ...party };
+		const owing = { ...ana, id: 'r2', guestName: 'Paul Martin', arrived: 0, origin: 'online', isComp: false, balanceAmount: 13000 };
 		render(WithToasts, {
 			component: Arrivees,
-			list: { day: '2099-01-22', seatings: SEATINGS.map((s) => ({ ...s, parties: s.id === 'd21' ? [{ id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, currency: 'EUR', balanceSettledAmount: 0, giftCardPaidAtDoor: 0, ...party }] : [] })) },
+			list: { day: '2099-01-22', seatings: SEATINGS.map((s) => ({ ...s, parties: s.id === 'd21' ? [ana, ...(pressed === null ? [] : [owing])] : [] })) },
 			fields: { guestList: true, dietary: false, contact: false },
 			timeZone: 'Europe/Paris',
 			canSettle: true,
 			revealId: 'r1',
 		});
 		expect(await screen.findByRole('article', { name: 'Ana Rivière' })).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'À régler' })).toHaveAttribute('aria-pressed', pressed);
+		const due = screen.queryByRole('button', { name: 'À régler' });
+		if (pressed === null) expect(due).toBeNull();
+		else expect(due).toHaveAttribute('aria-pressed', pressed);
 		eventView.due = false;
 	});
 });

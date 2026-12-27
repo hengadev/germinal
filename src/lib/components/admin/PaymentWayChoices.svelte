@@ -26,7 +26,7 @@
 		online: { name: 'Tout en ligne', explanation: 'Ils paient tout en réservant. Rien à régler sur place.' },
 		deposit: {
 			name: 'Un acompte en ligne, le reste sur place',
-			explanation: 'L’acompte se fixe dans l’événement : 30\u00a0% au départ.',
+			explanation: 'L’acompte se fixe dans l’événement\u00a0: 30\u00a0% au départ.',
 		},
 		on_site: { name: 'Tout sur place', explanation: 'Ils réservent sans payer.' },
 	};

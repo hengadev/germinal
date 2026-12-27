@@ -395,13 +395,17 @@
 		return `Acompte : ${amount(price.deposit)} par convive — reste ${amount(price.balance)} à régler sur place.`;
 	}
 
+	/** The last amount that was right: while another is typed, the window keeps the
+	 * place of what it gives, and does not jump at each key. */
+	let lastDepositRule = startingDepositRule('deposit');
+	const shownDepositRule = $derived.by(() => (depositRule ? (lastDepositRule = depositRule) : lastDepositRule));
+
 	/** A part paid online, in a sentence. */
 	const depositSummary = $derived.by(() => {
-		if (!depositRule) return '';
 		const part =
-			depositRule.type === 'percent'
-				? `${depositRule.value}\u00a0% du prix`
-				: `${formatCurrency(depositRule.value, currency, 'fr-FR')} par personne`;
+			shownDepositRule.type === 'percent'
+				? `${shownDepositRule.value}\u00a0% du prix`
+				: `${formatCurrency(shownDepositRule.value, currency, 'fr-FR')} par personne`;
 		return `${part} en ligne à la réservation, le reste sur place.`;
 	});
 
@@ -422,7 +426,6 @@
 	/** What the rule gives on each meal's usual price (the price most of
 	 * its Services have), for one guest. */
 	const depositExamples = $derived.by(() => {
-		if (!depositRule) return [];
 		const examples: { kind: ServiceKind; text: string }[] = [];
 		for (const kind of ['lunch', 'dinner'] as const) {
 			const counts = new Map<number, number>();
@@ -434,7 +437,7 @@
 			const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 			if (usual === undefined) continue;
 			const amount = (value: number) => formatCurrency(value, currency, 'fr-FR');
-			const price = priceReservation({ unitPrice: usual, seats: 1, deposit: depositRule });
+			const price = priceReservation({ unitPrice: usual, seats: 1, deposit: shownDepositRule });
 			const text =
 				usual === 0
 					? 'gratuit'
@@ -901,7 +904,7 @@
 
 		{#if !menusOnly}
 		{#if deposit.way === 'deposit'}
-		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm whitespace-nowrap rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositSummary || undefined}>
+		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm whitespace-nowrap rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositRule ? depositSummary : undefined}>
 			Acompte
 			<span class="tabular-nums {depositRule ? 'text-muted-foreground' : 'text-amber-700'}">· {depositShort}</span>
 		</button>
@@ -1063,8 +1066,8 @@
 				/>
 			{/if}
 		</div>
-		{#if depositRule && depositExamples.length > 0}
-			<div class="mt-4 border-t border-border-card pt-3" aria-live="polite">
+		{#if depositExamples.length > 0}
+			<div class="mt-4 border-t border-border-card pt-3 {depositRule ? '' : 'invisible'}" aria-live="polite">
 				<p class="text-sm text-foreground mb-2">{depositSummary}</p>
 				<p class="text-xs font-medium text-foreground-alt mb-1">Pour un convive</p>
 				{#each depositExamples as example (example.kind)}
@@ -1102,7 +1105,7 @@
 		bind:isOpen={refundOpen}
 		wide
 		title="Politique de remboursement"
-		description="Ce que le convive récupère de son acompte s’il annule, présenté avant le paiement et sur son billet. Si Germinal annule une séance ou l’événement, l’acompte est toujours intégralement remboursé."
+		description="Ce que le convive récupère de son {deposit.way === 'online' ? 'paiement' : 'acompte'} s’il annule, présenté avant de payer et sur son billet. Si Germinal annule une séance ou l’événement, {deposit.way === 'online' ? 'le paiement' : 'l’acompte'} est toujours intégralement remboursé."
 	>
 		<div class="space-y-4">
 			<fieldset class="space-y-3">
