@@ -381,9 +381,10 @@ describe('« À vérifier »', () => {
 const menu = async () => {
 	await fireEvent.keyDown(screen.getAllByRole('button', { name: 'Menu' })[0], { key: 'Enter' });
 	await seconds(0.1);
-	await fireEvent.click(screen.getByText('Se déconnecter'));
+	// The sidebar says the same: here the entry of the menu.
+	await fireEvent.click(screen.getByText('Se déconnecter', { selector: '[role="menuitem"]' }));
 };
-const sideBar = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
+const sideBar = () => fireEvent.submit(screen.getByRole('button', { name: 'Se déconnecter' }).closest('form')!);
 const passwordPage = async () => {
 	const { container } = render(WithToasts, { component: ChangePassword as never, data: { user: { email: 'someone@example.com' } }, form: null });
 	await fireEvent.submit(container.querySelector('form[action="/logout"]')!);

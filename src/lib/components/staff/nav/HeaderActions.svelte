@@ -2,8 +2,10 @@
 	/**
 	 * Les raccourcis de l'en-tête du portail Staff, utilisables dès
 	 * l'ouverture de l'app (comme l'en-tête de l'admin bancpublic) : « + »
-	 * pour une Nouvelle réservation, et un menu ⋮ — Fermer aux réservations,
-	 * Ajouter un walk-in, Actualiser, le thème, Se déconnecter.
+	 * pour une Nouvelle réservation, et un menu ⋮ — ce qui touche à l'app
+	 * (Actualiser, l'installer, le thème, et sur téléphone Se déconnecter),
+	 * avec Fermer aux réservations et Ajouter un walk-in tant que le ⋮ de
+	 * l'événement à l'écran ne les offre pas.
 	 *
 	 * Un raccourci agit sur l'événement ouvert s'il en fait partie ; sinon
 	 * sur le seul événement possible, ou demande lequel. Il ouvre alors la
@@ -23,23 +25,39 @@
 	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
 	import { openPage, refreshPage } from '#lib/staff/offline/pages.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { runFromMenu, take } from '#lib/actions/focus-back.ts';
+	import { eventMenuEntries, type EventPageData } from '#lib/components/staff/event-menu/event-menu-entries.ts';
 	import type { HeaderActionTargets } from '#lib/server/services/staff-portal.ts';
 
-	let { targets }: { targets: HeaderActionTargets } = $props();
+	let {
+		targets,
+		/** Sur un ordinateur, « Se déconnecter » est dans le menu de gauche, toujours en vue. */
+		signsOut = false
+	}: { targets: HeaderActionTargets; signsOut?: boolean } = $props();
 
 	const toast = getToastContext();
 	const isDark = $derived(adminDarkMode.get());
 	const canInstall = $derived(canOfferInstall());
 
+	const onEventPage = $derived(Boolean(page.route.id?.startsWith('/(staff)/staff/events/[id]')));
+	// What the ⋮ beside the title of the Event on screen already offers.
+	const theirs = $derived(onEventPage ? eventMenuEntries(page.data as EventPageData) : null);
+	const offersClosing = $derived(targets.closeBookings.length > 0 && !theirs?.closeBookings);
+	const offersWalkIn = $derived(targets.walkIn.length > 0 && !theirs?.walkIn);
+
 	/** Lance un raccourci sur l'événement ouvert, le seul possible, ou celui choisi. */
 	function start(action: string, events: PickableEvent[], open: () => void) {
-		const here = page.route.id?.startsWith('/(staff)/staff/events/[id]') ? page.params.id : null;
+		const here = onEventPage ? page.params.id : null;
+		// The « + » or the ⋮: opening another page takes the keyboard away from it.
+		const from = document.activeElement;
 		if (events.some((event) => event.eventId === here)) {
 			open();
 			return;
 		}
 		const go = async (event: PickableEvent) => {
-			if (await withoutReload(() => openPage(`/staff/events/${event.eventId}`, toast))) open();
+			if (!(await withoutReload(() => openPage(`/staff/events/${event.eventId}`, toast)))) return;
+			take(from);
+			open();
 		};
 		if (events.length === 1) go(events[0]);
 		else pickEvent(action, events, go);
@@ -59,6 +77,7 @@
 
 	let logoutForm = $state<HTMLFormElement | null>(null);
 
+	let button = $state<HTMLButtonElement | null>(null);
 	/** L'action choisie, jouée une fois le menu fermé (la feuille reçoit le focus). */
 	let chosen: (() => void) | null = null;
 
@@ -81,6 +100,7 @@
 
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger
+			bind:ref={button}
 			aria-label="Menu"
 			class="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
 		>
@@ -97,13 +117,12 @@
 				class="back-office z-50 min-w-56 rounded-lg border border-border-card bg-background p-1 text-foreground shadow-popover outline-none"
 				onCloseAutoFocus={(event) => {
 					if (!chosen) return;
-					event.preventDefault();
 					const run = chosen;
 					chosen = null;
-					run();
+					runFromMenu(event, button, run);
 				}}
 			>
-				{#if targets.closeBookings.length > 0}
+				{#if offersClosing}
 					<DropdownMenu.Item
 						class={ITEM}
 						onSelect={() =>
@@ -113,7 +132,7 @@
 						Fermer aux réservations
 					</DropdownMenu.Item>
 				{/if}
-				{#if targets.walkIn.length > 0}
+				{#if offersWalkIn}
 					<DropdownMenu.Item
 						class={ITEM}
 						onSelect={() =>
@@ -123,7 +142,7 @@
 						Ajouter un walk-in
 					</DropdownMenu.Item>
 				{/if}
-				{#if targets.closeBookings.length > 0 || targets.walkIn.length > 0}
+				{#if offersClosing || offersWalkIn}
 					<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
 				{/if}
 				<DropdownMenu.Item class={ITEM} disabled={reloading} onSelect={reload}>
@@ -145,13 +164,15 @@
 						Mode sombre
 					{/if}
 				</DropdownMenu.Item>
-				<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
-				<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = () => signOut(toast, () => logoutForm?.requestSubmit()))}>
-					<LogOut class="size-4" aria-hidden="true" />
-					Se déconnecter
-				</DropdownMenu.Item>
+				{#if signsOut}
+					<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
+					<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = () => signOut(toast, () => logoutForm?.requestSubmit()))}>
+						<LogOut class="size-4" aria-hidden="true" />
+						Se déconnecter
+					</DropdownMenu.Item>
+				{/if}
 			</DropdownMenu.Content>
 		</DropdownMenu.Portal>
 	</DropdownMenu.Root>
-	<form method="POST" action="/logout" bind:this={logoutForm} hidden></form>
+	{#if signsOut}<form method="POST" action="/logout" bind:this={logoutForm} hidden></form>{/if}
 </div>

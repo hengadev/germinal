@@ -41,6 +41,19 @@
             : 'calc(5rem + env(safe-area-inset-bottom))',
     );
 
+    // The page that is open, marked in the menu on the left. That of an Event is in « Événements ».
+    const onEvents = $derived(
+        page.url.pathname === "/staff" || page.url.pathname.startsWith("/staff/events"),
+    );
+    const onTasks = $derived(page.url.pathname === "/staff/taches");
+    const onAccount = $derived(page.url.pathname === "/staff/change-password");
+    const menuLink = (open: boolean) =>
+        `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+            open
+                ? "bg-foreground text-background hover:bg-foreground/85"
+                : "text-foreground-alt hover:bg-surface-hover hover:text-foreground"
+        }`;
+
     // Set up toast context for all staff pages
     const toast = setToastContext();
 
@@ -126,7 +139,7 @@
                     <h1 class="text-lg leading-6 font-semibold text-foreground">Portail Staff</h1>
                     <OfflineState onverify={() => (queueState.verifying = true)} />
                 </div>
-                <HeaderActions targets={data.headerActions} />
+                <HeaderActions targets={data.headerActions} signsOut />
             </div>
         </header>
 
@@ -157,12 +170,7 @@
 
             <!-- Sur une fenêtre basse, les entrées défilent entre l'en-tête et la déconnexion. -->
             <nav class="min-h-0 flex-1 overflow-y-auto p-4 space-y-1">
-                <a
-                    href="/staff?liste"
-                    class="flex items-center gap-3 px-4 py-3 rounded-lg transition-colors {page.url.pathname === '/staff' || page.url.pathname.startsWith('/staff/events')
-                        ? 'bg-foreground text-background hover:bg-foreground/85'
-                        : 'text-foreground-alt hover:bg-surface-hover hover:text-foreground'}"
-                >
+                <a href="/staff?liste" class={menuLink(onEvents)} aria-current={onEvents ? "page" : undefined}>
                     <CalendarDays size={20} />
                     <span class="font-medium">Événements</span>
                 </a>
@@ -178,24 +186,14 @@
                     </button>
                 {/if}
 
-                <a
-                    href="/staff/taches"
-                    class="flex items-center gap-3 px-4 py-3 rounded-lg transition-colors {page.url.pathname === '/staff/taches'
-                        ? 'bg-foreground text-background hover:bg-foreground/85'
-                        : 'text-foreground-alt hover:bg-surface-hover hover:text-foreground'}"
-                >
+                <a href="/staff/taches" class={menuLink(onTasks)} aria-current={onTasks ? "page" : undefined}>
                     <ListChecks size={20} />
                     <span class="font-medium">Tâches</span>
                 </a>
 
-                <a
-                    href="/staff/change-password"
-                    class="flex items-center gap-3 px-4 py-3 rounded-lg transition-colors {page.url.pathname === '/staff/change-password'
-                        ? 'bg-foreground text-background hover:bg-foreground/85'
-                        : 'text-foreground-alt hover:bg-surface-hover hover:text-foreground'}"
-                >
+                <a href="/staff/change-password" class={menuLink(onAccount)} aria-current={onAccount ? "page" : undefined}>
                     <KeyRound size={20} />
-                    <span class="font-medium">Mot de passe</span>
+                    <span class="font-medium">Compte</span>
                 </a>
             </nav>
 
@@ -233,7 +231,7 @@
                         class="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
                     >
                         <LogOut size={18} />
-                        <span>Déconnexion</span>
+                        <span>Se déconnecter</span>
                     </button>
                 </form>
             </div>

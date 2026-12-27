@@ -47,7 +47,7 @@
 				type="submit"
 				class="w-full py-3 px-4 text-sm text-red-600 border border-border-card rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
 			>
-				Déconnexion
+				Se déconnecter
 			</button>
 		</form>
 	</div>

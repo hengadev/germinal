@@ -161,7 +161,7 @@ describe.each([
 	});
 });
 
-describe('« Déconnexion », on the account page of Staff', () => {
+describe('« Se déconnecter », on the account page of Staff', () => {
 	const server = vi.fn<typeof fetch>();
 	const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
 	beforeEach(() => vi.stubGlobal('fetch', server));
@@ -172,7 +172,7 @@ describe('« Déconnexion », on the account page of Staff', () => {
 	it('leaves the page once the server has answered: without a network, the page stays', async () => {
 		server.mockRejectedValue(new TypeError('Failed to fetch'));
 		render(WithToasts, { component: StaffAccount, data: account.data, form: null });
-		const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
+		const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Se déconnecter' }).closest('form')!);
 
 		await signOut();
 		await waitFor(() => expect(toastsShown()).toEqual(['Réessayez dans un instant.']));

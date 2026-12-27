@@ -18,6 +18,7 @@ import { scrollerOf } from '#lib/components/staff/arrivees/hold-place.ts';
 import { page } from '$app/state';
 import { ArrowLeft, ChevronDown, ListChecks } from '@lucide/svelte';
 import EventActionsMenu from '#lib/components/staff/event-menu/EventActionsMenu.svelte';
+import { eventMenuEntries } from '#lib/components/staff/event-menu/event-menu-entries.ts';
 import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte';
 import Invite from '#lib/components/staff/event-menu/Invite.svelte';
 import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
@@ -268,13 +269,7 @@ import {
 				<ArrowLeft size={22} aria-hidden="true" />
 			</a>
 			<h1 class="min-w-0 break-words text-2xl lg:text-3xl font-bold text-foreground">{title}</h1>
-			<EventActionsMenu
-				canWalkIn={data.access.canWalkIn}
-				canComp={data.access.canComp}
-				canCloseBookings={data.access.canCloseBookings}
-				canInvite={data.access.canInvite}
-				duringDay={Boolean(data.access.day && data.arrivees)}
-			/>
+			<EventActionsMenu {...eventMenuEntries(data)} />
 		</div>
 		{#if !data.access.day}<EventAbout about={data.about} />{/if}
 		{#if data.staffRoleName || dayLabel}
@@ -482,7 +477,7 @@ import {
 			{/key}
 		</div>
 
-	<!-- Le formulaire walk-in / invitation du menu ⋮, par-dessus tout -->
+	<!-- Le formulaire walk-in / invitation d'un menu ⋮, par-dessus tout -->
 	{#if data.arrivees}
 		<SpotForm
 			seatings={data.arrivees.seatings}
@@ -524,7 +519,7 @@ import {
 		/>
 	{/if}
 
-	<!-- La feuille « Nouvelle réservation » du menu ⋮, par-dessus tout -->
+	<!-- La feuille « Nouvelle réservation » du « + » de l'en-tête, par-dessus tout -->
 	{#if data.access.canInvite}
 		<Invite seatings={data.invite} timeZone={data.event.timeZone} />
 	{/if}
