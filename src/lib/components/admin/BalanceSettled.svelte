@@ -23,8 +23,9 @@
 	}: {
 		settledAt: string;
 		settledByName: string | null;
-		/** What it would put back, in cents: collected on the terminal, and paid by gift card at the door. */
-		undoes: { collected: number; giftCard: number };
+		/** What it would put back, in cents: collected on the terminal, and paid by gift card at the
+		 * door. Null when it can no longer be undone: the booking is cancelled. */
+		undoes: { collected: number; giftCard: number } | null;
 		currency: string;
 		timeZone: string;
 	} = $props();
@@ -72,19 +73,23 @@
 <div class="flex items-center gap-2 text-sm text-foreground">
 	<BadgeCheck size={16} class="shrink-0 text-green-600" aria-hidden="true" />
 	<p>
-		Solde réglé le {when}{settledByName ? ` par ${settledByName}` : ''} ·
-		<button
-			type="button"
-			onclick={() => {
-				error = null;
-				isOpen = true;
-			}}
-			aria-label="Annuler le règlement du solde"
-			class="-my-3 inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-2"
-		>Annuler</button>
+		Solde réglé le {when}{settledByName ? ` par ${settledByName}` : ''}
+		{#if undoes}
+			·
+			<button
+				type="button"
+				onclick={() => {
+					error = null;
+					isOpen = true;
+				}}
+				aria-label="Annuler le règlement du solde"
+				class="-my-3 inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-2"
+			>Annuler</button>
+		{/if}
 	</p>
 </div>
 
+{#if undoes}
 <Modal bind:isOpen title={'Annuler le règlement du solde\u00a0?'}>
 	<form method="POST" action="?/undoSettleBalance" class="text-sm text-foreground" use:enhance={send}>
 		<input type="hidden" name="settledAt" value={settledAt} />
@@ -100,3 +105,4 @@
 		</div>
 	</form>
 </Modal>
+{/if}

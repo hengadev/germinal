@@ -196,6 +196,18 @@ describe('balance settled', () => {
 		expect(again.ok).toBe(false);
 	});
 
+	it('is not undone on a party cancelled since: what goes back was said then', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const party = await s.reservation('Dora Klein');
+		const input = { access: accessFor({ kind: 'admin' }, [s.today], now), eventId: s.event.id, reservationId: party.id, actorId: s.actor.id };
+		await (await svc()).settleBalance(input);
+		await testDb.update(reservations).set({ status: 'cancelled' });
+
+		expect((await (await svc()).undoSettleBalance(input)).ok).toBe(false);
+		expect((await testDb.select().from(reservations))[0].balanceSettledAmount).toBe(2000);
+	});
+
 	it('refuses without the settle_balance permission, and twice', async () => {
 		const now = new Date();
 		const s = await seed(now);

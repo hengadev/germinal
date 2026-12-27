@@ -541,6 +541,13 @@ export async function settleBalanceWithGiftCard(input: {
 	});
 }
 
+/** A cancellation has said what goes back, on the gift cards and by hand: undoing the
+ * settlement as well would give some of it twice. */
+const NOT_CONFIRMED = {
+	ok: false as const,
+	error: 'Cette réservation n’est plus confirmée : son règlement ne change plus.',
+};
+
 /** Clear a settlement and credit the gift cards it used, on a Reservation
  * whose row the caller locked and checked. */
 async function undoSettlement(
@@ -608,6 +615,7 @@ export async function undoSettleBalance(input: {
 			.select({
 				eventId: eventSessions.eventId,
 				day: eventDays.date,
+				status: reservations.status,
 				balanceSettledAt: reservations.balanceSettledAt,
 				balanceSettledBy: reservations.balanceSettledBy,
 				balanceSettledByPayment: reservations.balanceSettledByPayment,
@@ -629,6 +637,7 @@ export async function undoSettleBalance(input: {
 		if (access.day === null || String(party.day) !== access.day) {
 			return { ok: false as const, error: "Cette réservation n'est pas pour le jour en cours." };
 		}
+		if (party.status !== 'confirmed') return NOT_CONFIRMED;
 		if (party.balanceSettledAt === null) {
 			return { ok: false as const, error: 'Le solde de cette réservation n’est pas réglé.' };
 		}
@@ -663,6 +672,7 @@ export async function undoSettleBalanceAsAdmin(input: {
 	return db.transaction(async (tx: typeof db) => {
 		const [party] = await tx
 			.select({
+				status: reservations.status,
 				balanceSettledAt: reservations.balanceSettledAt,
 				balanceSettledAmount: reservations.balanceSettledAmount,
 				balanceKeptAmount: reservations.balanceKeptAmount,
@@ -675,6 +685,7 @@ export async function undoSettleBalanceAsAdmin(input: {
 		if (!party) {
 			return { ok: false as const, error: 'Réservation introuvable.' };
 		}
+		if (party.status !== 'confirmed') return { ...NOT_CONFIRMED, outdated: true as const };
 		if (party.balanceSettledAt === null) {
 			return { ok: false as const, error: 'Ce règlement était déjà annulé.', outdated: true as const };
 		}

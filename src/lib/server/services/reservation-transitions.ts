@@ -199,10 +199,10 @@ export async function expireReservationOnHoldTimeout(reservationId: string): Pro
 
 /**
  * **confirmed → cancelled** (by default; `from` widens the statuses a
- * caller may cancel). One short transaction: the conditional update and the
- * capacity restore, and the credit of the gift cards used at the door. Of any number of concurrent cancellations exactly one
- * wins; the losers change nothing. The winner gets what it needs to refund
- * and notify after the commit.
+ * caller may cancel). One short transaction: the conditional update, the
+ * capacity restore, and the credit of the gift cards used at the door. Of any
+ * number of concurrent cancellations exactly one wins; the losers change
+ * nothing. The winner gets what it needs to refund and notify after the commit.
  */
 export async function cancelReservationTransition(
 	reservationId: string,
