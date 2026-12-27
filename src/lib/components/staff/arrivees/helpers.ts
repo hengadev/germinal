@@ -68,7 +68,8 @@ export function balanceDueCents(party: DayGuestParty): number {
 
 /** Whether the party has, or had, something to pay on site. */
 export function hasSiteMoney(party: DayGuestParty): boolean {
-	return !party.isComp && ((party.balanceAmount ?? 0) > 0 || paidOnSite(party) > 0);
+	const { balanceAmount = 0, balanceSettledAmount, giftCardPaidAtDoor } = party;
+	return !party.isComp && (balanceAmount > 0 || paidOnSite({ balanceSettledAmount, giftCardPaidAtDoor }) > 0);
 }
 
 /** What was already paid on site while something is still owed, or null. */
