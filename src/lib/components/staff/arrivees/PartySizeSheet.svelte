@@ -227,6 +227,9 @@
 								</span>
 							</div>
 						{/each}
+						{#each target.extras ?? [] as extra, i (i)}
+							<p class="text-foreground-alt">{extra.nameFr} : reste à {extra.quantity}.</p>
+						{/each}
 					</div>
 					{#if overPaid > 0}
 						<div class="space-y-1 text-sm">

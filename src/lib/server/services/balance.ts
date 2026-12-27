@@ -13,6 +13,7 @@ import { db } from '../db';
 import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import { balanceToCollect, type BalanceRevision, type PaidOnSite } from '#lib/utils/balance-due.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
 import { recordAuditLog } from './audit-log';
 import type { DayGuestList } from './day-guest-list';
 import { creditGiftCard, findUsableGiftCard, redeemGiftCard } from './gift-cards';
@@ -94,13 +95,19 @@ async function collectOnTerminal(
 			balanceAmount: number;
 			balanceSettledAmount: number;
 		};
+		/** The amount the button named, when it names one. */
+		shown?: { amount: number; currency: string };
 	}
 ): Promise<BalanceResult> {
-	const { reservationId, actorId, party } = input;
+	const { reservationId, actorId, party, shown } = input;
 	const giftCardPaidAtDoor = await doorPaidSoFar(reservationId, tx);
 	const due = balanceToCollect({ ...party, giftCardPaidAtDoor });
 	if (!due) {
 		return { ok: false, error: 'Le solde de cette réservation est déjà réglé.' };
+	}
+	if (shown && shown.amount !== due) {
+		const now = formatCurrency(due, shown.currency, 'fr-FR');
+		return { ok: false, error: `Le montant a changé : ${now} restent à régler. Rien n’a été marqué.` };
 	}
 	await tx
 		.update(reservations)
@@ -325,8 +332,10 @@ export async function settleBalance(input: {
 export async function settleBalanceAsAdmin(input: {
 	reservationId: string;
 	actorId: string;
+	/** What the Admin read on the button, in cents: another amount due, nothing is written. */
+	amountShown?: number;
 }): Promise<BalanceResult> {
-	const { reservationId, actorId } = input;
+	const { reservationId, actorId, amountShown } = input;
 
 	return db.transaction(async (tx: typeof db) => {
 		const [party] = await tx
@@ -334,7 +343,8 @@ export async function settleBalanceAsAdmin(input: {
 				status: reservations.status,
 				isComp: reservations.isComp,
 				balanceAmount: reservations.balanceAmount,
-				balanceSettledAmount: reservations.balanceSettledAmount
+				balanceSettledAmount: reservations.balanceSettledAmount,
+				currency: reservations.currency
 			})
 			.from(reservations)
 			.where(eq(reservations.id, reservationId))
@@ -350,7 +360,8 @@ export async function settleBalanceAsAdmin(input: {
 			return { ok: false as const, error: 'Cette réservation n’a pas de solde à régler.' };
 		}
 
-		return collectOnTerminal(tx, { reservationId, actorId, party });
+		const shown = amountShown === undefined ? undefined : { amount: amountShown, currency: party.currency };
+		return collectOnTerminal(tx, { reservationId, actorId, party, shown });
 	});
 }
 

@@ -6,14 +6,17 @@
 	import BalanceSettled from '#lib/components/admin/BalanceSettled.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
+	import ReservationExtras from '#lib/components/admin/ReservationExtras.svelte';
+	import { refundPanel } from '#lib/components/admin/refund-panel.svelte.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+	import { reservationAmounts, balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { PUBLIC_URL } from '$app/env/public';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
@@ -122,6 +125,45 @@
 	// collect at the door.
 	let amounts = $derived(reservationAmounts(data.reservation));
 	let balanceDue = $derived(balanceToCollect(data.reservation));
+	let alreadyPaid = $derived(paidOnSite(data.reservation));
+	const money = (cents: number) => formatCurrency(cents, data.reservation.currency, 'fr-FR');
+
+	// On a phone, money to give back is said under the title, not at the bottom with the
+	// actions. An open panel stays where it was opened, whatever becomes of the alert.
+	let refundOnTop = $derived(
+		refundPanel.isOpen && refundPanel.reservationId === data.reservation.id && refundPanel.status === data.reservation.status
+			? refundPanel.hadAlert
+			: Boolean(data.refundOwed)
+	);
+
+	/** Why the last « comme réglé » did nothing. */
+	let settleRefusal = $state<{ reservationId: string; error: string } | null>(null);
+
+	const settle: SubmitFunction = () => {
+		isSubmitting = true;
+		settleRefusal = null;
+		return async ({ result, update }) => {
+			const refused =
+				requestFailure(result) ??
+				(result.type === 'failure'
+					? ((result.data as { error?: string } | undefined)?.error ?? 'Échec du règlement du solde')
+					: null);
+			if (!refused) {
+				await update();
+				if (result.type === 'success') form = { success: (result.data as { message: string }).message };
+			} else {
+				// The amount on the button is read again: it may be why.
+				if (result.type === 'failure') await refreshAll();
+				if (balanceDue && !data.reservation.balanceSettledAt) {
+					settleRefusal = { reservationId: data.reservation.id, error: refused };
+				} else {
+					// The button is gone with what it was about: said elsewhere.
+					toast.warning('Solde', refused, 10_000);
+				}
+			}
+			isSubmitting = false;
+		};
+	};
 	let depositSettled = $derived(
 		data.reservation.isComp ||
 		data.reservation.status === 'confirmed' ||
@@ -277,6 +319,12 @@ END:VCALENDAR`;
 		</div>
 	</div>
 
+	{#if refundOnTop}
+		<div class="mb-6 space-y-3 lg:hidden">
+			<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+		</div>
+	{/if}
+
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 		<!-- Main Content (2 columns) -->
 		<div class="lg:col-span-2 space-y-6">
@@ -385,15 +433,97 @@ END:VCALENDAR`;
 			<div class="bg-background rounded-lg border border-border-card p-6">
 				<h2 class="text-lg font-semibold text-foreground mb-4">Informations de Paiement</h2>
 				{#if data.reservation.isComp}
-					<div class="flex items-center gap-3 text-purple-700 bg-purple-50 rounded-lg px-4 py-3">
+					<div class="mb-4 flex items-center gap-3 text-purple-700 bg-purple-50 rounded-lg px-4 py-3">
 						<Gift size={20} />
 						<div>
 							<div class="font-medium">Invitation — aucun paiement collecté</div>
 							<div class="text-sm text-purple-700/80">Cette réservation a été créée directement par un Admin, sans passer par le paiement.</div>
 						</div>
 					</div>
-				{:else if data.reservation.payment || data.reservation.giftCardAmount > 0}
-					<div class="space-y-3">
+				{/if}
+
+				<!-- The total less what was paid is what is left, line by line. -->
+				<dl class="space-y-2 tabular-nums">
+					<div class="flex items-center justify-between gap-3">
+						<dt class="text-foreground-alt">Total</dt>
+						<dd class="font-semibold text-foreground">{money(amounts.total)}</dd>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<dt class="text-foreground-alt">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</dt>
+						<dd class="font-semibold text-foreground">{money(amounts.deposit)}</dd>
+					</div>
+					{#if alreadyPaid > 0}
+						<div class="flex items-center justify-between gap-3">
+							<dt class="text-foreground-alt">Déjà réglé sur place</dt>
+							<dd class="font-semibold text-foreground">{money(alreadyPaid)}</dd>
+						</div>
+					{/if}
+					<div class="flex items-center justify-between gap-3">
+						<dt class="text-foreground-alt">Reste à régler sur place</dt>
+						<dd class="font-semibold text-foreground">
+							{balanceDue === null ? '— (rien à encaisser)' : money(balanceDue)}
+						</dd>
+					</div>
+				</dl>
+
+				<div class="mt-4 border-t border-border-card pt-4">
+					<h3 class="text-sm font-semibold text-foreground mb-2">Solde sur place</h3>
+					{#if data.reservation.balanceSettledAt}
+						<BalanceSettled
+							settledAt={data.reservation.balanceSettledAt}
+							settledByName={data.reservation.balanceSettledByName}
+							undoes={data.reservation.lastSettlement}
+							currency={data.reservation.currency}
+							timeZone={data.reservation.session.event.timeZone}
+						/>
+					{:else if !balanceDue}
+						<div class="text-foreground-alt">Rien à régler sur place</div>
+					{:else}
+						<div class="font-medium text-foreground">Solde non réglé : {money(balanceDue)}</div>
+						{#if data.reservation.status === 'confirmed'}
+							<form method="POST" action="?/settleBalance" use:enhance={settle}>
+								<input type="hidden" name="amount" value={balanceDue} />
+								<button
+									type="submit"
+									disabled={isSubmitting}
+									class="mt-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+								>
+									<BadgeCheck size={16} aria-hidden="true" />
+									Marquer {money(balanceDue)} comme réglé
+								</button>
+								<!-- Its place is kept: a refusal moves nothing. -->
+								<p class="mt-2 min-h-10 text-sm leading-5 font-medium text-red-700 dark:text-red-300" role="alert">
+									{settleRefusal?.reservationId === data.reservation.id ? settleRefusal.error : ''}
+								</p>
+							</form>
+						{/if}
+					{/if}
+				</div>
+
+				{#if data.reservation.discountAmount > 0}
+					<div class="mt-4 flex items-center justify-between gap-3 border-t border-border-card pt-4">
+						<span class="text-foreground-alt">Remise appliquée (déjà déduite)</span>
+						<span class="font-medium text-foreground tabular-nums">−{money(data.reservation.discountAmount)}</span>
+					</div>
+				{/if}
+				{#if data.reservation.giftCardDoorRedemptions.length > 0}
+					<div class="mt-4 border-t border-border-card pt-4">
+						<p class="text-foreground-alt mb-1">Cartes cadeau utilisées à la porte</p>
+						<ul class="space-y-1">
+							{#each data.reservation.giftCardDoorRedemptions as redemption}
+								<li class="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+									<span class="text-foreground-alt">
+										{new Date(redemption.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {redemption.maskedCode}
+									</span>
+									<!-- Negative: used at the door. Positive: credited back by an undo. -->
+									<span class="font-medium text-foreground tabular-nums">{redemption.amount < 0 ? '−' : '+'}{formatCurrency(Math.abs(redemption.amount), 'EUR', 'fr-FR')}{redemption.amount > 0 ? ' (recrédité)' : ''}</span>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+				{#if data.reservation.payment || data.reservation.giftCardAmount > 0}
+					<div class="mt-4 space-y-3 border-t border-border-card pt-4">
 						{#if data.reservation.giftCardAmount > 0}
 							<p class="font-medium text-foreground">
 								Payé par carte cadeau : {formatCurrency(data.reservation.giftCardAmount, data.reservation.currency, 'fr-FR')}
@@ -434,14 +564,14 @@ END:VCALENDAR`;
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Montant payé en ligne (acompte)</span>
 								<span class="font-semibold text-foreground">
-									{formatCurrency(data.reservation.payment.amount, data.reservation.currency)}
+									{formatCurrency(data.reservation.payment.amount, data.reservation.currency, 'fr-FR')}
 								</span>
 							</div>
 							{#if data.reservation.payment.refundedAmount}
 								<div class="flex items-center justify-between">
 									<span class="text-foreground-alt">Montant Remboursé</span>
 									<span class="font-medium text-red-600">
-										-{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency)}
+										−{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency, 'fr-FR')}
 									</span>
 								</div>
 							{/if}
@@ -462,8 +592,6 @@ END:VCALENDAR`;
 							{/if}
 						{/if}
 					</div>
-				{:else}
-					<div class="text-muted-foreground">Aucune information de paiement disponible</div>
 				{/if}
 			</div>
 
@@ -504,55 +632,6 @@ END:VCALENDAR`;
 						</div>
 					</div>
 				{/if}
-
-				<div class="mt-6 pt-4 border-t border-border-card">
-					<h3 class="text-sm font-semibold text-foreground mb-2">Solde sur place</h3>
-					{#if data.reservation.balanceSettledAt}
-						<BalanceSettled
-							settledAt={data.reservation.balanceSettledAt}
-							settledByName={data.reservation.balanceSettledByName}
-							undoes={data.reservation.lastSettlement}
-							currency={data.reservation.currency}
-							timeZone={data.reservation.session.event.timeZone}
-						/>
-					{:else if data.reservation.isComp || !balanceDue}
-						<div class="text-muted-foreground">Rien à régler sur place</div>
-					{:else}
-						<div class="text-muted-foreground">Solde non réglé</div>
-						{#if data.reservation.status === 'confirmed'}
-							<form
-								method="POST"
-								action="?/settleBalance"
-								use:enhance={() => {
-									isSubmitting = true;
-									return async ({ result, update }) => {
-										isSubmitting = false;
-										const unanswered = requestFailure(result);
-										if (unanswered) {
-											form = { error: unanswered };
-											return;
-										}
-										if (result.type === 'success' && result.data) {
-											form = { success: (result.data as { message: string }).message };
-										} else if (result.type === 'failure') {
-											form = { error: (result.data as { error?: string } | undefined)?.error || 'Échec du règlement du solde' };
-										}
-										await update();
-									};
-								}}
-							>
-								<button
-									type="submit"
-									disabled={isSubmitting}
-									class="mt-2 inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									<BadgeCheck size={16} />
-									Marquer le solde réglé
-								</button>
-							</form>
-						{/if}
-					{/if}
-				</div>
 			</div>
 
 			<!-- Timeline -->
@@ -620,8 +699,11 @@ END:VCALENDAR`;
 			<!-- Actions -->
 			<div class="bg-background rounded-lg border border-border-card p-6">
 				<h2 class="text-lg font-semibold text-foreground mb-4">Actions</h2>
-				<div class="space-y-3">
-					<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+				<div class="flex flex-col gap-3">
+					<!-- `contents`, so that a panel with nothing to say takes no room. -->
+					<div class={refundOnTop ? 'hidden lg:contents' : 'contents'}>
+						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+					</div>
 
 					<!-- Admin Actions -->
 					{#if data.reservation.status === 'confirmed'}
@@ -766,61 +848,8 @@ END:VCALENDAR`;
 						{/if}
 					{/if}
 
-					{#if data.reservation.extras.length > 0}
-						<!-- Suppléments (issue 068) : modifier les quantités, le solde
-						     seul est recalculé (l'acompte payé ne bouge pas). -->
-						<form
-							method="POST"
-							action="?/changeExtras"
-							use:enhance={() => {
-								isSubmitting = true;
-								return async ({ result, update }) => {
-									isSubmitting = false;
-									if (result.type === 'success' && result.data) {
-										form = { success: (result.data as { message: string }).message };
-									} else if (result.type === 'failure' && result.data) {
-										form = { error: (result.data as { error: string }).error };
-									}
-									await update();
-								};
-							}}
-							class="bg-background border border-border-card rounded-lg p-4 space-y-3"
-						>
-							<h3 class="text-sm font-semibold text-foreground">Suppléments</h3>
-							{#each data.reservation.extras as extra (extra.extraId)}
-								<label class="flex items-center justify-between gap-3 text-sm">
-									<span class="text-foreground">
-										{extra.nameFr}
-										<span class="text-muted-foreground">
-											· {formatCurrency(extra.unitPrice, data.reservation.currency)} / {extra.unit === 'per_person' ? 'pers.' : 'unité'}
-										</span>
-									</span>
-									<input
-										type="number"
-										name="extra_{extra.extraId}"
-										value={extra.quantity}
-										min="0"
-										max="20"
-										class="w-20 px-2 py-1.5 border border-border-input rounded-lg text-sm tabular-nums"
-									/>
-								</label>
-							{/each}
-							<div class="flex items-center justify-between text-sm pt-1 border-t border-border-card">
-								<span class="text-muted-foreground">Total suppléments</span>
-								<span class="font-semibold">
-									{formatCurrency(data.reservation.extrasAmount, data.reservation.currency)}
-								</span>
-							</div>
-							<div class="flex justify-end">
-								<button
-									type="submit"
-									disabled={isSubmitting}
-									class="px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-								>
-									Modifier les suppléments
-								</button>
-							</div>
-						</form>
+					{#if data.extraChoices?.length}
+						<ReservationExtras reservation={data.reservation} extras={data.extraChoices} />
 					{/if}
 
 					<!-- Modifier le nombre (issue 046): a confirmed Reservation's
@@ -834,7 +863,7 @@ END:VCALENDAR`;
 						/>
 					{/if}
 
-					<div class="border-t border-border-card my-3"></div>
+					<div class="border-t border-border-card"></div>
 
 					<!-- Utility Actions -->
 					<button
@@ -851,69 +880,6 @@ END:VCALENDAR`;
 						<Printer size={18} />
 						Imprimer le Billet
 					</button>
-				</div>
-			</div>
-
-			<!-- Quick Stats -->
-			<div class="bg-foreground text-background rounded-lg p-6">
-				<h3 class="text-lg font-semibold mb-4">Statistiques Rapides</h3>
-				<div class="space-y-3">
-					<div class="flex items-center justify-between">
-						<span class="text-muted-foreground">Billets</span>
-						<span class="font-semibold">{data.reservation.quantity}</span>
-					</div>
-					<div class="flex items-center justify-between">
-						<span class="text-muted-foreground">Total</span>
-						<span class="font-semibold">{formatCurrency(amounts.total, data.reservation.currency)}</span>
-					</div>
-					{#if data.reservation.discountAmount > 0}
-						<div class="flex items-center justify-between">
-							<span class="text-muted-foreground">Remise appliquée (déjà déduite)</span>
-							<span class="font-semibold">-{formatCurrency(data.reservation.discountAmount, data.reservation.currency)}</span>
-						</div>
-					{/if}
-					{#if data.reservation.giftCardAmount > 0}
-						<div class="flex items-center justify-between">
-							<span class="text-muted-foreground">Payé par carte cadeau</span>
-							<span class="font-semibold">{formatCurrency(data.reservation.giftCardAmount, data.reservation.currency)}</span>
-						</div>
-					{/if}
-					{#if data.reservation.giftCardDoorRedemptions.length > 0}
-						<div>
-							<p class="text-muted-foreground mb-1">Cartes cadeau utilisées à la porte</p>
-							<ul class="space-y-1">
-								{#each data.reservation.giftCardDoorRedemptions as redemption}
-									<li class="flex items-center justify-between text-sm">
-										<span class="text-muted-foreground">
-											{new Date(redemption.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {redemption.maskedCode}
-										</span>
-										<!-- Negative: used at the door. Positive: credited back by an undo. -->
-										<span class="font-semibold tabular-nums">{redemption.amount < 0 ? '−' : '+'}{formatCurrency(Math.abs(redemption.amount), 'EUR')}{redemption.amount > 0 ? ' (recrédité)' : ''}</span>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-					<div class="flex items-center justify-between">
-						<span class="text-muted-foreground">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</span>
-						<span class="font-semibold">{formatCurrency(amounts.deposit, data.reservation.currency)}</span>
-					</div>
-					{#if balanceDue === 0 && amounts.balance > 0}
-						<div class="font-semibold">Solde réglé : {formatCurrency(amounts.balance, data.reservation.currency, 'fr-FR')}</div>
-					{:else}
-						<div class="flex items-center justify-between">
-							<span class="text-muted-foreground">Reste à régler sur place</span>
-							{#if balanceDue === null}
-								<span class="font-semibold" title="Réservation annulée ou expirée : rien à encaisser">— (rien à encaisser)</span>
-							{:else}
-								<span class="font-semibold">{formatCurrency(balanceDue, data.reservation.currency, 'fr-FR')}</span>
-							{/if}
-						</div>
-					{/if}
-					<div class="flex items-center justify-between">
-						<span class="text-muted-foreground">Statut</span>
-						<span class="font-semibold capitalize">{data.reservation.status}</span>
-					</div>
 				</div>
 			</div>
 		</div>

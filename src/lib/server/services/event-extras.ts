@@ -1,9 +1,10 @@
 import { db } from '../db';
-import { eventExtras, reservationExtras, reservations } from '../db/schema';
+import { eventExtras, eventSessions, reservationExtras, reservations } from '../db/schema';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { EditorEventExtra, EventExtraPayload, ExtrasPayload } from '#lib/types/pricing-editor.ts';
 import { ScheduleSaveRefusedError } from './event-schedule';
 import { reviseBalance, type BalanceRevision } from '#lib/utils/balance-due.ts';
+import { MAX_EXTRA_QUANTITY, maxExtraQuantity, quoteExtrasChange } from '#lib/utils/extras-change.ts';
 
 /**
  * Event extras (issue 067): what an Event offers alongside its meals — a
@@ -276,8 +277,7 @@ export interface BookingExtraChoice {
 	quantity: number;
 }
 
-/** Upper bound on a per-unit Extra's quantity at booking. */
-export const MAX_EXTRA_QUANTITY = 20;
+export { MAX_EXTRA_QUANTITY };
 
 /** Thrown when booking (or an Admin change) would take an Extra past its
  * stock; carries the Extra's name for the Guest-facing message. */
@@ -467,36 +467,91 @@ export async function loadBookableExtras(eventId: string): Promise<BookableExtra
 // Admin quantity change (issue 068)
 // ---------------------------------------------------------------------------
 
+/** An Extra as the Admin's page of a Reservation lists it. */
+export interface ReservationExtraChoice {
+	extraId: string;
+	nameFr: string;
+	unit: 'per_person' | 'per_unit';
+	/** Of the day it was bought; of today for one that is not on the Reservation. */
+	unitPrice: number;
+	quantity: number;
+	/** Units still bookable, or null when unlimited or off sale. */
+	remaining: number | null;
+	onSale: boolean;
+}
+
+/** Every Extra on sale for the Event, then those this Reservation bought that
+ * have been taken off sale since. */
+export async function loadReservationExtraChoices(
+	reservationId: string,
+	eventId: string
+): Promise<ReservationExtraChoice[]> {
+	const [onSale, bought] = await Promise.all([loadBookableExtras(eventId), loadReservationExtras(reservationId)]);
+	const mine = new Map(bought.map((row) => [row.eventExtraId, row]));
+	const listed = onSale.map((extra) => {
+		const row = mine.get(extra.id);
+		return {
+			extraId: extra.id,
+			nameFr: row?.nameFr ?? extra.nameFr,
+			unit: row?.unit ?? extra.unit,
+			unitPrice: row?.unitPrice ?? extra.priceAmount,
+			quantity: row?.quantity ?? 0,
+			remaining: extra.remaining,
+			onSale: true,
+		};
+	});
+	const offSale = bought
+		.filter((row) => !onSale.some((extra) => extra.id === row.eventExtraId))
+		.map((row) => ({
+			extraId: row.eventExtraId,
+			nameFr: row.nameFr,
+			unit: row.unit,
+			unitPrice: row.unitPrice,
+			quantity: row.quantity,
+			remaining: null,
+			onSale: false,
+		}));
+	return [...listed, ...offSale];
+}
+
+const EXTRAS_OUTDATED = 'La réservation a changé entre-temps. Vérifiez, puis recommencez.';
+
 /**
- * Change the quantities of a Reservation's booked Extras (issue 068): one
- * transaction, the Event Extra rows locked, the stock re-checked against
- * every other Reservation still holding seats. Only the Balance is
- * re-priced: the Deposit already paid never changes, and the Balance is
- * the new total minus it (floored at 0, which then shrinks the Deposit —
+ * Change the Extras of a Reservation (issue 068): one transaction, the Event
+ * Extra rows locked as for a booking, the stock re-checked against every other
+ * Reservation still holding seats. An Extra it already has keeps the name and
+ * price of the day it was bought; a new one takes those of today. Only the
+ * Balance is re-priced: the Deposit already paid never changes, and the Balance
+ * is the new total minus it (floored at 0, which then shrinks the Deposit —
  * the constraint wants Deposit + Balance = Total). What was already paid on
  * site counts, as in a party-size change: only the difference is owed, or
  * given back.
  */
 export async function changeReservationExtras(input: {
 	reservationId: string;
-	/** New quantity of each booked Extra (0 removes it); booked Extras not
-	 * listed keep their quantity. */
-	quantities: { extraId: string; quantity: number }[];
+	/** New quantity of each listed Extra (0 takes it off); those not listed
+	 * keep theirs. `shown` is what was on screen: another one, nothing is
+	 * written. */
+	quantities: { extraId: string; quantity: number; shown?: number }[];
+	/** The figures read before the click: others, nothing is written. */
+	expected?: { total: number; toCollect: number; giftCardCredit: number; toGiveBack: number };
 	actorId: string;
 	now?: Date;
 }): Promise<
 	| { ok: true; total: number; balance: number; onSite: BalanceRevision; currency: string }
 	| { ok: false; error: string }
 > {
-	const { reservationId, quantities, actorId } = input;
+	const { reservationId, quantities, expected, actorId } = input;
 	const now = input.now ?? new Date();
 	const { applyBalanceRevision, giftCardCreditRefusal, paidOnSiteOf } = await import('./balance');
 
 	return db.transaction(async (tx: typeof db) => {
 		const [party] = await tx
 			.select({
-				id: reservations.id,
 				status: reservations.status,
+				quantity: reservations.quantity,
+				isComp: reservations.isComp,
+				eventSessionId: reservations.eventSessionId,
 				totalAmount: reservations.totalAmount,
 				depositAmount: reservations.depositAmount,
 				balanceAmount: reservations.balanceAmount,
@@ -512,81 +567,106 @@ export async function changeReservationExtras(input: {
 			return { ok: false as const, error: 'Cette réservation est annulée ou expirée.' };
 		}
 
-		const snapshots = await tx
+		const snapshots: (typeof reservationExtras.$inferSelect)[] = await tx
 			.select()
 			.from(reservationExtras)
 			.where(eq(reservationExtras.reservationId, reservationId));
-		const byExtra = new Map(snapshots.map((row: typeof snapshots[number]) => [row.eventExtraId, row]));
+		const bought = new Map(snapshots.map((row) => [row.eventExtraId, row]));
 		const asked = new Map<string, number>();
-		for (const change of quantities) {
-			if (!Number.isInteger(change.quantity) || change.quantity < 0 || change.quantity > MAX_EXTRA_QUANTITY) {
+		for (const { extraId, quantity, shown } of quantities) {
+			const current = bought.get(extraId)?.quantity ?? 0;
+			if (shown !== undefined && shown !== current) return { ok: false as const, error: EXTRAS_OUTDATED };
+			if (quantity === current) continue;
+			if (!Number.isInteger(quantity) || quantity < 0 || (quantity > current && quantity > maxExtraQuantity(party.quantity))) {
 				return { ok: false as const, error: 'Quantité de supplément invalide.' };
 			}
-			if (byExtra.has(change.extraId)) asked.set(change.extraId, change.quantity);
-		}
-		const paid = await paidOnSiteOf(tx, reservationId, party);
-		if (asked.size === 0) {
-			return {
-				ok: true as const,
-				total: party.totalAmount,
-				balance: party.balanceAmount,
-				onSite: reviseBalance(paid, party.balanceAmount),
-				currency: party.currency,
-			};
+			asked.set(extraId, quantity);
 		}
 
-		// Stock: what every other seat-holding Reservation has booked.
 		const changedIds = [...asked.keys()];
-		const extraRows = (await tx
-			.select({ id: eventExtras.id, nameFr: eventExtras.nameFr, stock: eventExtras.stock })
-			.from(eventExtras)
-			.where(inArray(eventExtras.id, changedIds))
-			.for('update')) as unknown as { id: string; nameFr: string; stock: number | null }[];
-		const extraById = new Map(extraRows.map((row) => [row.id, row]));
-		const others: { eventExtraId: string; booked: number }[] = await tx
-			.select({
-				eventExtraId: reservationExtras.eventExtraId,
-				booked: sql<number>`coalesce(sum(${reservationExtras.quantity}), 0)::int`,
-			})
-			.from(reservationExtras)
-			.innerJoin(reservations, eq(reservationExtras.reservationId, reservations.id))
-			.where(and(
-				inArray(reservationExtras.eventExtraId, changedIds),
-				inArray(reservations.status, [...STOCK_HOLDING_STATUSES]),
-				sql`${reservations.id} <> ${reservationId}`
-			))
-			.groupBy(reservationExtras.eventExtraId);
-		const bookedByOthers = new Map(others.map((row: { eventExtraId: string; booked: number }) => [row.eventExtraId, row.booked]));
-		for (const [extraId, quantity] of asked) {
-			const extra = extraById.get(extraId);
-			if (!extra) continue;
-			if (extra.stock !== null && quantity + (bookedByOthers.get(extraId) ?? 0) > extra.stock) {
-				return { ok: false as const, error: `« ${extra.nameFr} » n'est plus disponible en quantité suffisante.` };
+		const added: (typeof reservationExtras.$inferInsert)[] = [];
+		if (changedIds.length > 0) {
+			const [seating] = await tx
+				.select({ eventId: eventSessions.eventId })
+				.from(eventSessions)
+				.where(eq(eventSessions.id, party.eventSessionId));
+			// The lock of a booking: two people cannot both take the last one.
+			const rows: (typeof eventExtras.$inferSelect)[] = await tx
+				.select()
+				.from(eventExtras)
+				.where(inArray(eventExtras.id, changedIds))
+				.orderBy(eventExtras.id)
+				.for('update');
+			const byId = new Map(rows.map((row) => [row.id, row]));
+			const others: { eventExtraId: string; booked: number }[] = await tx
+				.select({
+					eventExtraId: reservationExtras.eventExtraId,
+					booked: sql<number>`coalesce(sum(${reservationExtras.quantity}), 0)::int`,
+				})
+				.from(reservationExtras)
+				.innerJoin(reservations, eq(reservationExtras.reservationId, reservations.id))
+				.where(and(
+					inArray(reservationExtras.eventExtraId, changedIds),
+					inArray(reservations.status, [...STOCK_HOLDING_STATUSES]),
+					sql`${reservations.id} <> ${reservationId}`
+				))
+				.groupBy(reservationExtras.eventExtraId);
+			const bookedByOthers = new Map(others.map((row) => [row.eventExtraId, row.booked]));
+			for (const [extraId, quantity] of asked) {
+				const row = byId.get(extraId);
+				const snapshot = bought.get(extraId);
+				if (!row || row.eventId !== seating.eventId) {
+					return { ok: false as const, error: 'Ce supplément n’est pas proposé pour cet événement.' };
+				}
+				const nameFr = snapshot?.nameFr ?? row.nameFr;
+				if (!snapshot && !row.active) return { ok: false as const, error: `« ${nameFr} » n’est plus en vente.` };
+				// Lowering is always possible, even once the stock was cut under what is booked.
+				if (quantity > (snapshot?.quantity ?? 0) && row.stock !== null && quantity + (bookedByOthers.get(extraId) ?? 0) > row.stock) {
+					return { ok: false as const, error: new ExtraSoldOutError(nameFr, row.nameEn).messageFr };
+				}
+				if (!snapshot) {
+					added.push({
+						reservationId,
+						eventExtraId: extraId,
+						nameEn: row.nameEn,
+						nameFr: row.nameFr,
+						unitPrice: party.isComp ? 0 : row.priceAmount,
+						unit: row.unit,
+						quantity,
+					});
+				}
 			}
 		}
 
-		let oldExtrasTotal = 0;
-		let newExtrasTotal = 0;
+		const after = [
+			...snapshots.map((row) => ({ unitPrice: row.unitPrice, quantity: asked.get(row.eventExtraId) ?? row.quantity })),
+			...added.map((row) => ({ unitPrice: row.unitPrice, quantity: row.quantity })),
+		];
+		const paid = await paidOnSiteOf(tx, reservationId, party);
+		const { total, deposit, balance, onSite } = changedIds.length
+			? quoteExtrasChange({ ...party, ...paid }, snapshots, after)
+			: { total: party.totalAmount, deposit: party.depositAmount, balance: party.balanceAmount, onSite: reviseBalance(paid, party.balanceAmount) };
+		if (
+			expected &&
+			(expected.total !== total ||
+				expected.toCollect !== onSite.toCollect ||
+				expected.giftCardCredit !== onSite.giftCardCredit ||
+				expected.toGiveBack !== onSite.toGiveBack)
+		) {
+			return { ok: false as const, error: EXTRAS_OUTDATED };
+		}
+		if (changedIds.length === 0) return { ok: true as const, total, balance, onSite, currency: party.currency };
+
 		for (const snapshot of snapshots) {
-			oldExtrasTotal += snapshot.unitPrice * snapshot.quantity;
-			const quantity = asked.get(snapshot.eventExtraId) ?? snapshot.quantity;
-			newExtrasTotal += snapshot.unitPrice * quantity;
+			const quantity = asked.get(snapshot.eventExtraId);
 			if (quantity === 0) {
 				await tx.delete(reservationExtras).where(eq(reservationExtras.id, snapshot.id));
-			} else if (quantity !== snapshot.quantity) {
-				await tx
-					.update(reservationExtras)
-					.set({ quantity })
-					.where(eq(reservationExtras.id, snapshot.id));
+			} else if (quantity !== undefined) {
+				await tx.update(reservationExtras).set({ quantity }).where(eq(reservationExtras.id, snapshot.id));
 			}
 		}
+		if (added.length > 0) await tx.insert(reservationExtras).values(added);
 
-		// Re-price: only the total and the Balance move; the Deposit paid
-		// online is untouched unless the new total falls under it.
-		const total = party.totalAmount - oldExtrasTotal + newExtrasTotal;
-		const deposit = Math.min(party.depositAmount, total);
-		const balance = total - deposit;
-		const onSite = reviseBalance(paid, balance);
 		const settled = await applyBalanceRevision(tx, {
 			reservationId,
 			actorId,

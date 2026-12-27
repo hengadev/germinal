@@ -1,5 +1,5 @@
 /**
- * How the event page was left: the search and the place in each tab, kept while the tabs
+ * How the event page was left: the search, the « À régler » filter and the place in each tab, kept while the tabs
  * come and go, and for a Back or a reload. The tab, the meal and the hour are in the address.
  * The search is not: a guest's name would stay in the history and in the server's logs.
  */
@@ -12,6 +12,8 @@ export const eventView = $state({
 	/** The Event and the Day that this belongs to. */
 	of: '',
 	query: '',
+	/** Arrivées shows only the parties that owe something. */
+	due: false,
 	/** How far down each tab was. */
 	places: {} as Record<string, number>
 });
@@ -30,7 +32,7 @@ export function openEventView(eventId: string, day: string | null): void {
 	if (eventView.of === of) return;
 	const stored = sessionStorage.getItem(KEY);
 	const kept = stored ? (JSON.parse(stored) as typeof eventView) : null;
-	Object.assign(eventView, kept?.of === of ? kept : { of, query: '', places: {} });
+	Object.assign(eventView, { due: false }, kept?.of === of ? kept : { of, query: '', places: {} });
 }
 
 /** For the reload, or the Back, that may come. */
@@ -41,6 +43,7 @@ export function keepEventView(): void {
 /** The page is opened anew, or the session ends. */
 export function forgetEventView(): void {
 	eventView.query = '';
+	eventView.due = false;
 	eventView.places = {};
 	sessionStorage.removeItem(KEY);
 }

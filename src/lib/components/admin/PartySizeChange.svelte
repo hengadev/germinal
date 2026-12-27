@@ -27,6 +27,8 @@
 			totalAmount: number;
 			/** The Extras' share of the total (issue 068). */
 			extrasAmount?: number;
+			/** The Extras bought: their quantities do not follow the number. */
+			extras?: { nameFr: string; quantity: number }[];
 			balanceAmount: number | null;
 			balanceSettledAmount: number;
 			giftCardPaidAtDoor: number;
@@ -176,6 +178,9 @@
 						<span class="text-foreground-alt">{label}</span>
 						<span class="font-semibold text-foreground">{formatCurrency(cents, reservation.currency, 'fr-FR')}</span>
 					</div>
+				{/each}
+				{#each reservation.extras ?? [] as extra, i (i)}
+					<p class="text-foreground-alt">{extra.nameFr} : reste à {extra.quantity}.</p>
 				{/each}
 			</div>
 			{#if overPaid > 0}

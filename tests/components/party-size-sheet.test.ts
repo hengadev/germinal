@@ -233,3 +233,56 @@ describe('« Modifier le nombre » says that an email leaves', () => {
 		expect(screen.queryByText(EMAIL) !== null && isAboveConfirm()).toBe(said);
 	});
 });
+
+describe('« Modifier le nombre » says that the Extras do not follow', () => {
+	beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+	afterEach(() => {
+		flushSync(closePartySize);
+		vi.unstubAllGlobals();
+	});
+	const extras = [{ nameFr: 'Accord mets et vins', quantity: 5 }];
+	const LINE = 'Accord mets et vins : reste à 5.';
+	const admin = (bought: typeof extras) =>
+		render(PartySizeChange, {
+			reservation: {
+				quantity: 5, totalAmount: 60000, extrasAmount: 17500, extras: bought, balanceAmount: 60000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0,
+				currency: 'EUR', status: 'confirmed', isComp: false,
+			},
+			party: { depositPaid: 0, checkedIn: 0, availableCapacity: 10, totalCapacity: 24, refundPolicy: { type: 'manual', textEn: null, textFr: null, tiers: [] }, seatingStart },
+			onsuccess: () => {},
+			onerror: () => {},
+		});
+	const staff = (bought: typeof extras) => {
+		render(WithToasts, { component: PartySizeSheet });
+		flushSync(() =>
+			openPartySize({
+				reservationId: 'r1', guestName: 'Greta Olsen', seatingLabel: '19 h 00', currency: 'EUR', quantity: 5, total: 60000, extrasTotal: 17500, extras: bought,
+				balance: 60000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, depositPaid: 0, checkedIn: 0, isComp: false, availableCapacity: 10,
+				refundPolicy: null, seatingStart, canRefund: false,
+			})
+		);
+	};
+
+	it('in the admin, once the number really changes', async () => {
+		admin(extras);
+		await press('Modifier le nombre');
+		expect(screen.queryByText(LINE)).toBeNull();
+		await press('+');
+		expect(screen.getByText(LINE)).toBeVisible();
+		await press('−');
+		expect(screen.queryByText(LINE)).toBeNull();
+	});
+
+	it('in the staff app, once the number really changes', async () => {
+		staff(extras);
+		expect(screen.queryByText(LINE)).toBeNull();
+		await press('Une personne de plus');
+		expect(screen.getByText(LINE)).toBeVisible();
+	});
+
+	it('says nothing without an Extra bought', async () => {
+		staff([]);
+		await press('Une personne de plus');
+		expect(screen.queryByText(/reste à/)).toBeNull();
+	});
+});

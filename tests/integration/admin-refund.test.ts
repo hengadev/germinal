@@ -19,6 +19,7 @@ import {
 } from '../../src/lib/server/db/schema';
 import { closeTestDatabase, getTestDatabase, seedServiceForSession, setupTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 import { payDepositBy, type Means } from '../fixtures/deposits';
+import { balanceToCollect } from '../../src/lib/utils/balance-due';
 
 const testDb = getTestDatabase();
 
@@ -155,13 +156,15 @@ async function booking(
 		const { party, reservation } = await load();
 		return call('refund', { amount, refundableShown: String(party.depositPaid), statusShown: reservation.status, ...shown });
 	};
+	/** « Marquer … comme réglé », as the button sends it: the amount it names. */
+	const settle = async () => call('settleBalance', { amount: String(balanceToCollect((await load()).reservation as never)) });
 	const row = async () => (await testDb.select().from(reservations).where(eq(reservations.id, id)))[0];
 	const free = async () => (await testDb.select().from(eventSessions).where(eq(eventSessions.id, seating.id)))[0].availableCapacity;
 	/** What was written since its cancellation. */
 	const journal = async () =>
 		(await testDb.select().from(auditLog).where(eq(auditLog.entityId, id)).orderBy(auditLog.createdAt)).filter((line) => line.action !== 'reservation.cancel');
 	const alerts = async () => (await (await import('../../src/lib/server/services/money-alerts')).moneyAlerts()).map(({ kind, amount }) => ({ kind, amount }));
-	return { id, camille, seating, ...paid, call, load, refund, row, free, journal, alerts };
+	return { id, camille, seating, ...paid, call, load, refund, settle, row, free, journal, alerts };
 }
 
 describe('from À traiter, the page of the Reservation', () => {
@@ -366,6 +369,34 @@ describe('a Reservation kept on purpose', () => {
 	});
 });
 
+describe('« Marquer … comme réglé »', () => {
+	it('writes nothing when the amount due is no longer the one on the button, and says why', async () => {
+		const b = await booking({ lastError: null });
+		const shown = String(balanceToCollect((await b.load()).reservation as never));
+		await testDb.update(reservations).set({ balanceAmount: 9000, totalAmount: 19000 }).where(eq(reservations.id, b.id));
+		expect(await b.call('settleBalance', { amount: shown })).toMatchObject({
+			status: 400,
+			said: 'Le montant a changé : 90,00 € restent à régler. Rien n’a été marqué.',
+		});
+		expect(await b.row()).toMatchObject({ balanceSettledAt: null, balanceSettledAmount: 0 });
+		expect(await b.settle()).toMatchObject({ said: 'Solde marqué réglé' });
+		expect(await b.row()).toMatchObject({ balanceSettledAmount: 9000 });
+	});
+
+	it('says that a colleague settled it first', async () => {
+		const b = await booking({ lastError: null });
+		const shown = String(balanceToCollect((await b.load()).reservation as never));
+		await b.settle();
+		expect(await b.call('settleBalance', { amount: shown })).toMatchObject({ status: 400, said: 'Le solde de cette réservation est déjà réglé.' });
+	});
+
+	it('takes nothing from a page that names no amount', async () => {
+		const b = await booking({ lastError: null });
+		expect(await b.call('settleBalance', {})).toMatchObject({ status: 400 });
+		expect(await b.row()).toMatchObject({ balanceSettledAt: null });
+	});
+});
+
 describe('« Annuler » a settlement', () => {
 	/** A gift card that has paid `cents` at the door. */
 	async function paysAtTheDoor(reservationId: string, cents: number) {
@@ -403,7 +434,7 @@ describe('« Annuler » a settlement', () => {
 	it('leaves what had been paid by gift card before it', async () => {
 		const b = await booking({ lastError: null });
 		const balance = await paysAtTheDoor(b.id, 1500);
-		await b.call('settleBalance', {});
+		await b.settle();
 		const { reservation } = await b.load();
 		expect(reservation.lastSettlement).toEqual({ collected: 2500, giftCard: 0 });
 		await b.call('undoSettleBalance', { settledAt: reservation.balanceSettledAt! });
@@ -413,10 +444,10 @@ describe('« Annuler » a settlement', () => {
 
 	it('leaves alone a settlement made since the page was opened', async () => {
 		const b = await booking({ lastError: null });
-		await b.call('settleBalance', {});
+		await b.settle();
 		const first = (await b.load()).reservation.balanceSettledAt!;
 		await b.call('undoSettleBalance', { settledAt: first });
-		await b.call('settleBalance', {});
+		await b.settle();
 		expect(await b.call('undoSettleBalance', { settledAt: first })).toMatchObject({ status: 400, data: { outdated: true } });
 		expect((await b.row()).balanceSettledAmount).toBe(4000);
 	});
