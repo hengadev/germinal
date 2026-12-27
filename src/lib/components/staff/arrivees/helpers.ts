@@ -66,6 +66,11 @@ export function balanceDueCents(party: DayGuestParty): number {
 	);
 }
 
+/** Whether the party has, or had, something to pay on site. */
+export function hasSiteMoney(party: DayGuestParty): boolean {
+	return !party.isComp && ((party.balanceAmount ?? 0) > 0 || paidOnSite(party) > 0);
+}
+
 /** What was already paid on site while something is still owed, or null. */
 export function partlyPaid(party: DayGuestParty): string | null {
 	const paid = paidOnSite({

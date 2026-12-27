@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Arrivees from '../../src/lib/components/staff/arrivees/Arrivees.svelte';
 import { eventView, forgetEventView, keepEventView, openEventView } from '../../src/lib/staff/event-view.svelte.ts';
+import { scanParty } from '../../src/lib/server/services/scan-party.ts';
 
 const plain = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
 
@@ -78,6 +79,39 @@ describe('« À régler »', () => {
 		expect(screen.queryByRole('button', { name: 'À régler' })).toBeNull();
 	});
 
+	// Paid online, nobody of the Day has anything to pay on site: nothing to filter.
+	const online = () => [seating('d19', 'dinner', '18:00', [party('c', 'Chloé Martin', 0), party('f', 'Farid Benali', 0, IN)])];
+
+	it('is not there when nobody had anything to pay on site, and shows with the first guest without a booking', async () => {
+		const { rerender } = draw({ list: list(online()) });
+		expect(screen.queryByRole('button', { name: 'À régler' })).toBeNull();
+		expect(screen.queryByText(/à encaisser|Reste/)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
+
+		const seatings = online();
+		seatings[0].parties.push(party('w', 'Walter Noir', 9000, { origin: 'walk_in' }));
+		await redraw(rerender, seatings);
+		expect(filter()).toBeVisible();
+		const walkIn = screen.getByRole('article', { name: 'Walter Noir' });
+		expect(plain(walkIn)).toContain('Reste sur place 90,00 €');
+		expect(within(walkIn).getByRole('button', { name: 'Marquer réglé' })).toBeVisible();
+		const paidOnline = screen.getByRole('article', { name: 'Chloé Martin' });
+		expect(plain(paidOnline)).not.toContain('€');
+		expect(within(paidOnline).queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
+	});
+
+	it('stays once what there was to pay is settled', () => {
+		draw({ list: list([seating('d19', 'dinner', '18:00', [party('w', 'Walter Noir', 9000, { ...IN, balanceSettledAmount: 9000 })])]) });
+		expect(filter()).toBeVisible();
+	});
+
+	it('filters nothing away where it is not offered, whatever was left pressed', () => {
+		eventView.due = true;
+		draw({ list: list(online()) });
+		expect(cards()).toEqual(['Chloé Martin']);
+		expect(folded()).toBe('1 arrivée · 2 personnes · Farid Benali');
+	});
+
 	it('shows only the parties that owe something, those already inside first, nothing folded', async () => {
 		draw();
 		await fireEvent.click(filter());
@@ -108,7 +142,7 @@ describe('« À régler »', () => {
 	});
 
 	it('says so when nobody owes anything', async () => {
-		draw({ list: list([seating('d19', 'dinner', '18:00', [party('c', 'Chloé Martin', 0, IN)])]) });
+		draw({ list: list([seating('d19', 'dinner', '18:00', [party('e', 'Emma Roux', 17000, { ...IN, balanceSettledAmount: 17000 })])]) });
 		await fireEvent.click(filter());
 		expect(screen.getByText('Aucune réservation à régler.')).toBeVisible();
 		expect(cards()).toEqual([]);
@@ -151,5 +185,14 @@ describe('« À régler »', () => {
 		expect(eventView.due).toBe(true);
 		openEventView('e1', '2026-12-27');
 		expect(eventView.due).toBe(false);
+	});
+});
+
+describe('the sheet of a scan, and the copy of the Day on the phone', () => {
+	const door = { timeZone: 'Europe/Paris', seatings: dinner() as never, seatingId: 'd19' };
+
+	it('say no amount of a party that owes nothing, and that of a guest without a booking', () => {
+		expect(scanParty(party('c', 'Chloé Martin', 0), door).balance).toBeNull();
+		expect(scanParty(party('w', 'Walter Noir', 9000, { origin: 'walk_in' }), door).balance?.replace(/\s/g, ' ')).toBe('90,00 €');
 	});
 });
