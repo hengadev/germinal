@@ -19,6 +19,7 @@
     import Drawer from "#lib/components/ui/Drawer.svelte";
     import Modal from "#lib/components/ui/Modal.svelte";
     import DuplicateEventDialog from "#lib/components/admin/DuplicateEventDialog.svelte";
+    import NewEventDialog from "#lib/components/admin/NewEventDialog.svelte";
     import SearchInput, { searchFromUrl } from "#lib/components/admin/SearchInput.svelte";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
@@ -82,17 +83,8 @@
     // Currently selected event for delete
     let selectedEvent: Event | null = $state(null);
 
-    // « Nouvel événement » (ADR 0010): the action creates the Draft and
-    // redirects to its editor; only a refusal stays here.
-    function createEventEnhance() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
-            if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
-                return;
-            }
-            await update();
-        };
-    }
+    // « Nouvel événement » asks how the guests pay: the answer creates it.
+    let creating = $state(false);
 
     function deleteEventEnhance() {
         return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
@@ -163,17 +155,14 @@
  </div>
  <div class="flex flex-col sm:flex-row sm:items-center gap-3">
  <SearchInput bind:value={query} label="Rechercher un événement" placeholder="Rechercher : titre, lieu, date…" />
- <!-- « Nouvel événement » creates the Draft at once (ADR 0010): a POST,
-      so no link prefetch ever creates one. -->
- <form method="POST" action="?/createEvent" use:enhance={createEventEnhance} class="self-start sm:self-auto">
  <button
- type="submit"
- class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
+ type="button"
+ onclick={() => (creating = true)}
+ class="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
  >
  <Plus size={18} />
- <span class="whitespace-nowrap">Nouvel Événement</span>
+ <span class="whitespace-nowrap">Nouvel événement</span>
  </button>
- </form>
  </div>
  </div>
 
@@ -225,15 +214,14 @@
  <p class="text-muted-foreground mb-6">
  Créez votre premier événement pour commencer
  </p>
- <form method="POST" action="?/createEvent" use:enhance={createEventEnhance}>
  <button
- type="submit"
+ type="button"
+ onclick={() => (creating = true)}
  class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
  >
  <Plus size={18} />
  <span>Créer un Événement</span>
  </button>
- </form>
  </div>
  {:else}
  <!-- Table view for desktop -->
@@ -591,3 +579,5 @@
     servedKinds={duplicatedEvent ? (data.servedKinds[duplicatedEvent.id] ?? []) : []}
     timeZone={duplicatedEvent?.timeZone}
 />
+
+<NewEventDialog bind:isOpen={creating} />

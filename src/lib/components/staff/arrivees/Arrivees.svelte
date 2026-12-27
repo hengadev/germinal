@@ -33,6 +33,7 @@
 		capacityLabel,
 		currentSeatingId,
 		guests,
+		hasSiteMoney,
 		matches,
 		moveTargetsOf,
 		seatingTime,
@@ -118,7 +119,10 @@
 			?.id ?? null
 	);
 
-	const dueOnly = $derived(canSettle && eventView.due);
+	// « À régler » is offered once a party of the Day has, or had, something to pay on site:
+	// on an Event paid online, with the first guest who came without a booking.
+	const offersDue = $derived(canSettle && list.seatings.some((s) => s.parties.some(hasSiteMoney)));
+	const dueOnly = $derived(offersDue && eventView.due);
 	// A party just settled by this person stays in its place while the server offers them
 	// « Annuler »: it leaves when the list is next read after that minute, which moves nothing.
 	const owes = (party: DayGuestParty) => balanceDueCents(party) > 0 || (party.ownUndoLeft ?? 0) > 0;
@@ -301,7 +305,7 @@
 					class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
 				/>
 			</div>
-			{#if canSettle}
+			{#if offersDue}
 				<button
 					type="button"
 					onclick={() => (eventView.due = !eventView.due)}

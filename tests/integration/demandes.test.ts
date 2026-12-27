@@ -365,7 +365,8 @@ describe('« Créer l’événement » saves the note and the status first', () 
 			.values({ email: `admin-${crypto.randomUUID()}@example.com`, firstName: 'Ada', lastName: 'Roux', passwordHash: 'x', role: 'admin' })
 			.returning();
 		const body = new FormData();
-		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		// An answer to the window is sent with the form; a test may send another.
+		for (const [name, value] of Object.entries({ payment: 'online', ...fields })) body.set(name, value);
 		const { actions } = await import('../../src/routes/(admin)/admin/demandes/[id]/+page.server');
 		try {
 			return await actions.createEvent!({
@@ -405,6 +406,27 @@ describe('« Créer l’événement » saves the note and the status first', () 
 		await createEvent(id, { adminNote: '', status });
 
 		expect(await stored(id)).toMatchObject({ status: after, eventId: expect.any(String) });
+	});
+
+	it.each([
+		['online', 'percent', 100],
+		['deposit', 'percent', 30],
+		['on_site', 'none', 0],
+	])('the answer « %s » gives the Event its Deposit rule', async (payment, depositType, depositValue) => {
+		const { id } = await demande();
+		await createEvent(id, { adminNote: '', status: 'new', payment });
+
+		const [event] = await testDb.select().from(eventsTable);
+		expect(event).toMatchObject({ depositType, depositValue });
+	});
+
+	it.each(['free', ''])('keeps the note and creates nothing when the answer is « %s »', async (payment) => {
+		const { id } = await demande();
+		const answer = await createEvent(id, { adminNote: 'Rappeler.', status: 'new', payment });
+
+		expect(answer).toMatchObject({ status: 400, data: { createError: expect.any(String) } });
+		expect(await events()).toBe(0);
+		expect(await stored(id)).toMatchObject({ adminNote: 'Rappeler.', eventId: null });
 	});
 
 	it('creates nothing when the note cannot be saved', async () => {

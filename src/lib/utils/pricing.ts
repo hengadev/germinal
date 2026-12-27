@@ -153,3 +153,37 @@ export function depositRuleOf(event: object): DepositRule {
 export function isFullPayment(rule: DepositRule): boolean {
 	return rule.type === 'percent' && rule.value === 100;
 }
+
+/**
+ * How an Event is paid, the one question asked about it: everything online, a
+ * Deposit online and the rest at the venue, or everything at the venue. Read
+ * from the Deposit rule, never stored.
+ */
+export const PAYMENT_WAYS = ['online', 'deposit', 'on_site'] as const;
+export type PaymentWay = (typeof PAYMENT_WAYS)[number];
+
+/** The percentage a Deposit starts at when the Admin asks for one. */
+export const STARTING_DEPOSIT_PERCENT = 30;
+
+export function paymentWayOf(rule: DepositRule): PaymentWay {
+	if (rule.type === 'none') return 'on_site';
+	return isFullPayment(rule) ? 'online' : 'deposit';
+}
+
+/** The rule an answer gives before any amount is typed. */
+export function startingDepositRule(way: PaymentWay): DepositRule {
+	if (way === 'online') return FULL_PAYMENT_DEPOSIT;
+	if (way === 'on_site') return { type: 'none', value: 0 };
+	return { type: 'percent', value: STARTING_DEPOSIT_PERCENT };
+}
+
+/** Whether the rule is what answering the question gives: no amount typed. */
+export function isStartingDepositRule(rule: DepositRule): boolean {
+	const start = startingDepositRule(paymentWayOf(rule));
+	return rule.type === start.type && rule.value === start.value;
+}
+
+/** A posted answer, or null when it is none of the three. */
+export function parsePaymentWay(value: unknown): PaymentWay | null {
+	return PAYMENT_WAYS.find((way) => way === value) ?? null;
+}

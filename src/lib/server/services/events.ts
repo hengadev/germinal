@@ -357,6 +357,8 @@ export async function createEvent(input: CreateEventInput) {
       recapEn: input.recapEn,
       recapFr: input.recapFr,
       venueCapacity: input.venueCapacity ?? null,
+      // The Deposit rule; the columns default to full payment online.
+      ...(input.depositType ? { depositType: input.depositType, depositValue: input.depositValue } : {}),
       coverMediaId: input.coverMediaId,
       visibility,
       isSpotlight: input.isSpotlight ?? false,

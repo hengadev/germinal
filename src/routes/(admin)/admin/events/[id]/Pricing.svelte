@@ -250,7 +250,8 @@
 		dropped = new Map();
 		menus = toDraftMenus(data.pricing);
 		services = toDraftPricingServices(data.pricing);
-		deposit = toDraftDeposit(data.pricing);
+		// The amount typed stays for « Changer » and back, a stored one first.
+		deposit = toDraftDeposit(data.pricing, deposit);
 		refund = toDraftRefund(data.pricing);
 		currency = toDraftCurrency(data.pricing);
 		extras = toDraftExtras(data.pricing);

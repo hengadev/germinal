@@ -8,6 +8,7 @@
 		seatingFilterOptions,
 		totalBalanceToCollect
 	} from '#lib/utils/balance-due.ts';
+	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
 
 	interface Props {
 		data: {
@@ -70,6 +71,13 @@
 			seatingId: seatingFilter,
 			search: searchQuery
 		})
+	);
+
+	// Paid online, the Event leaves nothing to collect, unless a party came without
+	// booking or a person was added.
+	let showsBalance = $derived(
+		paymentWayOf(depositRuleOf(data.event)) !== 'online' ||
+			data.reservations.some((reservation) => (balanceToCollect(reservation) ?? 0) > 0)
 	);
 
 	// What the door collects for the selected Seating
@@ -150,7 +158,7 @@
 	<!-- Results count -->
 	<div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm text-muted-foreground">
 		<span>Affichage de {filteredReservations().length} sur {data.reservations.length} réservations</span>
-		{#if seatingBalanceTotal !== null && filteredReservations().length > 0}
+		{#if showsBalance && seatingBalanceTotal !== null && filteredReservations().length > 0}
 			<span>
 				Reste à encaisser sur place (réservations confirmées) :
 				<span class="font-semibold text-foreground">
@@ -190,9 +198,11 @@
 					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
 						Quantité & Total
 					</th>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Reste à régler
-					</th>
+					{#if showsBalance}
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
+							Reste à régler
+						</th>
+					{/if}
 					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
 						Statut
 					</th>
@@ -249,13 +259,15 @@
 								</div>
 							</div>
 						</td>
-						<td class="px-6 py-4 text-sm">
-							{#if balance === null}
-								<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
-							{:else}
-								<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency)}</span>
-							{/if}
-						</td>
+						{#if showsBalance}
+							<td class="px-6 py-4 text-sm">
+								{#if balance === null}
+									<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
+								{:else}
+									<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency)}</span>
+								{/if}
+							</td>
+						{/if}
 						<td class="px-6 py-4">
 							<div class="flex items-center gap-2">
 								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {statusBadge.class} rounded-full">
@@ -380,12 +392,14 @@
 							{formatCurrency(reservation.totalAmount, reservation.currency)}
 						</div>
 					</div>
-					<div>
-						<div class="text-xs text-muted-foreground">Reste à régler</div>
-						<div class="text-sm font-medium text-foreground">
-							{balance === null ? '—' : formatCurrency(balance, reservation.currency)}
+					{#if showsBalance}
+						<div>
+							<div class="text-xs text-muted-foreground">Reste à régler</div>
+							<div class="text-sm font-medium text-foreground">
+								{balance === null ? '—' : formatCurrency(balance, reservation.currency)}
+							</div>
 						</div>
-					</div>
+					{/if}
 					<div>
 						<div class="text-xs text-muted-foreground">Paiement</div>
 						<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">

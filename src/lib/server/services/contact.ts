@@ -6,6 +6,7 @@ import { events } from '../db/schema';
 import { z } from 'zod';
 import type { CreateContactSubmissionInput, ContactSubmission } from '#lib/types/contact.ts';
 import { sendContactEmail } from './email';
+import { FULL_PAYMENT_DEPOSIT, type DepositRule } from '#lib/utils/pricing.ts';
 
 export async function createContactSubmission(
   input: CreateContactSubmissionInput
@@ -245,9 +246,9 @@ export class CreateEventFromDemandeError extends Error {
  * request's details go into the Event's Internal Notes, and the Demande is
  * linked to it and moved to « en discussion », unless it is already further.
  * Once-only: the contact row is locked, and a Demande that already has an
- * Event just returns it.
+ * Event just returns it. `deposit` is how the new Event is paid.
  */
-export async function createEventFromDemande(id: string): Promise<{
+export async function createEventFromDemande(id: string, deposit: DepositRule = FULL_PAYMENT_DEPOSIT): Promise<{
 	event: typeof events.$inferSelect;
 	created: boolean;
 }> {
@@ -295,6 +296,8 @@ export async function createEventFromDemande(id: string): Promise<{
 			titleEn: title.slice(0, 255),
 			internalNotes: notes,
 			visibility: 'draft',
+			depositType: deposit.type,
+			depositValue: deposit.value,
 		}).returning();
 
 		const further = demande.status === 'quote_sent' || demande.status === 'confirmed';

@@ -173,7 +173,10 @@ describe('isEmptyDraftEvent (issue 015)', () => {
 		expect(isEmptyDraftEvent({ ...defaults, bookingClosesHoursBefore: 48 }, NO_CONTENT)).toBe(false);
 		expect(isEmptyDraftEvent({ ...defaults, askDietaryRequirements: true }, NO_CONTENT)).toBe(false);
 		expect(isEmptyDraftEvent({ ...defaults, currency: 'GBP' }, NO_CONTENT)).toBe(false);
-		expect(isEmptyDraftEvent({ ...defaults, depositValue: 30 }, NO_CONTENT)).toBe(false);
+		expect(isEmptyDraftEvent({ ...defaults, depositValue: 40 }, NO_CONTENT)).toBe(false);
+		// The answer given at creation is not a change: only an amount typed since.
+		expect(isEmptyDraftEvent({ ...defaults, depositValue: 30 }, NO_CONTENT)).toBe(true);
+		expect(isEmptyDraftEvent({ ...defaults, depositType: 'none', depositValue: 0 }, NO_CONTENT)).toBe(true);
 		expect(isEmptyDraftEvent({ ...defaults, refundPolicyType: 'manual', refundPolicyTextFr: 'Non remboursable' }, NO_CONTENT)).toBe(false);
 		expect(isEmptyDraftEvent({ ...defaults, refundPolicyTiers: [{ hoursBefore: 72, percent: 50 }] }, NO_CONTENT)).toBe(false);
 	});

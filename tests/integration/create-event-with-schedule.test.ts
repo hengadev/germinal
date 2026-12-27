@@ -80,14 +80,17 @@ function noDaysForm(): FormData {
 	return form;
 }
 
-/** Post « Nouvel événement »; the redirect it answers with is returned as
- * `{ status, location }` instead of thrown. */
-async function createEvent(user: Record<string, unknown> = admin) {
+/** Post an answer of « Nouvel événement »; the redirect it answers with is
+ * returned as `{ status, location }` instead of thrown. */
+async function createEvent(user: Record<string, unknown> = admin, payment: string | null = 'online') {
 	const { actions } = await import('../../src/routes/(admin)/admin/events/+page.server');
 	try {
 		return await actions.createEvent!({
 			locals: { user },
-			request: new Request('http://x/admin/events?/createEvent', { method: 'POST' }),
+			request: new Request('http://x/admin/events?/createEvent', {
+				method: 'POST',
+				body: new URLSearchParams(payment === null ? {} : { payment }),
+			}),
 			params: {},
 			url: new URL('http://x/admin/events?/createEvent'),
 		} as never);
@@ -152,6 +155,20 @@ describe('« Nouvel événement »', () => {
 		await newDraft();
 		await newDraft();
 		expect(await testDb.select().from(events)).toHaveLength(2);
+	});
+
+	it.each([
+		['online', 'percent', 100],
+		['deposit', 'percent', 30],
+		['on_site', 'none', 0],
+	])('the answer « %s » creates the Draft with its Deposit rule', async (payment, depositType, depositValue) => {
+		const answer = (await createEvent(admin, payment)) as { location: string };
+		expect(await eventById(answer.location.split('/').pop()!)).toMatchObject({ depositType, depositValue });
+	});
+
+	it.each([['unknown', 'free'], ['empty', ''], ['missing', null]])('creates nothing when the answer is %s', async (_, payment) => {
+		expect(await createEvent(admin, payment)).toMatchObject({ status: 400, data: { error: expect.any(String) } });
+		expect(await testDb.select().from(events)).toHaveLength(0);
 	});
 
 	it('creates nothing for a staff session', async () => {

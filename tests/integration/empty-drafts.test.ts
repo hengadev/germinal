@@ -67,6 +67,27 @@ describe('deleteEmptyDraft (the editor leave endpoint)', () => {
 	});
 
 	it.each([
+		['everything online', { depositType: 'percent' as const, depositValue: 100 }],
+		['a Deposit online', { depositType: 'percent' as const, depositValue: 30 }],
+		['everything on the spot', { depositType: 'none' as const, depositValue: 0 }],
+	])('deletes the empty Draft created with %s', async (_what, rule) => {
+		const { deleteEmptyDraft } = await loadServices();
+		const draft = await seedEmptyDraft(rule);
+		expect(await deleteEmptyDraft(draft.id)).toBe(true);
+		expect(await exists(draft.id)).toBe(false);
+	});
+
+	it.each([
+		['another percentage', { depositType: 'percent' as const, depositValue: 40 }],
+		['an amount per person', { depositType: 'fixed' as const, depositValue: 2000 }],
+	])('keeps a Draft whose Deposit is %s, typed by hand', async (_what, rule) => {
+		const { deleteEmptyDraft } = await loadServices();
+		const draft = await seedEmptyDraft(rule);
+		expect(await deleteEmptyDraft(draft.id)).toBe(false);
+		expect(await exists(draft.id)).toBe(true);
+	});
+
+	it.each([
 		['a French title', { titleFr: 'Une soirée au salon' }],
 		['Internal Notes', { internalNotes: 'Client : Maison Lenoir' }],
 		['a Time Zone other than the default one', { timeZone: 'Europe/London' }],

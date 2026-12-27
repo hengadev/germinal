@@ -6,6 +6,7 @@ import { getEventById } from '#lib/server/services/events.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { logger } from '#lib/server/logger.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { parsePaymentWay, startingDepositRule, type PaymentWay } from '#lib/utils/pricing.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);
@@ -80,17 +81,23 @@ export const actions: Actions = {
 
 		// What is on screen is saved first: an Event is never made while it would be lost.
 		let demande: Awaited<ReturnType<typeof saveDemande>>;
+		let way: PaymentWay | null;
 		try {
-			demande = await saveDemande(admin.id, params.id, await request.formData());
+			const formData = await request.formData();
+			way = parsePaymentWay(formData.get('payment'));
+			demande = await saveDemande(admin.id, params.id, formData);
 		} catch (err) {
 			logger.error({ err }, 'Failed to update demande before creating its event');
 			return fail(400, { success: false, createError: 'Impossible d’enregistrer la demande : l’événement n’est pas créé.' });
 		}
 		if (!demande) return fail(404, { success: false, createError: 'Demande introuvable.' });
+		if (!way) {
+			return fail(400, { success: false, demande, createError: 'Choisissez comment vos clients paient.' });
+		}
 
 		let eventId: string;
 		try {
-			const { event, created } = await createEventFromDemande(params.id);
+			const { event, created } = await createEventFromDemande(params.id, startingDepositRule(way));
 			eventId = event.id;
 
 			if (created) {

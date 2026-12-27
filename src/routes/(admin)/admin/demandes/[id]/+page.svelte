@@ -2,6 +2,8 @@
 	import { ArrowLeft, CheckCircle, CalendarPlus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import type { SubmitFunction } from '$app/forms';
+	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
 	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
@@ -36,6 +38,19 @@
 	const guard = guardForm(() => fields.dirty);
 	const refusal = $derived(fields.unanswered ?? form?.error ?? '');
 	let saveButton = $state<HTMLButtonElement>();
+
+	/** The window of « Créer l’événement », and whether its answer is on its way. */
+	let paying = $state(false);
+	let sending = $state(false);
+
+	const send: SubmitFunction = (submission) => {
+		const answer = fields.send(submission) as Exclude<Awaited<ReturnType<SubmitFunction>>, void>;
+		return async (answered) => {
+			await answer(answered);
+			// Refused or unanswered: the page says it, behind the window.
+			paying = sending = false;
+		};
+	};
 
 	function formatDate(date: Date): string {
 		return new Date(date).toLocaleDateString('fr-FR', {
@@ -112,16 +127,16 @@
 							<CalendarPlus size={14} /> Événement : {data.linkedEvent.titleFr ?? data.linkedEvent.titleEn ?? data.linkedEvent.id}
 						</a>
 					{:else}
-						<!-- Part of the note's form: what is typed there is saved with it, first. -->
 						<button
-							type="submit"
-							form="{uid}-demande"
-							formaction="?/createEvent"
+							type="button"
+							onclick={() => (paying = true)}
 							class="mt-1 inline-flex items-center gap-1 px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
 						>
 							<CalendarPlus size={14} /> Créer l’événement
 						</button>
 						<p role="alert" class="mt-1 min-h-10 sm:min-h-5 text-sm text-red-700 dark:text-red-300">{form?.createError ?? ''}</p>
+						<!-- Its answers are buttons of the note's form: what is typed there is saved with them, first. -->
+						<NewEventDialog bind:isOpen={paying} bind:sending form="{uid}-demande" formaction="?/createEvent" />
 					{/if}
 				</div>
 			{/if}
@@ -135,7 +150,7 @@
 				method="POST"
 				action="?/save"
 				class="bg-background rounded-lg border border-border-card p-4 sm:p-6 grid gap-4"
-				use:enhance={fields.send}
+				use:enhance={send}
 				oninput={fields.typing}
 				onkeydown={(event) => {
 					fields.typing();

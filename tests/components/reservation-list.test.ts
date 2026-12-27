@@ -1,0 +1,59 @@
+/**
+ * The list of Reservations of an Event: what is left to collect has its column
+ * and its total only where something can be.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import Reservations from '../../src/routes/(admin)/admin/events/[id]/Reservations.svelte';
+
+const booking = (id: string, guestName: string, balanceAmount: number, changes: object = {}) => ({
+	id, guestName, guestEmail: `${id}@example.com`, quantity: 2, totalAmount: 20000, depositAmount: 20000 - balanceAmount, balanceAmount, currency: 'EUR',
+	status: 'confirmed', createdAt: '2026-12-08T10:00:00Z', seatingId: 's1', sessionTitle: 'Dinner', sessionStartTime: '2026-12-20T18:30:00Z',
+	paymentStatus: 'succeeded', isComp: false, origin: 'online', balanceSettledAt: null, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, arrived: 0,
+	dietaryRequirements: null, ...changes,
+});
+const draw = (depositType: string, depositValue: number, reservations: ReturnType<typeof booking>[]) =>
+	render(Reservations, { data: { event: { id: 'e1', depositType, depositValue }, reservations } });
+
+/** Said in the table of a computer and on the cards of a phone. */
+const column = () => screen.queryAllByText('Reste à régler').length;
+const total = () => screen.queryByText(/Reste à encaisser sur place/);
+const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par Séance'), { target: { value: 's1' } });
+const PAID = [booking('a', 'Alice Fontaine', 0), booking('b', 'Bruno Petit', 0)];
+
+afterEach(cleanup);
+
+describe('an Event paid online', () => {
+	it('with nothing due: neither the column nor the total, on a computer and on a phone', async () => {
+		draw('percent', 100, PAID);
+		expect(column()).toBe(0);
+		await oneSeating();
+		expect(total()).toBeNull();
+		expect(screen.getAllByRole('columnheader')).toHaveLength(7);
+		expect(screen.getAllByRole('row')[1].querySelectorAll('td')).toHaveLength(7);
+	});
+
+	it('with a guest who came without a booking: both, as before', async () => {
+		draw('percent', 100, [...PAID, booking('c', 'Chloé Martin', 20000, { origin: 'walk_in', paymentStatus: 'none' })]);
+		// One header, and one card each.
+		expect(column()).toBe(4);
+		await oneSeating();
+		// The amounts of this list are still written the English way.
+		expect(total()).toHaveTextContent('€200.00');
+	});
+
+	it('once that guest has paid, or is cancelled: neither again', () => {
+		draw('percent', 100, [
+			booking('c', 'Chloé Martin', 20000, { balanceSettledAmount: 20000 }),
+			booking('d', 'David Rivière', 20000, { status: 'cancelled' }),
+		]);
+		expect(column()).toBe(0);
+	});
+});
+
+describe('an Event with something to pay on the spot', () => {
+	it.each([['percent', 30], ['fixed', 2000], ['none', 0]])('%s %i: the column is there, even with nothing due', (type, value) => {
+		draw(type, value, PAID);
+		expect(column()).toBe(3);
+	});
+});

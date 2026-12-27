@@ -13,6 +13,7 @@
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
+	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
@@ -128,6 +129,11 @@
 	let amounts = $derived(reservationAmounts(data.reservation));
 	let balanceDue = $derived(balanceToCollect(data.reservation));
 	let alreadyPaid = $derived(paidOnSite(data.reservation));
+	let paymentWay = $derived(paymentWayOf(depositRuleOf(data.reservation.session.event)));
+	// Paid on the spot, a Deposit of nothing has no line.
+	let showsDeposit = $derived(paymentWay !== 'on_site' || amounts.deposit > 0);
+	// Paid online with nothing left, « Reste à régler sur place » has said it: no second time.
+	let showsOnSite = $derived(paymentWay !== 'online' || !!balanceDue || !!data.reservation.balanceSettledAt);
 	const money = (cents: number) => formatCurrency(cents, data.reservation.currency, 'fr-FR');
 
 	// On a phone, money to give back is said under the title, not at the bottom with the
@@ -450,10 +456,12 @@ END:VCALENDAR`;
 						<dt class="text-foreground-alt">Total</dt>
 						<dd class="font-semibold text-foreground">{money(amounts.total)}</dd>
 					</div>
-					<div class="flex items-center justify-between gap-3">
-						<dt class="text-foreground-alt">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</dt>
-						<dd class="font-semibold text-foreground">{money(amounts.deposit)}</dd>
-					</div>
+					{#if showsDeposit}
+						<div class="flex items-center justify-between gap-3">
+							<dt class="text-foreground-alt">{depositSettled ? 'Acompte payé' : 'Acompte (non encore payé)'}</dt>
+							<dd class="font-semibold text-foreground">{money(amounts.deposit)}</dd>
+						</div>
+					{/if}
 					{#if alreadyPaid > 0}
 						<div class="flex items-center justify-between gap-3">
 							<dt class="text-foreground-alt">Déjà réglé sur place</dt>
@@ -468,39 +476,41 @@ END:VCALENDAR`;
 					</div>
 				</dl>
 
-				<div class="mt-4 border-t border-border-card pt-4">
-					<h3 class="text-sm font-semibold text-foreground mb-2">Solde sur place</h3>
-					{#if data.reservation.balanceSettledAt}
-						<BalanceSettled
-							settledAt={data.reservation.balanceSettledAt}
-							settledByName={data.reservation.balanceSettledByName}
-							undoes={data.reservation.lastSettlement}
-							currency={data.reservation.currency}
-							timeZone={data.reservation.session.event.timeZone}
-						/>
-					{:else if !balanceDue}
-						<div class="text-foreground-alt">Rien à régler sur place</div>
-					{:else}
-						<div class="font-medium text-foreground">Solde non réglé : {money(balanceDue)}</div>
-						{#if data.reservation.status === 'confirmed'}
-							<form method="POST" action="?/settleBalance" use:enhance={settle}>
-								<input type="hidden" name="amount" value={balanceDue} />
-								<button
-									type="submit"
-									disabled={isSubmitting}
-									class="mt-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									<BadgeCheck size={16} aria-hidden="true" />
-									Marquer {money(balanceDue)} comme réglé
-								</button>
-								<!-- Its place is kept: a refusal moves nothing. -->
-								<p class="mt-2 min-h-10 text-sm leading-5 font-medium text-red-700 dark:text-red-300" role="alert">
-									{settleRefusal?.reservationId === data.reservation.id ? settleRefusal.error : ''}
-								</p>
-							</form>
+				{#if showsOnSite}
+					<div class="mt-4 border-t border-border-card pt-4">
+						<h3 class="text-sm font-semibold text-foreground mb-2">Solde sur place</h3>
+						{#if data.reservation.balanceSettledAt}
+							<BalanceSettled
+								settledAt={data.reservation.balanceSettledAt}
+								settledByName={data.reservation.balanceSettledByName}
+								undoes={data.reservation.lastSettlement}
+								currency={data.reservation.currency}
+								timeZone={data.reservation.session.event.timeZone}
+							/>
+						{:else if !balanceDue}
+							<div class="text-foreground-alt">Rien à régler sur place</div>
+						{:else}
+							<div class="font-medium text-foreground">Solde non réglé : {money(balanceDue)}</div>
+							{#if data.reservation.status === 'confirmed'}
+								<form method="POST" action="?/settleBalance" use:enhance={settle}>
+									<input type="hidden" name="amount" value={balanceDue} />
+									<button
+										type="submit"
+										disabled={isSubmitting}
+										class="mt-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+									>
+										<BadgeCheck size={16} aria-hidden="true" />
+										Marquer {money(balanceDue)} comme réglé
+									</button>
+									<!-- Its place is kept: a refusal moves nothing. -->
+									<p class="mt-2 min-h-10 text-sm leading-5 font-medium text-red-700 dark:text-red-300" role="alert">
+										{settleRefusal?.reservationId === data.reservation.id ? settleRefusal.error : ''}
+									</p>
+								</form>
+							{/if}
 						{/if}
-					{/if}
-				</div>
+					</div>
+				{/if}
 
 				{#if data.reservation.discountAmount > 0}
 					<div class="mt-4 flex items-center justify-between gap-3 border-t border-border-card pt-4">

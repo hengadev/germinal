@@ -1,6 +1,6 @@
 import type { CreateEventInput } from '#lib/types/events.ts';
 import type { PricingPayload } from '#lib/types/pricing-editor.ts';
-import { FULL_PAYMENT_DEPOSIT } from '#lib/utils/pricing.ts';
+import { FULL_PAYMENT_DEPOSIT, depositRuleOf, isStartingDepositRule } from '#lib/utils/pricing.ts';
 import { DEFAULT_REFUND_POLICY } from '#lib/utils/refund-policy.ts';
 import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
@@ -237,8 +237,8 @@ function hasSettings(event: EmptyDraftEvent): boolean {
 		event.bookingClosesHoursBefore != null ||
 		event.askDietaryRequirements === true ||
 		(event.currency != null && event.currency !== DEFAULT_EVENT_CURRENCY) ||
-		(event.depositType != null && event.depositType !== FULL_PAYMENT_DEPOSIT.type) ||
-		(event.depositValue != null && event.depositValue !== FULL_PAYMENT_DEPOSIT.value) ||
+		// How it is paid is answered at creation: only an amount typed since counts.
+		!isStartingDepositRule(depositRuleOf(event)) ||
 		(event.refundPolicyType != null && event.refundPolicyType !== DEFAULT_REFUND_POLICY.type) ||
 		!!event.refundPolicyTextEn?.trim() ||
 		!!event.refundPolicyTextFr?.trim() ||
@@ -250,7 +250,7 @@ function hasSettings(event: EmptyDraftEvent): boolean {
  * Whether the Event is an empty Draft (issue 015, ADR 0010): no text in
  * any language, no Internal Notes, no Day, Service or Seating, no Visual
  * or Event Photo, no Menu or price, no setting changed from a new Event's
- * (capacity, Booking Window, payment and refund terms, Dietary
+ * (capacity, Booking Window, Deposit amount and refund terms, Dietary
  * Requirements), no Promo Code, staff or task, and the default Time Zone. Anything
  * filled in keeps it, and a Private or Public Event is never empty.
  */
