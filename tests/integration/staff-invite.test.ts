@@ -235,9 +235,10 @@ describe('the invite action (issue 040)', () => {
 			for (const [k, v] of Object.entries({ seatingId: seating.id, firstName: 'Alma', lastName: 'Costa', quantity: '2', clientId })) body.set(k, v);
 			return actions[name]({ request: new Request(`http://x/staff/events/${event.id}`, { method: 'POST', body }), locals: { user: ADMIN }, params: { id: event.id } } as any);
 		};
-		// Nothing to say: the list shows the party.
-		expect(await send()).toBeUndefined();
-		expect(await send()).toBeUndefined();
+		// The second answer says of the party what the first one said.
+		const first = await send();
+		expect(first).toMatchObject({ saved: { message: expect.stringContaining('Alma Costa') } });
+		expect(await send()).toEqual(first);
 		expect(await testDb.select().from(reservations)).toHaveLength(1);
 	});
 
