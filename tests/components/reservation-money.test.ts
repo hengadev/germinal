@@ -81,7 +81,6 @@ describe('« Informations de Paiement »', () => {
 		show({ isComp: true, totalAmount: 0, depositAmount: 0, balanceAmount: 0, payment: null });
 		expect(lines()).toEqual(['Total 0,00 €', 'Acompte payé 0,00 €', 'Reste à régler sur place 0,00 €']);
 		expect(screen.getByText('Invitation — aucun paiement collecté')).toBeVisible();
-		expect(screen.getByText('Rien à régler sur place')).toBeVisible();
 	});
 
 	it('a party without a booking paid nothing yet', () => {
@@ -106,6 +105,46 @@ describe('« Informations de Paiement »', () => {
 		expect(plain(screen.getByText('Remise appliquée (déjà déduite)').parentElement!)).toBe('Remise appliquée (déjà déduite) −10,00 €');
 		expect(document.body.textContent).not.toMatch(/€\s?\d/);
 		expect(screen.queryByText('Statistiques Rapides')).toBeNull();
+	});
+});
+
+describe('how the Event is paid', () => {
+	const paid = (depositType: string, depositValue: number, changes: Partial<typeof booking> = {}) =>
+		show({ ...changes, session: { ...seating, event: { ...seating.event, depositType, depositValue } as typeof seating.event } });
+	const onSite = () => screen.queryByRole('heading', { name: 'Solde sur place' });
+
+	it('online: nothing left is said once', () => {
+		paid('percent', 100, { depositAmount: 20000, balanceAmount: 0 });
+		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 200,00 €', 'Reste à régler sur place 0,00 €']);
+		expect(onSite()).toBeNull();
+		expect(screen.queryByText('Rien à régler sur place')).toBeNull();
+	});
+
+	it('online, a party without a booking: what is left, the button, then what was settled', () => {
+		paid('percent', 100, { depositAmount: 0, balanceAmount: 20000, payment: null });
+		expect(plain(due()!)).toBe('Solde non réglé : 200,00 €');
+		expect(settleButton()).not.toBeNull();
+		cleanup();
+		paid('percent', 100, { depositAmount: 0, balanceAmount: 20000, balanceSettledAmount: 20000, balanceSettledAt: '2026-12-20T20:00:00Z', payment: null });
+		expect(onSite()).toBeVisible();
+		expect(screen.getByRole('button', { name: 'Annuler le règlement du solde' })).toBeVisible();
+	});
+
+	it('on the spot: no line of a Deposit of nothing', () => {
+		paid('none', 0, { depositAmount: 0, balanceAmount: 20000, payment: null });
+		expect(lines()).toEqual(['Total 200,00 €', 'Reste à régler sur place 200,00 €']);
+		expect(onSite()).toBeVisible();
+	});
+
+	it('on the spot: a Deposit paid before the change keeps its line', () => {
+		paid('none', 0);
+		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 67,00 €', 'Reste à régler sur place 133,00 €']);
+	});
+
+	it('a part online: both lines and « Solde sur place », as before', () => {
+		paid('percent', 30, { depositAmount: 20000, balanceAmount: 0 });
+		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 200,00 €', 'Reste à régler sur place 0,00 €']);
+		expect(screen.getByText('Rien à régler sur place')).toBeVisible();
 	});
 });
 
