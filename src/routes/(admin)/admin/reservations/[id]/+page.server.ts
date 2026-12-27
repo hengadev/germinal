@@ -7,7 +7,12 @@ import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { sql } from 'drizzle-orm';
 import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '#lib/utils/cancellation-refund.ts';
 import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
-import { extrasTotalOf, loadReservationExtras } from '#lib/server/services/event-extras.ts';
+import {
+	extrasTotalOf,
+	loadReservationExtraChoices,
+	loadReservationExtras,
+	type ReservationExtraChoice,
+} from '#lib/server/services/event-extras.ts';
 import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
 import type { MoneyAlert } from '#lib/server/services/money-alerts.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -66,6 +71,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		return {
 			cancellation,
+			extraChoices: [] as ReservationExtraChoice[],
 			refundOwed: null as RefundOwed | null,
 			party: {
 				depositPaid: refundableAmount(mockPayment),
@@ -250,6 +256,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		return {
 			cancellation,
 			refundOwed,
+			extraChoices: await loadReservationExtraChoices(params.id, reservation.eventSession.event.id),
 			party: {
 				depositPaid: heldTotal(deposit.held),
 				depositHeld: deposit.held,
@@ -532,23 +539,38 @@ export const actions: Actions = {
 	},
 
 	/**
-	 * Change the quantities of the booked Extras (issue 068): re-prices the
-	 * Balance only (the Deposit paid online never changes), with the stock
-	 * re-checked. Each field is `extra_<eventExtraId>` = the new quantity.
+	 * Change the quantities of the Extras (issue 068): re-prices the Balance
+	 * only (the Deposit paid online never changes), with the stock re-checked.
+	 * `extra_<eventExtraId>` is the new quantity, `shown_…` and `expected_…`
+	 * what was on screen. No price comes from the form.
 	 */
 	changeExtras: async ({ params, request, locals }) => {
 		requireAdmin(locals);
 
 		const formData = await request.formData();
-		const quantities: { extraId: string; quantity: number }[] = [];
-		for (const [key, value] of formData.entries()) {
-			if (!key.startsWith('extra_') || typeof value !== 'string') continue;
-			const quantity = Number(value);
-			if (!Number.isInteger(quantity) || quantity < 0 || quantity > 20) {
-				return fail(400, { error: 'Quantité de supplément invalide (0 à 20).' });
-			}
-			quantities.push({ extraId: key.slice('extra_'.length), quantity });
+		/** A whole number, or NaN: a blank field is not 0, which would take the Extra off. */
+		const whole = (name: string) => {
+			const value = String(formData.get(name) ?? '').trim();
+			return /^\d+$/.test(value) ? Number(value) : NaN;
+		};
+		const stale = () => fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
+		const quantities: { extraId: string; quantity: number; shown: number }[] = [];
+		for (const key of formData.keys()) {
+			if (!key.startsWith('extra_')) continue;
+			const extraId = key.slice('extra_'.length);
+			const quantity = whole(key);
+			if (!isUuid(extraId) || Number.isNaN(quantity)) return fail(400, { error: 'Quantité de supplément invalide.' });
+			const shown = whole(`shown_${extraId}`);
+			if (Number.isNaN(shown)) return stale();
+			quantities.push({ extraId, quantity, shown });
 		}
+		const expected = {
+			total: whole('expected_total'),
+			toCollect: whole('expected_collect'),
+			giftCardCredit: whole('expected_gift'),
+			toGiveBack: whole('expected_back'),
+		};
+		if (Object.values(expected).some(Number.isNaN)) return stale();
 
 		if (env.USE_MOCK_DATA) {
 			return { success: true, message: 'Suppléments modifiés (données fictives)' };
@@ -559,6 +581,7 @@ export const actions: Actions = {
 			const result = await changeReservationExtras({
 				reservationId: params.id,
 				quantities,
+				expected,
 				actorId: locals.user!.id,
 			});
 			if (!result.ok) return fail(400, { error: result.error });

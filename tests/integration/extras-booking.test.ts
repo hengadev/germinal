@@ -354,3 +354,166 @@ describe('createReservation with extras', () => {
 		expect(row.balanceSettledAt).not.toBeNull();
 	});
 });
+
+describe('changeReservationExtras: what the Reservation does not have yet', () => {
+	/** A wine pairing at 35,00 € and bread at 12,00 €, a party of 2 that bought neither, nothing paid online. */
+	async function setup(breadStock: number | null = null) {
+		const seeded = await seedSession({ depositType: 'none', depositValue: 0 }, [
+			{ nameFr: 'Accord mets et vins', priceAmount: 3500, unit: 'per_person' },
+			{ nameFr: 'Pain à emporter', priceAmount: 1200, stock: breadStock },
+		]);
+		const [wine, bread] = seeded.created;
+		const book = async (chosen: { extraId: string; quantity: number }[] = []) => {
+			const { reservation } = await svc.createReservation(makeInput(seeded.session.id, 2, chosen));
+			return reservation.id;
+		};
+		return { ...seeded, wine, bread, book };
+	}
+	const change = (reservationId: string, extraId: string, quantity: number, rest: object = {}) =>
+		extras.changeReservationExtras({ reservationId, quantities: [{ extraId, quantity, ...rest }], actorId: ACTOR_ID });
+	const read = async (id: string) => (await testDb.select().from(reservations).where(eq(reservations.id, id)))[0];
+	const lines = async (id: string) =>
+		(await extras.loadReservationExtras(id)).map(({ nameFr, unitPrice, quantity }) => ({ nameFr, unitPrice, quantity }));
+	const reprice = (id: string, priceAmount: number, nameFr: string) =>
+		testDb.update(eventExtras).set({ priceAmount, nameFr }).where(eq(eventExtras.id, id));
+
+	it('adds an Extra never bought, at the name and price of today; those bought keep theirs', async () => {
+		const { wine, bread, book, event } = await setup();
+		const id = await book([{ extraId: wine.id, quantity: 2 }]);
+		await reprice(wine.id, 4000, 'Accord nouveau');
+		await reprice(bread.id, 1500, 'Pain du jour');
+
+		expect(await change(id, bread.id, 1)).toMatchObject({ ok: true, total: 18500, balance: 18500 });
+		expect(await change(id, wine.id, 3)).toMatchObject({ ok: true, total: 22000 });
+		expect(await lines(id)).toEqual([
+			{ nameFr: 'Accord mets et vins', unitPrice: 3500, quantity: 3 },
+			{ nameFr: 'Pain du jour', unitPrice: 1500, quantity: 1 },
+		]);
+		expect(await read(id)).toMatchObject({ totalAmount: 22000, depositAmount: 0, balanceAmount: 22000 });
+		expect((await extras.loadReservationExtraChoices(id, event.id)).map((c) => [c.nameFr, c.unitPrice, c.quantity])).toEqual([
+			['Accord mets et vins', 3500, 3],
+			['Pain du jour', 1500, 1],
+		]);
+	});
+
+	it('adds again one that was set to 0', async () => {
+		const { wine, book, event } = await setup();
+		const id = await book([{ extraId: wine.id, quantity: 2 }]);
+		await change(id, wine.id, 0);
+		expect(await lines(id)).toEqual([]);
+		expect((await extras.loadReservationExtraChoices(id, event.id))[0]).toMatchObject({ quantity: 0, unitPrice: 3500 });
+		expect(await change(id, wine.id, 2)).toMatchObject({ ok: true, total: 17000 });
+	});
+
+	it('keeps one taken off sale where it was bought, and sells it to nobody else', async () => {
+		const { wine, bread, book, event } = await setup();
+		const id = await book([{ extraId: wine.id, quantity: 2 }]);
+		const other = await book();
+		await testDb.update(eventExtras).set({ active: false }).where(eq(eventExtras.id, wine.id));
+
+		expect((await extras.loadReservationExtraChoices(id, event.id)).map((c) => [c.extraId, c.quantity, c.onSale])).toEqual([
+			[bread.id, 0, true],
+			[wine.id, 2, false],
+		]);
+		expect((await extras.loadReservationExtraChoices(other, event.id)).map((c) => c.extraId)).toEqual([bread.id]);
+		expect(await change(other, wine.id, 1)).toEqual({ ok: false, error: '« Accord mets et vins » n’est plus en vente.' });
+		expect(await change(id, wine.id, 1)).toMatchObject({ ok: true });
+	});
+
+	it('refuses beyond the stock, and says what is left of it', async () => {
+		const { bread, book, event } = await setup(3);
+		const id = await book();
+		const other = await book([{ extraId: bread.id, quantity: 2 }]);
+		expect((await extras.loadReservationExtraChoices(id, event.id))[1].remaining).toBe(1);
+		expect(await change(id, bread.id, 2)).toEqual({ ok: false, error: '« Pain à emporter » n’est plus disponible en quantité suffisante.' });
+		expect(await lines(id)).toEqual([]);
+		expect(await read(id)).toMatchObject({ totalAmount: 10000 });
+		// Lowered even once the stock was cut under what is booked.
+		await testDb.update(eventExtras).set({ stock: 0 }).where(eq(eventExtras.id, bread.id));
+		expect(await change(other, bread.id, 1)).toMatchObject({ ok: true });
+	});
+
+	it('refuses an Extra of another Event', async () => {
+		const { book } = await setup();
+		const id = await book();
+		const elsewhere = await seedSession({ depositType: 'none', depositValue: 0 }, [{}]);
+		expect(await change(id, elsewhere.created[0].id, 1)).toEqual({ ok: false, error: 'Ce supplément n’est pas proposé pour cet événement.' });
+		expect(await lines(id)).toEqual([]);
+		expect(await read(id)).toMatchObject({ totalAmount: 10000 });
+	});
+
+	it('gives the last one in stock to one of two people', async () => {
+		const { bread, book } = await setup(1);
+		const [first, second] = [await book(), await book()];
+		const results = await Promise.all([change(first, bread.id, 1), change(second, bread.id, 1)]);
+		expect(results.filter((r) => r.ok)).toHaveLength(1);
+		expect(results.find((r) => !r.ok)).toMatchObject({ error: expect.stringContaining('n’est plus disponible') });
+		expect([...(await lines(first)), ...(await lines(second))]).toHaveLength(1);
+	});
+
+	it('lets one of two Admins change a Reservation, and tells the other', async () => {
+		const { wine, bread, book } = await setup();
+		const id = await book();
+		const results = await Promise.all([change(id, wine.id, 2, { shown: 0 }), change(id, wine.id, 1, { shown: 0 })]);
+		expect(results.filter((r) => r.ok)).toHaveLength(1);
+		expect(results.find((r) => !r.ok)).toEqual({ ok: false, error: 'La réservation a changé entre-temps. Vérifiez, puis recommencez.' });
+		// The bread a colleague added is not taken off by a page that shows none.
+		await change(id, bread.id, 1);
+		const stale = await extras.changeReservationExtras({
+			reservationId: id,
+			quantities: [{ extraId: bread.id, quantity: 0, shown: 0 }],
+			actorId: ACTOR_ID,
+		});
+		expect(stale.ok).toBe(false);
+		expect((await lines(id)).map((l) => l.nameFr)).toContain('Pain à emporter');
+	});
+
+	it('writes nothing when the figures read before the click are no longer right', async () => {
+		const { bread, book } = await setup();
+		const id = await book();
+		await reprice(bread.id, 1500, 'Pain à emporter');
+		const seen = { total: 11200, toCollect: 11200, giftCardCredit: 0, toGiveBack: 0 };
+		const stale = await extras.changeReservationExtras({
+			reservationId: id,
+			quantities: [{ extraId: bread.id, quantity: 1, shown: 0 }],
+			expected: seen,
+			actorId: ACTOR_ID,
+		});
+		expect(stale.ok).toBe(false);
+		expect(await lines(id)).toEqual([]);
+	});
+
+	it('gives nothing to pay for an Extra added to a Comp', async () => {
+		const { bread, book } = await setup();
+		const id = await book();
+		await testDb.update(reservations).set({ isComp: true, totalAmount: 0, balanceAmount: 0 }).where(eq(reservations.id, id));
+		expect(await change(id, bread.id, 2)).toMatchObject({ ok: true, total: 0, balance: 0 });
+		expect(await lines(id)).toEqual([{ nameFr: 'Pain à emporter', unitPrice: 0, quantity: 2 }]);
+	});
+
+	it('the page sends no price, and a blank field takes nothing off', async () => {
+		const { bread, book } = await setup();
+		const id = await book([{ extraId: bread.id, quantity: 1 }]);
+		const { actions, load } = await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server');
+		const user = { id: ACTOR_ID, role: 'admin' };
+		const send = async (fields: Record<string, string>) =>
+			(await actions.changeExtras({
+				request: new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) }),
+				locals: { user },
+				params: { id },
+			} as never)) as { status?: number; message?: string; data?: { error: string } };
+		const figures = { expected_total: '12400', expected_collect: '12400', expected_gift: '0', expected_back: '0' };
+		const page = (await load({ params: { id }, locals: { user } } as never)) as { extraChoices: { quantity: number }[] };
+		expect(page.extraChoices.map((c) => c.quantity)).toEqual([0, 1]);
+
+		expect(await send({ [`extra_${bread.id}`]: '', [`shown_${bread.id}`]: '1', ...figures })).toMatchObject({
+			status: 400,
+			data: { error: 'Quantité de supplément invalide.' },
+		});
+		expect(await send({ [`extra_${bread.id}`]: '2' })).toMatchObject({ status: 400 });
+		expect(await send({ [`extra_${bread.id}`]: '2', [`shown_${bread.id}`]: '1', ...figures })).toMatchObject({
+			message: expect.stringContaining('Suppléments modifiés.'),
+		});
+		expect(await lines(id)).toEqual([{ nameFr: 'Pain à emporter', unitPrice: 1200, quantity: 2 }]);
+	});
+});
