@@ -3,6 +3,7 @@ import { getDayAttendance, type TodaySeatingAttendance } from '#lib/server/servi
 import type { Actions, PageServerLoad } from './$types';
 import {
 	colleagueWith,
+	getStaffEventAbout,
 	getStaffEventAccess,
 	seatingsForBookingClosure,
 	setSeatingBookingsClosed,
@@ -29,6 +30,7 @@ import { partySizeChangedFr } from '#lib/utils/party-size.ts';
 import { phoneProblem } from '#lib/utils/phone.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { loginFor } from '#lib/server/login-return.ts';
+import { countOpenTasks } from '#lib/server/services/staff-tasks.ts';
 
 // The French refusal shown in place of a check-in button.
 function refusalMessage(explanation: Awaited<ReturnType<typeof explainTicket>>): string {
@@ -129,6 +131,9 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		// l'événement, pas seulement celle du Jour en cours.
 		invite: canInvite ? await upcomingSeatingsForInvitation(params.id) : [],
 		event: access.event,
+		about: await getStaffEventAbout(access.event),
+		// « 1 tâche à faire » : les siennes, pour qui a la permission Tâches.
+		openTasks: access.can('tasks') ? await countOpenTasks(locals.user.id, params.id) : 0,
 		staffRoleName: access.staffRoleName,
 		brief,
 		arrivees: canSeeArrivees ? await loadArrivees(access, params.id, locals.user.id) : null,
@@ -835,14 +840,17 @@ export const actions: Actions = {
 			admin: locals.user.role === 'admin'
 		});
 		if (!result.ok) return fail(422, { error: result.error, closeBookingsForm: true });
-		await recordAuditLog({
-			adminId: locals.user.id,
-			action: 'seating.close_bookings',
-			entityType: 'session',
-			entityId: result.written[0] ?? null,
-			metadata: { seatingIds: result.written }
-		});
-		return { bookingsClosed: true };
+		if (result.written.length > 0) {
+			await recordAuditLog({
+				adminId: locals.user.id,
+				action: 'seating.close_bookings',
+				entityType: 'session',
+				entityId: result.written[0],
+				metadata: { seatingIds: result.written }
+			});
+		}
+		// What « Rouvrir » takes back: these Seatings, closed at this instant.
+		return { bookingsClosed: true, closed: result.written, closedAt: result.at.toISOString() };
 	},
 
 	reopenBookings: async ({ request, locals, params }) => {
@@ -857,27 +865,33 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const seatingId = formData.get('seatingId');
-		if (typeof seatingId !== 'string' || !seatingId) {
+		const seatingIds = formData
+			.getAll('seatingId')
+			.filter((v): v is string => typeof v === 'string' && v !== '');
+		const closedAt = formData.get('closedAt');
+		if (seatingIds.length === 0 || (closedAt !== null && Number.isNaN(Date.parse(String(closedAt))))) {
 			return fail(400, { error: 'Requête invalide.', closeBookingsForm: true });
 		}
 
 		const result = await setSeatingBookingsClosed({
 			eventId: params.id,
-			seatingIds: [seatingId],
+			seatingIds,
 			closed: false,
 			actorId: locals.user.id,
 			day: access.day,
-			admin: locals.user.role === 'admin'
+			admin: locals.user.role === 'admin',
+			closedAt: closedAt === null ? undefined : new Date(String(closedAt))
 		});
 		if (!result.ok) return fail(422, { error: result.error, closeBookingsForm: true });
-		await recordAuditLog({
-			adminId: locals.user.id,
-			action: 'seating.reopen_bookings',
-			entityType: 'session',
-			entityId: seatingId,
-			metadata: { seatingIds: result.written }
-		});
-		return { bookingsReopened: true };
+		if (result.written.length > 0) {
+			await recordAuditLog({
+				adminId: locals.user.id,
+				action: 'seating.reopen_bookings',
+				entityType: 'session',
+				entityId: result.written[0],
+				metadata: { seatingIds: result.written }
+			});
+		}
+		return { bookingsReopened: true, reopened: result.written };
 	},
 };

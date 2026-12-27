@@ -42,6 +42,8 @@ const pageData = (day = '2026-12-26', readAt = '2026-12-26T18:42:00.000Z') => ({
 	arrivees: { day, seatings },
 	aujourdhui: null,
 	brief: { general: null, roles: [] },
+	about: { days: [], place: [], moment: null },
+	openTasks: 0,
 	closeBookings: [],
 	invite: [],
 });

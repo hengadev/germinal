@@ -42,6 +42,8 @@ describe('the phone’s copy of the day', () => {
 				staffRoleName: 'Accueil',
 				arrivees: null,
 				brief: { general: null, roles: [] },
+				about: { days: [], place: [], moment: null },
+				openTasks: 0,
 			},
 		});
 

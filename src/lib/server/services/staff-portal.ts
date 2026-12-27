@@ -4,7 +4,7 @@
  * Assignment, then delegates to the pure Staff access module. The UI only
  * reflects the answer.
  */
-import { and, asc, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, eventStaff, events, staffRoles } from '../db/schema';
@@ -18,6 +18,8 @@ import {
 } from '#lib/staff/access.ts';
 import { getStaffForEvent } from './event-staff';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { clockOf } from '#lib/utils/event-time.ts';
+import { venueLinesOf } from '#lib/utils/event-page.ts';
 import type { StaffPermission } from '#lib/staff/permissions.ts';
 
 /** The least the portal needs to know about the signed-in person. */
@@ -33,6 +35,7 @@ const eventColumns = {
 	timeZone: events.timeZone,
 	startDate: events.startDate,
 	endDate: events.endDate,
+	visibility: events.visibility,
 } as const;
 
 export interface StaffPortalEvent {
@@ -42,6 +45,7 @@ export interface StaffPortalEvent {
 	timeZone: string;
 	startDate: Date | null;
 	endDate: Date | null;
+	visibility: 'draft' | 'private' | 'public';
 }
 
 /** Staff access for one Event, plus the Event and the Staff Role's name. */
@@ -141,6 +145,8 @@ export interface StaffEventListItem {
 	days: string[];
 	/** The Staff Role of the Assignment, or null for an Admin. */
 	staffRoleName: string | null;
+	/** A Day under way, something still to come, or nothing left. */
+	when: 'now' | 'upcoming' | 'past';
 }
 
 /**
@@ -334,6 +340,7 @@ async function withDays(
 		event,
 		days: dayMap.get(event.id) ?? [],
 		staffRoleName: roleNames ? roleNames[i] : null,
+		when: whenOf(event, dayMap.get(event.id) ?? [], new Date(now)),
 	}));
 	// Upcoming and ongoing Events first, soonest first; then Events without
 	// dates; then past ones, most recent first. An Event is past once its end
@@ -344,8 +351,90 @@ async function withDays(
 	return [...upcoming, ...undated, ...past];
 }
 
+/** Read from the Days, on the Event's clock; from its dates when it has none. */
+function whenOf(event: StaffPortalEvent, days: string[], now: Date): StaffEventListItem['when'] {
+	if (activeDay(days, event.timeZone, now) !== null) return 'now';
+	if (days.length > 0) return hasDayAhead(days, event.timeZone, now) ? 'upcoming' : 'past';
+	const end = endOf(event);
+	return end !== null && end < now.getTime() ? 'past' : 'upcoming';
+}
+
 function endOf(event: StaffPortalEvent): number | null {
 	return (event.endDate ?? event.startDate)?.getTime() ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// When and where (the head of the Event page)
+// ---------------------------------------------------------------------------
+
+export interface StaffEventAbout {
+	/** Each Day with the start of its Seatings, 'HH:MM' on the Event's clock. */
+	days: { date: string; meals: { kind: 'lunch' | 'dinner'; times: string[] }[] }[];
+	/** The place and its address in French, one line each; empty when the Event has none. */
+	place: string[];
+	/** Where today stands among the Days; null for an Event without any. */
+	moment: 'before' | 'during' | 'after' | null;
+}
+
+/** What anyone of the team may read of an Event on any day: nothing about its Guests. */
+export async function getStaffEventAbout(
+	event: { id: string; timeZone: string },
+	now: Date = new Date()
+): Promise<StaffEventAbout> {
+	const [[where], rows] = await Promise.all([
+		db
+			.select({
+				locationEn: events.locationEn,
+				locationFr: events.locationFr,
+				venueNameEn: events.venueNameEn,
+				venueNameFr: events.venueNameFr,
+				streetAddressEn: events.streetAddressEn,
+				streetAddressFr: events.streetAddressFr,
+				districtEn: events.districtEn,
+				districtFr: events.districtFr,
+				cityEn: events.cityEn,
+				cityFr: events.cityFr,
+				postalCode: events.postalCode,
+				countryEn: events.countryEn,
+				countryFr: events.countryFr,
+			})
+			.from(events)
+			.where(eq(events.id, event.id)),
+		db
+			.select({ date: eventDays.date, kind: eventServices.kind, startTime: eventSessions.startTime })
+			.from(eventDays)
+			.leftJoin(eventServices, eq(eventServices.dayId, eventDays.id))
+			.leftJoin(eventSessions, eq(eventSessions.serviceId, eventServices.id))
+			.where(eq(eventDays.eventId, event.id))
+			.orderBy(asc(eventDays.date), asc(eventSessions.startTime)),
+	]);
+
+	const days: StaffEventAbout['days'] = [];
+	for (const row of rows as { date: string; kind: 'lunch' | 'dinner' | null; startTime: Date | null }[]) {
+		let day = days.find((d) => d.date === String(row.date));
+		if (!day) days.push((day = { date: String(row.date), meals: [] }));
+		if (!row.kind || !row.startTime) continue;
+		let meal = day.meals.find((m) => m.kind === row.kind);
+		if (!meal) day.meals.push((meal = { kind: row.kind, times: [] }));
+		const time = clockOf(row.startTime, event.timeZone);
+		if (!meal.times.includes(time)) meal.times.push(time);
+	}
+
+	const lines = venueLinesOf(where, 'fr');
+	const location = where.locationFr || where.locationEn;
+	const dates = days.map((d) => d.date);
+	return {
+		days,
+		place: lines.length > 0 ? lines : location ? [location] : [],
+		moment:
+			dates.length === 0
+				? null
+				: activeDay(dates, event.timeZone, now) !== null
+					? 'during'
+					: hasDayAhead(dates, event.timeZone, now)
+						? 'before'
+						: 'after',
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +451,8 @@ export interface StaffBookingSeating {
 	serviceKind: 'lunch' | 'dinner';
 	/** ISO start time. */
 	startTime: string;
+	/** ISO end time: once it has passed, there is nothing left to close. */
+	endTime: string;
 	/** Whether the Seating is closed to bookings. */
 	closed: boolean;
 }
@@ -391,6 +482,7 @@ export async function seatingsForBookingClosure(
 			serviceId: eventServices.id,
 			serviceKind: eventServices.kind,
 			startTime: eventSessions.startTime,
+			endTime: eventSessions.endTime,
 			bookingsClosedAt: eventSessions.bookingsClosedAt
 		})
 		.from(eventSessions)
@@ -405,6 +497,7 @@ export async function seatingsForBookingClosure(
 			serviceId: string;
 			serviceKind: 'lunch' | 'dinner';
 			startTime: Date;
+			endTime: Date;
 			bookingsClosedAt: Date | null;
 		}) => ({
 			id: r.id,
@@ -412,6 +505,7 @@ export async function seatingsForBookingClosure(
 			serviceId: r.serviceId,
 			serviceKind: r.serviceKind,
 			startTime: r.startTime.toISOString(),
+			endTime: r.endTime.toISOString(),
 			closed: r.bookingsClosedAt !== null
 		})
 	);
@@ -421,7 +515,8 @@ export async function seatingsForBookingClosure(
  * Close (or reopen) Seatings to online bookings (issue 039). Refuses a
  * Seating of another Event, and — for a Staff member, who may only act
  * during a Day — one of another Day than the current. Returns the ids
- * actually written to, for the audit entry.
+ * actually written to: closing leaves a Seating already closed as it is,
+ * so that taking this closure back cannot reopen somebody else's.
  */
 export async function setSeatingBookingsClosed(input: {
 	eventId: string;
@@ -431,7 +526,9 @@ export async function setSeatingBookingsClosed(input: {
 	/** A Staff member acts only on the current Day's Seatings. */
 	day: string | null;
 	admin: boolean;
-}): Promise<{ ok: true; written: string[] } | { ok: false; error: string }> {
+	/** Reopen only what this person closed at that instant, and nobody has closed since. */
+	closedAt?: Date;
+}): Promise<{ ok: true; written: string[]; at: Date } | { ok: false; error: string }> {
 	if (input.seatingIds.length === 0) return { ok: false, error: 'Aucune séance choisie.' };
 	if (!input.admin && input.day === null) {
 		return { ok: false, error: "Aucun jour en cours : impossible de fermer aux réservations." };
@@ -450,16 +547,22 @@ export async function setSeatingBookingsClosed(input: {
 	if (rows.length !== input.seatingIds.length) {
 		return { ok: false, error: 'Séance introuvable pour cet événement.' };
 	}
-	const written = rows.map((r: { id: string }) => r.id);
-	await db
+	const at = new Date();
+	const only = input.closed
+		? [isNull(eventSessions.bookingsClosedAt)]
+		: input.closedAt
+			? [eq(eventSessions.bookingsClosedAt, input.closedAt), eq(eventSessions.bookingsClosedBy, input.actorId)]
+			: [];
+	const written = await db
 		.update(eventSessions)
 		.set(
 			input.closed
-				? { bookingsClosedAt: new Date(), bookingsClosedBy: input.actorId, updatedAt: new Date() }
-				: { bookingsClosedAt: null, bookingsClosedBy: null, updatedAt: new Date() }
+				? { bookingsClosedAt: at, bookingsClosedBy: input.actorId, updatedAt: at }
+				: { bookingsClosedAt: null, bookingsClosedBy: null, updatedAt: at }
 		)
-		.where(inArray(eventSessions.id, written));
-	return { ok: true, written };
+		.where(and(inArray(eventSessions.id, input.seatingIds), ...only))
+		.returning({ id: eventSessions.id });
+	return { ok: true, written: written.map((r: { id: string }) => r.id), at };
 }
 
 // ---------------------------------------------------------------------------

@@ -22,13 +22,27 @@
 </script>
 
 <div
-	class="flex items-start gap-3 border-2 {config.borderColor} {config.bgColor} rounded-lg p-4 shadow-popover min-w-[320px] max-w-[420px]"
+	class="flex items-start gap-3 border-2 {config.borderColor} {config.bgColor} rounded-lg p-4 shadow-popover min-w-[min(320px,calc(100vw-2rem))] max-w-[420px]"
 	transition:fly={{ y: 10, duration: 400, easing: quintOut }}
 >
 	<Icon size={24} class="{config.color} flex-shrink-0 mt-0.5" />
-	<div class="flex-1 min-w-0">
+	<div class="flex-1 min-w-0 break-words">
 		<p class="font-semibold text-sm text-foreground">{toast.title}</p>
-		<p class="text-sm text-foreground-alt">{toast.message}</p>
+		{#if toast.message}<p class="text-sm text-foreground-alt">{toast.message}</p>{/if}
+		{#if toast.action}
+			{@const action = toast.action}
+			<!-- Gone at the first tap: the same thing is not asked twice. -->
+			<button
+				type="button"
+				onclick={() => {
+					toastState.remove(toast.id);
+					action.run();
+				}}
+				class="-mb-2 inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-foreground underline underline-offset-4"
+			>
+				{action.label}
+			</button>
+		{/if}
 	</div>
 	<button
 		type="button"
