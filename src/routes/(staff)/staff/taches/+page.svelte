@@ -7,15 +7,18 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance } from '$app/forms';
 	import { fade } from 'svelte/transition';
 	import { CheckCircle2, Circle, Clock } from '@lucide/svelte';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { motion, REVEAL, stagger } from '#lib/components/staff/motion.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { refreshPage } from '#lib/staff/offline/pages.ts';
+	import { callAction } from '#lib/staff/call-action.ts';
+	import { deadlineLabel } from '#lib/components/staff/tasks/deadline.ts';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData } = $props();
 
 	onMount(() => {
 		firstLoad = false;
@@ -54,26 +57,53 @@
 		}
 	}
 
+	type Undo = { taskId: string; status: string; stamp: string };
+
+	/** Puts a finished task back where it was. The toast can outlive this page. */
+	async function takeBack(title: string, undo: Undo) {
+		const result = await callAction('/staff/taches?/undoTaskStatus', new URLSearchParams({ ...undo }));
+		const failure = requestFailure(result);
+		if (failure) {
+			toast.error(title, failure, 10_000, { label: 'Annuler', run: () => takeBack(title, undo) });
+			return;
+		}
+		if (result.type === 'redirect') return;
+		if (result.type === 'failure') {
+			toast.error(title, (result.data as { error?: string })?.error ?? 'Une erreur est survenue', 8000);
+		} else {
+			toast.success(`${title} : ${TASK_STATUS_LABELS[undo.status].toLowerCase()}`, '');
+		}
+		await refreshPage(toast);
+	}
+
 	function updateStatusEnhance(task: () => { title: string; status: string }) {
 		return ({ formElement }: { formElement: HTMLFormElement }) =>
-			async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
+			async ({ result }: { result: import('$app/forms').ActionResult }) => {
+				const { title } = task();
+				// The list says what is recorded, so the same status can be chosen again.
+				const asRecorded = () => (formElement.querySelector('select')!.value = task().status);
 				const failure = requestFailure(result);
 				if (failure) {
-					// The list says what is recorded, so the same status can be chosen again.
-					formElement.querySelector('select')!.value = task().status;
-					toast.error(task().title, failure, 8000);
+					asRecorded();
+					toast.error(title, failure, 8000);
 					return;
 				}
-				// Refresh the list so the badge shows the new status.
-				await update();
-				if (result.type === 'success') {
-					toast.success('Succès', 'Statut de la tâche mis à jour');
-				} else if (result.type === 'failure') {
-					toast.error(
-						'Erreur',
-						(result.data as { error?: string })?.error ?? 'Une erreur est survenue'
-					);
+				if (result.type === 'redirect') return applyAction(result);
+				if (result.type === 'failure') {
+					asRecorded();
+					toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
+				} else {
+					const undo = (result as { data?: { undo?: Undo | null } }).data?.undo;
+					if (undo) {
+						toast.success(`${title} : terminée`, '', 10_000, {
+							label: 'Annuler',
+							run: () => takeBack(title, undo)
+						});
+					} else {
+						toast.success('Succès', 'Statut de la tâche mis à jour');
+					}
 				}
+				await refreshPage(toast);
 			};
 	}
 </script>
@@ -125,7 +155,7 @@
 					<h2 class="text-base font-semibold text-foreground mb-2">
 						<a
 							href="/staff/events/{group.event.id}"
-							class="hover:underline decoration-foreground/40"
+							class="break-words hover:underline decoration-foreground/40"
 						>
 							{titleOf(group.event)}
 						</a>
@@ -136,14 +166,27 @@
 								<!-- A task marked done fades out of the « À faire » list
 							     (issue 033). -->
 								<div
-									class="p-5 flex items-start justify-between gap-4 {firstLoad ? REVEAL : ''}"
+									class="p-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 {firstLoad ? REVEAL : ''}"
 									style:animation-delay={firstLoad ? `${stagger(i)}ms` : undefined}
 									out:fade={{ duration: motion(200) }}
 								>
-								<div class="flex-1 min-w-0">
-									<h3 class="text-base font-semibold text-foreground truncate">{task.title}</h3>
+								<div class="flex-1 min-w-0 break-words">
+									<h3 class="text-base font-semibold text-foreground">{task.title}</h3>
+									{#if task.dueDate || task.priority === 'high'}
+										{@const late = task.status !== 'done' && task.dueDate && task.dueDate < new Date(data.readAt)}
+										<p class="mt-1 flex flex-wrap gap-x-3 text-sm text-foreground-alt tabular-nums">
+											{#if task.dueDate}
+												<span class={late ? 'font-medium text-red-700 dark:text-red-300' : ''}>
+													{deadlineLabel(task.dueDate, task.status === 'done', group.event.timeZone, new Date(data.readAt))}
+												</span>
+											{/if}
+											{#if task.priority === 'high'}
+												<span class="font-medium text-foreground">Priorité haute</span>
+											{/if}
+										</p>
+									{/if}
 									{#if task.description}
-										<p class="text-sm text-muted-foreground mt-1 line-clamp-2">{task.description}</p>
+										<p class="text-sm text-foreground-alt mt-1 whitespace-pre-line">{task.description}</p>
 									{/if}
 									<div class="flex items-center gap-2 mt-2">
 										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium {badge.class}">
@@ -156,7 +199,7 @@
 									method="POST"
 									action="?/updateTaskStatus"
 									use:enhance={updateStatusEnhance(() => task)}
-									class="flex items-center gap-2"
+									class="flex shrink-0 items-center justify-end gap-2"
 								>
 									<input type="hidden" name="taskId" value={task.id} />
 									<select

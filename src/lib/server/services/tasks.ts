@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { tasks, users } from '../db/schema';
-import { eq, and, desc, sql, count } from 'drizzle-orm';
+import { eq, and, asc, desc, sql, count } from 'drizzle-orm';
 import { logger } from '#lib/server/logger.ts';
 import { notifyTask } from './staff-notifications';
 
@@ -224,7 +224,8 @@ export async function getTasksForEvent(eventId: string): Promise<TaskWithUser[]>
 }
 
 /**
- * Get all tasks for a user
+ * A person's tasks, the most urgent first: the earliest deadline, those without one last,
+ * those that are done after all the others.
  */
 export async function getTasksForUser(userId: string): Promise<TaskWithEvent[]> {
 	try {
@@ -237,7 +238,13 @@ export async function getTasksForUser(userId: string): Promise<TaskWithEvent[]> 
 					columns: { id: true, titleEn: true, titleFr: true },
 				},
 			},
-			orderBy: [desc(tasks.createdAt)],
+			orderBy: [
+				sql`${tasks.status} = 'done'`,
+				// PostgreSQL puts the missing deadlines last, and `high` after `low`.
+				asc(tasks.dueDate),
+				desc(tasks.priority),
+				asc(tasks.createdAt),
+			],
 		});
 
 		return tasksData.map(task => ({

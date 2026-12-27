@@ -5,6 +5,13 @@ export interface Toast {
 	level: ToastLevel;
 	title: string;
 	message: string;
+	/** One thing that can still be done about it, « Annuler » for instance. */
+	action?: ToastAction;
+}
+
+export interface ToastAction {
+	label: string;
+	run: () => void;
 }
 
 export const TOAST_LEVELS = {
