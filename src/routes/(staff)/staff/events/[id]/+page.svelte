@@ -150,6 +150,9 @@ import {
 	let shown = $state<{ serviceId?: string; seatingId: string | null } | null>(null);
 	const onshown = (meal: { serviceId?: string; seatingId: string | null }) => (shown = meal);
 
+	// The party just saved, for the list to show.
+	let saved = $state<string | null>(null);
+
 	// Swipe between tabs on a touch screen (issue 029). Touch events, not
 	// pointer events: once the browser starts panning it cancels the pointer
 	// and pointerup never comes, while touchend always does.
@@ -361,6 +364,8 @@ import {
 						letsInByHand={data.letsInByHand}
 						{upToDate}
 						{onshown}
+						revealId={saved}
+						onrevealed={() => (saved = null)}
 					/>
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -434,7 +439,10 @@ import {
 			seatings={data.arrivees.seatings}
 			timeZone={data.event.timeZone}
 			shown={activeTab === 'arrivees' || activeTab === 'cuisine' ? shown : null}
-			onsaved={() => goToTab('arrivees')}
+			onsaved={(reservationId) => {
+				saved = reservationId ?? null;
+				goToTab('arrivees');
+			}}
 		/>
 	{/if}
 

@@ -8,6 +8,19 @@ export function scrollerOf(el: Element): Element {
 }
 
 /**
+ * Brings a party's card into sight, out of the fold of the arrivals if it is there. Scrolled by
+ * hand: the tab may still be sliding in, and only the height must move.
+ */
+export function showCard(list: HTMLElement, partyId: string): void {
+	const card = list.querySelector(`[data-party-id="${partyId}"]`);
+	if (!card) return;
+	const fold = card.closest('details');
+	if (fold) fold.open = true;
+	// A third of the way down, under what stays at the top of the list.
+	scrollerOf(card).scrollTop += card.getBoundingClientRect().top - innerHeight / 3;
+}
+
+/**
  * The list is read again by itself, and the parties that colleagues let in leave it: the card
  * under the thumb stays there. Some browsers do it alone, an iPhone does not. To be called
  * before the list changes; `bar` is what covers the top of it.

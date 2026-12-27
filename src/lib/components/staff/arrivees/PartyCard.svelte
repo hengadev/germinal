@@ -230,6 +230,7 @@
 			? 'bg-muted/40'
 			: 'bg-background'}"
 	aria-label={party.guestName}
+	data-party-id={party.id}
 >
 	<header class="flex items-start justify-between gap-4">
 		<div class="min-w-0 flex-1">

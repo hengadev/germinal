@@ -20,7 +20,7 @@
 	import { flip } from 'svelte/animate';
 	import { slide } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
-	import { holdPlace } from './hold-place.ts';
+	import { holdPlace, showCard } from './hold-place.ts';
 	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
 	import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
@@ -50,6 +50,8 @@
 		letsInByHand = null,
 		upToDate,
 		onshown,
+		revealId = null,
+		onrevealed,
 	}: {
 		list: DayGuestList;
 		fields: ArriveesFields;
@@ -66,6 +68,9 @@
 		upToDate?: Snippet;
 		/** The meal on screen, and the hour when one is picked: the ⋮ forms open on them. */
 		onshown?: (shown: { serviceId?: string; seatingId: string | null }) => void;
+		/** A party just saved: its meal and hour are shown, with its card in sight. */
+		revealId?: string | null;
+		onrevealed?: () => void;
 	} = $props();
 
 	// The clock only moves the dot on the Seating under way, never the list: the meal is
@@ -138,6 +143,24 @@
 	$effect.pre(() => {
 		list;
 		untrack(() => root && bar && holdPlace(root, bar));
+	});
+
+	$effect(() => {
+		const id = revealId;
+		if (!id) return;
+		untrack(() => {
+			onrevealed?.();
+			const seating = list.seatings.find((s) => s.parties.some((p) => p.id === id));
+			if (!seating) return;
+			eventView.query = '';
+			serviceId = seating.serviceId;
+			filterId = seating.id;
+			// Once the tab has written its own address, and found its place again.
+			setTimeout(() => {
+				writeChoice();
+				if (root) showCard(root, id);
+			});
+		});
 	});
 
 	// A party is still expected until every one of its Guests has arrived.

@@ -55,7 +55,8 @@ describe.each(FORMS)('%s', (_name, button, open) => {
 		// Without animations, which the browser of the tests does not have.
 		vi.stubGlobal('matchMedia', () => ({ matches: true }));
 		server.mockImplementation(async (_action, init) => {
-			received.push(init!.body as FormData);
+			// The page read again after a save asks first whether the server answers.
+			if (init?.body) received.push(init.body as FormData);
 			return Response.json({ type: 'success', status: 200, data: {} });
 		});
 		vi.stubGlobal('fetch', server);

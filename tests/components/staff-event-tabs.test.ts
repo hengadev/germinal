@@ -243,8 +243,7 @@ describe('the walk-in and the invitation on the spot', () => {
 	const offered = async (kind: 'walk_in' | 'comp' = 'walk_in') => {
 		flushSync(() => openSpotForm(kind));
 		await vi.advanceTimersByTimeAsync(0);
-		const select = screen.getByLabelText('Séance') as HTMLSelectElement;
-		const chosen = select.value;
+		const chosen = screen.getByRole<HTMLInputElement>('radio', { checked: true }).value;
 		flushSync(closeSpotForm);
 		await vi.advanceTimersByTimeAsync(0);
 		return chosen;

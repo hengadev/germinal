@@ -57,7 +57,8 @@ function crash() {
 function answers() {
 	accept('');
 	server.mockImplementation(async (_action, init) => {
-		received.push(init!.body as FormData);
+		// The page read again after a save asks first whether the server answers.
+		if (init?.body) received.push(init.body as FormData);
 		return Response.json({ type: 'success', status: 200, data: { giftCardBalance: 5000 } });
 	});
 }
@@ -233,7 +234,8 @@ describe.each([
 		expect(second).toBe(first);
 	});
 
-	it('says that it is another party once the sheet has been closed', async () => {
+	// A walk-in keeps what was typed: its number stays with it until an answer comes.
+	it('once closed, starts another party for an invitation, not for a walk-in', async () => {
 		noAnswer();
 		await open();
 		await press(button);
@@ -247,7 +249,7 @@ describe.each([
 		if (field === 'attempt') await type(/^E-?mail/, 'marc@example.com');
 		await press(button);
 		await waitFor(() => expect(received).toHaveLength(2));
-		expect(received[1].get(field)).not.toBe(received[0].get(field));
+		expect(received[1].get(field) === received[0].get(field)).toBe(field === 'clientId');
 	});
 });
 

@@ -14,6 +14,7 @@ import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpe
 import { arrivalHour, recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
 import { createWalkIn } from '#lib/server/services/walk-ins.ts';
 import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
+import { spotPartySaved } from '#lib/server/services/spot-parties.ts';
 import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance, withOwnUndo } from '#lib/server/services/balance.ts';
 import { findUsableGiftCard } from '#lib/server/services/gift-cards.ts';
 import { getEventBrief } from '#lib/server/services/staff-brief.ts';
@@ -235,6 +236,7 @@ export const actions: Actions = {
 			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
 		});
 		if (!result.ok) return fail(422, { error: result.error, walkIn: true });
+		return { saved: await spotPartySaved(result.reservationId) };
 	},
 
 	comp: async ({ request, locals, params }) => {
@@ -277,6 +279,7 @@ export const actions: Actions = {
 			clientId: typeof clientId === 'string' && clientId !== '' ? clientId : undefined,
 		});
 		if (!result.ok) return fail(422, { error: result.error, comp: true });
+		return { saved: await spotPartySaved(result.reservationId) };
 	},
 
 	scan: async ({ request, locals, params }) => {
