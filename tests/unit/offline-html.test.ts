@@ -3,7 +3,8 @@
  * three addresses. Nothing else can be loaded then.
  */
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newPhone, phone, store, stored } from '../fixtures/phone-storage.ts';
 
 const html = readFileSync('static/offline.html', 'utf8');
 
@@ -27,23 +28,24 @@ describe('static/offline.html', () => {
 	});
 });
 
-describe('the page asked for', () => {
-	const server = vi.fn();
-	/** Runs the page's own script. Says how many times the page has been asked for again. */
-	function openOffline() {
-		vi.useFakeTimers();
-		vi.stubGlobal('fetch', server);
-		document.body.innerHTML = '<a href="">Réessayer</a>';
-		const again = vi.fn((event: Event) => event.preventDefault());
-		document.querySelector('a')!.addEventListener('click', again);
-		new Function(html.match(/<script>([\s\S]*)<\/script>/)![1])();
-		return again;
-	}
-	afterEach(() => {
-		vi.useRealTimers();
-		vi.unstubAllGlobals();
-	});
+const server = vi.fn();
+/** Runs the page's own script. Says how many times the page has been asked for again. */
+function openOffline() {
+	vi.useFakeTimers();
+	vi.stubGlobal('fetch', server);
+	document.body.innerHTML = '<a href="">Réessayer</a>';
+	const again = vi.fn((event: Event) => event.preventDefault());
+	document.querySelector('a')!.addEventListener('click', again);
+	new Function(html.match(/<script>([\s\S]*)<\/script>/)![1])();
+	return again;
+}
+beforeEach(newPhone);
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
+describe('the page asked for', () => {
 	it('opens as soon as the browser says that the network is back', () => {
 		const again = openOffline();
 		dispatchEvent(new Event('online'));
@@ -60,5 +62,33 @@ describe('the page asked for', () => {
 		server.mockResolvedValue(new Response(null, { status: 200 }));
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(again).toHaveBeenCalledOnce();
+	});
+});
+
+describe('what the Staff app keeps of the guests on the phone', () => {
+	const arrival = { clientId: 'c1', eventId: 'e1', guests: 2 };
+	const openAt = async (now: string) => {
+		vi.useFakeTimers({ now: new Date(now) });
+		openOffline();
+		await vi.advanceTimersByTimeAsync(0);
+	};
+
+	it.each([
+		['stays until the Day is over', '2026-12-27T04:59:59Z', '2026-12-27T05:00:00Z', 1],
+		['is erased once it is', '2026-12-27T05:00:00Z', '2026-12-27T05:00:00Z', 0],
+		['is erased when an earlier version has kept it', '2026-12-26T20:00:00Z', undefined, 0],
+	])('%s, and never an arrival that waits', async (_what, now, endsAt, left) => {
+		store('day-snapshots', { eventId: 'e1', endsAt });
+		store('arrival-queue', arrival);
+		store('arrival-conflicts', arrival);
+		await openAt(now);
+		expect(stored('day-snapshots')).toHaveLength(left);
+		expect(stored('arrival-queue')).toEqual([arrival]);
+		expect(stored('arrival-conflicts')).toEqual([arrival]);
+	});
+
+	it('creates nothing for who has never used it: the public site shows this page too', async () => {
+		await openAt('2026-12-27T05:00:00Z');
+		expect(phone.created).toBe(false);
 	});
 });

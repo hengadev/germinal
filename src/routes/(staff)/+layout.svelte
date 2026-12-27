@@ -21,6 +21,7 @@
     import { getReadyFirst, serverAnswers } from "#lib/staff/offline/pages.ts";
     import { keepSending } from "#lib/staff/offline/send-arrivals.ts";
     import { signOut } from "#lib/staff/offline/sign-out.svelte.ts";
+    import { eraseCopyInTime, openCopyFor } from "#lib/staff/offline/snapshot-store.ts";
     import { ticketReader } from "#lib/staff/ticket-reader.ts";
     import { keepUpToDate } from "#lib/staff/keep-up-to-date.ts";
     import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
@@ -45,6 +46,14 @@
 
     // Without a network, the page on screen stays, with the guest list.
     beforeNavigate((navigation) => getReadyFirst(navigation, toast));
+
+    // The phone's copy of the Day, each time the server has answered: before the page is
+    // drawn, because the page reads the copy.
+    $effect.pre(() => {
+        const { user, doorDays } = data;
+        untrack(() => openCopyFor(user.id, doorDays));
+    });
+    $effect(eraseCopyInTime);
 
     // The arrivals kept on the phone belong to whoever recorded them.
     const userId = $derived(data.user.id);

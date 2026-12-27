@@ -36,6 +36,7 @@ function drawLayout(day: string | null = '2026-12-26') {
 		data: {
 			user: { email: 'camille@example.com', role: 'staff' },
 			scanTargets: [],
+			doorDays: [],
 			headerActions: { invite: [], closeBookings: [], walkIn: [] },
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),

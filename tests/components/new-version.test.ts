@@ -92,6 +92,7 @@ describe('the line under the name of the Staff app', () => {
 			data: {
 				user: { email: 'camille@example.com', role: 'staff' },
 				scanTargets: [],
+				doorDays: [],
 				headerActions: { invite: [], closeBookings: [], walkIn: [] },
 			},
 			children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),

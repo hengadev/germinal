@@ -213,6 +213,8 @@ One thing a **Staff** member may do or see at an **Event** (e.g. see the guest l
 
 Every permission but the Tasks and the create-an-invitation ones concerns Guests or the Day's Seatings, and works only during a **Day** of the Event, on that Day's Reservations alone: before it, after it, or for another Day, a Staff member sees no Guest at all, whatever their Staff Role. Guests' data is needed on the day, never before.
 
+The same holds for their phone. To scan without a network, it keeps a copy of the Day's parties: names, party sizes, Balances, and that **Dietary Requirements** were declared, never what. The copy is erased when the Day is over (if the app is closed then, the next time it opens), when the person signs out or another signs in, and when they no longer check Guests in there. **Check-ins** recorded without a network stay until the server has answered for them, or the person gives them up when signing out.
+
 Acting on parties (scanning, checking in by hand, settling a Balance, a Move, a Walk-in, a Comp, a cancellation or refund, changing a party's size) requires seeing the guest list, so granting one grants that too. Seeing Dietary Requirements shows each party's name and size with them, not the whole guest list. The guest list alone tells that something was declared, not what. The **Extras** to prepare are told to whoever sees Dietary Requirements as totals per **Seating**, without names.
 
 Never a Staff Permission, whatever the trust: seeing **Internal Notes**. Those stay with Admins.
