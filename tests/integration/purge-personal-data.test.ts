@@ -338,6 +338,19 @@ describe('purgePersonalData', () => {
 		expect((await purgePersonalData(NOW)).teamAccountsAnonymised).toBe(0);
 	});
 
+	it('takes the name of a party removed at the door out of the Journal after a year, once', async () => {
+		const line = { action: 'reservation.remove', entityType: 'reservation', metadata: { guestName: 'Ana Rivière', quantity: 3 } };
+		await testDb.insert(auditLog).values([
+			{ ...line, createdAt: daysBefore(366) },
+			{ ...line, createdAt: daysBefore(30) },
+		]);
+
+		expect((await purgePersonalData(NOW)).reservationsAnonymised).toBe(1);
+		const lines = await testDb.select().from(auditLog).orderBy(auditLog.createdAt);
+		expect(lines.map((l) => l.metadata)).toEqual([{ guestName: 'Anonymised', quantity: 3 }, line.metadata]);
+		expect((await purgePersonalData(NOW)).reservationsAnonymised).toBe(0);
+	});
+
 	it('deletes audit log entries older than 3 years', async () => {
 		for (const createdAt of [daysBefore(3 * 365 + 1), daysBefore(30)]) {
 			await testDb.insert(auditLog).values({ action: 'test', entityType: 'event', createdAt });

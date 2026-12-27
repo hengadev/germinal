@@ -162,6 +162,8 @@
 			const seating = list.seatings.find((s) => s.parties.some((p) => p.id === id));
 			if (!seating) return;
 			eventView.query = '';
+			// Whoever is collecting goes on, unless « À régler » would hide the party.
+			if (!seating.parties.some((p) => p.id === id && owes(p))) eventView.due = false;
 			serviceId = seating.serviceId;
 			filterId = seating.id;
 			// Once the tab has written its own address, and found its place again.

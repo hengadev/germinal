@@ -11,6 +11,7 @@ import RemovePartySheet from '../../src/lib/components/staff/arrivees/RemovePart
 import { closeRemoveParty, removePartyForm } from '../../src/lib/components/staff/arrivees/remove-party.svelte.ts';
 import SpotForm from '../../src/lib/components/staff/event-menu/SpotForm.svelte';
 import { closeSpotForm, openSpotForm, spotForm } from '../../src/lib/components/staff/event-menu/spot-form.svelte.ts';
+import { eventView } from '../../src/lib/staff/event-view.svelte.ts';
 import { forgetKeptText } from '../../src/lib/utils/kept-text.svelte.ts';
 import { answerWith, received, refuse, update } from './app-forms.ts';
 import { toastsShown } from './toasts.ts';
@@ -280,5 +281,23 @@ describe('the list, once a party is saved', () => {
 		expect(screen.getByRole('button', { name: 'Dîner' })).toHaveAttribute('aria-pressed', 'true');
 		await waitFor(() => expect(screen.getByRole('article', { name: 'Ana Rivière' }).closest('details')).toHaveProperty('open', true));
 		expect(onrevealed).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['turns « À régler » off for an invitation, which owes nothing', { origin: 'staff', isComp: true, balanceAmount: 0 }, 'false'],
+		['keeps « À régler » on for a party that owes', { origin: 'walk_in', isComp: false, balanceAmount: 25500 }, 'true'],
+	])('%s', async (_what, party, pressed) => {
+		eventView.due = true;
+		render(WithToasts, {
+			component: Arrivees,
+			list: { day: '2099-01-22', seatings: SEATINGS.map((s) => ({ ...s, parties: s.id === 'd21' ? [{ id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, currency: 'EUR', balanceSettledAmount: 0, giftCardPaidAtDoor: 0, ...party }] : [] })) },
+			fields: { guestList: true, dietary: false, contact: false },
+			timeZone: 'Europe/Paris',
+			canSettle: true,
+			revealId: 'r1',
+		});
+		expect(await screen.findByRole('article', { name: 'Ana Rivière' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'À régler' })).toHaveAttribute('aria-pressed', pressed);
+		eventView.due = false;
 	});
 });

@@ -109,6 +109,20 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		)
 		.returning({ id: reservations.id });
 
+	// A party added at the door by mistake is deleted (services/spot-parties.ts), and its name
+	// stays in the Journal: it goes when it would have gone from the Reservation.
+	const removed = await db
+		.update(auditLog)
+		.set({ metadata: sql`jsonb_set(${auditLog.metadata}, '{guestName}', to_jsonb(${ANONYMISED_NAME}::text))` })
+		.where(
+			and(
+				eq(auditLog.action, 'reservation.remove'),
+				lt(auditLog.createdAt, daysAgo(RETENTION.reservationAfterSessionDays, now)),
+				sql`${auditLog.metadata}->>'guestName' <> ${ANONYMISED_NAME}`
+			)
+		)
+		.returning({ id: auditLog.id });
+
 	const technical = await db
 		.update(reservations)
 		.set({ ipAddress: null, userAgent: null })
@@ -240,7 +254,7 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		.returning({ email: guestNotes.email });
 
 	const result = {
-		reservationsAnonymised: anonymised.length,
+		reservationsAnonymised: anonymised.length + removed.length,
 		technicalDataCleared: technical.length,
 		dietaryRequirementsErased: dietary.length,
 		waitlistDeleted: waitlistRows.length,
