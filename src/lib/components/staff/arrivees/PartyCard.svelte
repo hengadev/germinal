@@ -32,6 +32,7 @@
 	import { openCancelRefund } from './cancel-refund.svelte';
 	import { openGiftCard } from './gift-card-form.svelte';
 	import { openPartySize } from './party-size.svelte';
+	import { openRemoveParty } from './remove-party.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let {
@@ -81,6 +82,9 @@
 	const arrived = $derived((party.arrived ?? 0) + (party.id ? pendingArrivalsFor(party.id) : 0));
 	const expected = $derived((party.quantity ?? 0) - arrived);
 	const allIn = $derived(party.quantity !== undefined && arrived >= party.quantity);
+	// A party added on the spot exists only because it was there: « Annuler l’arrivée » removes
+	// it, once all of it is in. Until then it takes back an arrival, as for any party.
+	const removes = $derived(Boolean(party.removable) && allIn);
 
 	let settling = $state(false);
 	let moving = $state(false);
@@ -164,6 +168,11 @@
 		});
 	}
 
+	function removeParty() {
+		if (!party.id) return;
+		openRemoveParty({ reservationId: party.id, guestName: party.guestName ?? '', quantity: party.quantity ?? 0 });
+	}
+
 	const phone = $derived(fields.contact ? party.guestPhone : null);
 	// Gift cards are in euros.
 	const takesGiftCards = $derived(canSettle && party.currency === 'EUR');
@@ -198,7 +207,9 @@
 				href: `tel:${phone.replace(/[^\d+]/g, '')}`
 			});
 		}
-		if (canCorrect && arrived > 0) {
+		if (removes) {
+			list.push({ label: 'Annuler l’arrivée', icon: UserX, run: removeParty, opens: true });
+		} else if (canCorrect && arrived > 0) {
 			list.push({ label: 'Annuler l’arrivée', icon: UserX, run: () => undo('undoCheckIn') });
 		}
 		if (canCorrect && settled && inMenu) {
@@ -213,7 +224,7 @@
 	// Decided by what this person may do, not by what this party needs: from one card to the
 	// next, an action stays where it was.
 	const inMenu = $derived(
-		[canChangeParty, canCancelRefund, canMove && moveTargets.length > 0, takesGiftCards, fields.contact, canCorrect].filter(
+		[canChangeParty, canCancelRefund, canMove && moveTargets.length > 0, takesGiftCards, fields.contact, canCorrect || removes].filter(
 			Boolean
 		).length > 1 || canCancelRefund
 	);
@@ -231,6 +242,7 @@
 			? 'bg-muted/40'
 			: 'bg-background'}"
 	aria-label={party.guestName}
+	data-party-id={party.id}
 >
 	<header class="flex items-start justify-between gap-4">
 		<div class="min-w-0 flex-1">

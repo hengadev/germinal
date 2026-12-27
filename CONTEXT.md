@@ -131,7 +131,7 @@ A **Guest** of a **Reservation** for a **Seating** that is over who was never ch
 _Avoid_: Absent, missing
 
 **Walk-in**:
-A **Reservation** a **Staff** member or **Admin** makes on the spot, during a **Day**, for a party that turns up without booking. It takes no Deposit, so its **Balance** is the full price, collected on the terminal and then settled like any other. Asks only a name and party size (email and phone optional), sends no **Ticket**, and is checked in as soon as it is made. Attributed to whoever made it. May exceed the **Seating**'s capacity: that capacity limits online sales, and the person at the door sees the room; the guest list then shows the overflow (e.g. "34 / 32").
+A **Reservation** a **Staff** member or **Admin** makes on the spot, during a **Day**, for a party that turns up without booking. It takes no Deposit, so its **Balance** is the full price, collected on the terminal and then settled like any other. Asks only a name and party size (email and phone optional), sends no **Ticket**, and is checked in as soon as it is made. Attributed to whoever made it. May exceed the **Seating**'s capacity: that capacity limits online sales, and the person at the door sees the room; the guest list then shows the overflow (e.g. "34 / 32"). One added by mistake, like a **Comp** made on the spot, is removed whole, during its Day, by whoever added it or with « correct a mistake », once nothing is collected on it: it then counts nowhere, and only the Journal keeps it.
 _Avoid_: Drop-in, sur place (in code/docs)
 
 **Comp**:

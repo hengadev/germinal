@@ -22,6 +22,7 @@ import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte
 import Invite from '#lib/components/staff/event-menu/Invite.svelte';
 import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
 import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.svelte';
+import RemovePartySheet from '#lib/components/staff/arrivees/RemovePartySheet.svelte';
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -151,6 +152,9 @@ import {
 	// The meal on screen: the walk-in, the invitation and the closing of the ⋮ menu open on it.
 	let shown = $state<{ serviceId?: string; seatingId: string | null } | null>(null);
 	const onshown = (meal: { serviceId?: string; seatingId: string | null }) => (shown = meal);
+
+	// The party just saved, for the list to show.
+	let saved = $state<string | null>(null);
 
 	// Swipe between tabs on a touch screen (issue 029). Touch events, not
 	// pointer events: once the browser starts panning it cancels the pointer
@@ -409,6 +413,8 @@ import {
 						letsInByHand={data.letsInByHand}
 						{upToDate}
 						{onshown}
+						revealId={saved}
+						onrevealed={() => (saved = null)}
 					/>
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -482,8 +488,16 @@ import {
 			seatings={data.arrivees.seatings}
 			timeZone={data.event.timeZone}
 			shown={activeTab === 'arrivees' || activeTab === 'cuisine' ? shown : null}
-			onsaved={() => goToTab('arrivees')}
+			onsaved={(reservationId) => {
+				saved = reservationId ?? null;
+				goToTab('arrivees');
+			}}
 		/>
+	{/if}
+
+	<!-- La question avant de retirer un groupe ajouté sur place -->
+	{#if data.arrivees}
+		<RemovePartySheet />
 	{/if}
 
 	<!-- La feuille Annuler / Rembourser du menu ⋮ d'une carte, par-dessus tout -->

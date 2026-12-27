@@ -11,7 +11,7 @@ import type { ScanMeal } from '#lib/components/staff/scanner/types.ts';
 export type ArriveesFields = { guestList: boolean; dietary: boolean; contact: boolean };
 
 /** A Seating's start, the way the door says it: « 12 h 00 », « 20 h 30 ». */
-export function seatingTime(seating: DayGuestSeating, timeZone: string): string {
+export function seatingTime(seating: Pick<DayGuestSeating, 'startTime'>, timeZone: string): string {
 	const parts = new Intl.DateTimeFormat('fr-FR', {
 		hour: 'numeric',
 		minute: '2-digit',

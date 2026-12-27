@@ -234,7 +234,8 @@ describe.each([
 		expect(second).toBe(first);
 	});
 
-	it('says that it is another party once the sheet has been closed', async () => {
+	// A walk-in keeps what was typed: its number stays with it until an answer comes.
+	it('once closed, starts another party for an invitation, not for a walk-in', async () => {
 		noAnswer();
 		await open();
 		await press(button);
@@ -248,7 +249,7 @@ describe.each([
 		if (field === 'attempt') await type(/^E-?mail/, 'marc@example.com');
 		await press(button);
 		await waitFor(() => expect(received).toHaveLength(2));
-		expect(received[1].get(field)).not.toBe(received[0].get(field));
+		expect(received[1].get(field) === received[0].get(field)).toBe(field === 'clientId');
 	});
 });
 
