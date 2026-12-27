@@ -260,6 +260,30 @@ export async function scanTargetsFor(
 	return targets;
 }
 
+/** A Day under way whose Guests someone lets in. */
+export interface DoorDay {
+	eventId: string;
+	/** 'YYYY-MM-DD'. */
+	day: string;
+}
+
+/**
+ * The Days under way whose Guests the user may let in, by scanning or by hand: those that
+ * their phone may keep a copy of (the snapshot endpoint gives it on the same terms).
+ */
+export async function doorDaysFor(user: StaffPortalUser, now: Date = new Date()): Promise<DoorDay[]> {
+	const items = await Promise.all([
+		listStaffEventsWithPermission(user, 'scan_check_in'),
+		listStaffEventsWithPermission(user, 'manual_check_in')
+	]);
+	const days = new Map<string, string>();
+	for (const { event, days: eventDays } of items.flat()) {
+		const day = activeDay(eventDays, event.timeZone, now);
+		if (day !== null) days.set(event.id, day);
+	}
+	return [...days].map(([eventId, day]) => ({ eventId, day }));
+}
+
 /**
  * Whether a Day of one of the user's Events is under way (an Admin: of any
  * Event). On such a day the Admin and Staff apps open without their launch

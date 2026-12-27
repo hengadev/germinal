@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { getStaffUrl } from '#lib/server/hostname.ts';
-import { headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
+import { doorDaysFor, headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { loginFor } from '#lib/server/login-return.ts';
 import type { LayoutServerLoad } from './$types';
@@ -26,6 +26,8 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest, url }) => 
 	// The floating Scan button (issue 034): the Events whose Day is under
 	// way and where the user may scan.
 	const scanTargets = await scanTargetsFor(locals.user);
+	// What the phone may keep of the guests: any other copy is erased from it.
+	const doorDays = await doorDaysFor(locals.user);
 	// The header's shortcuts: the Events each one can start on.
 	const headerActions = await headerActionTargetsFor(locals.user);
 	// The logo, then a fade, when the app opens (not during a Day).
@@ -36,6 +38,7 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest, url }) => 
 		user: locals.user,
 		csrfToken: locals.csrfToken,
 		scanTargets,
+		doorDays,
 		headerActions,
 		launchScreen
 	};

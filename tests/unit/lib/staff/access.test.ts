@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	effectivePermissions,
 	activeDay,
+	dayIsOverAt,
 	hasDayAhead,
 	staffAccess,
 } from '../../../../src/lib/staff/access';
@@ -69,6 +70,20 @@ describe('hasDayAhead', () => {
 
 	it('is false without Days', () => {
 		expect(hasDayAhead([], zone, at('2026-07-01', '12:00'))).toBe(false);
+	});
+});
+
+describe('dayIsOverAt', () => {
+	it.each([
+		['Europe/Paris', '2026-12-26', '2026-12-27T05:00:00.000Z'],
+		['Europe/London', '2026-12-26', '2026-12-27T06:00:00.000Z'],
+		// The clocks change in the night: it is 6 a.m. on the new one.
+		['Europe/Paris', '2026-10-24', '2026-10-25T05:00:00.000Z'],
+		['Europe/London', '2026-03-28', '2026-03-29T05:00:00.000Z']
+	])('is 6 a.m. the next morning in %s, for %s', (zone, day, end) => {
+		expect(dayIsOverAt(day, zone).toISOString()).toBe(end);
+		expect(activeDay([day], zone, new Date(Date.parse(end) - 1))).toBe(day);
+		expect(activeDay([day], zone, new Date(end))).toBeNull();
 	});
 });
 

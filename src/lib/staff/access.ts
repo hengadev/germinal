@@ -55,6 +55,11 @@ export function effectivePermissions(who: StaffWho): StaffPermission[] {
 /** Minutes after midnight of a Day at which the Day's window closes. */
 const DAY_END_MINUTES = 6 * 60;
 
+/** The instant at which `day` is over: 6 a.m. the next morning, on the clock of `timeZone`. */
+export function dayIsOverAt(day: string, timeZone: string): Date {
+	return wallClockToInstant(day, DAY_END_MINUTES + 24 * 60, timeZone);
+}
+
 /**
  * The Day whose window (`[Day 00:00, next morning 06:00[` on the Event's
  * clock) contains `now`, or null outside every Day. Days need not be
@@ -66,7 +71,7 @@ export function activeDay(eventDays: string[], timeZone: string, now: Date): str
 	let result: string | null = null;
 	for (const day of eventDays) {
 		const start = dayStart(day, timeZone).getTime();
-		const end = wallClockToInstant(day, DAY_END_MINUTES + 24 * 60, timeZone).getTime();
+		const end = dayIsOverAt(day, timeZone).getTime();
 		if (instant >= start && instant < end && (result === null || day > result)) {
 			result = day;
 		}
@@ -81,9 +86,7 @@ export function activeDay(eventDays: string[], timeZone: string, now: Date): str
  */
 export function hasDayAhead(eventDays: string[], timeZone: string, now: Date): boolean {
 	const instant = now.getTime();
-	return eventDays.some(
-		(day) => wallClockToInstant(day, DAY_END_MINUTES + 24 * 60, timeZone).getTime() > instant
-	);
+	return eventDays.some((day) => dayIsOverAt(day, timeZone).getTime() > instant);
 }
 
 export interface StaffAccess {
