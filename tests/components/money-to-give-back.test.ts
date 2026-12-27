@@ -144,7 +144,7 @@ describe('elsewhere', () => {
 		const message = 'Réservation annulée. Le remboursement de 40,00 € n’est pas passé : prévenez un administrateur.';
 		answerWith({ type: 'success', status: 200, location: '/', data: { message, unfinished: true } });
 		render(WithToasts, { component: CancelRefundSheet });
-		openCancelRefund('cancel', { reservationId: 'r1', guestName: 'Elio Conti', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR' });
+		openCancelRefund('cancel', { reservationId: 'r1', guestName: 'Elio Conti', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR', guestReach: 'email', collectedOnSite: 0 });
 		await fireEvent.submit((await screen.findByRole('dialog')).querySelector('form')!);
 		await waitFor(() => expect(toastsShown()).toEqual([message]));
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

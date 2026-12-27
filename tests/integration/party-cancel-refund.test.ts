@@ -21,6 +21,8 @@ import {
 	users,
 } from '../../src/lib/server/db/schema';
 import { formatCurrency } from '../../src/lib/utils/currency';
+import { backOnDoorCardFr, owedOtherwiseFr } from '../../src/lib/utils/deposit-refund';
+import { generateGiftCardCode, normaliseGiftCardCode } from '../../src/lib/utils/gift-card';
 import { dayOf } from '../../src/lib/utils/event-time';
 import { staffAccess, type StaffWho } from '../../src/lib/staff/access';
 import {
@@ -114,6 +116,7 @@ vi.mock('../../src/lib/server/db', () => ({
 type Service = typeof import('../../src/lib/server/services/party-cancel-refund');
 type Stripe = typeof import('../../src/lib/server/services/stripe');
 let service: Service;
+let dayGuestList: typeof import('../../src/lib/server/services/day-guest-list');
 let stripe: Stripe;
 let waitlist: typeof import('../../src/lib/server/services/waitlist');
 let moneyAlerts: typeof import('../../src/lib/server/services/money-alerts').moneyAlerts;
@@ -140,6 +143,7 @@ beforeEach(async () => {
 	bank.asked = 0;
 	if (!service) {
 		service = await import('../../src/lib/server/services/party-cancel-refund');
+		dayGuestList = await import('../../src/lib/server/services/day-guest-list');
 		stripe = await import('../../src/lib/server/services/stripe');
 		waitlist = await import('../../src/lib/server/services/waitlist');
 		({ moneyAlerts } = await import('../../src/lib/server/services/money-alerts'));
@@ -1037,5 +1041,89 @@ describe('cancelParty, when Stripe does not give the money back', () => {
 		expect(payment.refundedAmount).toBe(0);
 		expect(alerts).toMatchObject([{ amount: 4000, detail: 'Carte bancaire du client fermée', guestWasTold: false }]);
 		expect(journal).toHaveLength(2);
+	});
+});
+
+/** A gift card that paid part of a Balance at the door. */
+async function payAtDoor(reservationId: string, cents: number) {
+	const [card] = await testDb
+		.insert(giftCards)
+		.values({ code: normaliseGiftCardCode(generateGiftCardCode()), initialAmount: 5000, balance: 5000 - cents, expiresAt: new Date('2199-01-01') })
+		.returning();
+	await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -cents, reason: 'door', reservationId });
+	return {
+		balance: async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance,
+		expire: () => testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(giftCards.id, card.id)),
+		lines: async () =>
+			(await testDb.select().from(giftCardLedger).where(eq(giftCardLedger.reservationId, reservationId))).filter((l) => l.amount > 0),
+	};
+}
+
+describe('what the sheet is told, and what the cancellation does', () => {
+	const partyOf = async (eventId: string, access: ReturnType<typeof accessFor>, id: string) => {
+		const list = await dayGuestList.getDayGuestList(access, eventId);
+		await service.withRefundInfo(access, eventId, list!, NOW);
+		return list!.seatings.flatMap((s) => s.parties).find((p) => p.id === id)!;
+	};
+
+	it.each([
+		['email', { guestEmail: 'alice@example.com', guestPhone: '06 12 34 56 78', notificationPreference: 'email' as const }],
+		['sms', { guestEmail: null, guestPhone: '06 12 34 56 78', notificationPreference: 'both' as const }],
+		['none', { guestEmail: null, guestPhone: '01 23 45 67 89', notificationPreference: 'both' as const }],
+	])('a guest told by %s is written to that way, and only that way', async (reach, contact) => {
+		const { event, alice, actor, dates } = await seed();
+		await testDb.update(reservations).set(contact).where(eq(reservations.id, alice.id));
+		const access = accessFor(WITH_PERMISSION, dates);
+		const party = await partyOf(event.id, access, alice.id);
+		expect(party.guestReach).toBe(reach);
+		// The word, never the address nor the number.
+		expect(JSON.stringify(party)).not.toMatch(/example\.com|12 34 56|23 45 67/);
+
+		await service.cancelParty({ access, eventId: event.id, reservationId: alice.id, cancelledBy: 'guest', amount: 0, actorId: actor.id, now: NOW });
+		expect(notifications.sendCancellationEmail).toHaveBeenCalledTimes(reach === 'email' ? 1 : 0);
+		expect(notifications.sendCancellationSMS).toHaveBeenCalledTimes(reach === 'sms' ? 1 : 0);
+	});
+
+	it('tells nothing of the guest to someone who may not cancel', async () => {
+		const { event, alice, dates } = await seed();
+		const party = await partyOf(event.id, accessFor({ kind: 'assignment', rolePermissions: ['guest_list'] }, dates), alice.id);
+		expect(party.guestReach).toBeUndefined();
+		expect(party.doorCredit).toBeUndefined();
+	});
+
+	it.each([0, 2000])('cancelling with %i cents back credits a gift card used at the door, once', async (amount) => {
+		const { event, alice, actor, dates } = await seed();
+		const card = await payAtDoor(alice.id, 1000);
+		const access = accessFor(WITH_PERMISSION, dates);
+		expect((await partyOf(event.id, access, alice.id)).doorCredit).toEqual({ giftCard: 1000, lost: 0, giftCardRefusal: null });
+
+		const cancel = () =>
+			service.cancelParty({ access, eventId: event.id, reservationId: alice.id, cancelledBy: 'guest', amount, actorId: actor.id, now: NOW });
+		const results = await Promise.all([cancel(), cancel()]);
+		await cancel();
+
+		expect(await card.balance()).toBe(5000);
+		expect(await card.lines()).toHaveLength(1);
+		const done = results.find((r) => r.ok)!;
+		expect(done.ok && done.message).toContain(backOnDoorCardFr(1000, 'EUR'));
+	});
+
+	it('cancels all the same when the card takes nothing back, and keeps the money in À traiter', async () => {
+		const { event, alice, actor, dates } = await seed();
+		const card = await payAtDoor(alice.id, 1000);
+		await card.expire();
+		const access = accessFor(WITH_PERMISSION, dates);
+		expect((await partyOf(event.id, access, alice.id)).doorCredit).toEqual({ giftCard: 0, lost: 1000, giftCardRefusal: 'expired' });
+
+		const result = await service.cancelParty({
+			access, eventId: event.id, reservationId: alice.id, cancelledBy: 'germinal', actorId: actor.id, now: NOW,
+		});
+
+		expect(result.ok && result.message).toContain(owedOtherwiseFr('expired', 1000, 'EUR'));
+		expect(await card.balance()).toBe(4000);
+		// The Deposit still goes back whole, through the bank.
+		expect(left()).toBe(4000);
+		const alerts = await moneyAlerts(NOW);
+		expect(alerts).toMatchObject([{ kind: 'gift_card_lost', amount: 1000, detail: owedOtherwiseFr('expired', 1000, 'EUR') }]);
 	});
 });

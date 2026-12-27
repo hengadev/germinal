@@ -11,6 +11,7 @@
 	import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { backOnDoorCardFr } from '#lib/utils/deposit-refund.ts';
 	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 
 	let {
@@ -89,7 +90,7 @@
 		<input type="hidden" name="settledAt" value={settledAt} />
 		<p>{money(undoes.collected + undoes.giftCard)} seront de nouveau à régler sur place.</p>
 		{#if undoes.giftCard > 0}
-			<p class="mt-1">{money(undoes.giftCard)} reviennent sur la carte cadeau utilisée sur place.</p>
+			<p class="mt-1">{backOnDoorCardFr(undoes.giftCard, currency)}</p>
 		{/if}
 		<!-- Two lines are kept for the refusal: the buttons do not move. -->
 		<p class="my-3 min-h-10 leading-5 font-medium text-red-700 dark:text-red-300" role="alert">{error ?? ''}</p>

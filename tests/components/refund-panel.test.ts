@@ -30,9 +30,9 @@ afterEach(() => {
 const HELD = { giftCard: 0, bankCard: 10000, lost: 0, giftCardRefusal: null };
 const REFUSED = { kind: 'refund_failed', amount: 4320, detail: 'Plus assez d’argent sur le compte Stripe', stripeSays: null, guestWasTold: false, unanswered: false };
 const reservation = { id: 'r1', status: 'confirmed', currency: 'EUR', guestEmail: 'elio@example.com' };
-type Changes = { reservation?: object; held?: object; owed?: object | null };
-const props = ({ reservation: changes, held, owed }: Changes = {}) => ({
-	component: RefundPanel, reservation: { ...reservation, ...changes }, held: { ...HELD, ...held }, owed: owed === undefined ? REFUSED : owed,
+type Changes = { reservation?: object; held?: object; owed?: object | null; guestReach?: 'email' | 'sms' | 'none' };
+const props = ({ reservation: changes, held, owed, guestReach = 'email' }: Changes = {}) => ({
+	component: RefundPanel, reservation: { ...reservation, ...changes }, held: { ...HELD, ...held }, owed: owed === undefined ? REFUSED : owed, guestReach,
 });
 const show = (changes?: Changes) => render(WithToasts, props(changes));
 const opener = () => screen.queryByRole('button', { name: 'Traiter le remboursement' });
@@ -129,10 +129,13 @@ describe('open', () => {
 		for (const sentence of sentences) expect(said).toContainEqual(typeof sentence === 'string' ? sentence : expect.stringMatching(sentence));
 	});
 
-	it('does not promise an email to who has none', async () => {
-		show({ reservation: { guestEmail: null } });
+	it.each([
+		['sms', 'La réservation reste valable. Le remboursement est définitif et le client reçoit un SMS.'],
+		['none', 'La réservation reste valable. Le remboursement est définitif. Le client ne sera pas prévenu : appelez-le.'],
+	] as const)('promises no email to a guest told by %s', async (guestReach, sentence) => {
+		show({ guestReach });
 		await open();
-		expect(screen.getByText(/Le client n’a pas d’email : prévenez-le\.$/)).toBeVisible();
+		expect(screen.getByText(sentence)).toBeVisible();
 	});
 });
 

@@ -15,7 +15,8 @@ import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { giftCardPaidAtDoor } from './door-payments';
 import { depositsPaid } from './deposit';
-import { heldTotal, type DepositHeld } from '#lib/utils/deposit-refund.ts';
+import { heldTotal, type DepositHeld, type DoorCredit } from '#lib/utils/deposit-refund.ts';
+import type { GuestReach } from '#lib/utils/guest-notice.ts';
 
 /** One party (a confirmed Reservation), with only the allowed fields. */
 export interface DayGuestParty {
@@ -65,6 +66,10 @@ export interface DayGuestParty {
 	refundable?: number;
 	/** Where it would go back, gift card or bank card — only with cancel_refund. */
 	depositHeld?: DepositHeld;
+	/** How a cancellation or a refund would be told, never the address — only with cancel_refund. */
+	guestReach?: GuestReach;
+	/** What a cancellation would do with gift cards used at the door — only with cancel_refund. */
+	doorCredit?: DoorCredit;
 	/** The Refund Policy's suggestion for a guest cancellation, in cents,
 	 * null when the policy suggests nothing (a manual policy). */
 	suggestedRefund?: number | null;

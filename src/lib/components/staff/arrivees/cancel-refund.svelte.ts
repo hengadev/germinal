@@ -4,7 +4,8 @@
  * passe donc par ce module plutôt que par des props. `target` null =
  * fermée. Le formulaire vit dans la carte de chaque partie.
  */
-import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
+import type { DepositHeld, DoorCredit } from '#lib/utils/deposit-refund.ts';
+import type { GuestReach } from '#lib/utils/guest-notice.ts';
 
 export interface CancelRefundTarget {
 	reservationId: string;
@@ -21,6 +22,12 @@ export interface CancelRefundTarget {
 	/** Ce que la politique d'annulation suggère, en centimes (null : politique manuelle). */
 	suggested: number | null;
 	currency: string;
+	/** Comment le client sera prévenu. */
+	guestReach: GuestReach;
+	/** Encaissé sur le terminal, en centimes : rien ici ne le rend. */
+	collectedOnSite: number;
+	/** Ce que l'annulation rend aux cartes cadeau utilisées sur place. */
+	doorCredit?: DoorCredit;
 }
 
 export const cancelRefundForm = $state({

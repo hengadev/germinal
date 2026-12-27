@@ -20,6 +20,8 @@ import { incrementCheckoutCounter, incrementReservationCounter } from '../metric
 import { eventSessions, payments, reservationStatusEnum, reservations } from '../db/schema';
 import { subscribeFromReservation } from './subscribers';
 import { creditReservationGiftCardShare } from './gift-cards';
+import { creditDoorOnCancel } from './balance';
+import type { DoorCredit } from '#lib/utils/deposit-refund.ts';
 
 export type ReservationStatus = (typeof reservationStatusEnum.enumValues)[number];
 
@@ -197,16 +199,24 @@ export async function expireReservationOnHoldTimeout(reservationId: string): Pro
 /**
  * **confirmed → cancelled** (by default; `from` widens the statuses a
  * caller may cancel). One short transaction: the conditional update and the
- * capacity restore. Of any number of concurrent cancellations exactly one
+ * capacity restore, and the credit of the gift cards used at the door. Of any number of concurrent cancellations exactly one
  * wins; the losers change nothing. The winner gets what it needs to refund
  * and notify after the commit.
  */
 export async function cancelReservationTransition(
 	reservationId: string,
-	options: { from?: ReservationStatus[] } = {}
+	options: { from?: ReservationStatus[]; actorId?: string } = {}
 ): Promise<
 	| { won: false }
-	| { won: true; eventSessionId: string; quantity: number; allowWaitlist: boolean; previousStatus: ReservationStatus }
+	| {
+			won: true;
+			eventSessionId: string;
+			quantity: number;
+			allowWaitlist: boolean;
+			previousStatus: ReservationStatus;
+			/** What went back on the gift cards used at the door. */
+			door: DoorCredit | null;
+	  }
 > {
 	const from = options.from ?? ['confirmed'];
 	return db.transaction(async (tx: typeof db) => {
@@ -232,8 +242,12 @@ export async function cancelReservationTransition(
 				? null
 				: await restoreCapacity(tx, cancelled.eventSessionId, cancelled.quantity);
 
+		// Winner only: what gift cards paid at the door goes back to them.
+		const door = await creditDoorOnCancel(tx, reservationId, options.actorId ?? null);
+
 		return {
 			won: true,
+			door,
 			eventSessionId: cancelled.eventSessionId,
 			quantity: current.status === 'expired' ? 0 : cancelled.quantity,
 			allowWaitlist: seating?.allowWaitlist ?? false,

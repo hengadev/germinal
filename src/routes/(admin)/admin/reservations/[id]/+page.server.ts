@@ -13,7 +13,8 @@ import {
 	loadReservationExtras,
 	type ReservationExtraChoice,
 } from '#lib/server/services/event-extras.ts';
-import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
+import type { DepositHeld, DoorCredit } from '#lib/utils/deposit-refund.ts';
+import { guestReach } from '#lib/utils/guest-notice.ts';
 import type { MoneyAlert } from '#lib/server/services/money-alerts.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 
@@ -76,6 +77,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			party: {
 				depositPaid: refundableAmount(mockPayment),
 				depositHeld: { giftCard: 0, bankCard: refundableAmount(mockPayment), lost: 0, giftCardRefusal: null } as DepositHeld,
+				guestReach: guestReach({ ...reservation, notificationPreference: 'both' }),
+				doorCredit: null as DoorCredit | null,
 				checkedIn: 0,
 				availableCapacity: null as number | null,
 				totalCapacity: null as number | null,
@@ -222,6 +225,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			.filter((c) => c.undoneAt === null)
 			.reduce((sum, c) => sum + c.guests, 0);
 		const { depositPaid } = await import('#lib/server/services/deposit.ts');
+		const { doorPlans } = await import('#lib/server/services/door-payments.ts');
 		const { heldTotal } = await import('#lib/utils/deposit-refund.ts');
 		const deposit = await depositPaid(db, params.id);
 
@@ -260,6 +264,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			party: {
 				depositPaid: heldTotal(deposit.held),
 				depositHeld: deposit.held,
+				guestReach: guestReach(reservation),
+				doorCredit: (await doorPlans(db, [params.id])).get(params.id)?.credit ?? null,
 				checkedIn,
 				availableCapacity: seating?.availableCapacity ?? null,
 				totalCapacity: seating?.totalCapacity ?? null,

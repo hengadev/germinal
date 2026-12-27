@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('an amount to give back', () => {
-	const target = { reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR' };
+	const target = { reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR', guestReach: 'email' as const, collectedOnSite: 0 };
 	const field = () => screen.getByLabelText<HTMLInputElement>('Montant à rembourser');
 
 	async function give(amount: string) {

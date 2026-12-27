@@ -16,7 +16,15 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import OnSiteMoney from '#lib/components/OnSiteMoney.svelte';
+	import KeptSentence from '#lib/components/KeptSentence.svelte';
 	import type { DepositHeld } from '#lib/utils/deposit-refund.ts';
+	import {
+		CANCELLATION_NOTICES_FR,
+		cancellationNoticeFr,
+		refundNoticeFr,
+		refundNoticesFr
+	} from '#lib/utils/guest-notice.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
@@ -157,6 +165,7 @@
 					<p class="text-sm text-foreground tabular-nums">
 						Payé en ligne : {formatCurrency(target.paidOnline, target.currency, 'fr-FR')}
 					</p>
+					<OnSiteMoney collected={target.collectedOnSite} door={target.doorCredit} currency={target.currency} />
 
 					<div class="space-y-2">
 						<label class="{CHOICE} {cancelledBy === 'guest' ? 'border-foreground bg-muted/40' : 'border-border-card'}">
@@ -203,7 +212,9 @@
 						currency={target.currency}
 					/>
 
-					<SheetMessage message={error} />
+					<SheetMessage message={error}>
+						<KeptSentence text={cancellationNoticeFr(target.guestReach)} wordings={CANCELLATION_NOTICES_FR} />
+					</SheetMessage>
 
 					<button
 						type="submit"
@@ -250,7 +261,10 @@
 					<GiftCardOwed held={target.depositHeld} {amount} currency={target.currency} />
 
 					<SheetMessage message={error}>
-						La réservation reste valable. Le remboursement est définitif et le client reçoit un email.
+						<KeptSentence
+							text={refundNoticeFr(target.guestReach, { stays: true, held: target.depositHeld })}
+							wordings={refundNoticesFr(true)}
+						/>
 					</SheetMessage>
 
 					<button

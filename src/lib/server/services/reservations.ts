@@ -21,7 +21,7 @@ import { subscribeFromReservation } from './subscribers';
 import { cancelReservationTransition, expireReservationOnHoldTimeout } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
 import { depositPaid } from './deposit';
-import { heldTotal } from '#lib/utils/deposit-refund.ts';
+import { heldTotal, type DoorCredit } from '#lib/utils/deposit-refund.ts';
 import { findUsableGiftCard, redeemGiftCard, type GiftCardUnusableReason } from './gift-cards';
 import { resolveBookingExtras, type ReservationExtraSnapshot } from './event-extras';
 import { splitDeposit } from '#lib/utils/gift-card.ts';
@@ -979,10 +979,10 @@ export async function markExpiredPaymentClosed(paymentId: string) {
  * or still-pending Reservation): capacity is restored and the guest
  * notified once, however many cancels race.
  */
-export async function cancelReservation(reservationId: string) {
+export async function cancelReservation(reservationId: string, actorId?: string) {
 	const reservation = await loadReservationForCancel(reservationId);
 
-	const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed', 'pending'] });
+	const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed', 'pending'], actorId });
 	if (!outcome.won) {
 		throw new Error('Reservation is already cancelled');
 	}
@@ -994,6 +994,7 @@ export async function cancelReservation(reservationId: string) {
 		sessionId: outcome.eventSessionId,
 		quantity: outcome.quantity,
 		allowWaitlist: outcome.allowWaitlist,
+		door: outcome.door,
 	};
 }
 
@@ -1059,10 +1060,15 @@ export async function processRefund(
 
 	// If not already cancelled, cancel the reservation (once).
 	let cancelledNow = false;
+	let door: DoorCredit | null = null;
 	if (reservation.status !== 'cancelled') {
-		const outcome = await cancelReservationTransition(reservationId, { from: ['confirmed', 'pending'] });
+		const outcome = await cancelReservationTransition(reservationId, {
+			from: ['confirmed', 'pending'],
+			actorId: options.actorId,
+		});
 		cancelledNow = outcome.won;
 		if (outcome.won) {
+			door = outcome.door;
 			await notifyWaitlistOfFreedSeats(outcome);
 		} else if (options.cancelling) {
 			throw new Error('Reservation is already cancelled');
@@ -1086,7 +1092,7 @@ export async function processRefund(
 		await notifyGuestOfCancellation(reservation, refund, { isPartialRefund: refund.amount < refundable });
 	}
 
-	return { success: true, refund, cancelledNow };
+	return { success: true, refund, cancelledNow, door };
 }
 
 /**

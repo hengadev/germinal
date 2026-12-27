@@ -81,7 +81,8 @@ export async function depositsPaid(
 					)
 				)
 		: [];
-	const byHand: { reservationId: string | null; action: string; metadata: unknown; at: Date }[] = byGiftCard.length
+	// Every Reservation: a card used at the door can leave money to give by hand too.
+	const byHand: { reservationId: string | null; action: string; metadata: unknown; at: Date }[] = rows.length
 		? await runner
 				.select({
 					reservationId: auditLog.entityId,
@@ -94,7 +95,7 @@ export async function depositsPaid(
 					and(
 						eq(auditLog.entityType, 'reservation'),
 						inArray(auditLog.action, [OWED_OTHERWISE_ACTION, GIVEN_OTHERWISE_ACTION]),
-						inArray(auditLog.entityId, byGiftCard)
+						inArray(auditLog.entityId, reservationIds)
 					)
 				)
 				.orderBy(asc(auditLog.createdAt))
@@ -104,16 +105,17 @@ export async function depositsPaid(
 		const own = lines.filter((line) => line.reservationId === id);
 		const giftCardRefunded = own.reduce((sum, line) => (line.reason === 'refund' ? sum + line.amount : sum), 0);
 		const ownByHand = byHand.filter((line) => line.reservationId === id);
-		const owedOtherwiseEver = ownByHand.reduce(
-			(sum, { action, metadata }) =>
-				action === OWED_OTHERWISE_ACTION ? sum + ((metadata as { owedOtherwise?: number } | null)?.owedOtherwise ?? 0) : sum,
-			0
-		);
+		const owed = ownByHand
+			.filter((line) => line.action === OWED_OTHERWISE_ACTION)
+			.map(({ metadata }) => metadata as { owedOtherwise?: number; giftCard?: GiftCardRefusal; door?: boolean } | null);
+		const owedOtherwiseEver = owed.reduce((sum, line) => sum + (line?.owedOtherwise ?? 0), 0);
+		// What a card paid at the door is no part of the Deposit: it takes nothing from its share.
+		const ofTheDeposit = owed.reduce((sum, line) => (line?.door ? sum : sum + (line?.owedOtherwise ?? 0)), 0);
 		const givenOtherwise = ownByHand
 			.filter((line) => line.action === GIVEN_OTHERWISE_ACTION)
 			.map(({ metadata, at }) => ({ amount: (metadata as { amount: number }).amount, at }));
 		const owedOtherwise = givenOtherwise.reduce((owed, { amount }) => owed - amount, owedOtherwiseEver);
-		const share = Math.max(0, giftCardAmount - giftCardRefunded - owedOtherwiseEver);
+		const share = Math.max(0, giftCardAmount - giftCardRefunded - ofTheDeposit);
 
 		const card = own.find((line) => line.reason === 'booking');
 		let refusal: GiftCardRefusal | null = null;
@@ -125,7 +127,12 @@ export async function depositsPaid(
 		const bankCard = refundableAmount(payment);
 		deposits.set(id, {
 			paid: bankCard + (payment?.refundedAmount ?? 0) + giftCardAmount,
-			held: { giftCard, bankCard, lost, giftCardRefusal: refusal ?? (lost > 0 ? 'full' : null) },
+			held: {
+				giftCard,
+				bankCard,
+				lost,
+				giftCardRefusal: refusal ?? (lost > 0 ? 'full' : (owed.find((line) => line?.door)?.giftCard ?? null)),
+			},
 			giftCardRefunded,
 			owedOtherwise,
 			owedOtherwiseEver,

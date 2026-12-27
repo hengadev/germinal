@@ -3,6 +3,8 @@
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import OnSiteMoney from '#lib/components/OnSiteMoney.svelte';
+	import { cancellationNoticeFr } from '#lib/utils/guest-notice.ts';
 	import BalanceSettled from '#lib/components/admin/BalanceSettled.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
@@ -321,7 +323,7 @@ END:VCALENDAR`;
 
 	{#if refundOnTop}
 		<div class="mb-6 space-y-3 lg:hidden">
-			<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+			<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
 		</div>
 	{/if}
 
@@ -522,7 +524,7 @@ END:VCALENDAR`;
 						</ul>
 					</div>
 				{/if}
-				{#if data.reservation.payment || data.reservation.giftCardAmount > 0}
+				{#if data.reservation.payment || data.reservation.giftCardAmount > 0 || data.reservation.giftCardOwedUpTo > 0}
 					<div class="mt-4 space-y-3 border-t border-border-card pt-4">
 						{#if data.reservation.giftCardAmount > 0}
 							<p class="font-medium text-foreground">
@@ -536,26 +538,26 @@ END:VCALENDAR`;
 									</span>
 								</div>
 							{/if}
-							{#if data.reservation.giftCardOwedOtherwise > 0}
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<p class="font-medium text-red-700 dark:text-red-300">
-										{owedOtherwiseFr(data.party.depositHeld.giftCardRefusal, data.reservation.giftCardOwedOtherwise, data.reservation.currency)}
-									</p>
-									<GivenOtherwise
-										reservationId={data.reservation.id}
-										guestName={data.reservation.guestName}
-										amount={data.reservation.giftCardOwedOtherwise}
-										upTo={data.reservation.giftCardOwedUpTo}
-										currency={data.reservation.currency}
-									/>
-								</div>
-							{/if}
-							{#each data.reservation.givenOtherwise as given (given.at)}
-								<p class="text-foreground">
-									{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {formatSeatingDate(given.at, data.reservation.session.event.timeZone, 'fr', { day: 'numeric', month: 'long', year: 'numeric' })}
-								</p>
-							{/each}
 						{/if}
+						{#if data.reservation.giftCardOwedOtherwise > 0}
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<p class="font-medium text-red-700 dark:text-red-300">
+									{owedOtherwiseFr(data.party.depositHeld.giftCardRefusal, data.reservation.giftCardOwedOtherwise, data.reservation.currency)}
+								</p>
+								<GivenOtherwise
+									reservationId={data.reservation.id}
+									guestName={data.reservation.guestName}
+									amount={data.reservation.giftCardOwedOtherwise}
+									upTo={data.reservation.giftCardOwedUpTo}
+									currency={data.reservation.currency}
+								/>
+							</div>
+						{/if}
+						{#each data.reservation.givenOtherwise as given (given.at)}
+							<p class="text-foreground">
+								{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {formatSeatingDate(given.at, data.reservation.session.event.timeZone, 'fr', { day: 'numeric', month: 'long', year: 'numeric' })}
+							</p>
+						{/each}
 						{#if data.reservation.payment}
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Statut</span>
@@ -702,7 +704,7 @@ END:VCALENDAR`;
 				<div class="flex flex-col gap-3">
 					<!-- `contents`, so that a panel with nothing to say takes no room. -->
 					<div class={refundOnTop ? 'hidden lg:contents' : 'contents'}>
-						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} />
+						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
 					</div>
 
 					<!-- Admin Actions -->
@@ -825,6 +827,12 @@ END:VCALENDAR`;
 									amount={cancelledBy === 'germinal' ? cancellation.germinalAmount / 100 : cancelAmountInput}
 									currency={data.reservation.currency}
 								/>
+								<OnSiteMoney
+									collected={data.reservation.balanceSettledAmount}
+									door={data.party.doorCredit}
+									currency={data.reservation.currency}
+								/>
+								<p class="text-sm text-foreground-alt">{cancellationNoticeFr(data.party.guestReach)}</p>
 
 								<div class="flex gap-2">
 									<button

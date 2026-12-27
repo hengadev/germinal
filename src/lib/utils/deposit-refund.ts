@@ -60,6 +60,25 @@ export function refundSharesFr(held: DepositHeld, amount: number, currency: stri
 	return bankCard > 0 ? `${onGiftCard}, ${money(bankCard)} sur la carte bancaire.` : `${onGiftCard}.`;
 }
 
+/** What a cancellation does with what gift cards paid at the door, in minor units. */
+export interface DoorCredit {
+	/** Back on the cards used. */
+	giftCard: number;
+	/** What they can no longer take: to give back by hand. */
+	lost: number;
+	giftCardRefusal: GiftCardRefusal | null;
+}
+
+/** « 35,00 € reviennent sur la carte cadeau utilisée sur place. » */
+export function backOnDoorCardFr(cents: number, currency: string): string {
+	return `${formatCurrency(cents, currency, 'fr-FR')} reviennent sur la carte cadeau utilisée sur place.`;
+}
+
+/** What was collected on the terminal stays with the venue: nothing here gives it back. */
+export function collectedOnSiteFr(cents: number, currency: string): string {
+	return `Réglé sur place : ${formatCurrency(cents, currency, 'fr-FR')}. À rendre vous-même au client : l’app ne le fait pas.`;
+}
+
 /** What Stripe did not give back of a refund: still owed. */
 export interface MissingRefund {
 	/** In minor units. */
@@ -92,14 +111,17 @@ export function cancelledFr(
 		owedOtherwise: number;
 		giftCardRefusal: GiftCardRefusal | null;
 		missing?: MissingRefund | null;
+		door?: DoorCredit | null;
 		currency: string;
 	},
 	reader: RefundReader
 ): string {
-	const { appliedAmount, owedOtherwise, giftCardRefusal, missing, currency } = result;
+	const { appliedAmount, owedOtherwise, giftCardRefusal, missing, door, currency } = result;
 	const rest = [
 		...(owedOtherwise > 0 ? [owedOtherwiseFr(giftCardRefusal, owedOtherwise, currency)] : []),
 		...(missing ? [missingRefundFr(missing, currency, reader)] : []),
+		...(door && door.giftCard > 0 ? [backOnDoorCardFr(door.giftCard, currency)] : []),
+		...(door && door.lost > 0 ? [owedOtherwiseFr(door.giftCardRefusal, door.lost, currency)] : []),
 	];
 	const done =
 		appliedAmount > 0

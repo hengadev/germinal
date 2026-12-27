@@ -10,11 +10,14 @@
  */
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
+import { auditLog, eventDays, eventServices, eventSessions, giftCardLedger, giftCards, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import { balanceToCollect, type BalanceRevision, type PaidOnSite } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { recordAuditLog } from './audit-log';
+import { OWED_OTHERWISE_ACTION } from './deposit';
+import { doorPlans } from './door-payments';
+import type { DoorCredit } from '#lib/utils/deposit-refund.ts';
 import type { DayGuestList } from './day-guest-list';
 import { creditGiftCard, findUsableGiftCard, redeemGiftCard } from './gift-cards';
 
@@ -193,6 +196,37 @@ async function creditDoorGiftCards(
 		});
 		if (!credited.ok) throw new GiftCardCreditRefused(credited.error);
 	}
+}
+
+/**
+ * A cancellation gives the gift cards used at the door what they paid, in its
+ * transaction and under the Reservation's lock: once, since only one request
+ * cancels. What a card can no longer take goes to À traiter; the cancellation
+ * is not refused for it.
+ */
+export async function creditDoorOnCancel(
+	tx: typeof db,
+	reservationId: string,
+	actorId: string | null
+): Promise<DoorCredit | null> {
+	const plan = (await doorPlans(tx, [reservationId], { lock: true })).get(reservationId);
+	if (!plan) return null;
+	for (const { code, amount } of plan.cards) {
+		const credited = await creditGiftCard(code, { amount, reason: 'door', reservationId, actorId, tx });
+		if (!credited.ok) throw new GiftCardCreditRefused(credited.error);
+	}
+	const { lost, giftCardRefusal } = plan.credit;
+	if (lost > 0) {
+		// Not recordAuditLog: without this line, the money would be forgotten.
+		await tx.insert(auditLog).values({
+			adminId: actorId,
+			action: OWED_OTHERWISE_ACTION,
+			entityType: 'reservation',
+			entityId: reservationId,
+			metadata: { amount: 0, owedOtherwise: lost, giftCard: giftCardRefusal, door: true },
+		});
+	}
+	return plan.credit;
 }
 
 /**
