@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { events, eventDays, eventExtras, eventServices, eventSessions, guestNotes, reservationExtras, reservations } from '../../src/lib/server/db/schema';
 import { dayOf } from '../../src/lib/utils/event-time';
 import { staffAccess, type StaffWho } from '../../src/lib/staff/access';
-import { STARTING_STAFF_ROLES } from '../../src/lib/staff/permissions';
+import { STARTING_STAFF_ROLES, type StaffPermission } from '../../src/lib/staff/permissions';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -213,6 +213,33 @@ describe('day guest list', () => {
 		expect(leaks(list)).toBe(false);
 	});
 
+	it('Cuisine reads a name beside a diet only, and still counts every guest', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		await s.reservation(s.todaySeating.seating.id, 'Alice Martin', { quantity: 3, dietary: 'Allergie au sésame' });
+		await s.reservation(s.todaySeating.seating.id, 'Bob Durand', { quantity: 2, dietary: null });
+		await s.reservation(s.todaySeating.seating.id, 'Chloé Petit', { quantity: 4, dietary: ' \n\t ' });
+		const svc = await import('../../src/lib/server/services/day-guest-list');
+		const read = async (permissions: StaffPermission[]) =>
+			(await svc.getDayGuestList(
+				accessFor({ kind: 'assignment', rolePermissions: permissions }, [s.today], now),
+				s.event.id
+			))!;
+
+		const kitchen = await read(['dietary']);
+		expect(kitchen.seatings[0].booked).toBe(9);
+		expect(kitchen.seatings[0].parties.filter((party) => 'guestName' in party)).toEqual([
+			{ guestName: 'Alice Martin', quantity: 3, dietaryRequirements: 'Allergie au sésame' },
+		]);
+		const sent = JSON.stringify(kitchen);
+		expect(sent).not.toContain('Bob Durand');
+		expect(sent).not.toContain('Chloé Petit');
+
+		// With the guest list as well, nobody's name is kept back.
+		const both = await read(['guest_list', 'dietary']);
+		expect(both.seatings[0].parties.map((party) => party.guestName)).toEqual(['Alice Martin', 'Bob Durand', 'Chloé Petit']);
+	});
+
 	it('with each role, the diet is its text, the mark « declared », or nothing', async () => {
 		const now = new Date();
 		const s = await seed(now);
@@ -301,7 +328,7 @@ describe('day guest list', () => {
 			expect(Object.keys(line).sort()).toEqual(['nameEn', 'nameFr', 'quantity', 'unit', 'unitPrice']);
 		}
 		for (const party of list.seatings[0].parties) {
-			expect(Object.keys(party).sort()).toEqual(['dietaryRequirements', 'guestName', 'quantity']);
+			expect(Object.keys(party).sort()).toEqual(['dietaryRequirements', 'quantity']);
 		}
 		for (const { id } of [alice, bob, chloe]) expect(JSON.stringify(list)).not.toContain(id);
 

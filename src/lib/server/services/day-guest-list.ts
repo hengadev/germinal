@@ -21,6 +21,7 @@ import { heldTotal, type DepositHeld } from '#lib/utils/deposit-refund.ts';
 export interface DayGuestParty {
 	/** Reservation id — only with the guest list permission. */
 	id?: string;
+	/** With the Dietary Requirements permission alone, only beside a diet. */
 	guestName?: string;
 	quantity?: number;
 	/** The Balance, in cents, paid or not — only with the guest list. */
@@ -139,6 +140,9 @@ export function dayGuestFields(access: StaffAccess): {
 
 type PartyColumns = SelectedFields;
 
+/** Something was declared, told in the database: blanks alone declare nothing. */
+const declaresDiet = sql<boolean>`coalesce(${reservations.dietaryRequirements} ~ '\\S', false)`;
+
 /**
  * The select columns for a party row: the Seating id (grouping is always
  * allowed) and only the party fields the access allows.
@@ -179,15 +183,16 @@ function partyColumns(access: StaffAccess): PartyColumns {
 		)`;
 	}
 	if (fields.dietary) {
-		columns.guestName = reservations.guestName;
+		// The kitchen reads a name beside a diet only: the others are never read
+		// for this person. Every party's size counts towards the « couverts ».
+		if (!fields.guestList) {
+			columns.guestName = sql<string | null>`case when ${declaresDiet} then ${reservations.guestName} end`;
+		}
 		columns.quantity = reservations.quantity;
 		columns.dietaryRequirements = reservations.dietaryRequirements;
 	}
-	if (fields.guestList && !fields.dietary) {
-		// Told apart in the database, so that the text is never read for this
-		// person. Blanks alone declare nothing.
-		columns.dietaryDeclared = sql<boolean>`coalesce(${reservations.dietaryRequirements} ~ '\\S', false)`;
-	}
+	// The text itself is never read for this person.
+	if (fields.guestList && !fields.dietary) columns.dietaryDeclared = declaresDiet;
 	if (fields.contact) {
 		columns.guestPhone = reservations.guestPhone;
 		columns.guestEmail = reservations.guestEmail;
@@ -250,9 +255,10 @@ async function daySeatings(eventId: string, day: string): Promise<DayGuestSeatin
 
 type PartyRow = DayGuestParty & { seatingId: string };
 
-/** Strip the grouping key from a row. */
+/** Strip the grouping key from a row, and a name kept back (partyColumns). */
 function toParty(row: PartyRow): DayGuestParty {
 	const { seatingId: _seatingId, ...party } = row;
+	if (party.guestName === null) delete party.guestName;
 	return party;
 }
 

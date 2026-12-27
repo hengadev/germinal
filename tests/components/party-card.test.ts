@@ -384,11 +384,12 @@ describe('the minute after « Marquer réglé »', () => {
 });
 
 describe('the diet on the card', () => {
-	it('is only said to have been declared, after the buttons, to who sees the guest list', () => {
+	it('is only said to have been declared, under the name, to who sees the guest list', () => {
 		drawFor(role('Salle'), { dietaryDeclared: true });
 		const mark = screen.getByText('Régime déclaré');
-		const settle = screen.getByRole('button', { name: 'Marquer réglé' });
-		expect(settle.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const due = screen.getByText(/Reste sur place/);
+		expect(mark.parentElement).toBe(due.parentElement);
+		expect(mark.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it('is its text, without the mark, to who may read it', () => {

@@ -257,8 +257,12 @@
 					{/each}
 				</div>
 			{/if}
-			{#if party.isComp || party.origin === 'walk_in' || balance || (party.quantity !== undefined && arrived > 0)}
+			{#if party.dietaryDeclared || party.isComp || party.origin === 'walk_in' || balance || (party.quantity !== undefined && arrived > 0)}
 				<div class="mt-1 flex flex-wrap gap-1.5">
+					{#if party.dietaryDeclared}
+						<!-- That something was declared, never what: the kitchen knows. -->
+						<span class={PILL}><ChefHat size={14} aria-hidden="true" /> Régime déclaré</span>
+					{/if}
 					{#if party.isComp}
 						<span class={PILL}><Gift size={14} aria-hidden="true" /> Offert</span>
 					{/if}
@@ -392,11 +396,6 @@
 				<span class="font-semibold">Régime&nbsp;:</span>
 				{party.dietaryRequirements}
 			</p>
-		</div>
-	{:else if party.dietaryDeclared}
-		<div class="mt-2 flex gap-2.5 rounded-md border border-foreground/80 px-3 py-1.5 text-sm text-foreground">
-			<ChefHat size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
-			<p class="font-semibold">Régime déclaré</p>
 		</div>
 	{/if}
 
