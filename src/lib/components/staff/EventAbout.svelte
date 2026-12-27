@@ -75,7 +75,8 @@
 		>
 			<MapPin size={16} class="shrink-0" aria-hidden="true" />
 			<span class="min-w-0">
-				{#each about.place as line (line)}
+				<!-- Not keyed: a venue and its city can read the same. -->
+				{#each about.place as line}
 					<span class="block">{line}</span>
 				{/each}
 			</span>
