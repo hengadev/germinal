@@ -12,6 +12,10 @@
 
 	let { scanTargets }: { scanTargets: { eventId: string; title: string }[] } = $props();
 
+	const events = $derived(page.url.pathname === '/staff' || page.url.pathname.startsWith('/staff/events'));
+	const tasks = $derived(page.url.pathname === '/staff/taches');
+	const account = $derived(page.url.pathname === '/staff/change-password');
+
 	function tabClass(active: boolean): string {
 		return active
 			? "flex-1 flex flex-col items-center justify-center gap-1 min-h-14 text-xs text-background dark:text-foreground"
@@ -33,21 +37,15 @@
 
 	<nav class="bg-foreground dark:bg-black dark:border-t dark:border-border-card pb-1 [@media(display-mode:standalone)]:pb-6" aria-label="Navigation mobile">
 		<div class="flex items-stretch">
-			<a
-				href="/staff?liste"
-				class={tabClass(page.url.pathname === '/staff' || page.url.pathname.startsWith('/staff/events'))}
-			>
+			<a href="/staff?liste" class={tabClass(events)} aria-current={events ? 'page' : undefined}>
 				<CalendarDays size={20} />
 				<span class="font-medium">Événements</span>
 			</a>
-			<a href="/staff/taches" class={tabClass(page.url.pathname === '/staff/taches')}>
+			<a href="/staff/taches" class={tabClass(tasks)} aria-current={tasks ? 'page' : undefined}>
 				<ListChecks size={20} />
 				<span class="font-medium">Tâches</span>
 			</a>
-			<a
-				href="/staff/change-password"
-				class={tabClass(page.url.pathname === '/staff/change-password')}
-			>
+			<a href="/staff/change-password" class={tabClass(account)} aria-current={account ? 'page' : undefined}>
 				<KeyRound size={20} />
 				<span class="font-medium">Compte</span>
 			</a>

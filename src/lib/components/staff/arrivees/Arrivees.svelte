@@ -23,6 +23,7 @@
 	import { slide } from 'svelte/transition';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { holdPlace, showCard } from './hold-place.ts';
+	import { holdKeyboard } from '#lib/actions/focus-back.ts';
 	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
 	import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
@@ -155,7 +156,10 @@
 	let bar = $state<HTMLElement | null>(null);
 	$effect.pre(() => {
 		list;
-		untrack(() => root && bar && holdPlace(root, bar));
+		untrack(() => {
+			if (root && bar) holdPlace(root, bar);
+			if (root) holdKeyboard(root);
+		});
 	});
 
 	$effect(() => {
@@ -251,7 +255,7 @@
 {/snippet}
 
 <!-- On a phone, the scan button floats over the end of the page: the last card can be scrolled above it. -->
-<div class="space-y-4 pb-16 lg:pb-0" bind:this={root}>
+<div class="space-y-4 pb-16 lg:pb-0" bind:this={root} data-arrivals>
 	{#if services.length > 1}
 		<nav class="flex gap-1.5" aria-label="Service">
 			{#each services as s (s.id)}

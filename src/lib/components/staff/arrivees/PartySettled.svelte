@@ -2,12 +2,15 @@
 	/**
 	 * A Balance that is settled: a solid black pill, and who and when — no
 	 * method. For a minute, « Annuler » stays next to it for whoever settled
-	 * it. It then goes away without moving anything: its place is kept.
+	 * it. It then goes away without moving anything: its place is kept, and
+	 * the keyboard, if it was there, goes to the card's ⋮.
 	 */
 	import { Check, LoaderCircle, Undo2 } from '@lucide/svelte';
 	import type { DayGuestParty } from '#lib/server/services/day-guest-list.ts';
 	import { settleTimeLabel } from './helpers';
 	import { canUndoOwn } from './own-undo.svelte.ts';
+	import { focusParty } from '#lib/actions/focus-back.ts';
+	import { untrack } from 'svelte';
 
 	let {
 		party,
@@ -23,6 +26,16 @@
 		busy?: boolean;
 		onundo: () => void;
 	} = $props();
+
+	let button = $state<HTMLButtonElement | null>(null);
+
+	// Before « Annuler » is hidden: what cannot be seen loses the keyboard to the top of the page.
+	$effect.pre(() => {
+		if (canUndo || canUndoOwn(party)) return;
+		untrack(() => {
+			if (button && document.activeElement === button) focusParty(party.id!, '[data-party-menu]');
+		});
+	});
 </script>
 
 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -34,6 +47,8 @@
 	{#if canUndo || party.ownUndoLeft !== undefined}
 		<!-- As high as the pill, but 44 px to the finger. -->
 		<button
+			bind:this={button}
+			data-unsettle
 			type="button"
 			onclick={onundo}
 			disabled={busy}

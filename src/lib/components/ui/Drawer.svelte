@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, getContext } from 'svelte';
 	import { browser } from '$app/env';
-	import { holdTab } from '#lib/actions/hold-tab.ts';
+	import { trapTab } from '#lib/actions/hold-tab.ts';
 	import { createVerticalSwipeHandler } from '#lib/utils/swipe.ts';
 
 	interface Props {
@@ -113,7 +113,7 @@
 <div
 	class="drawer"
 	bind:this={drawerEl}
-	{@attach isOpen && holdTab}
+	{@attach isOpen && trapTab}
 	class:visible={isOpen}
 	use:closeSwipeAction.action
 	role="dialog"

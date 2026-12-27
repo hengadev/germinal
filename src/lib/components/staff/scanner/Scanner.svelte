@@ -11,6 +11,8 @@
 	import { isAllIn, settleTimeLabel, usedTicketMessage, wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
+	import { arrivalSentence } from '#lib/components/staff/arrivees/arrival-said.svelte.ts';
+	import { inSight } from '#lib/actions/focus-back.ts';
 	import { findPartyByHash, getSnapshot, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { withWaiting } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
@@ -25,7 +27,7 @@
 	const toast = getToastContext();
 
 	/** What the scanner says, besides the party it has found. */
-	type Notice = { kind: 'refusal' | 'entered' | 'unrecognized'; message: string; detail?: string };
+	type Notice = { kind: 'refusal' | 'entered' | 'unrecognized'; message: string; detail?: string; aloud?: string };
 
 	let result = $state<{ party: ScanParty; offline?: boolean } | null>(null);
 	let notice = $state<Notice | null>(null);
@@ -113,8 +115,9 @@
 	}
 
 	function checkedIn(guests: number) {
+		const aloud = arrivalSentence(result?.party.guestName ?? 'Réservation', guests);
 		result = null;
-		notice = { kind: 'entered', message: `${guests} ${guests === 1 ? 'personne entrée' : 'personnes entrées'}.` };
+		notice = { kind: 'entered', message: `${guests} ${guests === 1 ? 'personne entrée' : 'personnes entrées'}.`, aloud };
 		if (flashTimer !== null) clearTimeout(flashTimer);
 		flashTimer = setTimeout(() => {
 			if (notice?.kind === 'entered') notice = null;
@@ -128,7 +131,8 @@
 		if (!(await withoutReload(() => openPage(`/staff/events/${eventId}?onglet=arrivees`, toast)))) return;
 		closeScanOverlay();
 		await tick();
-		document.getElementById('arrivees-search')?.focus();
+		// The page is drawn twice: the field of the copy on screen.
+		[...document.querySelectorAll<HTMLElement>('#arrivees-search')].find(inSight)?.focus();
 	}
 </script>
 
@@ -142,7 +146,8 @@
 				Billet lu, vérification…
 			</p>
 		{:else if notice?.kind === 'entered'}
-			<p class="flex min-h-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background">
+			<!-- What is seen is under the guest's sheet; what is heard names them. -->
+			<p aria-hidden="true" class="flex min-h-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background">
 				<Check size={18} class="shrink-0" aria-hidden="true" />
 				{notice.message}
 			</p>
@@ -203,4 +208,6 @@
 			</form>
 		{/if}
 	</div>
+
+	<p class="sr-only" role="status">{notice?.kind === 'entered' ? notice.aloud : ''}</p>
 </div>

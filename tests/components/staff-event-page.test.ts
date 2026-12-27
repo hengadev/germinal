@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import EventActionsMenu from '../../src/lib/components/staff/event-menu/EventActionsMenu.svelte';
+import HeaderActions from '../../src/lib/components/staff/nav/HeaderActions.svelte';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import EventPage from '../../src/routes/(staff)/staff/events/[id]/+page.svelte';
 import { refreshAll } from './app-navigation.ts';
@@ -83,15 +83,15 @@ describe('the phone’s copy of the day', () => {
 	});
 });
 
-describe('« Actualiser », in the menu of the event', () => {
+describe('« Actualiser », in the menu of the header', () => {
 	const choose = async () => {
-		await fireEvent.keyDown(screen.getByRole('button', { name: 'Plus d\'actions' }), { key: 'Enter' });
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu' }), { key: 'Enter' });
 		await fireEvent.click(await screen.findByRole('menuitem', { name: 'Actualiser' }));
 	};
 
 	it('reads the page again, or says that there is no network', async () => {
 		vi.useRealTimers();
-		render(WithToasts, { component: EventActionsMenu as never });
+		render(WithToasts, { component: HeaderActions as never, targets: { invite: [], closeBookings: [], walkIn: [] } });
 		await choose();
 		await waitFor(() => expect(refreshAll).toHaveBeenCalledOnce());
 

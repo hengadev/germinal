@@ -11,10 +11,16 @@
 	import Scanner from './Scanner.svelte';
 	import { scanOverlay, closeScanOverlay } from './scan-overlay.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
+	import { take } from '#lib/actions/focus-back.ts';
 
 	let { targets }: { targets: { eventId: string; title: string }[] } = $props();
 
 	const target = $derived(targets.find((t) => t.eventId === scanOverlay.eventId) ?? null);
+
+	let closeButton = $state<HTMLButtonElement | null>(null);
+	const takeClose = (node: HTMLElement) => {
+		take(node.querySelector('[data-scanner-close]'));
+	};
 
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') closeScanOverlay();
@@ -28,7 +34,7 @@
 		class="back-office fixed inset-0 z-[60] bg-background flex flex-col outline-none"
 		transition:fade={{ duration: motion(150) }}
 		{@attach holdTab}
-		{@attach (node: HTMLElement) => node.focus()}
+		{@attach takeClose}
 		role="dialog"
 		tabindex="-1"
 		aria-modal="true"
@@ -44,6 +50,8 @@
 				{/if}
 			</h2>
 			<button
+				bind:this={closeButton}
+				data-scanner-close
 				type="button"
 				onclick={closeScanOverlay}
 				aria-label="Fermer le scanner"
@@ -62,6 +70,8 @@
 							<button
 								type="button"
 								onclick={() => {
+									// The list leaves, and this button with it.
+									take(closeButton);
 									scanOverlay.eventId = t.eventId;
 									scanOverlay.picking = false;
 								}}

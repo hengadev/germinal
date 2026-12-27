@@ -1,7 +1,9 @@
 <script lang="ts">
 	/**
 	 * Le résultat d'un scan (issue 018) : la caméra reste visible en dessous,
-	 * la fiche du groupe glisse du bas de l'écran, à portée de pouce.
+	 * la fiche du groupe glisse du bas de l'écran, à portée de pouce. Une
+	 * fenêtre sur le scanner : annoncée au nom du groupe, le clavier sur
+	 * « Faire entrer », et rendu à « Fermer le scanner » ensuite.
 	 */
 	import { enhance } from '$app/forms';
 	import { fade, fly } from 'svelte/transition';
@@ -14,6 +16,8 @@
 	import { countInSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { keepArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { markOffline } from '#lib/staff/offline/online-state.svelte.ts';
+	import { holdTabAbove } from '#lib/actions/hold-tab.ts';
+	import { take } from '#lib/actions/focus-back.ts';
 
 	let {
 		eventId,
@@ -30,7 +34,13 @@
 		onDismiss: () => void;
 	} = $props();
 
+	const uid = $props.id();
 	const toast = getToastContext();
+	const overScanner = holdTabAbove(() => document.querySelector('[data-scanner-close]'));
+	// Nobody to let in, or not from here: the way back to the camera.
+	const takeEnter = (node: HTMLElement) => {
+		if (!take(node.querySelector('[data-enter]'))) take(node.querySelector('[data-dismiss]'));
+	};
 	const arrived = $derived(party.arrived);
 	const expected = $derived((party.quantity ?? 1) - arrived);
 	const mealExpected = $derived(party.meal ? isMealExpected(party.meal, new Date()) : true);
@@ -64,6 +74,18 @@
 	aria-hidden="true"
 ></div>
 <div
+	{@attach overScanner}
+	{@attach takeEnter}
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="{uid}-name"
+	tabindex="-1"
+	onkeydown={(event) => {
+		if (event.key !== 'Escape') return;
+		// This sheet closes, not the scanner under it.
+		event.stopPropagation();
+		onDismiss();
+	}}
 	data-no-swipe
 	class="fixed inset-x-0 bottom-0 z-[70] border-t-2 border-foreground bg-background shadow-[0_-8px_30px_rgb(0_0_0_/_0.25)]"
 	transition:fly|global={{ y: 320, duration: motion(250), easing: cubicOut }}
@@ -73,7 +95,7 @@
 
 		<div class="flex items-start justify-between gap-4">
 			<div class="min-w-0">
-				<h2 class="text-xl leading-snug font-semibold break-words text-foreground">
+				<h2 id="{uid}-name" class="text-xl leading-snug font-semibold break-words text-foreground">
 					{party.guestName}
 				</h2>
 				{#if party.meal && mealExpected}
@@ -102,6 +124,7 @@
 				</div>
 			</div>
 			<button
+				data-dismiss
 				type="button"
 				onclick={onDismiss}
 				aria-label="Fermer et reprendre le scan"
@@ -175,6 +198,7 @@
 						>
 					</span>
 					<button
+						data-enter
 						type="submit"
 						class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-base font-semibold text-background transition-colors hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60"
 					>
@@ -256,6 +280,7 @@
 				>
 			</span>
 			<button
+				data-enter
 				type="submit"
 				disabled={submitting}
 				aria-busy={submitting}

@@ -368,7 +368,7 @@ describe('the menu of the app', () => {
 });
 
 describe('signing out', () => {
-	const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Déconnexion' }).closest('form')!);
+	const signOut = () => fireEvent.submit(screen.getByRole('button', { name: 'Se déconnecter' }).closest('form')!);
 
 	it('waits for the network, without which the session would stay open', async () => {
 		noNetwork();
