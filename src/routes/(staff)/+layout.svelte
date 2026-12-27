@@ -143,8 +143,8 @@
 
     <!-- Mise en page bureau -->
     <div class="hidden lg:flex min-h-screen bg-muted/25">
-        <!-- Barre latérale -->
-        <aside class="w-64 bg-background border-r border-border-card flex flex-col">
+        <!-- Barre latérale : elle reste à l'écran, quelle que soit la longueur de la liste -->
+        <aside class="sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card flex flex-col">
             <div class="py-4.5 pr-4 pl-6 border-b border-border-card">
                 <div class="flex items-center justify-between gap-2">
                     <h1 class="text-xl font-bold text-foreground">Portail Staff</h1>
@@ -155,7 +155,8 @@
                 </OfflineState>
             </div>
 
-            <nav class="flex-1 p-4 space-y-1">
+            <!-- Sur une fenêtre basse, les entrées défilent entre l'en-tête et la déconnexion. -->
+            <nav class="min-h-0 flex-1 overflow-y-auto p-4 space-y-1">
                 <a
                     href="/staff?liste"
                     class="flex items-center gap-3 px-4 py-3 rounded-lg transition-colors {page.url.pathname === '/staff' || page.url.pathname.startsWith('/staff/events')
