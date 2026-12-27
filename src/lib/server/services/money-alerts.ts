@@ -141,7 +141,8 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 }
 
 /**
- * gift_card_lost: a part of a Deposit that was to go back on a gift card
+ * gift_card_lost: a part of a Deposit, or of what was paid at the door before a
+ * cancellation, that was to go back on a gift card
  * which can no longer take it (cancelled, expired), as the Journal tells.
  * Nothing in the app gives it back: a person does, by another means, and
  * says so (« C'est rendu »).

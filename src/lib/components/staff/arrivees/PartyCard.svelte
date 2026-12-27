@@ -127,7 +127,10 @@
 			refundable: party.refundable ?? 0,
 			depositHeld: party.depositHeld,
 			suggested: party.suggestedRefund ?? null,
-			currency: party.currency ?? 'EUR'
+			currency: party.currency ?? 'EUR',
+			guestReach: party.guestReach ?? 'none',
+			collectedOnSite: party.balanceSettledAmount ?? 0,
+			doorCredit: party.doorCredit
 		});
 	}
 

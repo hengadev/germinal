@@ -67,7 +67,7 @@ describe('the menu of a guest', () => {
 });
 
 describe('the sheet « Rembourser sans annuler »', () => {
-	const target = { reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR' };
+	const target = { reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2, seatingLabel: '19 h 30', paidOnline: 4000, refundable: 4000, suggested: 4000, currency: 'EUR', guestReach: 'email' as const, collectedOnSite: 0 };
 	const STAYS = /^La réservation reste valable\./;
 
 	function open(changes: Partial<CancelRefundTarget> = {}) {
@@ -150,7 +150,7 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Stripe a refusé le remboursement.'));
 		expect(field()).toHaveValue('15');
 		// Hidden, and still there: it keeps the place, so that the button does not move.
-		expect(screen.getByText(STAYS)).toHaveClass('invisible');
+		expect(screen.getByText(STAYS).closest('.invisible')).not.toBeNull();
 
 		flushSync(closeCancelRefund);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

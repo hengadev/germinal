@@ -6,7 +6,7 @@
  * this Event's current Day. Also carries the refund figures each party card shows
  * (what was paid online, what remains refundable, the policy's suggestion).
  */
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from '../db';
 import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
@@ -21,6 +21,8 @@ import {
 	type CancelledBy,
 } from '#lib/utils/cancellation-refund.ts';
 import { cancelledFr, heldTotal } from '#lib/utils/deposit-refund.ts';
+import { guestReach, type GuestContact } from '#lib/utils/guest-notice.ts';
+import { doorPlans } from './door-payments';
 import { logger } from '../logger';
 
 export type PartyActionResult =
@@ -147,6 +149,19 @@ export async function withRefundInfo(
 
 	const ids = list.seatings.flatMap((s) => s.parties).map((p) => p.id).filter((id): id is string => Boolean(id));
 	const deposits = await depositsPaid(db, ids);
+	const contacts: (GuestContact & { id: string })[] = ids.length
+		? await db
+				.select({
+					id: reservations.id,
+					guestEmail: reservations.guestEmail,
+					guestPhone: reservations.guestPhone,
+					notificationPreference: reservations.notificationPreference,
+				})
+				.from(reservations)
+				.where(inArray(reservations.id, ids))
+		: [];
+	const reachOf = new Map(contacts.map((contact) => [contact.id, guestReach(contact)]));
+	const door = await doorPlans(db, ids);
 	const [event] = await db
 		.select({
 			refundPolicyType: events.refundPolicyType,
@@ -166,6 +181,8 @@ export async function withRefundInfo(
 			party.paidOnline = deposit?.paid ?? 0;
 			party.refundable = deposit ? heldTotal(deposit.held) : 0;
 			party.depositHeld = deposit?.held;
+			party.guestReach = reachOf.get(party.id);
+			party.doorCredit = door.get(party.id)?.credit;
 			party.suggestedRefund =
 				party.refundable > 0
 					? cancellationPreFill({

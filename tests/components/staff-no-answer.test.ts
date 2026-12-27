@@ -130,7 +130,7 @@ const SHEETS: [string, Open, RegExp][] = [
 		'« Annuler la réservation »',
 		() => {
 			draw(CancelRefundSheet);
-			const open = () => openCancelRefund('cancel', { ...party, paidOnline: 4000, refundable: 4000, suggested: 4000 });
+			const open = () => openCancelRefund('cancel', { ...party, paidOnline: 4000, refundable: 4000, suggested: 4000, guestReach: 'email', collectedOnSite: 0 });
 			flushSync(open);
 			return open;
 		},
@@ -140,7 +140,7 @@ const SHEETS: [string, Open, RegExp][] = [
 		'« Rembourser »',
 		async () => {
 			draw(CancelRefundSheet);
-			const open = () => openCancelRefund('refund', { ...party, paidOnline: 4000, refundable: 4000, suggested: null });
+			const open = () => openCancelRefund('refund', { ...party, paidOnline: 4000, refundable: 4000, suggested: null, guestReach: 'email', collectedOnSite: 0 });
 			flushSync(open);
 			await type(/^Montant/, '15');
 			return open;

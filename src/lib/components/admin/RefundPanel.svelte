@@ -11,18 +11,23 @@
 	import { RotateCcw } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
+	import KeptSentence from '#lib/components/KeptSentence.svelte';
+	import { refundNoticeFr, refundNoticesFr, type GuestReach } from '#lib/utils/guest-notice.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { heldTotal, refundSharesFr, splitRefund, type DepositHeld } from '#lib/utils/deposit-refund.ts';
+	import { heldTotal, refundSharesFr, type DepositHeld } from '#lib/utils/deposit-refund.ts';
 	import { closeRefundPanel, forgetRefund, openRefundPanel, refundPanel } from './refund-panel.svelte.ts';
 
 	let {
 		reservation,
 		held,
-		owed
+		owed,
+		guestReach
 	}: {
-		reservation: { id: string; status: string; currency: string; guestEmail: string | null };
+		reservation: { id: string; status: string; currency: string };
+		/** How the Guest would be told. */
+		guestReach: GuestReach;
 		/** What can still be given back, and where it goes. */
 		held: DepositHeld;
 		/** What À traiter says that is owed; null when nothing is. */
@@ -60,18 +65,8 @@
 	});
 
 	const cents = $derived(Math.round((refundPanel.amount || 0) * 100));
-	const shares = $derived(splitRefund(held, cents));
-	const consequence = $derived.by(() => {
-		const stays = reservation.status === 'confirmed' ? 'La réservation reste valable. ' : '';
-		if (shares.otherwise > 0 && shares.giftCard + shares.bankCard === 0) {
-			return `${stays}Rien ne part d’ici : ce montant sera à rendre autrement, et le client n’est pas prévenu.`;
-		}
-		return `${stays}${
-			reservation.guestEmail
-				? 'Le remboursement est définitif et le client reçoit un email.'
-				: 'Le remboursement est définitif. Le client n’a pas d’email : prévenez-le.'
-		}`;
-	});
+	const stays = $derived(reservation.status === 'confirmed');
+	const consequence = $derived(refundNoticeFr(guestReach, { stays, held }));
 
 	const open = () =>
 		openRefundPanel({ reservationId: reservation.id, status: reservation.status, refundable, owed: owed?.amount ?? null });
@@ -172,7 +167,7 @@
 
 			<!-- A refusal takes the place of what the button does: nothing moves. -->
 			<p class="min-h-20 text-sm leading-5 {refundPanel.error ? 'font-medium text-red-700 dark:text-red-300' : 'text-foreground-alt'}" aria-live="polite">
-				{refundPanel.error ?? consequence}
+				<KeptSentence text={refundPanel.error ?? consequence} wordings={refundNoticesFr(stays)} />
 			</p>
 
 			<div class="flex flex-wrap gap-2">

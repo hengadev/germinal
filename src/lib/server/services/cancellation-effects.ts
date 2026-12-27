@@ -14,6 +14,7 @@ import { logger } from '#lib/server/logger.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import type { GiftCardRefusal, MissingRefund } from '#lib/utils/deposit-refund.ts';
+import { guestChannels } from '#lib/utils/guest-notice.ts';
 import { startRefund } from './deposit';
 import { isRefusal, lastErrorAfterRefund, recordRefundFailure, RefundGivenUp, unansweredKey } from './refund-failure';
 
@@ -185,7 +186,8 @@ export async function notifyWaitlistOfFreedSeats(outcome: { eventSessionId: stri
 /**
  * Notify the guest of their cancellation, after the commit: a refund
  * notification if a refund went through, otherwise a plain cancellation
- * notification — by email, and by SMS if they opted in. Best-effort.
+ * notification — by the channels of `guestChannels`, which the sheets announce.
+ * Best-effort.
  */
 export async function notifyGuestOfCancellation(
 	reservation: ReservationForNotification,
@@ -211,9 +213,12 @@ export async function notifyGuestOfCancellation(
 	const eventTitle = (lang === 'fr' ? eventSession.event.titleFr || eventSession.event.titleEn : eventSession.event.titleEn) || '';
 	const sessionTitle = seatingTitle(eventSession, lang, { timeZone });
 
+	const channels = guestChannels(reservation);
 	try {
 		const email = await import('./email');
-		if (refund) {
+		if (!channels.email) {
+			// Nobody to write to.
+		} else if (refund) {
 			await email.sendRefundEmail({
 				guestEmail: reservation.guestEmail,
 				guestName: reservation.guestName,
@@ -245,7 +250,7 @@ export async function notifyGuestOfCancellation(
 		logger.error({ err: error }, 'Failed to send cancellation email');
 	}
 
-	if (reservation.guestPhone && reservation.notificationPreference !== 'email') {
+	if (channels.sms && reservation.guestPhone) {
 		try {
 			const sms = await import('./sms');
 			if (refund) {

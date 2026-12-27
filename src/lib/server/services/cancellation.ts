@@ -28,7 +28,7 @@ import {
 	type CancelledBy,
 	type GuestCancellationTerms,
 } from '#lib/utils/cancellation-refund.ts';
-import { heldTotal, splitRefund, type GiftCardRefusal, type MissingRefund } from '#lib/utils/deposit-refund.ts';
+import { heldTotal, splitRefund, type GiftCardRefusal, type MissingRefund, type DoorCredit } from '#lib/utils/deposit-refund.ts';
 import { cancelReservation, processRefund } from './reservations';
 
 /** A cancellation refused for a reason the Admin can act on (French). */
@@ -85,6 +85,8 @@ export interface CancelWithRefundResult {
 	/** What a gift card could not take back: in À traiter, minor units. */
 	owedOtherwise: number;
 	giftCardRefusal: GiftCardRefusal | null;
+	/** What went back on the gift cards used at the door. */
+	door: DoorCredit | null;
 	/** What Stripe did not give back: in À traiter. */
 	missing: MissingRefund | null;
 	refundable: number;
@@ -133,10 +135,13 @@ export async function cancelWithRefund(
 		giftCardRefusal: null as GiftCardRefusal | null,
 		missing: null as MissingRefund | null,
 	};
+	let door: DoorCredit | null;
 	if (amount > 0) {
-		given = (await processRefund(reservationId, amount, { cancelling: true, actorId: options.actorId })).refund;
+		const processed = await processRefund(reservationId, amount, { cancelling: true, actorId: options.actorId });
+		given = processed.refund;
+		door = processed.door;
 	} else {
-		await cancelReservation(reservationId);
+		door = (await cancelReservation(reservationId, options.actorId)).door;
 	}
 
 	return {
@@ -146,6 +151,7 @@ export async function cancelWithRefund(
 		owedOtherwise: given.owedOtherwise,
 		giftCardRefusal: given.giftCardRefusal,
 		missing: given.missing,
+		door,
 		refundable: quote.refundable,
 		currency: quote.currency,
 	};
