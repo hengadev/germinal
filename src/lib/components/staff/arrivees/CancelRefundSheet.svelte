@@ -30,6 +30,7 @@
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { cancelRefundForm, closeCancelRefund } from './cancel-refund.svelte';
+	import { HERE } from './party-answer.ts';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	const toast = getToastContext();
@@ -92,7 +93,7 @@
 		return async ({ result, update }) => {
 			const answer = 'data' in result ? (result.data as unknown as Answer) : null;
 			error = requestFailure(result) ?? answer?.error ?? null;
-			if (!error) await update();
+			if (!error) await update(HERE);
 			submitting = false;
 			if (result.type === 'success' && answer) {
 				// It asks for something: longer on screen than a simple success.

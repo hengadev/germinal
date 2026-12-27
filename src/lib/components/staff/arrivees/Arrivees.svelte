@@ -288,7 +288,7 @@
 	<div class="-mt-3">{@render upToDate?.()}</div>
 
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
-	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar}>
+	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar} data-bar>
 		<div class="flex gap-1.5">
 			<div class="relative min-w-0 flex-1" role="search">
 				<label for="arrivees-search" class="sr-only">

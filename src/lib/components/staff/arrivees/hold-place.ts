@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 import { takeAt } from '#lib/actions/focus-back.ts';
-import { isStill } from '../motion.ts';
+import { isStill, motion } from '../motion.ts';
 
 /** What scrolls around an element: the middle of the layout on a phone, the window on a computer. */
 export function scrollerOf(el: Element): Element {
@@ -18,9 +18,28 @@ export function showCard(list: HTMLElement, partyId: string): void {
 	if (!card) return;
 	const fold = card.closest('details');
 	if (fold) fold.open = true;
-	// A third of the way down, under what stays at the top of the list.
-	scrollerOf(card).scrollTop += card.getBoundingClientRect().top - innerHeight / 3;
+	putInSight(card);
 	takeAt(card as HTMLElement);
+}
+
+/** A third of the way down, under what stays at the top of the list. */
+function putInSight(card: Element): void {
+	scrollerOf(card).scrollTop += card.getBoundingClientRect().top - innerHeight / 3;
+}
+
+/**
+ * With keys, the card that has just got the keyboard is seen: the next Enter acts on it. A
+ * finger has no use for it, and the page stays still.
+ */
+export async function showKeyboard(): Promise<void> {
+	// Once the list has closed up.
+	await new Promise((done) => setTimeout(done, motion(200)));
+	const at = document.activeElement;
+	const card = at?.matches(':focus-visible') && at.closest('[data-party-id]');
+	if (!card) return;
+	const edge = card.closest('[data-arrivals]')?.querySelector('[data-bar]')?.getBoundingClientRect().bottom ?? 0;
+	const { top, bottom } = card.getBoundingClientRect();
+	if (top < edge || bottom > innerHeight) putInSight(card);
 }
 
 /**

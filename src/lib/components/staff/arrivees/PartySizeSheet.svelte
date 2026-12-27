@@ -21,6 +21,7 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { HERE } from './party-answer.ts';
 	import { partySizeForm, closePartySize } from './party-size.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
@@ -157,7 +158,7 @@
 				failure = null;
 				return async ({ result, update }) => {
 					failure = requestFailure(result);
-					if (!failure) await update();
+					if (!failure) await update(HERE);
 					submitting = false;
 					if (failure) return;
 					const form = page.form as

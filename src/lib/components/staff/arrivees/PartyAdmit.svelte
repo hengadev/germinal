@@ -16,6 +16,7 @@
 	import { keepArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { countInSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { guests as guestsLabel } from './helpers';
+	import { showKeyboard } from './hold-place.ts';
 	import { answered } from './party-answer.ts';
 	import { ROW_BUTTON } from './party-actions.ts';
 
@@ -60,7 +61,7 @@
 	}
 
 	/** Enter held down would open the next guest's button, then confirm it. */
-	const once = (event: KeyboardEvent) => event.repeat && event.preventDefault();
+	const once = (event: KeyboardEvent) => event.repeat && event.key === 'Enter' && event.preventDefault();
 
 	/** The other parties of the list from this card on, then those above it, then this one. */
 	function inTurn(card: Element | null): string[] {
@@ -74,7 +75,8 @@
 		void sayArrival(name, guests);
 		await tick();
 		if (!isAdrift(card)) return;
-		if (!order.some((id) => takeOnCard(id, '[data-admit]'))) focusPage();
+		if (order.some((id) => takeOnCard(id, '[data-admit]'))) await showKeyboard();
+		else focusPage();
 	}
 
 	// Issue 061: an arrival made without network goes to the phone's queue

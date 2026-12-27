@@ -283,6 +283,17 @@ describe('an arrival', () => {
 
 		await onElement(() => admit('Oscar Lemoine'));
 		expect(arrivalSaid.text).toBe('Jeanne Faure, 3 personnes, entrées');
+		// The page is not left for the address of the form, without its tab, its meal and its hour.
+		expect(update).toHaveBeenCalledExactlyOnceWith({ navigate: false });
+	});
+
+	it('opens or confirms once for Enter held down, and lets the other keys through', async () => {
+		drawList([jeanne]);
+		expect(await fireEvent.keyDown(admit('Jeanne Faure'), { key: 'Enter', repeat: true })).toBe(false);
+		expect(await fireEvent.keyDown(admit('Jeanne Faure'), { key: 'Tab', repeat: true })).toBe(true);
+		await press(admit('Jeanne Faure'));
+		expect(await fireEvent.keyDown(button('Confirmer'), { key: 'Enter', repeat: true })).toBe(false);
+		expect(await fireEvent.keyDown(button('Confirmer'), { key: 'ArrowDown', repeat: true })).toBe(true);
 	});
 
 	it('of the last of the list goes on with those above, one person said as one', async () => {
@@ -293,6 +304,26 @@ describe('an arrival', () => {
 
 		await onElement(() => admit('Jeanne Faure'));
 		expect(arrivalSaid.text).toBe('Lina Morel, 1 personne, entrée');
+	});
+
+	it.each([
+		['with keys, comes into sight', true, 1],
+		['under a finger, does not move the page', false, 0],
+	])('whose next guest is above the screen: %s', async (_name, keys, moves) => {
+		const read = drawList([jeanne, lina]);
+		const matches = Element.prototype.matches;
+		vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+			return selector === ':focus-visible' ? keys : matches.call(this, selector);
+		});
+		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: -900, bottom: -740 } as DOMRect);
+		const moved = vi.spyOn(Element.prototype, 'scrollTop', 'set');
+		await press(admit('Lina Morel'));
+		thenReads(() => read(jeanne, { ...lina, arrived: 1 }));
+		await press(button('Confirmer'));
+
+		await onElement(() => admit('Jeanne Faure'));
+		await new Promise((done) => setTimeout(done, 20));
+		expect(moved).toHaveBeenCalledTimes(moves);
 	});
 
 	it('of the only guest still expected leaves the keyboard on the page’s title, not on nothing', async () => {

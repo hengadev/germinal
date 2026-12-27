@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svelte';
 import PartySizeSheet from '../../src/lib/components/staff/arrivees/PartySizeSheet.svelte';
 import { closePartySize, openPartySize } from '../../src/lib/components/staff/arrivees/party-size.svelte.ts';
+import { update } from './app-forms.ts';
 import WithToasts from './WithToasts.svelte';
 
 const seatingStart = '2026-12-25T18:00:00Z';
@@ -285,4 +286,14 @@ describe('« Modifier le nombre » says that the Extras do not follow', () => {
 		await press('Une personne de plus');
 		expect(screen.queryByText(/reste à/)).toBeNull();
 	});
+});
+
+it('« Confirmer », in the staff app, keeps the page where it is: its tab, its meal and its hour', async () => {
+	vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	openSheet(3);
+	await press('Une personne de plus');
+	await press('Confirmer');
+	await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ navigate: false }));
+	flushSync(closePartySize);
+	vi.unstubAllGlobals();
 });

@@ -117,7 +117,8 @@ describe('the sheet « Rembourser sans annuler »', () => {
 		await waitFor(() => expect(toastsShown()).toEqual(['15,00 € remboursés. La réservation reste valable.']));
 		expect(screen.getByRole('listitem', { name: 'Greta Olsen' })).toBeInTheDocument();
 		expect(sent()).toEqual([{ reservationId: 'r1', refundableShown: '4000', amount: '15' }]);
-		expect(update).toHaveBeenCalledOnce();
+		// Read again where it is: the address of the page has the tab, the meal and the hour.
+		expect(update).toHaveBeenCalledExactlyOnceWith({ navigate: false });
 		expect(cancelRefundForm.kind).toBeNull();
 	});
 
