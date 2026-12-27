@@ -45,6 +45,8 @@ export interface DayGuestParty {
 	/** For whoever settled it, until when they may undo it: what is left of their
 	 * minute when the list was read, in ms, 0 once it is over (withOwnUndo). */
 	ownUndoLeft?: number;
+	/** A party added on the spot, that this viewer may remove (withRemovable). */
+	removable?: boolean;
 	/** Whether an email can reach the Guest — guest list only, never the address. */
 	hasEmail?: boolean;
 	/** When Staff last Moved this party to another Seating — guest list only. */

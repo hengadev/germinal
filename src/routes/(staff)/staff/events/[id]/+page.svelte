@@ -20,6 +20,7 @@ import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte
 import Invite from '#lib/components/staff/event-menu/Invite.svelte';
 import SpotForm from '#lib/components/staff/event-menu/SpotForm.svelte';
 import CancelRefundSheet from '#lib/components/staff/arrivees/CancelRefundSheet.svelte';
+import RemovePartySheet from '#lib/components/staff/arrivees/RemovePartySheet.svelte';
 import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte';
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
@@ -444,6 +445,11 @@ import {
 				goToTab('arrivees');
 			}}
 		/>
+	{/if}
+
+	<!-- La question avant de retirer un groupe ajouté sur place -->
+	{#if data.arrivees}
+		<RemovePartySheet />
 	{/if}
 
 	<!-- La feuille Annuler / Rembourser du menu ⋮ d'une carte, par-dessus tout -->

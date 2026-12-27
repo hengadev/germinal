@@ -1,17 +1,25 @@
 /**
  * A party that comes without a booking: what the form says of each hour before saving, what it
- * keeps, and what is said and shown once it is saved.
+ * keeps, what is said once it is saved, and the removal of one added by mistake.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Arrivees from '../../src/lib/components/staff/arrivees/Arrivees.svelte';
+import PartyCard from '../../src/lib/components/staff/arrivees/PartyCard.svelte';
+import RemovePartySheet from '../../src/lib/components/staff/arrivees/RemovePartySheet.svelte';
+import { closeRemoveParty, removePartyForm } from '../../src/lib/components/staff/arrivees/remove-party.svelte.ts';
 import SpotForm from '../../src/lib/components/staff/event-menu/SpotForm.svelte';
 import { closeSpotForm, openSpotForm, spotForm } from '../../src/lib/components/staff/event-menu/spot-form.svelte.ts';
 import { forgetKeptText } from '../../src/lib/utils/kept-text.svelte.ts';
-import { answerWith, received, refuse } from './app-forms.ts';
+import { answerWith, received, refuse, update } from './app-forms.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
+
+vi.mock('#lib/staff/offline/snapshot-store.ts', async (original) => ({
+	...(await original<object>()),
+	refreshSnapshot: vi.fn(),
+}));
 
 const seating = (id: string, startTime: string, booked: number, totalCapacity: number | null, serviceKind = 'dinner') => ({
 	id,
@@ -42,10 +50,12 @@ beforeEach(() => {
 	vi.stubGlobal('matchMedia', () => ({ matches: true }));
 	vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
 	received.length = 0;
+	update.mockClear();
 });
 afterEach(() => {
 	cleanup();
 	closeSpotForm();
+	closeRemoveParty();
 	forgetKeptText();
 	vi.unstubAllGlobals();
 });
@@ -182,6 +192,74 @@ describe('the form of a walk-in', () => {
 		arrive({ type: 'failure', status: 422, location: '/', data: { error: 'Séance introuvable.' } });
 		await waitFor(() => expect(toastsShown()).toEqual(['Séance introuvable.']));
 		expect(spotForm.kind).toBeNull();
+	});
+});
+
+describe('« Annuler l’arrivée » on a party added on the spot', () => {
+	const card = (party: object, permissions: object = {}) =>
+		render(WithToasts, {
+			component: PartyCard,
+			party: { id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, origin: 'walk_in', currency: 'EUR', ...party },
+			fields: { guestList: true, dietary: false, contact: false },
+			timeZone: 'Europe/Paris',
+			seating: SEATINGS[1],
+			moveTargets: [SEATINGS[2]],
+			...permissions,
+		});
+	const porte = { canCheckIn: true, canMove: true };
+	async function inMenu() {
+		await fireEvent.keyDown(screen.getByRole('button', { name: 'Actions pour Ana Rivière' }), { key: 'Enter' });
+		return (await screen.findAllByRole('menuitem')).map((item) => item.textContent!.trim());
+	}
+
+	it('gives whoever added it two actions, on that card only', async () => {
+		card({ removable: true }, porte);
+		expect(await inMenu()).toEqual(['Déplacer', 'Annuler l’arrivée']);
+		cleanup();
+		card({}, porte);
+		expect(screen.queryByRole('button', { name: 'Actions pour Ana Rivière' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Annuler l’arrivée' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Déplacer Ana Rivière' })).toBeVisible();
+	});
+
+	it('asks one question before removing it', async () => {
+		card({ removable: true }, { canCorrect: true });
+		await fireEvent.click(screen.getByRole('button', { name: 'Annuler l’arrivée' }));
+		expect(removePartyForm.target).toEqual({ reservationId: 'r1', guestName: 'Ana Rivière', quantity: 3 });
+		expect(received).toEqual([]);
+	});
+
+	it('still takes back the arrival of a party that is not all in', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => Response.json({ type: 'failure', status: 422, data: '[{}]' })));
+		card({ removable: true, arrived: 2 }, { canCorrect: true });
+		await fireEvent.click(screen.getByRole('button', { name: 'Annuler l’arrivée' }));
+		expect(removePartyForm.target).toBeNull();
+	});
+
+	const ask = async (quantity = 3) => {
+		render(WithToasts, { component: RemovePartySheet });
+		flushSync(() => (removePartyForm.target = { reservationId: 'r1', guestName: 'Ana Rivière', quantity }));
+		await screen.findByRole('dialog');
+	};
+
+	it('says who and how many places, then what was done', async () => {
+		await ask();
+		expect(screen.getByRole('dialog', { name: 'Retirer Ana Rivière ?' })).toHaveTextContent('Les 3 places seront libérées.');
+		answerWith({ type: 'success', status: 200, location: '/', data: { removed: { ok: true, guestName: 'Ana Rivière', message: 'Retiré : les 3 places sont libérées.' } } });
+		await press('Retirer');
+		await closed();
+		expect(received[0].get('reservationId')).toBe('r1');
+		expect(toastsShown()).toEqual(['Retiré : les 3 places sont libérées.']);
+	});
+
+	it('stays, with the reason, when it is refused', async () => {
+		await ask(1);
+		expect(screen.getByRole('dialog')).toHaveTextContent('La place sera libérée.');
+		refuse('Annulez d’abord le règlement.');
+		await press('Retirer');
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Annulez d’abord le règlement.'));
+		expect(toastsShown()).toEqual([]);
+		expect(update).not.toHaveBeenCalled();
 	});
 });
 

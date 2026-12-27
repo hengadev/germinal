@@ -17,6 +17,8 @@
 				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'reservation.refunded_by_stripe':
 				return { text: 'Déjà remboursé par Stripe', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.remove':
+				return { text: 'Groupe retiré', class: 'bg-orange-50 text-orange-700', icon: CalendarX };
 			case 'reservation.balance_settled_undo':
 				return { text: 'Règlement du solde annulé', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'event.delete':
@@ -54,6 +56,13 @@
 			default:
 				return entityType;
 		}
+	}
+
+	// A party removed has no page any more: the line says who it was.
+	function removedParty(entry: PageData['entries'][number]): string | null {
+		if (entry.action !== 'reservation.remove') return null;
+		const { guestName, quantity } = entry.metadata as { guestName: string; quantity: number };
+		return `${guestName}, ${quantity} ${quantity === 1 ? 'personne' : 'personnes'}`;
 	}
 
 	function formatDateTime(dateString: string): string {
@@ -121,6 +130,9 @@
 							</td>
 							<td class="px-6 py-4">
 								<div class="text-sm text-foreground">{formatEntity(entry.entityType)}</div>
+								{#if removedParty(entry)}
+									<div class="text-sm text-foreground-alt">{removedParty(entry)}</div>
+								{/if}
 								{#if entry.entityId}
 									<div class="text-xs text-muted-foreground font-mono truncate max-w-[200px]" title={entry.entityId}>
 										{entry.entityId}
@@ -159,6 +171,9 @@
 						<div>
 							<div class="text-xs text-muted-foreground">Entité</div>
 							<div class="text-sm font-medium text-foreground">{formatEntity(entry.entityType)}</div>
+							{#if removedParty(entry)}
+								<div class="text-sm text-foreground-alt">{removedParty(entry)}</div>
+							{/if}
 							{#if entry.entityId}
 								<div class="text-xs text-muted-foreground font-mono truncate">{entry.entityId}</div>
 							{/if}

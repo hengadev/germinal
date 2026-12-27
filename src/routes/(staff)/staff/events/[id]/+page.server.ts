@@ -14,7 +14,7 @@ import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpe
 import { arrivalHour, recordCheckIn, undoLastCheckIn } from '#lib/server/services/check-ins.ts';
 import { createWalkIn } from '#lib/server/services/walk-ins.ts';
 import { createCompOnTheSpot } from '#lib/server/services/comps.ts';
-import { spotPartySaved } from '#lib/server/services/spot-parties.ts';
+import { removeSpotParty, spotPartySaved, withRemovable } from '#lib/server/services/spot-parties.ts';
 import { settleBalance, settleBalanceWithGiftCard, undoSettleBalance, withOwnUndo } from '#lib/server/services/balance.ts';
 import { findUsableGiftCard } from '#lib/server/services/gift-cards.ts';
 import { getEventBrief } from '#lib/server/services/staff-brief.ts';
@@ -146,6 +146,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 async function loadArrivees(access: Awaited<ReturnType<typeof getStaffEventAccess>>, eventId: string, viewerId: string) {
 	const list = await getDayGuestList(access, eventId);
 	if (list) await withOwnUndo(access, list, viewerId);
+	if (list) await withRemovable(access, list, viewerId);
 	if (list && access.can('cancel_refund')) await withRefundInfo(access, eventId, list);
 	if (list && access.can('change_party')) await withPartySizeInfo(access, eventId, list);
 	return list;
@@ -376,6 +377,21 @@ export const actions: Actions = {
 			actorId: locals.user.id,
 		});
 		if (!result.ok) return fail(422, { error: result.error, reservationId });
+	},
+
+	removeParty: async ({ request, locals, params }) => {
+		if (!locals.user) return fail(401, { error: 'Non authentifié.' });
+
+		// Who may remove the party is decided on the server, from who added it.
+		const access = await getStaffEventAccess(locals.user, params.id);
+		const reservationId = (await request.formData()).get('reservationId');
+		if (typeof reservationId !== 'string' || !isUuid(reservationId)) {
+			return fail(400, { error: 'Requête invalide.' });
+		}
+
+		const result = await removeSpotParty({ access, eventId: params.id, reservationId, actorId: locals.user.id });
+		if (!result.ok) return fail(422, { error: result.error });
+		return { removed: result };
 	},
 
 	settleBalance: async ({ request, locals, params }) => {

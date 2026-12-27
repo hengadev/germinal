@@ -11,7 +11,8 @@
  * Transitions: **pending → confirmed** (a paid Checkout Session),
  * **pending → expired** (a failed payment, or the hold running out),
  * **confirmed → cancelled** (a cancellation; Stripe refunds happen after
- * the commit, never while a Seating row lock is held).
+ * the commit, never while a Seating row lock is held). One Reservation
+ * leaves altogether: a party added on the spot by mistake.
  */
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -240,6 +241,22 @@ export async function cancelReservationTransition(
 			previousStatus: current.status,
 		};
 	});
+}
+
+/**
+ * A party added on the spot by mistake is deleted rather than cancelled: it then counts
+ * nowhere, neither as a cancellation nor as a No-show, and its Check-ins go with it. The
+ * caller holds the Reservation's lock and writes the Journal in the same transaction. Of any
+ * number of concurrent removals exactly one wins, and gives the seats back.
+ */
+export async function removeReservationTransition(tx: typeof db, reservationId: string): Promise<{ won: boolean }> {
+	const [removed] = await tx
+		.delete(reservations)
+		.where(and(eq(reservations.id, reservationId), eq(reservations.status, 'confirmed')))
+		.returning({ eventSessionId: reservations.eventSessionId, quantity: reservations.quantity });
+	if (!removed) return { won: false };
+	await restoreCapacity(tx, removed.eventSessionId, removed.quantity);
+	return { won: true };
 }
 
 /**
