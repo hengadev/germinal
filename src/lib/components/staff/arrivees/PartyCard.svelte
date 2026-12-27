@@ -131,6 +131,7 @@
 			seatingLabel,
 			total: party.totalAmount ?? 0,
 			extrasTotal: party.extrasTotal ?? 0,
+			extras: party.extras ?? [],
 			balance: party.balanceAmount ?? 0,
 			balanceSettledAmount: party.balanceSettledAmount ?? 0,
 			giftCardPaidAtDoor: party.giftCardPaidAtDoor ?? 0,

@@ -17,6 +17,8 @@ export interface PartySizeTarget {
 	total: number;
 	/** The Extras' share of the total (issue 068). */
 	extrasTotal?: number;
+	/** The Extras bought: their quantities do not follow the number. */
+	extras?: { nameFr: string; quantity: number }[];
 	/** balance_amount, en centimes. */
 	balance: number;
 	/** Déjà payé sur place, en centimes : sur le terminal, et par carte cadeau. */
