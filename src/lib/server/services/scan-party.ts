@@ -19,6 +19,7 @@ export function scanParty(
 		balance: balanceDue(party),
 		isComp: party.isComp ?? false,
 		dietaryRequirements: party.dietaryRequirements ?? null,
+		dietaryDeclared: party.dietaryDeclared ?? false,
 		enteredAt: party.lastCheckInAt ? settleTimeLabel(party.lastCheckInAt, door.timeZone) : null,
 		meal: scanMeal(door.seatings, door.seatingId, door.timeZone),
 	};

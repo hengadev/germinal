@@ -6,9 +6,11 @@
  * another Day or Event, and the Ticket lookup follows the same rules.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
-import { events, eventDays, eventServices, eventSessions, guestNotes, reservations } from '../../src/lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+import { events, eventDays, eventExtras, eventServices, eventSessions, guestNotes, reservationExtras, reservations } from '../../src/lib/server/db/schema';
 import { dayOf } from '../../src/lib/utils/event-time';
 import { staffAccess, type StaffWho } from '../../src/lib/staff/access';
+import { STARTING_STAFF_ROLES } from '../../src/lib/staff/permissions';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -182,7 +184,7 @@ describe('day guest list', () => {
 
 		// Exactly the guest-list fields, nothing more.
 		expect(Object.keys(seating.parties[0]).sort()).toEqual(
-			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestName', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras'].sort()
+			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestName', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras', 'dietaryDeclared'].sort()
 		);
 		expect(leaks(list)).toBe(false);
 	});
@@ -211,6 +213,105 @@ describe('day guest list', () => {
 		expect(leaks(list)).toBe(false);
 	});
 
+	it('with each role, the diet is its text, the mark « declared », or nothing', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		await s.reservation(s.todaySeating.seating.id, 'Alice Martin', { dietary: 'Allergie au sésame' });
+		await s.reservation(s.todaySeating.seating.id, 'Bob Durand', { dietary: null });
+		await s.reservation(s.todaySeating.seating.id, 'Chloé Petit', { dietary: ' \n\t ' });
+		const svc = await import('../../src/lib/server/services/day-guest-list');
+
+		for (const role of STARTING_STAFF_ROLES) {
+			const access = accessFor({ kind: 'assignment', rolePermissions: role.permissions }, [s.today], now);
+			const list = await svc.getDayGuestList(access, s.event.id);
+			if (!access.can('guest_list') && !access.can('dietary')) {
+				expect(list, role.name).toBeNull();
+				continue;
+			}
+			const [alice, bob, chloe] = list!.seatings[0].parties;
+			if (access.can('dietary')) {
+				expect(alice.dietaryRequirements, role.name).toBe('Allergie au sésame');
+				for (const party of [alice, bob, chloe]) expect(party, role.name).not.toHaveProperty('dietaryDeclared');
+			} else {
+				expect([alice, bob, chloe].map((p) => p.dietaryDeclared), role.name).toEqual([true, false, false]);
+				for (const party of [alice, bob, chloe]) {
+					expect(party, role.name).not.toHaveProperty('dietaryRequirements');
+				}
+			}
+		}
+
+		// Without the guest list, no mark either: the permission asked for is that one.
+		const contact = accessFor({ kind: 'assignment', rolePermissions: ['contact'] }, [s.today], now);
+		const list = await svc.getDayGuestList(contact, s.event.id);
+		expect(list!.seatings[0].parties[0]).not.toHaveProperty('dietaryDeclared');
+		expect(JSON.stringify(list)).not.toContain('sésame');
+	});
+
+	it('the Cuisine role reads the Extras of each Seating, in the order they are sold, without whose they are', async () => {
+		const now = new Date();
+		const s = await seed(now);
+		const [later] = await testDb
+			.insert(eventSessions)
+			.values({
+				eventId: s.event.id,
+				serviceId: s.todaySeating.service.id,
+				startTime: new Date(`${s.today}T21:15:00Z`),
+				endTime: new Date(`${s.today}T23:00:00Z`),
+			})
+			.returning();
+		const extra = async (nameFr: string, position: number) => {
+			const [row] = await testDb
+				.insert(eventExtras)
+				.values({ eventId: s.event.id, nameFr, nameEn: nameFr, priceAmount: 1800, unit: 'per_person', position })
+				.returning();
+			return row;
+		};
+		const cake = await extra('Gâteau', 1);
+		const wine = await extra('Accord mets et vins', 0);
+		async function bought(seatingId: string, guest: string, item: typeof wine, quantity: number, status?: 'cancelled') {
+			const reservation = await s.reservation(seatingId, guest, { dietary: null, status });
+			await testDb.insert(reservationExtras).values({
+				reservationId: reservation.id,
+				eventExtraId: item.id,
+				nameFr: item.nameFr,
+				nameEn: item.nameEn,
+				unitPrice: 1800,
+				unit: 'per_person',
+				quantity,
+			});
+			return reservation;
+		}
+		const first = s.todaySeating.seating.id;
+		const alice = await bought(first, 'Alice Martin', cake, 1);
+		const bob = await bought(first, 'Bob Durand', wine, 2);
+		const chloe = await bought(first, 'Chloé Petit', wine, 2);
+		await bought(first, 'Annulée', wine, 7, 'cancelled');
+
+		const cuisine = STARTING_STAFF_ROLES.find((r) => r.name === 'Cuisine')!;
+		const access = accessFor({ kind: 'assignment', rolePermissions: cuisine.permissions }, [s.today], now);
+		const svc = await import('../../src/lib/server/services/day-guest-list');
+		const totals = async () =>
+			(await svc.getDayGuestList(access, s.event.id))!.seatings.map((seating) =>
+				(seating.extras ?? []).map((line) => `${line.nameFr} × ${line.quantity}`)
+			);
+
+		expect(await totals()).toEqual([['Accord mets et vins × 4', 'Gâteau × 1'], []]);
+		const list = (await svc.getDayGuestList(access, s.event.id))!;
+		for (const line of list.seatings[0].extras!) {
+			expect(Object.keys(line).sort()).toEqual(['nameEn', 'nameFr', 'quantity', 'unit', 'unitPrice']);
+		}
+		for (const party of list.seatings[0].parties) {
+			expect(Object.keys(party).sort()).toEqual(['dietaryRequirements', 'guestName', 'quantity']);
+		}
+		for (const { id } of [alice, bob, chloe]) expect(JSON.stringify(list)).not.toContain(id);
+
+		// A quantity changed, a party moved, a booking cancelled.
+		await testDb.update(reservationExtras).set({ quantity: 3 }).where(eq(reservationExtras.reservationId, bob.id));
+		await testDb.update(reservations).set({ eventSessionId: later.id }).where(eq(reservations.id, chloe.id));
+		await testDb.update(reservations).set({ status: 'cancelled' }).where(eq(reservations.id, alice.id));
+		expect(await totals()).toEqual([['Accord mets et vins × 3'], ['Accord mets et vins × 2']]);
+	});
+
 	it('contact details appear only with that permission', async () => {
 		const now = new Date();
 		const s = await seed(now);
@@ -226,7 +327,7 @@ describe('day guest list', () => {
 		const party = list!.seatings[0].parties[0];
 		expect(party.guestPhone).toBe('06 99 88 77 66');
 		expect(Object.keys(party).sort()).toEqual(
-			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestEmail', 'guestName', 'guestPhone', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras'].sort()
+			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestEmail', 'guestName', 'guestPhone', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras', 'dietaryDeclared'].sort()
 		);
 
 		const withoutContact = accessFor(
@@ -285,7 +386,7 @@ describe('day guest list', () => {
 		expect(party).not.toBeNull();
 		expect(party!.guestName).toBe('Alice Martin');
 		expect(Object.keys(party!).sort()).toEqual(
-			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestEmail', 'guestName', 'guestPhone', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras'].sort()
+			['arrived', 'balanceAmount', 'balanceSettledAmount', 'balanceSettledAt', 'balanceSettledByName', 'currency', 'giftCardPaidAtDoor', 'hasEmail', 'lastMovedAt', 'lastMovedByName', 'guestEmail', 'guestName', 'guestPhone', 'id', 'isComp', 'lastCheckInAt', 'origin', 'quantity', 'tags', 'visitNumber', 'extras', 'dietaryDeclared'].sort()
 		);
 
 		// Another Day, another Event, a cancelled Ticket: all refused.

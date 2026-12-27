@@ -382,3 +382,23 @@ describe('the minute after « Marquer réglé »', () => {
 		expect(toastsShown()).toEqual(['Plus d’une minute a passé.']);
 	});
 });
+
+describe('the diet on the card', () => {
+	it('is only said to have been declared, after the buttons, to who sees the guest list', () => {
+		drawFor(role('Salle'), { dietaryDeclared: true });
+		const mark = screen.getByText('Régime déclaré');
+		const settle = screen.getByRole('button', { name: 'Marquer réglé' });
+		expect(settle.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('is its text, without the mark, to who may read it', () => {
+		drawFor(role('Responsable'), { dietaryRequirements: 'Halal' });
+		expect(screen.getByText('Halal', { exact: false })).toBeInTheDocument();
+		expect(screen.queryByText('Régime déclaré')).toBeNull();
+	});
+
+	it('is absent for a Guest who declared nothing', () => {
+		drawFor(role('Salle'), { dietaryDeclared: false });
+		expect(screen.queryByText(/Régime/)).toBeNull();
+	});
+});

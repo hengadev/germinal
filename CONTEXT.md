@@ -144,7 +144,7 @@ A Seating or an Event that Germinal called off. Its Reservations are cancelled w
 _Avoid_: Annulled, called off (in code/docs)
 
 **Dietary Requirements**:
-Allergies or a diet a Guest declares when booking, for the whole Reservation, on Events that ask for them. Health data: given only with the Guest's explicit consent, seen only by Admins, and erased 30 days after the Seating.
+Allergies or a diet a Guest declares when booking, for the whole Reservation, on Events that ask for them. Health data: given only with the Guest's explicit consent, read only by Admins and by **Staff** who may see Dietary Requirements (someone who only sees the guest list is told that something was declared, not what), and erased 30 days after the Seating.
 _Avoid_: Allergies (as the field name), dietary notes, régime (in code/docs)
 
 **Ticket**:
@@ -196,7 +196,7 @@ _Avoid_: Role (alone: that is an account's admin/staff/user role), position, job
 **Staff Permission**:
 One thing a **Staff** member may do or see at an **Event** (e.g. see the guest list, check Guests in, see **Dietary Requirements**). The list is fixed in the code; Admins combine permissions into **Staff Roles** and adjust them per **Assignment**. The list (may grow after client feedback):
 - see the Event's **Tasks** and update their status
-- see the guest list (names, party size, **Seating**, **Balance** due)
+- see the guest list (names, party size, **Seating**, **Balance** due, and that a party declared **Dietary Requirements**, not what)
 - check Guests in by scanning their **Ticket**
 - check Guests in by hand, without a Ticket (found by name; among the starting Staff Roles, Responsable and Porte hold it)
 - mark a **Balance** as settled
@@ -213,7 +213,7 @@ One thing a **Staff** member may do or see at an **Event** (e.g. see the guest l
 
 Every permission but the Tasks and the create-an-invitation ones concerns Guests or the Day's Seatings, and works only during a **Day** of the Event, on that Day's Reservations alone: before it, after it, or for another Day, a Staff member sees no Guest at all, whatever their Staff Role. Guests' data is needed on the day, never before.
 
-Acting on parties (scanning, checking in by hand, settling a Balance, a Move, a Walk-in, a Comp, a cancellation or refund, changing a party's size) requires seeing the guest list, so granting one grants that too. Seeing Dietary Requirements shows each party's name and size with them, not the whole guest list.
+Acting on parties (scanning, checking in by hand, settling a Balance, a Move, a Walk-in, a Comp, a cancellation or refund, changing a party's size) requires seeing the guest list, so granting one grants that too. Seeing Dietary Requirements shows each party's name and size with them, not the whole guest list. The guest list alone tells that something was declared, not what. The **Extras** to prepare are told to whoever sees Dietary Requirements as totals per **Seating**, without names.
 
 Never a Staff Permission, whatever the trust: seeing **Internal Notes**. Those stay with Admins.
 _Avoid_: Right, access, capability

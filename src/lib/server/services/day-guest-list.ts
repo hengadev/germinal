@@ -7,7 +7,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { SelectedFields } from 'drizzle-orm/pg-core';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, events, reservationExtras, reservations, users } from '../db/schema';
+import { eventDays, eventExtras, eventServices, eventSessions, events, reservationExtras, reservations, users } from '../db/schema';
 import type { StaffAccess } from '#lib/staff/access.ts';
 import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { tagsByEmail } from './guest-notes';
@@ -52,6 +52,9 @@ export interface DayGuestParty {
 	lastMovedByName?: string | null;
 	/** Only with the Dietary Requirements permission. */
 	dietaryRequirements?: string | null;
+	/** Only with the guest list and without the Dietary Requirements
+	 * permission: something was declared, never what. */
+	dietaryDeclared?: boolean;
 	/** Only with the contact details permission. */
 	guestPhone?: string | null;
 	guestEmail?: string;
@@ -106,7 +109,8 @@ export interface DayGuestSeating {
 	availableCapacity: number | null;
 	/** « Fermé aux réservations » (039): the heading shows a mark. */
 	bookingsClosed: boolean;
-	/** The Extras booked for this Seating, summed per Extra (issue 068). */
+	/** The Extras booked for this Seating, summed per Extra, in the order in
+	 * which they are sold (issue 068). No name, no Reservation. */
 	extras?: ReservationExtraLine[];
 	parties: DayGuestParty[];
 }
@@ -178,6 +182,11 @@ function partyColumns(access: StaffAccess): PartyColumns {
 		columns.guestName = reservations.guestName;
 		columns.quantity = reservations.quantity;
 		columns.dietaryRequirements = reservations.dietaryRequirements;
+	}
+	if (fields.guestList && !fields.dietary) {
+		// Told apart in the database, so that the text is never read for this
+		// person. Blanks alone declare nothing.
+		columns.dietaryDeclared = sql<boolean>`coalesce(${reservations.dietaryRequirements} ~ '\\S', false)`;
 	}
 	if (fields.contact) {
 		columns.guestPhone = reservations.guestPhone;
@@ -287,17 +296,21 @@ export async function getDayGuestList(
 	await withGuestIdentity(seatings.flatMap((s) => s.parties));
 	// The Extras of every party (issue 068), and per Seating the sums the
 	// Cuisine tab counts.
-	await withExtras(seatings, dayGuestFields(access).guestList);
+	await withExtras(seatings, dayGuestFields(access));
 	return { day, seatings };
 }
 
 /**
  * Issue 068 — each party's Extras snapshots (guest list only), and each
- * Seating's per-Extra sums (every Extra of its confirmed parties).
+ * Seating's per-Extra sums (every Extra of its confirmed parties). The sums
+ * start from the Seatings, not from the parties' numbers: the kitchen
+ * receives no number and still has to know what to prepare.
  */
-async function withExtras(seatings: DayGuestSeating[], guestList: boolean): Promise<void> {
-	const ids = seatings.flatMap((s) => s.parties.map((p) => p.id).filter((id): id is string => Boolean(id)));
-	if (ids.length === 0) return;
+async function withExtras(
+	seatings: DayGuestSeating[],
+	{ guestList, dietary }: { guestList: boolean; dietary: boolean }
+): Promise<void> {
+	if ((!guestList && !dietary) || seatings.length === 0) return;
 	const rows: {
 		reservationId: string;
 		seatingId: string;
@@ -318,7 +331,17 @@ async function withExtras(seatings: DayGuestSeating[], guestList: boolean): Prom
 		})
 		.from(reservationExtras)
 		.innerJoin(reservations, eq(reservationExtras.reservationId, reservations.id))
-		.where(inArray(reservationExtras.reservationId, ids));
+		.innerJoin(eventExtras, eq(reservationExtras.eventExtraId, eventExtras.id))
+		.where(
+			and(
+				inArray(
+					reservations.eventSessionId,
+					seatings.map((s) => s.id)
+				),
+				eq(reservations.status, 'confirmed')
+			)
+		)
+		.orderBy(asc(eventExtras.position), asc(eventExtras.createdAt), asc(eventExtras.id));
 	const byReservation = new Map<string, ReservationExtraLine[]>();
 	const bySeating = new Map<string, Map<string, ReservationExtraLine>>();
 	for (const row of rows) {
@@ -465,7 +488,7 @@ export async function lookupTicket(
 	const party = toParty(row);
 	await withGuestIdentity([party]);
 	const fields = dayGuestFields(access);
-	await withExtras([{ id: row.seatingId, parties: [party], extras: [] } as unknown as DayGuestSeating], fields.guestList);
+	await withExtras([{ id: row.seatingId, parties: [party], extras: [] } as unknown as DayGuestSeating], fields);
 	return party;
 }
 
