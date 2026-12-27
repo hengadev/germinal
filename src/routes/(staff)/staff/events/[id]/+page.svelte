@@ -4,6 +4,8 @@
 import Aujourdhui from '#lib/components/staff/aujourdhui/Aujourdhui.svelte';
 import NotesCuisine from '#lib/components/staff/arrivees/NotesCuisine.svelte';
 import UpToDate from '#lib/components/staff/UpToDate.svelte';
+import EventAbout from '#lib/components/staff/EventAbout.svelte';
+import { formatDayKey } from '#lib/utils/event-time.ts';
 import {
 	address,
 	eventView,
@@ -14,7 +16,7 @@ import {
 import { noteCount as countNotes } from '#lib/components/staff/arrivees/helpers.ts';
 import { scrollerOf } from '#lib/components/staff/arrivees/hold-place.ts';
 import { page } from '$app/state';
-import { ArrowLeft } from '@lucide/svelte';
+import { ArrowLeft, ListChecks } from '@lucide/svelte';
 import EventActionsMenu from '#lib/components/staff/event-menu/EventActionsMenu.svelte';
 import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte';
 import Invite from '#lib/components/staff/event-menu/Invite.svelte';
@@ -212,6 +214,19 @@ import {
 	// The Cuisine tab's badge: the parties with Dietary Requirements.
 	const notes = $derived(data.arrivees ? countNotes(data.arrivees) : 0);
 
+	// Once the last Day is over, the page says when it was.
+	const endedOn = $derived(
+		data.about.moment === 'after'
+			? formatDayKey(data.about.days[data.about.days.length - 1].date, 'fr', { day: 'numeric', month: 'long' })
+			: null
+	);
+
+	// Only those who will find a list of guests here are told that it opens.
+	const listToCome = $derived(
+		data.about.moment === 'before' &&
+			(data.access.permissions.includes('guest_list') || data.access.permissions.includes('dietary'))
+	);
+
 	const dayLabel = $derived(
 		data.access.day
 			? new Intl.DateTimeFormat('fr-FR', {
@@ -246,7 +261,7 @@ import {
 			>
 				<ArrowLeft size={22} aria-hidden="true" />
 			</a>
-			<h1 class="text-2xl lg:text-3xl font-bold text-foreground">{title}</h1>
+			<h1 class="min-w-0 break-words text-2xl lg:text-3xl font-bold text-foreground">{title}</h1>
 			<EventActionsMenu
 				canWalkIn={data.access.canWalkIn}
 				canComp={data.access.canComp}
@@ -255,16 +270,31 @@ import {
 				duringDay={Boolean(data.access.day && data.arrivees)}
 			/>
 		</div>
-		<p class="text-sm text-muted-foreground mt-1">
-			{#if data.staffRoleName}
-				<span class="font-medium">Rôle :</span> {data.staffRoleName} —
-			{/if}
-			{#if dayLabel}
-				Jour en cours : <span class="font-medium capitalize">{dayLabel}</span>
-			{:else}
-				Aucun jour en cours aujourd'hui.
-			{/if}
-		</p>
+		<EventAbout about={data.about} />
+		{#if data.staffRoleName || dayLabel}
+			<p class="text-sm text-foreground-alt mt-1">
+				{#if data.staffRoleName}
+					<span class="font-medium">Rôle :</span> {data.staffRoleName}{dayLabel ? ' —' : ''}
+				{/if}
+				{#if dayLabel}
+					Jour en cours : <span class="font-medium capitalize">{dayLabel}</span>
+				{/if}
+			</p>
+		{/if}
+		{#if listToCome}
+			<p class="text-sm text-foreground mt-2">La liste des invités s’ouvrira ici le jour même.</p>
+		{:else if endedOn}
+			<p class="text-sm text-foreground mt-2">Événement terminé le {endedOn}.</p>
+		{/if}
+		{#if data.openTasks > 0}
+			<a
+				href="/staff/taches"
+				class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
+			>
+				<ListChecks class="size-4" aria-hidden="true" />
+				{data.openTasks} tâche{data.openTasks > 1 ? 's' : ''} à faire
+			</a>
+		{/if}
 	</div>
 
 	<!-- Onglets : seulement ce que l'accès autorise, plus le Brief
