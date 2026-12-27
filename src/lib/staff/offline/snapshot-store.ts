@@ -1,8 +1,12 @@
 /**
  * Issue 060 — the Day's snapshot on the phone, in IndexedDB: the parties
  * of one Event's current Day with their ticket codes hashed. Refreshed by
- * the Staff Event page while online, read by the Scanner while offline,
- * and cleared at sign-out. Plain indexedDB API, no dependency.
+ * the Staff Event page while online, read by the Scanner while offline.
+ * Plain indexedDB API, no dependency.
+ *
+ * Before and after the Day, nobody of the Staff sees a Guest: the copy ends with it, and
+ * belongs to the account that took it. The arrivals that wait are in the same database, in
+ * stores of their own: nothing here erases them.
  */
 import { markOffline, markOnline, onlineState } from './online-state.svelte';
 import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
@@ -15,10 +19,14 @@ export interface SnapshotParty extends ScanParty {
 
 export interface StoredSnapshot {
 	eventId: string;
+	/** Who took it: it holds what this person may see. */
+	account: string;
 	day: string;
+	/** The instant at which the Day is over, told by the server. */
+	endsAt: string;
 	takenAt: string;
-	/** The Event's; missing from a copy taken before it was kept. */
-	timeZone?: string;
+	/** The Event's. */
+	timeZone: string;
 	seatings: { id: string; startTime: string; parties: SnapshotParty[] }[];
 }
 
@@ -81,6 +89,61 @@ export const withStore = <T>(
 	run: (store: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> => withStores([name], mode, (store) => run(store(name)));
 
+/** The person signed in, and the Events whose guests they let in today, as last told by the server. */
+let reader: { account: string; eventIds: string[] } | null = null;
+
+/** A copy kept by an earlier version does not say when it ends, and may hold the text of a diet. */
+const isOver = (copy: StoredSnapshot) => !(Date.parse(copy.endsAt) > Date.now());
+
+/** Erases the copies that `goes` points at, and gives those that stay. */
+async function eraseCopies(goes: (copy: StoredSnapshot) => boolean): Promise<StoredSnapshot[]> {
+	const stay: StoredSnapshot[] = [];
+	try {
+		await withStore(STORE, 'readwrite', (store) => {
+			const reading: IDBRequest<StoredSnapshot[]> = store.getAll();
+			reading.onsuccess = () => {
+				for (const copy of reading.result) {
+					if (goes(copy)) store.delete(copy.eventId);
+					else stay.push(copy);
+				}
+			};
+			return reading;
+		});
+	} catch {
+		// What cannot be erased now is not read either.
+		return [];
+	}
+	if (stay.length === 0) onlineState.copyTakenAt = null;
+	return stay;
+}
+
+/** Erases the copy of a Day that is over, whoever is there: nobody has to be signed in. */
+export const eraseCopyOver = () => eraseCopies(isOver);
+
+/**
+ * The server has just said who is signed in, and the Days whose guests they let in now: any
+ * other copy is erased. The clock of the phone may be late, the server's is not.
+ */
+export function openCopyFor(account: string, days: { eventId: string; day: string }[]) {
+	reader = { account, eventIds: days.map(({ eventId }) => eventId) };
+	return eraseCopies(
+		(copy) =>
+			isOver(copy) ||
+			copy.account !== account ||
+			!days.some(({ eventId, day }) => eventId === copy.eventId && day === copy.day)
+	);
+}
+
+/** Once a minute, and when the phone wakes up: the app can stay open past the end of the Day. */
+export function eraseCopyInTime(): () => void {
+	const timer = setInterval(eraseCopyOver, 60_000);
+	document.addEventListener('visibilitychange', eraseCopyOver);
+	return () => {
+		clearInterval(timer);
+		document.removeEventListener('visibilitychange', eraseCopyOver);
+	};
+}
+
 /** The arrivals that the server has counted since this page opened. */
 let counted = 0;
 
@@ -93,10 +156,18 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 				headers: { accept: 'application/json' }
 			});
 			markOnline();
+			if (res.status === 403 || res.status === 404) {
+				// No Day under way, or no longer of the team. A network that asks to sign in to it
+				// refuses too, but not in the words of the app.
+				const refusal = (await res.json()) as { message?: unknown } | null;
+				if (typeof refusal?.message === 'string') await eraseCopies((copy) => copy.eventId === eventId);
+			}
 			if (!res.ok) return null;
 			const snapshot = (await res.json()) as StoredSnapshot;
 			// An arrival counted meanwhile may be missing from this copy: it is asked for again.
 			if (counted !== before) continue;
+			// Meanwhile too, the person may have signed out, or have been taken off the team.
+			if (snapshot.account !== reader?.account || !reader.eventIds.includes(eventId)) return null;
 			await withStore(STORE, 'readwrite', (store) => {
 				store.clear();
 				return store.put({ ...snapshot, eventId });
@@ -110,13 +181,10 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 	return null;
 }
 
-/** The stored snapshot of an Event, or null. */
+/** The stored snapshot of an Event, or null. One that may not be read any more is erased first. */
 export async function getSnapshot(eventId: string): Promise<StoredSnapshot | null> {
-	try {
-		return await withStore(STORE, 'readonly', (store) => store.get(eventId));
-	} catch {
-		return null;
-	}
+	const copies = await eraseCopies((copy) => isOver(copy) || copy.account !== reader?.account);
+	return copies.find((copy) => copy.eventId === eventId) ?? null;
 }
 
 /** Drops every stored snapshot (other Events, other Days, everything). */
@@ -127,6 +195,12 @@ export async function clearSnapshots(): Promise<void> {
 	} catch {
 		// The store may not exist yet — nothing to clear.
 	}
+}
+
+/** The person signs out: nothing is kept, not even a copy still on its way. */
+export function closeCopy(): Promise<void> {
+	reader = null;
+	return clearSnapshots();
 }
 
 /**

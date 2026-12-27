@@ -9,7 +9,7 @@ import { forgetArrival, getOwnArrivals, queueState } from './arrival-queue.svelt
 import { sayNoNetwork, serverAnswers } from './pages.ts';
 import { sendWaitingArrivals } from './send-arrivals.ts';
 import type { ArrivalEntry } from './replay.ts';
-import { clearSnapshots } from './snapshot-store.ts';
+import { closeCopy } from './snapshot-store.ts';
 
 /** How long the last sending may take: whoever signs out is leaving. */
 const LAST_SENDING_MS = 5_000;
@@ -31,10 +31,13 @@ let submit: () => void = () => {};
 const within = <T>(work: Promise<T>, ms: number): Promise<T | undefined> =>
 	Promise.race([work.catch(() => undefined), new Promise<undefined>((resolve) => setTimeout(resolve, ms))]);
 
-/** The Day's copy and the last search never survive the session. */
+/**
+ * All that signing out erases, whatever the button: the Day's copy and the last search. Never
+ * an arrival: those given up have been, one by one, and the others wait for their account.
+ */
 async function leave() {
 	forgetEventView();
-	await within(clearSnapshots(), 1_000);
+	await within(closeCopy(), 1_000);
 	submit();
 }
 

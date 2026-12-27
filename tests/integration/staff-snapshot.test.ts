@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import {
 	events,
 	eventDays,
@@ -19,7 +20,8 @@ import {
 	staffRoles,
 	eventStaff,
 } from '../../src/lib/server/db/schema';
-import { clockOf, dayOf } from '../../src/lib/utils/event-time';
+import { clockOf, dayOf, wallClockToInstant } from '../../src/lib/utils/event-time';
+import { dayIsOverAt } from '../../src/lib/staff/access';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -183,6 +185,38 @@ describe('the Day snapshot endpoint', () => {
 			time: clockOf(new Date(`${s.today}T19:00:00Z`), ZONE).replace(':', ' h '),
 		});
 		expect(party.enteredAt).toBeNull();
+	});
+
+	it.each(['Europe/Paris', 'Europe/London'])('says whose copy it is, and the instant at which the Day is over in %s', async (zone) => {
+		const s = await seed(new Date());
+		const today = dayOf(new Date(), zone);
+		await testDb.update(events).set({ timeZone: zone }).where(eq(events.id, s.event.id));
+		await testDb.insert(eventDays).values({ eventId: s.event.id, date: today }).onConflictDoNothing();
+
+		const GET = await snapshotGet();
+		const response = await GET(ctx(s.admin, s.event.id));
+		const snapshot = await response.json();
+		expect(snapshot.account).toBe(s.admin.id);
+		expect(snapshot.day).toBe(today);
+		expect(snapshot.endsAt).toBe(wallClockToInstant(today, 30 * 60, zone).toISOString());
+		// The browser keeps no answer of its own.
+		expect(response.headers.get('cache-control')).toContain('no-store');
+	});
+
+	it('is given on the same terms as the Days that the app lets the phone keep', async () => {
+		const s = await seed(new Date());
+		const { doorDaysFor } = await import('../../src/lib/server/services/staff-portal');
+		const today = [{ eventId: s.event.id, day: s.today }];
+		expect(await doorDaysFor(s.admin)).toEqual(today);
+		expect(await doorDaysFor(await s.staffMember(['scan_check_in']))).toEqual(today);
+		expect(await doorDaysFor(await s.staffMember(['dietary', 'guest_list']))).toEqual([]);
+
+		const door = await s.staffMember(['manual_check_in']);
+		expect(await doorDaysFor(door)).toEqual(today);
+		// The last Day is tomorrow's.
+		expect(await doorDaysFor(door, dayIsOverAt(s.tomorrow, ZONE))).toEqual([]);
+		await testDb.delete(eventStaff).where(eq(eventStaff.userId, door.id));
+		expect(await doorDaysFor(door)).toEqual([]);
 	});
 
 	it('says what is really left to pay, for the scanner without a network', async () => {

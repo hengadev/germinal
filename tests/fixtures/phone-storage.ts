@@ -5,13 +5,15 @@
 import { vi } from 'vitest';
 
 type Row = Record<string, unknown>;
-type Request = { result?: unknown; error?: unknown; onsuccess?: () => void };
+type Request = { result?: unknown; error?: unknown; transaction?: unknown; onsuccess?: () => void };
 
 export const phone = {
 	/** Nothing more can be written: the transaction is dropped at its end, as browsers do. */
 	full: false,
 	/** The database does not open. */
 	closed: false,
+	/** The phone has the database: opening it, unless given up, creates it. */
+	created: false,
 	stores: new Map<string, Map<string, Row>>()
 };
 
@@ -84,16 +86,24 @@ function transaction(names: string[]) {
 
 /** Gives the phone an empty storage. */
 export function newPhone() {
-	phone.full = phone.closed = false;
+	phone.full = phone.closed = phone.created = false;
 	phone.stores = new Map();
 	vi.stubGlobal('indexedDB', {
 		open() {
-			const request: Request & { onerror?: () => void } = {};
+			const request: Request & { onerror?: () => void; onupgradeneeded?: () => void } = {};
 			queueMicrotask(() => {
 				if (phone.closed) {
 					request.error = new DOMException('', 'InvalidStateError');
 					return request.onerror?.();
 				}
+				if (!phone.created && phone.stores.size === 0) {
+					let givenUp = false;
+					request.transaction = { abort: () => (givenUp = true) };
+					request.result = { objectStoreNames: { contains: () => false }, createObjectStore() {} };
+					request.onupgradeneeded?.();
+					if (givenUp) return request.onerror?.();
+				}
+				phone.created = true;
 				request.result = {
 					transaction: (names: string | string[]) => transaction([names].flat()),
 					close() {}

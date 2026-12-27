@@ -17,8 +17,9 @@ export interface ScanParty {
 	/** Balance due at the venue, already formatted, or null. */
 	balance: string | null;
 	isComp: boolean;
-	dietaryRequirements: string | null;
-	/** Something was declared that this person may not read. Missing from an older copy of the Day. */
+	/** Never in the phone's copy of the Day: health data does not stay on a phone. */
+	dietaryRequirements?: string | null;
+	/** Something was declared that this person may not read, or not here. */
 	dietaryDeclared?: boolean;
 	/** The two below are missing from a copy of the Day taken before they were kept in it. */
 	/** When the last Guests came in, « 12 h 21 », or null when none has. */

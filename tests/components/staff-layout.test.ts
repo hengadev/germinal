@@ -34,6 +34,7 @@ function drawLayout({ invite = [], scan = [] }: { invite?: Events; scan?: Events
 		data: {
 			user: { email: 'camille@example.com', role: 'staff' },
 			scanTargets: scan,
+			doorDays: [],
 			headerActions: { invite, closeBookings: [], walkIn: [] },
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),

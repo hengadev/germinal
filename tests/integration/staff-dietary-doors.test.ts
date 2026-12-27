@@ -3,7 +3,7 @@
  * The text of a diet is health data: every answer that leaves the server for a
  * Staff member is read whole, for each starting Staff Role, and looked through
  * for it. Without the permission, the guest list only says that something was
- * declared.
+ * declared. The copy that stays on the phone never says more, whatever the permission.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import {
@@ -153,18 +153,27 @@ describe('the text of a diet, door by door', () => {
 		const sent = await answers(await seed(role.permissions));
 
 		for (const [door, answer] of Object.entries(sent)) {
-			if (!held.includes('dietary')) expect(answer, door).not.toContain('sésame');
+			if (door === 'copy' || !held.includes('dietary')) expect(answer, door).not.toContain('sésame');
 		}
 		// The doors this Role opens did answer with the party: the search above is not an empty one.
 		const readsDiet = held.includes('dietary');
 		if (readsDiet) expect(sent.page).toContain(DIET);
 		if (held.includes('guest_list')) expect(sent.page).toContain('Alice Martin');
 		if (held.includes('scan_check_in')) {
-			for (const answer of [sent.scan, sent.copy]) {
-				expect(answer).toContain('Alice Martin');
-				expect(answer.includes(DIET)).toBe(readsDiet);
-			}
+			expect(sent.scan).toContain('Alice Martin');
+			expect(sent.scan.includes(DIET)).toBe(readsDiet);
+			expect(sent.copy).toContain('Alice Martin');
+			expect(sent.copy).not.toContain('dietaryRequirements');
+			expect(JSON.parse(sent.copy).seatings[0].parties[0].dietaryDeclared).toBe(true);
 		}
+	});
+
+	it('stays off the phone of an Admin too, who holds every permission', async () => {
+		const seeded = await seed([]);
+		const sent = await answers({ ...seeded, user: { ...seeded.user, role: 'admin' } });
+		expect(sent.page).toContain(DIET);
+		expect(sent.copy).not.toContain('sésame');
+		expect(JSON.parse(sent.copy).seatings[0].parties[0]).toMatchObject({ guestName: 'Alice Martin', dietaryDeclared: true });
 	});
 
 	it('the scan and the copy on the phone say that something was declared, to who scans without the permission', async () => {

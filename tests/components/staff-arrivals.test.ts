@@ -11,7 +11,7 @@ import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts'
 import { pendingArrivalsFor, settleSentArrivals } from '../../src/lib/staff/offline/pending-arrivals.svelte.ts';
 import type { ArrivalEntry } from '../../src/lib/staff/offline/replay.ts';
 import { signingOut, staySignedIn } from '../../src/lib/staff/offline/sign-out.svelte.ts';
-import { refreshSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
+import { openCopyFor, refreshSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
 import ChangePassword from '../../src/routes/(staff)/staff/change-password/+page.svelte';
 import { newPhone, phone, store, stored } from '../fixtures/phone-storage.ts';
@@ -62,11 +62,13 @@ const sent = () =>
 const waiting = () => stored<ArrivalEntry>('arrival-queue').map((entry) => entry.clientId).sort();
 const refusals = () => stored<ArrivalEntry>('arrival-conflicts').map((entry) => entry.clientId).sort();
 
+const doorDays = [{ eventId: 'e1', day: '2026-12-26' }];
 function drawLayout(user: object = camille) {
 	const { container } = render(StaffLayout, {
 		data: {
 			user: { email: 'someone@example.com', role: 'staff', ...user },
 			scanTargets: [],
+			doorDays,
 			headerActions: { invite: [], closeBookings: [], walkIn: [] },
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>Mes tâches</p>' })),
@@ -262,7 +264,7 @@ describe('« Faire entrer » from the card', () => {
 		await seconds(0);
 	};
 	const copy = (arrived: number) => ({
-		eventId: 'e1', day: '2026-12-26', takenAt: '2026-12-26T20:00:00Z', timeZone: 'Europe/Paris',
+		eventId: 'e1', account: 'u1', day: '2026-12-26', endsAt: '2026-12-27T05:00:00Z', takenAt: '2026-12-26T20:00:00Z', timeZone: 'Europe/Paris',
 		seatings: [{ id: 's1', startTime: '2026-12-26T19:00:00Z', parties: [{ ...party, arrived, enteredAt: null, tokenHash: 'h' }] }],
 	});
 	const inTheCopy = () => stored<ReturnType<typeof copy>>('day-snapshots')[0].seatings[0].parties[0];
@@ -308,6 +310,7 @@ describe('« Faire entrer » from the card', () => {
 		let come!: (response: Response) => void;
 		server.mockImplementationOnce(() => new Promise((resolve) => (come = resolve)));
 		server.mockImplementation(async () => Response.json(copy(4)));
+		void openCopyFor('u1', doorDays);
 		const reading = refreshSnapshot('e1');
 		await admit();
 		come(Response.json(copy(0)));
@@ -396,7 +399,7 @@ describe.each([['the menu ⋮', menu], ['the menu of a computer', sideBar], ['th
 	/** Two arrivals wait, without a network, on a phone that has a copy of the Day. */
 	async function twoWaiting() {
 		store('arrival-queue', arrival('1'), arrival('2'), arrival('3', { account: sofiane }));
-		store('day-snapshots', { eventId: 'e1', seatings: [] });
+		store('day-snapshots', { eventId: 'e1', account: 'u1', day: '2026-12-26', endsAt: '2026-12-27T05:00:00Z', seatings: [] });
 		answers(noNetwork, noNetwork);
 		drawLayout();
 		await seconds(1);
@@ -438,6 +441,21 @@ describe.each([['the menu ⋮', menu], ['the menu of a computer', sideBar], ['th
 		await press('Se déconnecter quand même');
 		expect(left).toHaveBeenCalledOnce();
 		expect(waiting()).toEqual(['3']);
+		expect(stored('day-snapshots')).toEqual([]);
+	});
+
+	it('keeps nothing of a copy that comes once the phone has been emptied', async () => {
+		drawLayout();
+		await seconds(1);
+		let come!: (response: Response) => void;
+		server.mockImplementationOnce(() => new Promise((resolve) => (come = resolve)));
+		const reading = refreshSnapshot('e1');
+		await signOut();
+		await seconds(1);
+		expect(left).toHaveBeenCalledOnce();
+		come(Response.json({ account: 'u1', day: '2026-12-26', endsAt: '2026-12-27T05:00:00Z', seatings: [] }));
+		await reading;
+		expect(stored('day-snapshots')).toEqual([]);
 	});
 
 	it('loses nothing when the server is not there to end the session, and says so', async () => {

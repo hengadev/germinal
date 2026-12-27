@@ -86,6 +86,22 @@
 				const answer = await fetch('/robots.txt', { method: 'HEAD', cache: 'no-store' }).catch(() => null);
 				if (answer?.ok) retry();
 			}, 10000);
+
+			// The Staff app keeps the guests of the Day on the phone (snapshot-store.ts): once the
+			// Day is over, they leave it from here too. The arrivals that wait are not touched.
+			const phone = indexedDB.open('germinal-staff');
+			// Nothing has ever been kept, as on the public site: nothing is created.
+			phone.onupgradeneeded = () => phone.transaction.abort();
+			phone.onsuccess = () => {
+				const copies = phone.result.transaction('day-snapshots', 'readwrite').objectStore('day-snapshots');
+				const reading = copies.getAll();
+				reading.onsuccess = () => {
+					for (const { eventId, endsAt } of reading.result) {
+						if (!(Date.parse(endsAt) > Date.now())) copies.delete(eventId);
+					}
+				};
+				phone.result.close();
+			};
 		</script>
 	</body>
 </html>

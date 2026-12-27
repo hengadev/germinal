@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { reservations } from '#lib/server/db/schema.ts';
+import { dayIsOverAt } from '#lib/staff/access.ts';
 import { getStaffEventAccess } from '#lib/server/services/staff-portal.ts';
 import { getDayGuestList } from '#lib/server/services/day-guest-list.ts';
 import { scanParty } from '#lib/server/services/scan-party.ts';
@@ -13,6 +14,9 @@ import { scanParty } from '#lib/server/services/scan-party.ts';
  * guest list), and each ticket code as a SHA-256 hex hash — never the
  * code itself. Refused without the scan or manual Check-in permission,
  * and outside a Day.
+ *
+ * The phone is the person's own: the text of a diet never goes there, whatever they may
+ * read, and the copy says until when, and by whom, it may be read.
  */
 export const GET = async ({ locals, params }) => {
 	if (!locals.user) throw error(401, 'Non authentifié');
@@ -44,8 +48,11 @@ export const GET = async ({ locals, params }) => {
 		])
 	);
 
-	return Response.json({
+	const copy = {
+		account: locals.user.id,
 		day: list.day,
+		// An instant: the phone may be in another Time Zone than the Event.
+		endsAt: dayIsOverAt(list.day, access.event.timeZone).toISOString(),
 		takenAt: new Date().toISOString(),
 		// The phone says the hour of an arrival it records without a network.
 		timeZone: access.event.timeZone,
@@ -56,8 +63,11 @@ export const GET = async ({ locals, params }) => {
 				const tokenHash = party.id ? hashById.get(party.id) : undefined;
 				if (!tokenHash) return [];
 				const door = { timeZone: access.event.timeZone, seatings: list.seatings, seatingId: seating.id };
-				return [{ ...scanParty(party, door), tokenHash }];
+				const { dietaryRequirements, dietaryDeclared, ...shown } = scanParty(party, door);
+				return [{ ...shown, dietaryDeclared: dietaryDeclared || Boolean(dietaryRequirements?.trim()), tokenHash }];
 			}),
 		})),
-	});
+	};
+	// The browser would keep an answer of its own, which nothing erases.
+	return Response.json(copy, { headers: { 'cache-control': 'private, no-store' } });
 };
