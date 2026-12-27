@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventPage from '../../src/routes/(staff)/staff/events/[id]/+page.svelte';
 import ListPage from '../../src/routes/(staff)/staff/+page.svelte';
@@ -15,12 +15,12 @@ const read = () => document.body.textContent!.replace(/\s+/g, ' ');
 
 const dinner = [{ kind: 'dinner', times: ['19:00', '21:15'] }];
 
-function eventPage(about: object, more: { openTasks?: number; permissions?: string[] } = {}) {
+function eventPage(about: object, more: { openTasks?: number; permissions?: string[]; day?: string } = {}) {
 	render(WithToasts, {
 		component: EventPage as never,
 		data: {
 			event: { id: 'e1', titleFr: 'Table d’hiver', titleEn: null, timeZone: 'Europe/Paris' },
-			access: { day: null, permissions: more.permissions ?? ['guest_list'] },
+			access: { day: more.day ?? null, permissions: more.permissions ?? ['guest_list'] },
 			staffRoleName: 'Responsable',
 			arrivees: null,
 			brief: { general: null, roles: [] },
@@ -69,6 +69,18 @@ describe('the head of the Event page', () => {
 
 		expect(read()).toContain('18 décembre et 25 décembre 2026');
 		expect(screen.getAllByText(/^Dîner/)).toHaveLength(1);
+	});
+
+	it('while the Day is under way, leaves the place to the guests and opens on a tap', async () => {
+		eventPage({ moment: 'during' }, { day: '2026-12-25' });
+
+		expect(read()).not.toContain('La Halle');
+		const opener = screen.getByRole('button', { name: 'Dates et lieu', expanded: false });
+		await fireEvent.click(opener);
+		expect(screen.getByRole('link', { name: /12 rue des Lilas/ })).toBeVisible();
+		expect(read()).toContain('Dîner : 19 h 00 et 21 h 15');
+		await fireEvent.click(opener);
+		expect(read()).not.toContain('La Halle');
 	});
 
 	it('says when the Event ended', () => {
@@ -122,6 +134,7 @@ describe('« Mes événements »', () => {
 		expect(screen.getByRole('heading', { name: long })).not.toHaveClass('truncate');
 		expect(screen.getByRole('link', { name: /Printemps/ })).toHaveTextContent('Brouillon');
 		expect(screen.getByRole('link', { name: /Rencontres/ })).not.toHaveTextContent('Brouillon');
+		expect(screen.getByRole('link', { name: /Rencontres/ })).toHaveTextContent('Vendredi 25 décembre 2026');
 	});
 
 	it('shows no title without an Event under it', () => {
@@ -130,8 +143,11 @@ describe('« Mes événements »', () => {
 		expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['À venir']);
 	});
 
-	it('tells someone with no Event that an email will come', () => {
-		list([]);
+	it.each([
+		['no Event', []],
+		['nothing but past ones', [item('Automne', 'past')]]
+	])('tells someone with %s that an email will come', (_has, items) => {
+		list(items);
 
 		expect(read()).toContain('Vous recevrez un email dès que vous serez affecté·e à un événement.');
 	});

@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { CalendarDays, ChevronDown } from '@lucide/svelte';
+	import { datesOf } from '#lib/components/staff/event-dates.ts';
 	import { REVEAL, stagger } from '#lib/components/staff/motion.ts';
 	import type { PageData } from './$types';
 
@@ -19,16 +20,6 @@
 
 	function titleOf(event: { titleFr: string | null; titleEn: string | null }): string {
 		return event.titleFr || event.titleEn || 'Événement sans titre';
-	}
-
-	function formatDay(day: string): string {
-		return new Intl.DateTimeFormat('fr-FR', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			timeZone: 'UTC',
-		}).format(new Date(`${day}T12:00:00Z`));
 	}
 
 	function formatRange(startDate: Date, endDate: Date | null, timeZone: string): string {
@@ -78,22 +69,16 @@
 								</span>
 							{/if}
 							{#if item.staffRoleName}
-								<p class="text-sm text-muted-foreground mt-1">
+								<p class="text-sm text-foreground-alt mt-1">
 									<span class="font-medium">Rôle :</span> {item.staffRoleName}
 								</p>
 							{/if}
-							{#if item.days.length > 0}
-								<p class="text-sm text-muted-foreground mt-1 flex items-center gap-1.5">
-									<CalendarDays size={14} class="shrink-0" />
-									<span class="capitalize">{formatDay(item.days[0])}</span>
-									{#if item.days.length > 1}
-										→ {formatDay(item.days[item.days.length - 1])} ({item.days.length} jours)
-									{/if}
-								</p>
-							{:else if item.event.startDate}
-								<p class="text-sm text-muted-foreground mt-1 flex items-center gap-1.5">
-									<CalendarDays size={14} class="shrink-0" />
-									{formatRange(item.event.startDate, item.event.endDate, item.event.timeZone)}
+							{#if item.days.length > 0 || item.event.startDate}
+								<p class="text-sm text-foreground-alt mt-1 flex items-center gap-1.5">
+									<CalendarDays size={14} class="shrink-0" aria-hidden="true" />
+									{item.days.length > 0
+										? datesOf(item.days)
+										: formatRange(item.event.startDate!, item.event.endDate, item.event.timeZone)}
 								</p>
 							{/if}
 						</div>
@@ -103,40 +88,39 @@
 		</div>
 	{/snippet}
 
-	{#if data.assignments.length === 0}
-		<div class="bg-background border border-border-card rounded-lg p-8 text-center">
-			<p class="text-muted-foreground">
-				<!-- An Admin is assigned to nothing: the email is not for them. -->
-				{data.user.role === 'admin'
-					? 'Aucun événement pour le moment.'
-					: 'Vous recevrez un email dès que vous serez affecté·e à un événement.'}
-			</p>
-		</div>
-	{:else}
-		<div class="space-y-8">
-			{#if underWay.length > 0}
-				<section>
-					<h2 class="text-lg font-semibold text-foreground mb-3">En ce moment</h2>
-					{@render events(underWay, true)}
-				</section>
-			{/if}
-			{#if upcoming.length > 0}
-				<section>
-					<h2 class="text-lg font-semibold text-foreground mb-3">À venir</h2>
-					{@render events(upcoming, false)}
-				</section>
-			{/if}
-			{#if past.length > 0}
-				<details class="group">
-					<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-						<h2 class="text-lg font-semibold text-foreground">Passés</h2>
-						<ChevronDown class="size-5 text-foreground-alt transition-transform group-open:rotate-180" aria-hidden="true" />
-					</summary>
-					<div class="mt-3">
-						{@render events(past, false)}
-					</div>
-				</details>
-			{/if}
-		</div>
-	{/if}
+	<div class="space-y-8">
+		{#if underWay.length === 0 && upcoming.length === 0}
+			<div class="bg-background border border-border-card rounded-lg p-8 text-center">
+				<p class="text-foreground-alt">
+					<!-- An Admin is assigned to nothing: the email is not for them. -->
+					{data.user.role === 'admin'
+						? 'Aucun événement pour le moment.'
+						: 'Vous recevrez un email dès que vous serez affecté·e à un événement.'}
+				</p>
+			</div>
+		{/if}
+		{#if underWay.length > 0}
+			<section>
+				<h2 class="text-lg font-semibold text-foreground mb-3">En ce moment</h2>
+				{@render events(underWay, true)}
+			</section>
+		{/if}
+		{#if upcoming.length > 0}
+			<section>
+				<h2 class="text-lg font-semibold text-foreground mb-3">À venir</h2>
+				{@render events(upcoming, false)}
+			</section>
+		{/if}
+		{#if past.length > 0}
+			<details class="group">
+				<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+					<h2 class="text-lg font-semibold text-foreground">Passés</h2>
+					<ChevronDown class="size-5 text-foreground-alt transition-transform group-open:rotate-180" aria-hidden="true" />
+				</summary>
+				<div class="mt-3">
+					{@render events(past, false)}
+				</div>
+			</details>
+		{/if}
+	</div>
 </div>

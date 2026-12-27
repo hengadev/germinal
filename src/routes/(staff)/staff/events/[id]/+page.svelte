@@ -16,7 +16,7 @@ import {
 import { noteCount as countNotes } from '#lib/components/staff/arrivees/helpers.ts';
 import { scrollerOf } from '#lib/components/staff/arrivees/hold-place.ts';
 import { page } from '$app/state';
-import { ArrowLeft, ListChecks } from '@lucide/svelte';
+import { ArrowLeft, ChevronDown, ListChecks } from '@lucide/svelte';
 import EventActionsMenu from '#lib/components/staff/event-menu/EventActionsMenu.svelte';
 import CloseBookings from '#lib/components/staff/event-menu/CloseBookings.svelte';
 import Invite from '#lib/components/staff/event-menu/Invite.svelte';
@@ -214,6 +214,8 @@ import {
 	// The Cuisine tab's badge: the parties with Dietary Requirements.
 	const notes = $derived(data.arrivees ? countNotes(data.arrivees) : 0);
 
+	let aboutOpen = $state(false);
+
 	// Once the last Day is over, the page says when it was.
 	const endedOn = $derived(
 		data.about.moment === 'after'
@@ -270,7 +272,7 @@ import {
 				duringDay={Boolean(data.access.day && data.arrivees)}
 			/>
 		</div>
-		<EventAbout about={data.about} />
+		{#if !data.access.day}<EventAbout about={data.about} />{/if}
 		{#if data.staffRoleName || dayLabel}
 			<p class="text-sm text-foreground-alt mt-1">
 				{#if data.staffRoleName}
@@ -286,15 +288,31 @@ import {
 		{:else if endedOn}
 			<p class="text-sm text-foreground mt-2">Événement terminé le {endedOn}.</p>
 		{/if}
-		{#if data.openTasks > 0}
-			<a
-				href="/staff/taches"
-				class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
-			>
-				<ListChecks class="size-4" aria-hidden="true" />
-				{data.openTasks} tâche{data.openTasks > 1 ? 's' : ''} à faire
-			</a>
-		{/if}
+		<div class="flex flex-wrap items-center gap-x-6">
+			{#if data.access.day}
+				<!-- The Day under way, the team is there and the guests come first. This also holds
+				     the line, so that a task given or finished moves nothing below. -->
+				<button
+					type="button"
+					aria-expanded={aboutOpen}
+					onclick={() => (aboutOpen = !aboutOpen)}
+					class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-foreground"
+				>
+					Dates et lieu
+					<ChevronDown class="size-4 transition-transform {aboutOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+				</button>
+			{/if}
+			{#if data.openTasks > 0}
+				<a
+					href="/staff/taches"
+					class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
+				>
+					<ListChecks class="size-4" aria-hidden="true" />
+					{data.openTasks} tâche{data.openTasks > 1 ? 's' : ''} à faire
+				</a>
+			{/if}
+		</div>
+		{#if data.access.day && aboutOpen}<EventAbout about={data.about} />{/if}
 	</div>
 
 	<!-- Onglets : seulement ce que l'accès autorise, plus le Brief
