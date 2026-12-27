@@ -12,6 +12,7 @@
 	import type { DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import { seatingTime, seatsLeftLabel } from './helpers';
 	import { answered } from './party-answer.ts';
+	import { followParty } from '#lib/actions/focus-back.ts';
 
 	let {
 		party,
@@ -48,6 +49,15 @@
 		else toast.success(title, email === 'sent' ? `${place} Email envoyé.` : place);
 	}
 
+	// Closed, or moved: the keyboard goes back to the ⋮ of the card, or to the button of a card without one.
+	const BACK = ['[data-party-menu]', '[data-action="Déplacer"]'];
+
+	function close(card: Element | null) {
+		const id = party.id!;
+		onclose();
+		void followParty(id, card, ...BACK);
+	}
+
 	/** What was tapped has gone: the keyboard and the screen reader go on from here. */
 	const focus = (element: HTMLElement) => element.focus({ preventScroll: true });
 
@@ -69,12 +79,16 @@
 			use:enhance={() => {
 				sending = true;
 				// The card leaves for its new place, and its names with it.
-				const [who, time] = [name, hour(to)];
+				const [who, time, id] = [name, hour(to), party.id!];
 				return async ({ result, update }) => {
 					if (result.type === 'success') say(result, who, time);
 					await answered(toast, party.guestName, result, update);
 					sending = false;
-					if (result.type === 'success') onclose();
+					if (result.type === 'success') {
+						onclose();
+						// The card is drawn anew under its new hour, unless that hour is not on screen.
+						await followParty(id, null, ...BACK);
+					}
 					// Refused, the other Seatings can still be chosen.
 					else if (result.type === 'failure') toId = null;
 				};
@@ -119,7 +133,11 @@
 					{hour(target)}{left ? ` · ${left}` : ''}
 				</button>
 			{/each}
-			<button type="button" onclick={onclose} class="{BUTTON} text-foreground-alt hover:text-foreground">Fermer</button>
+			<button
+				type="button"
+				onclick={(event) => close(event.currentTarget.closest('[data-party-id]'))}
+				class="{BUTTON} text-foreground-alt hover:text-foreground">Fermer</button
+			>
 		</div>
 	{/if}
 </div>

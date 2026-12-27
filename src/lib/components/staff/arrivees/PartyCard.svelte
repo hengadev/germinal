@@ -33,6 +33,7 @@
 	import { openGiftCard } from './gift-card-form.svelte';
 	import { openPartySize } from './party-size.svelte';
 	import { openRemoveParty } from './remove-party.svelte';
+	import { followParty, placeOf } from '#lib/actions/focus-back.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 
 	let {
@@ -102,6 +103,16 @@
 
 	async function undo(action: 'undoCheckIn' | 'undoSettleBalance') {
 		if (undoing || !party.id) return;
+		// From the ⋮, the keyboard stays on it. From a button of the card, that button gives way
+		// to the one that does the opposite.
+		const id = party.id;
+		const from = placeOf();
+		const card = from?.element.closest(`[data-party-id="${id}"]`) ?? null;
+		const back = from?.element.matches('[data-party-menu]')
+			? ['[data-party-menu]']
+			: action === 'undoSettleBalance'
+				? ['[data-settle]', '[data-party-menu]']
+				: ['[data-action="Annuler l’arrivée"]', '[data-admit]', '[data-party-menu]'];
 		undoing = action;
 		const data = new FormData();
 		data.set('reservationId', party.id);
@@ -114,6 +125,7 @@
 			await refreshAll();
 		});
 		undoing = null;
+		if (card) await followParty(id, card, ...back);
 	}
 
 	function cancelOrRefund(kind: 'cancel' | 'refund') {
@@ -185,22 +197,21 @@
 		const list: PartyAction[] = [];
 		if (!party.id) return list;
 		if (canChangeParty && seating) {
-			list.push({ label: 'Modifier le nombre', icon: Users, run: changeSize, opens: true });
+			list.push({ label: 'Modifier le nombre', icon: Users, run: changeSize });
 		}
 		if (canCancelRefund && (party.refundable ?? 0) > 0) {
-			list.push({ label: 'Rembourser sans annuler', icon: Undo2, run: () => cancelOrRefund('refund'), opens: true });
+			list.push({ label: 'Rembourser sans annuler', icon: Undo2, run: () => cancelOrRefund('refund') });
 		}
 		if (canMove && moveTargets.length > 0) {
 			list.push({
 				label: 'Déplacer',
 				fullLabel: `Déplacer ${party.guestName}`,
 				icon: ArrowRightLeft,
-				run: () => (moving = true),
-				opens: true
+				run: () => (moving = true)
 			});
 		}
 		if (takesGiftCards && balance) {
-			list.push({ label: 'Carte cadeau', icon: Gift, run: payWithGiftCard, opens: true });
+			list.push({ label: 'Carte cadeau', icon: Gift, run: payWithGiftCard });
 		}
 		if (phone) {
 			list.push({
@@ -211,7 +222,7 @@
 			});
 		}
 		if (removes) {
-			list.push({ label: 'Annuler l’arrivée', icon: UserX, run: removeParty, opens: true });
+			list.push({ label: 'Annuler l’arrivée', icon: UserX, run: removeParty });
 		} else if (canCorrect && arrived > 0) {
 			list.push({ label: 'Annuler l’arrivée', icon: UserX, run: () => undo('undoCheckIn') });
 		}
@@ -219,7 +230,7 @@
 			list.push({ label: 'Annuler le règlement', icon: Undo2, run: () => undo('undoSettleBalance') });
 		}
 		if (canCancelRefund) {
-			list.push({ label: 'Annuler la réservation', icon: Ban, run: () => cancelOrRefund('cancel'), opens: true, danger: true });
+			list.push({ label: 'Annuler la réservation', icon: Ban, run: () => cancelOrRefund('cancel'), danger: true });
 		}
 		return list;
 	});
@@ -343,16 +354,21 @@
 					method="POST"
 					action="?/settleBalance"
 					class="flex flex-1"
-					use:enhance={() => {
+					use:enhance={({ formElement }) => {
 						settling = true;
+						const id = party.id!;
+						const card = formElement.closest('[data-party-id]');
 						return async ({ result, update }) => {
 							await answered(toast, party.guestName, result, update);
 							settling = false;
+							// « Marquer réglé » gives way to « Annuler »; refused, it is still there.
+							await followParty(id, card, '[data-settle]', '[data-unsettle]', '[data-party-menu]');
 						};
 					}}
 				>
 					<input type="hidden" name="reservationId" value={party.id} />
 					<button
+						data-settle
 						type="submit"
 						disabled={settling}
 						aria-busy={settling}
@@ -369,12 +385,13 @@
 					{@const Icon = action.icon}
 					{@const look = `${ROW_BUTTON} border-border-card bg-background text-foreground hover:bg-muted`}
 					{#if action.href}
-						<a href={action.href} class={look} aria-label={action.fullLabel}>
+						<a data-action={action.label} href={action.href} class={look} aria-label={action.fullLabel}>
 							<Icon class="size-4" aria-hidden="true" />
 							{action.label}
 						</a>
 					{:else}
 						<button
+							data-action={action.label}
 							type="button"
 							onclick={action.run}
 							disabled={undoing !== null}

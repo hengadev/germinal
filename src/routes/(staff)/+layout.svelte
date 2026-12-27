@@ -27,6 +27,7 @@
     import OfflineState from "#lib/components/staff/offline/OfflineState.svelte";
     import ArrivalConflictsSheet from "#lib/components/staff/offline/ArrivalConflictsSheet.svelte";
     import SignOutSheet from "#lib/components/staff/offline/SignOutSheet.svelte";
+    import { arrivalSaid } from "#lib/components/staff/arrivees/arrival-said.svelte.ts";
     import type { LayoutData } from "./$types";
 
     let {
@@ -245,6 +246,9 @@
         <Toaster />
     </div>
 </div>
+
+<!-- L'arrivée qu'on vient d'enregistrer, lue à voix haute, depuis un seul endroit. -->
+<p class="sr-only" role="status">{arrivalSaid.text}</p>
 
 <!-- Le scanner en plein écran (issue 034), rendu une seule fois, au-dessus
      des deux mises en page mobile et bureau. -->

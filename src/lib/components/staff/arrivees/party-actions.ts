@@ -10,8 +10,6 @@ export interface PartyAction {
 	/** A link rather than something to do: the phone's own way to call. */
 	href?: string;
 	run?: () => void;
-	/** Whether it opens something that takes the focus. */
-	opens?: boolean;
 	danger?: boolean;
 }
 

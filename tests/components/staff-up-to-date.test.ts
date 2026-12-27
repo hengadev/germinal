@@ -105,6 +105,7 @@ describe('during a Day', () => {
 	it.each([
 		['a sheet', () => pickEvent('Nouvelle réservation', [{ eventId: 'e1', title: 'Table d’hiver' }], () => {}), closeEventPicker],
 		['the scanner', () => openScanOverlay([{ eventId: 'e1' }, { eventId: 'e2' }]), closeScanOverlay],
+		['an open menu', () => document.body.insertAdjacentHTML('beforeend', '<div role="menu"></div>'), () => document.querySelector('body > [role="menu"]')!.remove()],
 		['arrivals waiting to be sent', () => (queueState.pending = 2), () => (queueState.pending = 0)],
 		['arrivals being sent', () => (queueState.sending = true), () => (queueState.sending = false)],
 	])('reads nothing with %s, then what has been held back', async (_what, start, end) => {

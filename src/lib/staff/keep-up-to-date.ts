@@ -11,8 +11,8 @@ const EVERY = 30_000;
 
 /**
  * Whether reading now would cost for nothing, disturb whoever is busy, or count twice the
- * arrivals that have not left the phone. Sheets and the scanner are dialogs, and the forms
- * of the page say that they are busy.
+ * arrivals that have not left the phone. Sheets and the scanner are dialogs, an open menu
+ * is one to choose from, and the forms of the page say that they are busy.
  */
 function inTheWay(): boolean {
 	return (
@@ -21,7 +21,7 @@ function inTheWay(): boolean {
 		!onlineState.online ||
 		queueState.sending ||
 		queueState.pending > queueState.failing ||
-		document.querySelector('[role="dialog"], [aria-busy="true"]') !== null
+		document.querySelector('[role="dialog"], [role="menu"], [aria-busy="true"]') !== null
 	);
 }
 

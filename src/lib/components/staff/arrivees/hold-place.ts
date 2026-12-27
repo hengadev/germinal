@@ -1,4 +1,5 @@
 import { tick } from 'svelte';
+import { takeAt } from '#lib/actions/focus-back.ts';
 import { isStill } from '../motion.ts';
 
 /** What scrolls around an element: the middle of the layout on a phone, the window on a computer. */
@@ -8,8 +9,9 @@ export function scrollerOf(el: Element): Element {
 }
 
 /**
- * Brings a party's card into sight, out of the fold of the arrivals if it is there. Scrolled by
- * hand: the tab may still be sliding in, and only the height must move.
+ * Brings a party's card into sight, out of the fold of the arrivals if it is there, and puts
+ * the keyboard on it. Scrolled by hand: the tab may still be sliding in, and only the height
+ * must move.
  */
 export function showCard(list: HTMLElement, partyId: string): void {
 	const card = list.querySelector(`[data-party-id="${partyId}"]`);
@@ -18,6 +20,7 @@ export function showCard(list: HTMLElement, partyId: string): void {
 	if (fold) fold.open = true;
 	// A third of the way down, under what stays at the top of the list.
 	scrollerOf(card).scrollTop += card.getBoundingClientRect().top - innerHeight / 3;
+	takeAt(card as HTMLElement);
 }
 
 /**

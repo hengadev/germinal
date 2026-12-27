@@ -6,6 +6,7 @@
 	 */
 	import { DropdownMenu } from 'bits-ui';
 	import { EllipsisVertical, LoaderCircle } from '@lucide/svelte';
+	import { runFromMenu } from '#lib/actions/focus-back.ts';
 	import type { PartyAction } from './party-actions.ts';
 
 	let {
@@ -19,6 +20,7 @@
 		busy?: boolean;
 	} = $props();
 
+	let button = $state<HTMLButtonElement | null>(null);
 	/** L'action choisie, jouée une fois le menu fermé (issue 038). */
 	let chosen: PartyAction | null = null;
 
@@ -32,6 +34,8 @@
 
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger
+		bind:ref={button}
+		data-party-menu
 		aria-label="Actions pour {guestName}"
 		aria-busy={busy}
 		class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
@@ -46,10 +50,9 @@
 			class="back-office z-50 min-w-56 rounded-lg border border-border-card bg-background p-1 text-foreground shadow-popover outline-none"
 			onCloseAutoFocus={(event) => {
 				if (!chosen) return;
-				const { run, opens } = chosen;
+				const { run } = chosen;
 				chosen = null;
-				if (opens) event.preventDefault();
-				run?.();
+				if (run) runFromMenu(event, button, run);
 			}}
 		>
 			{#each actions as action (action.label)}
