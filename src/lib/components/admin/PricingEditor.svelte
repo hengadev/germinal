@@ -4,9 +4,10 @@
 	// offers and its price per guest. The same Menu can be offered on several
 	// Services at different prices; a price of zero is a free meal. A
 	// Service without a price cannot be booked yet.
-	// The Event's Deposit rule (issue 023) lives here too, with the Deposit
-	// each price gives shown live next to it — worked out by the same
-	// Pricing module the booking uses.
+	// How the Event is paid lives here too: its Deposit rule (issue 023). Only
+	// what fits that answer is shown — no Deposit to set when everything is paid
+	// online, no Deposit nor refund when nothing is — and the Deposit each price
+	// gives is worked out by the same Pricing module the booking uses.
 	// And its Refund Policy (issue 027): a manual statement (EN/FR) or tiers
 	// in hours before the Seating, entered in hours or days, with the policy
 	// shown live as guests will read it.
@@ -20,7 +21,7 @@
 	// new-event form, where the Services are the ones just picked (not saved
 	// yet) and `serviceId` is a placeholder the server swaps for the real id.
 	import type { MenuCourse, MenuDish, PricingEditorData } from '#lib/types/pricing-editor.ts';
-	import { FULL_PAYMENT_DEPOSIT, type DepositType } from '#lib/utils/pricing.ts';
+	import { FULL_PAYMENT_DEPOSIT, STARTING_DEPOSIT_PERCENT, paymentWayOf, type PaymentWay } from '#lib/utils/pricing.ts';
 	import {
 		DEFAULT_REFUND_POLICY,
 		EMPTY_MANUAL_REFUND_POLICY,
@@ -113,10 +114,12 @@
 		clearLegacyPrices: boolean;
 	}
 
-	/** The Deposit rule as edited: percentage as typed, fixed amount in
-	 * major units as typed. */
+	/** The Deposit rule as edited. `way` is how the Event is paid. The amount of a
+	 * Deposit paid in part stays as typed while another way is picked: its unit, the
+	 * percentage, the amount per person in major units. */
 	export interface DraftDeposit {
-		type: DepositType;
+		way: PaymentWay;
+		unit: 'percent' | 'fixed';
 		percent: number | null;
 		fixed: number | null;
 	}
@@ -190,13 +193,18 @@
 		};
 	}
 
-	/** The Event's Deposit rule; a new Event gets full payment online. */
-	export function toDraftDeposit(pricing: PricingEditorData | undefined): DraftDeposit {
+	/** The Event's Deposit rule; a new Event gets full payment online. `before`
+	 * is the draft it takes the place of: a rule without an amount keeps its one. */
+	export function toDraftDeposit(pricing: PricingEditorData | undefined, before?: DraftDeposit): DraftDeposit {
 		const rule = pricing?.deposit ?? FULL_PAYMENT_DEPOSIT;
+		const way = paymentWayOf(rule);
+		const typed = before ?? { unit: 'percent' as const, percent: STARTING_DEPOSIT_PERCENT, fixed: null };
+		if (way !== 'deposit') return { way, unit: typed.unit, percent: typed.percent, fixed: typed.fixed };
 		return {
-			type: rule.type,
-			percent: rule.type === 'percent' ? rule.value : 30,
-			fixed: rule.type === 'fixed' ? rule.value / 100 : null,
+			way,
+			unit: rule.type === 'fixed' ? 'fixed' : 'percent',
+			percent: rule.type === 'percent' ? rule.value : typed.percent,
+			fixed: rule.type === 'fixed' ? rule.value / 100 : typed.fixed,
 		};
 	}
 
@@ -248,7 +256,8 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import EnglishVersion, { getEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 	import MenuCardEditor from '#lib/components/admin/MenuCardEditor.svelte';
-	import { EVENT_CURRENCIES, formatCurrency } from '#lib/utils/currency.ts';
+	import PaymentWayChoices from '#lib/components/admin/PaymentWayChoices.svelte';
+	import { EVENT_CURRENCIES, formatCurrency, getCurrencySymbol } from '#lib/utils/currency.ts';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
 	import type { PricingPayload } from '#lib/types/pricing-editor.ts';
 	import {
@@ -256,6 +265,7 @@
 		isFullPayment,
 		isValidDepositRule,
 		priceReservation,
+		startingDepositRule,
 		type DepositRule,
 	} from '#lib/utils/pricing.ts';
 	import {
@@ -291,7 +301,8 @@
 		services: DraftPricingService[];
 		/** The Event's currency (issue 042). */
 		currency: string;
-		/** The Event has a Reservation: the currency can no longer change. */
+		/** The Event has a Reservation: the currency can no longer change, and
+		 * « Changer » says that those made stay as they are. */
 		currencyLocked?: boolean;
 		/** Menus-only mode (issue 082): a Portfolio-only Event's « Menus »
 		 * tab — prices, currency, Deposit and refund stay hidden, their
@@ -316,6 +327,9 @@
 	let menusOpen = $state(false);
 	let depositOpen = $state(false);
 	let refundOpen = $state(false);
+	/** « Changer » how the Event is paid. */
+	let payingOpen = $state(false);
+	const uid = $props.id();
 	/** The Menu shown in the Menus modal, and in which language. */
 	let shownMenu: string | null = $state(null);
 	let menuEnglish = $state(false);
@@ -349,11 +363,11 @@
 
 	/** The rule as posted, or null while what is typed is not valid. */
 	const depositRule: DepositRule | null = $derived.by(() => {
+		if (deposit.way !== 'deposit') return startingDepositRule(deposit.way);
 		let rule: DepositRule;
-		if (deposit.type === 'none') {
-			rule = { type: 'none', value: 0 };
-		} else if (deposit.type === 'percent') {
-			if (isBlank(deposit.percent)) return null;
+		if (deposit.unit === 'percent') {
+			// 100 % is not a part: it is the answer « Tout en ligne ».
+			if (isBlank(deposit.percent) || Number(deposit.percent) > 99) return null;
 			rule = { type: 'percent', value: Number(deposit.percent) };
 		} else {
 			if (isBlank(deposit.fixed) || !isValidPrice(deposit.fixed)) return null;
@@ -381,23 +395,29 @@
 		return `Acompte : ${amount(price.deposit)} par convive — reste ${amount(price.balance)} à régler sur place.`;
 	}
 
-	/** The rule in a few words, for the summary. */
+	/** A part paid online, in a sentence. */
 	const depositSummary = $derived.by(() => {
 		if (!depositRule) return '';
-		if (depositRule.type === 'none') return 'Pas d’acompte : tout est réglé sur place.';
-		if (isFullPayment(depositRule)) return 'Paiement intégral en ligne à la réservation.';
-		if (depositRule.type === 'percent') return `${depositRule.value} % du prix en ligne à la réservation, le reste sur place.`;
-		return `${formatCurrency(depositRule.value, currency, 'fr-FR')} par convive en ligne à la réservation, le reste sur place.`;
+		const part =
+			depositRule.type === 'percent'
+				? `${depositRule.value}\u00a0% du prix`
+				: `${formatCurrency(depositRule.value, currency, 'fr-FR')} par personne`;
+		return `${part} en ligne à la réservation, le reste sur place.`;
 	});
 
-	/** The rule in a word or two, on its button. */
+	/** A part paid online, in a word or two, on its button. */
 	const depositShort = $derived.by(() => {
 		if (!depositRule) return 'à compléter';
-		if (depositRule.type === 'none') return 'aucun';
-		if (isFullPayment(depositRule)) return 'paiement intégral';
-		if (depositRule.type === 'percent') return `${depositRule.value} %`;
-		return `${formatCurrency(depositRule.value, currency, 'fr-FR')} / convive`;
+		if (depositRule.type === 'percent') return `${depositRule.value} % du prix`;
+		return `${formatCurrency(depositRule.value, currency, 'fr-FR')} / personne`;
 	});
+
+	/** How the Event is paid, on the line above the buttons. */
+	const PAYMENT_LINES: Record<PaymentWay, string> = {
+		online: 'tout en ligne',
+		deposit: 'un acompte en ligne',
+		on_site: 'tout sur place',
+	};
 
 	/** What the rule gives on each meal's usual price (the price most of
 	 * its Services have), for one guest. */
@@ -773,14 +793,16 @@
 		}
 		if (!menusOnly) {
 		if (!depositRule) {
-			return deposit.type === 'percent'
-				? { id: 'deposit-percent', message: 'Pourcentage d’acompte invalide : saisissez un nombre entier entre 1 et 100.' }
+			return deposit.unit === 'percent'
+				? { id: 'deposit-percent', message: 'Pourcentage d’acompte invalide : saisissez un nombre entier de 1 à 99.' }
 				: {
 					id: 'deposit-fixed',
 					message: `Acompte fixe invalide : saisissez un montant par convive supérieur à zéro, au centime près (${MAX_FIXED_DEPOSIT / 100} au plus).`,
 				};
 		}
-		if (!refundPolicy) {
+		// Nothing paid online, nothing to refund: the policy is out of reach, and
+		// what is stored stays.
+		if (!refundPolicy && deposit.way !== 'on_site') {
 			if (refund.textEn.trim().length > MAX_REFUND_POLICY_TEXT || refund.textFr.trim().length > MAX_REFUND_POLICY_TEXT) {
 				return { id: 'refund-textFr', message: `Le texte de la politique de remboursement dépasse ${MAX_REFUND_POLICY_TEXT} caractères.` };
 			}
@@ -819,6 +841,20 @@
 
 <div class="space-y-4">
 	<input type="hidden" name="pricing" value={payload} />
+
+	{#if !menusOnly}
+		<p class="flex flex-wrap items-center gap-x-2 text-sm text-foreground">
+			<span>Paiement&nbsp;: {PAYMENT_LINES[deposit.way]}</span>
+			<span aria-hidden="true">·</span>
+			<button
+				type="button"
+				onclick={() => (payingOpen = true)}
+				class="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 decoration-foreground/30 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none cursor-pointer pointer-fine:min-h-8"
+			>
+				Changer
+			</button>
+		</p>
+	{/if}
 
 	<div class="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Devise, menus et paiement">
 		{#if !menusOnly}
@@ -864,15 +900,19 @@
 		</button>
 
 		{#if !menusOnly}
-		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositSummary || undefined}>
+		{#if deposit.way === 'deposit'}
+		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm whitespace-nowrap rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositSummary || undefined}>
 			Acompte
 			<span class="tabular-nums {depositRule ? 'text-muted-foreground' : 'text-amber-700'}">· {depositShort}</span>
 		</button>
+		{/if}
 
+		{#if deposit.way !== 'on_site'}
 		<button type="button" onclick={() => (refundOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={refundPreview?.fr || undefined}>
 			Remboursement
 			<span class={refundPreview ? 'text-muted-foreground' : 'text-amber-700'}>· {refundShort}</span>
 		</button>
+		{/if}
 		{/if}
 	</div>
 
@@ -979,55 +1019,50 @@
 		title="Acompte"
 		description="Ce que le convive règle en ligne à la réservation ; le reste est à régler sur place. L’acompte est calculé sur le prix après code promo et ne dépasse jamais ce prix."
 	>
-		<fieldset class="space-y-3">
-			<legend class="sr-only">Règle d’acompte</legend>
-			<label class="flex items-start gap-3 text-sm text-foreground">
-				<input type="radio" name="deposit-type" value="percent" bind:group={deposit.type} class="mt-0.5 size-4" />
-				<span>
-					Acompte en pourcentage
-					<span class="block text-xs text-muted-foreground">À 100 %, le convive paie tout en ligne (paiement intégral).</span>
-				</span>
+		<fieldset class="flex flex-wrap gap-x-6">
+			<legend class="sr-only">Unité de l’acompte</legend>
+			<label class="flex min-h-11 items-center gap-2 text-sm text-foreground cursor-pointer">
+				<input type="radio" name="deposit-unit" value="percent" bind:group={deposit.unit} class="size-4" />
+				% du prix
 			</label>
-			{#if deposit.type === 'percent'}
-				<div class="pl-7 max-w-[12rem]">
-					<label for="deposit-percent" class={LABEL_CLASS}>Pourcentage du prix (1 à 100)</label>
-					<div class="flex items-center gap-2">
-						<input
-							id="deposit-percent"
-							type="number"
-							inputmode="numeric"
-							min="1"
-							max="100"
-							step="1"
-							bind:value={deposit.percent}
-							aria-invalid={!depositRule ? 'true' : undefined}
-							class={INPUT_CLASS}
-						/>
-						<span class="text-sm text-muted-foreground">%</span>
-					</div>
-				</div>
-			{/if}
-			<label class="flex items-start gap-3 text-sm text-foreground">
-				<input type="radio" name="deposit-type" value="fixed" bind:group={deposit.type} class="mt-0.5 size-4" />
-				<span>Acompte fixe par convive</span>
-			</label>
-			{#if deposit.type === 'fixed'}
-				<div class="pl-7 max-w-[12rem]">
-					<label for="deposit-fixed" class={LABEL_CLASS}>Montant par convive ({currency})</label>
-					<AmountField
-						id="deposit-fixed"
-						bind:value={deposit.fixed}
-						aria-invalid={!depositRule ? 'true' : undefined}
-						hint="Jamais plus que le prix du repas."
-						class={INPUT_CLASS}
-					/>
-				</div>
-			{/if}
-			<label class="flex items-start gap-3 text-sm text-foreground">
-				<input type="radio" name="deposit-type" value="none" bind:group={deposit.type} class="mt-0.5 size-4" />
-				<span>Pas d’acompte (tout est réglé sur place)</span>
+			<label class="flex min-h-11 items-center gap-2 text-sm text-foreground cursor-pointer">
+				<input type="radio" name="deposit-unit" value="fixed" bind:group={deposit.unit} class="size-4" />
+				{getCurrencySymbol(currency, 'fr-FR')} par personne
 			</label>
 		</fieldset>
+		<div class="mt-2 max-w-[16rem]">
+			{#if deposit.unit === 'percent'}
+				<label for="deposit-percent" class={LABEL_CLASS}>Acompte en % du prix, de 1 à 99</label>
+				<input
+					id="deposit-percent"
+					type="number"
+					inputmode="numeric"
+					min="1"
+					max="99"
+					step="1"
+					bind:value={deposit.percent}
+					aria-invalid={!depositRule ? 'true' : undefined}
+					aria-describedby="{uid}-percent-refusal"
+					class={INPUT_CLASS}
+				/>
+				<!-- Its place is kept from the start: a refusal moves nothing. -->
+				<p id="{uid}-percent-refusal" aria-live="polite" class="min-h-9 pt-1 text-xs leading-4 text-red-700 dark:text-red-300">
+					{depositRule ? '' : 'Écrivez un nombre entier de 1 à 99.'}
+				</p>
+			{:else}
+				<label for="deposit-fixed" class={LABEL_CLASS}>Acompte en {getCurrencySymbol(currency, 'fr-FR')} par personne</label>
+				<AmountField
+					id="deposit-fixed"
+					bind:value={deposit.fixed}
+					min={0.01}
+					max={MAX_FIXED_DEPOSIT / 100}
+					{currency}
+					aria-invalid={!depositRule ? 'true' : undefined}
+					hint="Jamais plus que le prix du repas."
+					class={INPUT_CLASS}
+				/>
+			{/if}
+		</div>
 		{#if depositRule && depositExamples.length > 0}
 			<div class="mt-4 border-t border-border-card pt-3" aria-live="polite">
 				<p class="text-sm text-foreground mb-2">{depositSummary}</p>
@@ -1038,6 +1073,29 @@
 			</div>
 		{/if}
 		<div class="flex justify-end pt-4">{@render done(() => (depositOpen = false))}</div>
+	</Modal>
+
+	<Modal
+		bind:isOpen={payingOpen}
+		title="Comment vos clients paient-ils ?"
+		description={currencyLocked ? 'Les réservations déjà faites ne changent pas.' : undefined}
+	>
+		<PaymentWayChoices
+			current={deposit.way}
+			onpick={(way) => {
+				deposit.way = way;
+				payingOpen = false;
+			}}
+		/>
+		<div class="flex justify-end pt-4">
+			<button
+				type="button"
+				onclick={() => (payingOpen = false)}
+				class="min-h-11 rounded-lg border border-border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted cursor-pointer"
+			>
+				Annuler
+			</button>
+		</div>
 	</Modal>
 
 	<Modal

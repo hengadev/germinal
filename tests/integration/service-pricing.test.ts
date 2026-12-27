@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { coupons, events, eventMenus, eventServices, eventSessions, reservations } from '../../src/lib/server/db/schema';
+import { coupons, events, eventMenus, eventServices, eventSessions, payments, reservations } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -474,5 +474,47 @@ describe('a Day added to an Event on sale', () => {
 
 		expect(await sendPrice(added.serviceId)).toMatchObject({ success: expect.any(String) });
 		expect(await getSeatingPrice(testDb, online.id)).toEqual({ amount: 7200, currency: 'EUR', legacy: false });
+	});
+});
+
+describe('savePricing — how the Event is paid, changed once it has Reservations', () => {
+	beforeEach(async () => {
+		await setupTestDatabase();
+	});
+
+	it('leaves the amounts, the Balance and the refund of the Reservations already made as they are', async () => {
+		const event = await seedEvent('payment-way');
+		await testDb.update(events).set({ depositType: 'percent', depositValue: 30 }).where(eq(events.id, event.id));
+		const dinner = await seedSeating(event.id, '2099-06-10T19:30:00Z');
+		const [{ id }] = await testDb
+			.insert(reservations)
+			.values({
+				eventSessionId: dinner.seatingId, guestName: 'Elio Conti', guestEmail: 'elio@example.com', quantity: 2, totalAmount: 10000,
+				depositAmount: 3000, balanceAmount: 7000, currency: 'EUR', status: 'confirmed', accessToken: randomUUID(), expiresAt: new Date('2099-06-10T00:00:00Z'),
+			})
+			.returning();
+		await testDb.insert(payments).values({
+			reservationId: id, stripePaymentIntentId: `pi_${id}`, idempotencyKey: `ik_${id}`, amount: 3000, currency: 'EUR', status: 'succeeded',
+		});
+		const { savePricing } = await import('../../src/lib/server/services/service-pricing');
+		const { getCancellationQuote } = await import('../../src/lib/server/services/cancellation');
+		const { balanceToCollect } = await import('../../src/lib/utils/balance-due');
+
+		const booked = async () => {
+			const [reservation] = await testDb.select().from(reservations).where(eq(reservations.id, id));
+			const { suggestedAmount, germinalAmount, refundable } = await getCancellationQuote(id);
+			return { reservation, due: balanceToCollect({ ...reservation, giftCardPaidAtDoor: 0 }), suggestedAmount, germinalAmount, refundable };
+		};
+		const tiers = async () => (await testDb.select().from(events).where(eq(events.id, event.id)))[0].refundPolicyTiers;
+		const before = await booked();
+		expect(before).toMatchObject({ due: 7000, refundable: 3000 });
+		const refundTiers = await tiers();
+
+		for (const deposit of [{ type: 'percent' as const, value: 100 }, { type: 'none' as const, value: 0 }]) {
+			await savePricing(event.id, { menus: [], services: [], deposit });
+			expect((await testDb.select().from(events).where(eq(events.id, event.id)))[0]).toMatchObject({ depositType: deposit.type, depositValue: deposit.value });
+			expect(await booked()).toEqual(before);
+			expect(await tiers()).toEqual(refundTiers);
+		}
 	});
 });
