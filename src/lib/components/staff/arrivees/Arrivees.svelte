@@ -255,37 +255,37 @@
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
 	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar}>
 		<div class="flex gap-1.5">
-		<div class="relative min-w-0 flex-1" role="search">
-			<label for="arrivees-search" class="sr-only">
-				{fields.contact ? 'Rechercher par nom, e-mail ou téléphone' : 'Rechercher par nom'}
-			</label>
-			<Search
-				size={20}
-				class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-				aria-hidden="true"
-			/>
-			<input
-				id="arrivees-search"
-				type="search"
-				bind:value={eventView.query}
-				placeholder={fields.contact ? 'Nom, e-mail ou téléphone' : 'Nom'}
-				autocomplete="off"
-				enterkeyhint="search"
-				class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
-			/>
-		</div>
-		{#if canSettle}
-			<button
-				type="button"
-				onclick={() => (eventView.due = !eventView.due)}
-				aria-pressed={dueOnly}
-				class="h-12 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none {dueOnly
-					? SELECTED
-					: IDLE}"
-			>
-				À régler
-			</button>
-		{/if}
+			<div class="relative min-w-0 flex-1" role="search">
+				<label for="arrivees-search" class="sr-only">
+					{fields.contact ? 'Rechercher par nom, e-mail ou téléphone' : 'Rechercher par nom'}
+				</label>
+				<Search
+					size={20}
+					class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+					aria-hidden="true"
+				/>
+				<input
+					id="arrivees-search"
+					type="search"
+					bind:value={eventView.query}
+					placeholder={fields.contact ? 'Nom, e-mail ou téléphone' : 'Nom'}
+					autocomplete="off"
+					enterkeyhint="search"
+					class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
+				/>
+			</div>
+			{#if canSettle}
+				<button
+					type="button"
+					onclick={() => (eventView.due = !eventView.due)}
+					aria-pressed={dueOnly}
+					class="h-12 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none {dueOnly
+						? SELECTED
+						: IDLE}"
+				>
+					À régler
+				</button>
+			{/if}
 		</div>
 
 		{#if !eventView.query.trim() && serviceSeatings.length > 1}
