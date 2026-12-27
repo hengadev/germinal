@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { browser } from '$app/env';
-	import { holdTab } from '#lib/actions/hold-tab.ts';
+	import { trapTab } from '#lib/actions/hold-tab.ts';
 
 	interface Props {
 		isOpen?: boolean;
@@ -109,7 +109,7 @@
 <div
 	class="side-drawer"
 	bind:this={drawerEl}
-	{@attach isOpen && holdTab}
+	{@attach isOpen && trapTab}
 	class:visible={isOpen}
 	onkeydown={handleKeydown}
 	tabindex="-1"

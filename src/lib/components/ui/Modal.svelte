@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { browser } from '$app/env';
-	import { holdTab } from '#lib/actions/hold-tab.ts';
+	import { trapTab } from '#lib/actions/hold-tab.ts';
 
 	interface Props {
 		isOpen?: boolean;
@@ -103,7 +103,7 @@
 ></div>
 <div
 	bind:this={dialogEl}
-	{@attach isOpen && holdTab}
+	{@attach isOpen && trapTab}
 	class="modal"
 	class:visible={isOpen}
 	class:wide

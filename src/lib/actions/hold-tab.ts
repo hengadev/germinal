@@ -1,8 +1,12 @@
 /**
- * Keeps Tab inside a window: from its last field to its first, and the other way with Shift.
- * An attachment, to put on the window while it is open: `{@attach holdTab}` on a sheet drawn
- * only when open, `{@attach isOpen && holdTab}` on a window that stays in the page.
+ * The keyboard and a window. Attachments, to put on the window while it is open:
+ * `{@attach holdTab}` on a sheet drawn only when open keeps Tab inside it, and gives the
+ * keyboard back to the button that opened it once it closes. A window that gives it back by
+ * itself takes `trapTab` alone: `{@attach isOpen && trapTab}`.
  */
+import { goBack, inSight, isAdrift, placeOf, take } from './focus-back.ts';
+
+export { inSight };
 
 /** The open windows, the last one opened at the end: only the top one holds Tab. */
 const windows: HTMLElement[] = [];
@@ -12,14 +16,6 @@ const FOCUSABLE =
 
 /** Menus and calendars are drawn outside their window, and handle Tab by themselves. */
 const OUTSIDE_PART = '[data-bits-floating-content-wrapper], [data-popover-content], [data-dropdown-menu-content], [role="menu"]';
-
-/** The pages are drawn twice: nothing in the copy that is put away can take the focus. */
-export function inSight(element: Element): boolean {
-	for (let at: Element | null = element; at; at = at.parentElement) {
-		if (getComputedStyle(at).display === 'none') return false;
-	}
-	return true;
-}
 
 function focusable(element: HTMLElement): boolean {
 	if (element.matches(':disabled') || element.getAttribute('tabindex') === '-1') return false;
@@ -76,7 +72,8 @@ function holdKey(event: KeyboardEvent) {
 	(next ? entry(next, backwards) : node).focus();
 }
 
-export function holdTab(node: HTMLElement) {
+/** From its last field to its first, and the other way with Shift. */
+export function trapTab(node: HTMLElement) {
 	// Before anything in the page, which may stop the key on its way.
 	if (windows.length === 0) document.addEventListener('keydown', holdKey, true);
 	windows.push(node);
@@ -85,3 +82,24 @@ export function holdTab(node: HTMLElement) {
 		if (windows.length === 0) document.removeEventListener('keydown', holdKey, true);
 	};
 }
+
+export function holdTab(node: HTMLElement) {
+	const at = document.activeElement;
+	const from = node.contains(at) ? null : placeOf(at);
+	const release = trapTab(node);
+	return () => {
+		release();
+		// Once the window is out of the page. The keyboard may have gone elsewhere of its own
+		// meanwhile: another window, the card just shown.
+		if (from) queueMicrotask(() => isAdrift(node) && goBack(from));
+	};
+}
+
+/** For a window over a window: closed, the keyboard goes to a given button of the one below. */
+export const holdTabAbove = (below: () => Element | null) => (node: HTMLElement) => {
+	const release = trapTab(node);
+	return () => {
+		release();
+		queueMicrotask(() => isAdrift(node) && take(below()));
+	};
+};
