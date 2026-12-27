@@ -119,7 +119,7 @@ export function reviseBalance(paid: PaidOnSite, newBalance: number): BalanceRevi
  * card and the terminal both give back.
  */
 export function balanceRevisionLinesFr(revision: BalanceRevision): [label: string, cents: number][] {
-	if (revision.alreadyPaid === 0) return [['Reste à payer sur place', revision.toCollect]];
+	if (revision.alreadyPaid === 0) return [['Reste à régler sur place', revision.toCollect]];
 	const lines: [string, number][] = [['Déjà réglé sur place', revision.alreadyPaid]];
 	if (revision.giftCardCredit > 0) lines.push(['À recréditer sur la carte cadeau', revision.giftCardCredit]);
 	if (revision.toGiveBack > 0) lines.push(['À rendre sur place', revision.toGiveBack]);
@@ -130,7 +130,7 @@ export function balanceRevisionLinesFr(revision: BalanceRevision): [label: strin
 /** The same in one sentence, for the message once it is done. */
 export function describeBalanceRevisionFr(revision: BalanceRevision, currency: string): string {
 	const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
-	if (revision.alreadyPaid === 0) return `Reste à payer sur place : ${money(revision.toCollect)}`;
+	if (revision.alreadyPaid === 0) return `Reste à régler sur place : ${money(revision.toCollect)}`;
 	const parts = [`Déjà réglé : ${money(revision.alreadyPaid)}`];
 	if (revision.toCollect > 0) parts.push(`À encaisser en plus : ${money(revision.toCollect)}`);
 	if (revision.giftCardCredit > 0) {

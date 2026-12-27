@@ -461,7 +461,7 @@ END:VCALENDAR`;
 					<div class="flex items-center justify-between gap-3">
 						<dt class="text-foreground-alt">Reste à régler sur place</dt>
 						<dd class="font-semibold text-foreground">
-							{balanceDue === null ? '— (rien à encaisser)' : money(balanceDue)}
+							{balanceDue === null ? 'Rien' : money(balanceDue)}
 						</dd>
 					</div>
 				</dl>

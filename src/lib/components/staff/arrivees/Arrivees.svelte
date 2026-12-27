@@ -168,6 +168,8 @@
 	const expectedCount = (s: { parties: { quantity?: number; arrived?: number }[] }) =>
 		s.parties.filter(isExpected).length;
 	const totalParties = $derived(serviceSeatings.reduce((n, s) => n + expectedCount(s), 0));
+	// With « À régler », what a tap on them would list.
+	const chipCount = (s: DayGuestSeating) => (dueOnly ? s.parties.filter(owes).length : expectedCount(s));
 	const serviceBooked = $derived(serviceSeatings.reduce((n, s) => n + s.booked, 0));
 	// Null when one of the Seatings has no capacity: there is no total to show.
 	const serviceCapacity = $derived.by<number | null>(() => {
@@ -306,23 +308,24 @@
 							<span
 								class="min-w-5 rounded-md px-1.5 text-center text-xs leading-5 {shownId === null
 									? 'bg-background/20'
-									: 'bg-muted'}">{totalParties}</span
+									: 'bg-muted'}">{serviceSeatings.reduce((n, s) => n + chipCount(s), 0)}</span
 							>
 						</button>
 					</li>
 					{#each serviceSeatings as seating (seating.id)}
 						{@const active = seating.id === shownId}
 						{@const time = seatingTime(seating, timeZone)}
+						{@const count = chipCount(seating)}
 						<li>
 							<button
 								type="button"
 								onclick={() => filterTo(seating.id)}
 								aria-pressed={active}
 								aria-current={seating.id === currentId ? 'time' : undefined}
-								aria-label="{time} : {expectedCount(seating)} {expectedCount(seating) === 1
+								aria-label="{time} : {count} {count === 1
 									? 'réservation'
 									: 'réservations'}"
-								class="{CHIP} {active ? SELECTED : IDLE} {expectedCount(seating) === 0 && !active
+								class="{CHIP} {active ? SELECTED : IDLE} {count === 0 && !active
 									? 'text-muted-foreground'
 									: ''}"
 							>
@@ -334,7 +337,7 @@
 									<span
 										class="min-w-5 rounded-md px-1.5 text-center text-xs leading-5 {active
 											? 'bg-background/20'
-											: 'bg-muted'}">{expectedCount(seating)}</span
+											: 'bg-muted'}">{count}</span
 									>
 								{/if}
 							</button>

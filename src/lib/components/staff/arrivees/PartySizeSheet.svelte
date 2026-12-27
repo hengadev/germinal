@@ -2,7 +2,7 @@
 	/**
 	 * La feuille « Modifier le nombre » d'une partie (issue 048), ouverte
 	 * depuis le menu ⋮ de sa carte dans Arrivées. Le devis (nouveau total,
-	 * reste à payer sur place, avertissement de capacité) se recalcule à
+	 * reste à régler sur place, avertissement de capacité) se recalcule à
 	 * chaque changement, comme le dialogue Admin. Sans la permission
 	 * « Annuler et rembourser », une suppression au-delà du solde est
 	 * refusée et aucun remboursement n'est proposé. Le serveur revérifie

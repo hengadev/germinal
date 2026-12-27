@@ -632,7 +632,7 @@ describe('changeGuests, whatever paid the Deposit', () => {
 
 		const result = await p.change(1);
 		expect(result).toMatchObject({ ok: true, refunded: 3500, owedOtherwise: 0 });
-		if (result.ok) expect(partySizeChangedFr(result, 'admin').replace(/\s/g, ' ')).toBe('Nombre modifié : 1 personne. Reste à payer sur place : 0,00 € · 35,00 € remboursés');
+		if (result.ok) expect(partySizeChangedFr(result, 'admin').replace(/\s/g, ' ')).toBe('Nombre modifié : 1 personne. Reste à régler sur place : 0,00 € · 35,00 € remboursés');
 		expect(await p.credited()).toBe(byGiftCard);
 		expect(await p.refunded()).toBe(byStripe);
 		expect(createRefundMock).toHaveBeenCalledTimes(byStripe ? 1 : 0);

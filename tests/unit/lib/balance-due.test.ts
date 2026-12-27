@@ -76,7 +76,7 @@ describe('reviseBalance', () => {
 	it('asks for the whole new Balance when nothing was paid', () => {
 		const revision = reviseBalance(unpaid, 34000);
 		expect(revision).toEqual({ alreadyPaid: 0, toCollect: 34000, giftCardCredit: 0, toGiveBack: 0, balanceSettledAmount: 0 });
-		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Reste à payer sur place : 340,00 €');
+		expect(plain(describeBalanceRevisionFr(revision, 'EUR'))).toBe('Reste à régler sur place : 340,00 €');
 	});
 
 	it('asks for the difference only', () => {

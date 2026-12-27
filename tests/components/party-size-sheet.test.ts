@@ -91,7 +91,7 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 	it('keeps its usual line when nothing was paid', async () => {
 		openSheet(3);
 		await press('Une personne de plus');
-		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Reste à payer sur place 340,00 €']);
+		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Reste à régler sur place 340,00 €']);
 	});
 
 	it('says the same in the admin', async () => {

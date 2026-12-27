@@ -2,7 +2,7 @@
  * The money still to collect in Arrivées: on the folded line of the parties
  * already in, and with « À régler » above the list.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Arrivees from '../../src/lib/components/staff/arrivees/Arrivees.svelte';
 import { eventView, forgetEventView, keepEventView, openEventView } from '../../src/lib/staff/event-view.svelte.ts';
@@ -86,6 +86,14 @@ describe('« À régler »', () => {
 		expect(document.querySelector('details')).toBeNull();
 		await fireEvent.click(filter());
 		expect(cards()).toEqual(['Bruno Petit', 'Chloé Martin']);
+	});
+
+	it('is what the hours count while it is on', async () => {
+		draw({ list: list([...dinner(), seating('d21', 'dinner', '20:15', [party('f', 'Farid Benali', 0)])]) });
+		const hours = () => within(screen.getByRole('navigation', { name: 'Filtrer par service' })).getAllByRole('listitem').map(plain);
+		expect(hours()).toEqual(['Tous 3', '19 h 00 2', '21 h 15 1']);
+		await fireEvent.click(filter());
+		expect(hours()).toEqual(['Tous 3', '19 h 00 3', '21 h 15 0']);
 	});
 
 	it('works with the search', async () => {

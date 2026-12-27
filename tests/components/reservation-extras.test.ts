@@ -59,7 +59,7 @@ describe('« Suppléments »', () => {
 		expect(button()).toBeDisabled();
 		await type('Pain à emporter', '1');
 		expect(preview()).not.toHaveClass('invisible');
-		expect(lines()).toEqual(['Nouveau total 182,00 €', 'Reste à payer sur place 182,00 €']);
+		expect(lines()).toEqual(['Nouveau total 182,00 €', 'Reste à régler sur place 182,00 €']);
 		expect(plain(screen.getByText('Total suppléments').parentElement!)).toBe('Total suppléments 82,00 €');
 		expect(document.body.textContent).not.toMatch(/€\s?\d/);
 	});
@@ -130,7 +130,7 @@ describe('« Suppléments »', () => {
 		show({ isComp: true, totalAmount: 0 }, [{ ...BREAD }]);
 		expect(screen.getByText('Invitation : rien à payer.')).toBeVisible();
 		await type('Pain à emporter', '2');
-		expect(lines()).toEqual(['Nouveau total 0,00 €', 'Reste à payer sur place 0,00 €']);
+		expect(lines()).toEqual(['Nouveau total 0,00 €', 'Reste à régler sur place 0,00 €']);
 	});
 
 	it('can only be read on a cancelled Reservation', () => {

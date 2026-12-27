@@ -97,7 +97,7 @@ describe('« Informations de Paiement »', () => {
 
 	it('nothing is collected for a cancelled booking', () => {
 		show({ status: 'cancelled' });
-		expect(lines()[2]).toBe('Reste à régler sur place — (rien à encaisser)');
+		expect(lines()[2]).toBe('Reste à régler sur place Rien');
 		expect(due()).toBeNull();
 	});
 
