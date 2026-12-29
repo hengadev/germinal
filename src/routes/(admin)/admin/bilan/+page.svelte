@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import type { AveragesCell, EventBilanSummary } from '#lib/utils/bilan.ts';
+	import { netMoney, type AveragesCell, type EventBilanSummary } from '#lib/utils/bilan.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -44,7 +44,7 @@
 					acc.capacity = (acc.capacity ?? 0) + event.summary.capacity;
 				}
 				for (const m of event.money) {
-					acc.money[m.currency] = (acc.money[m.currency] ?? 0) + m.depositsKept - m.refunds + m.balancesCollected;
+					acc.money[m.currency] = (acc.money[m.currency] ?? 0) + netMoney(m);
 				}
 				return acc;
 			},
@@ -142,7 +142,7 @@
 							<td class="px-4 py-3 text-right text-foreground whitespace-nowrap">
 								{#if event.money.length > 0}
 									{#each event.money as m (m.currency)}
-										<div>{money(m.depositsKept - m.refunds + m.balancesCollected, m.currency)}</div>
+										<div>{money(netMoney(m), m.currency)}</div>
 									{/each}
 								{:else}
 									—

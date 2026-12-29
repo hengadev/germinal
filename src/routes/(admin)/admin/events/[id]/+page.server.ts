@@ -387,7 +387,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		// last Seating's end time has passed, final after.
 		const seatingEnds = sessionsData.map((s: typeof sessionsData[number]) => s.endTime.getTime());
 		const lastSeatingEnd = seatingEnds.length > 0 ? new Date(Math.max(...seatingEnds)) : null;
-		const { getEventAttendance, getEventMoney, isEventOver } = await import('#lib/server/services/attendance.ts');
+		const { getEventAttendance, isEventOver } = await import('#lib/server/services/attendance.ts');
+		const { getEventMoney } = await import('#lib/server/services/event-money.ts');
 		const over = isEventOver(lastSeatingEnd, new Date());
 		// Before the Event is over, a Seating still to come has no No-shows yet.
 		const now = new Date();

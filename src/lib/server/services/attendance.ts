@@ -6,9 +6,9 @@
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { eventDays, eventServices, eventSessions, events, payments, reservations } from '../db/schema';
-import type { BilanSeatingRow } from '#lib/utils/bilan.ts';
-import { giftCardPaidAtDoor } from './door-payments';
+import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
+import type { BilanSeatingRow, CurrencyMoney } from '#lib/utils/bilan.ts';
+import { moneyOfEvents } from './event-money';
 
 /** Party and guest counts for Walk-ins and Comps. */
 export interface AttendanceCategory {
@@ -70,74 +70,6 @@ const arrivedExpr = sql<number>`coalesce((
  * apart to count the No-shows. The figures of a Day under way count everyone instead.
  */
 const bookedExpr = sql`${reservations.id} is not null and not ${reservations.isComp} and ${reservations.origin} <> 'walk_in'`;
-
-/**
- * The Event's money, grouped by currency (issue 057): deposits kept
- * (succeeded Payment amounts minus refunded amounts), refunds, and what
- * confirmed Reservations paid on site — on the terminal and with gift
- * cards — even when they owe a difference again. Cancelled Reservations
- * never contribute, even a settled Balance.
- */
-export interface CurrencyMoney {
-	currency: string;
-	depositsKept: number;
-	refunds: number;
-	balancesCollected: number;
-}
-
-export async function getEventMoney(eventId: string): Promise<CurrencyMoney[]> {
-	const [paymentRows, balanceRows] = await Promise.all([
-		db
-			.select({
-				currency: payments.currency,
-				kept: sql<number>`coalesce(sum(${payments.amount} - ${payments.refundedAmount}), 0)::int`,
-				refunded: sql<number>`coalesce(sum(${payments.refundedAmount}), 0)::int`
-			})
-			.from(payments)
-			.innerJoin(reservations, eq(reservations.id, payments.reservationId))
-			.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
-			.where(
-				and(
-					eq(eventSessions.eventId, eventId),
-				sql`${payments.status} in ('succeeded', 'partially_refunded', 'refunded')`
-				)
-			)
-			.groupBy(payments.currency),
-		db
-			.select({
-				currency: reservations.currency,
-				collected: sql<number>`coalesce(sum(${reservations.balanceSettledAmount} + ${giftCardPaidAtDoor}), 0)::int`
-			})
-			.from(reservations)
-			.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
-			.where(
-				and(
-					eq(eventSessions.eventId, eventId),
-				eq(reservations.status, 'confirmed')
-			)
-			)
-			.groupBy(reservations.currency)
-	]);
-
-	const byCurrency = new Map<string, CurrencyMoney>();
-	const row = (currency: string) => {
-		let entry = byCurrency.get(currency);
-		if (!entry) {
-			entry = { currency, depositsKept: 0, refunds: 0, balancesCollected: 0 };
-			byCurrency.set(currency, entry);
-		}
-		return entry;
-	};
-	for (const p of paymentRows) {
-		const entry = row(p.currency);
-		entry.depositsKept += p.kept;
-		entry.refunds += p.refunded;
-	}
-	for (const b of balanceRows) {
-		if (b.collected > 0) row(b.currency).balancesCollected += b.collected;
-	}
-	return [...byCurrency.values()].sort((a, b) => a.currency.localeCompare(b.currency));
-}
 
 /**
  * The Event's attendance, one row per Seating in one grouped query,
@@ -385,8 +317,8 @@ const PERIOD_MONTHS: Record<Exclude<BilanPeriod, 'tout'>, number> = { '3m': 3, '
  * Every past Event of the period (issue 058): over = the last Seating
  * ended, and that end falls within the period. One grouped query for the
  * per-Seating rows of all those Events (same definitions of booked,
- * arrived, No-shows, Walk-ins and Comps as the Event recap), plus one
- * query for the money per Event × currency, newest Event first.
+ * arrived, No-shows, Walk-ins and Comps as the Event recap), plus those of
+ * the money, once for all the Events (event-money), newest Event first.
  */
 export async function getPastEventsBilan(
 	period: BilanPeriod,
@@ -479,6 +411,7 @@ export async function getPastEventsBilan(
 	const result = [...byEvent.values()].sort(
 		(a, b) => b.lastSeatingEnd.getTime() - a.lastSeatingEnd.getTime()
 	);
-	for (const event of result) event.money = await getEventMoney(event.id);
+	const money = await moneyOfEvents(result.map((event) => event.id));
+	for (const event of result) event.money = money.get(event.id) ?? [];
 	return result;
 }

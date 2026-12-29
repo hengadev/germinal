@@ -203,7 +203,7 @@ describe('attendance', () => {
 
 	it('getEventMoney (issue 057): deposits kept, refunds, settled Balances, per currency', async () => {
 		const { event, lunch } = await seedEventWithTwoSeatings();
-		const { getEventMoney } = await import('../../src/lib/server/services/attendance');
+		const { getEventMoney } = await import('../../src/lib/server/services/event-money');
 
 		// A fully paid Deposit, kept entirely.
 		const kept = await seedReservation(lunch.id, { guestName: 'Kept' });
@@ -260,7 +260,7 @@ describe('attendance', () => {
 
 	it('getEventMoney splits two currencies and returns none for an Event without money', async () => {
 		const { event, lunch } = await seedEventWithTwoSeatings();
-		const { getEventMoney } = await import('../../src/lib/server/services/attendance');
+		const { getEventMoney } = await import('../../src/lib/server/services/event-money');
 
 		const eur = await seedReservation(lunch.id, { guestName: 'EUR' });
 		await seedPayment(eur.id, { amount: 2500 });

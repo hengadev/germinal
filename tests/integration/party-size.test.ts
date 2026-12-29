@@ -455,7 +455,7 @@ describe('changeGuests after a payment on site', () => {
 			expect(await settleBalanceAsAdmin({ reservationId: row.id, actorId: s.actor.id })).toEqual({ ok: true });
 		};
 		const collected = async () => {
-			const { getEventMoney } = await import('../../src/lib/server/services/attendance');
+			const { getEventMoney } = await import('../../src/lib/server/services/event-money');
 			return (await getEventMoney(s.event.id))[0]?.balancesCollected;
 		};
 		/** Settle the whole Balance with a new gift card, as at the door. */
