@@ -111,7 +111,7 @@ const plain = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]*>
 const draw = (page: unknown, data: unknown) => plain(render(page as Component<{ data: unknown }>, { props: { data } }).body);
 
 describe('the visits of a Client', () => {
-	it('counts who came, in full or in part, and calls no-show the one of which nobody came', async () => {
+	it('counts who came, in full or in part, and as no-shows the people who did not', async () => {
 		const came = await eventAt(daysAgo(30));
 		const partly = await eventAt(daysAgo(20));
 		const missed = await eventAt(daysAgo(10));
@@ -122,7 +122,8 @@ describe('the visits of a Client', () => {
 		await booking(missed.seatingId, { places: 1, arrived: 1 });
 
 		const found = await client(roche);
-		expect(found).toMatchObject({ visits: 2, noShows: 3, guestsArrived: 3 });
+		// 3 of the party of 4, and the whole party of 3.
+		expect(found).toMatchObject({ visits: 2, noShows: 6, guestsArrived: 3 });
 		// The last visit is not the last booking.
 		expect(Math.round((Date.now() - new Date(found.lastVisit!).getTime()) / (24 * HOUR_MS))).toBe(20);
 	});
@@ -249,13 +250,28 @@ describe('Bilan', () => {
 		expect([cell('Arrivés'), cell('No-shows'), cell('Remplissage'), cell('No-show')]).toEqual(['Pointage non utilisé', 'Pointage non utilisé', '', '']);
 	});
 
+	/** The tab « Bilan » of an Event, as its editor draws it. */
+	async function readTab(id: string) {
+		const { load } = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
+		const { default: tab } = await import('../../src/routes/(admin)/admin/events/[id]/Bilan.svelte');
+		return draw(tab, await load(asAdmin(`/admin/events/${id}`, { id })));
+	}
+
 	it('says « Payé en ligne » on the tab of an Event paid entirely online', async () => {
 		const event = await eventAt(daysAgo(2), { depositType: 'percent', depositValue: 100 });
 		await booking(event.seatingId, { online: 4000 });
-		const { load } = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
-		const { default: tab } = await import('../../src/routes/(admin)/admin/events/[id]/Bilan.svelte');
-		const text = draw(tab, await load(asAdmin(`/admin/events/${event.id}`, { id: event.id })));
+		const text = await readTab(event.id);
 		expect(text).toContain('Payé en ligne 40,00 €');
 		expect(text).not.toContain('Acomptes conservés');
+	});
+
+	it('says « Pointage non utilisé » on the tab too, once the Event is over', async () => {
+		const over = await eventAt(daysAgo(2));
+		await booking(over.seatingId, { places: 4 });
+		expect(await readTab(over.id)).toMatch(/ 4 — — 0 · 0 0 · 0 Total événement 4 Pointage non utilisé 0 · 0 /);
+
+		const toCome = await eventAt(daysAgo(-2));
+		await booking(toCome.seatingId, { places: 4 });
+		expect(await readTab(toCome.id)).not.toContain('Pointage non utilisé');
 	});
 });

@@ -78,6 +78,9 @@
 			: 'Acomptes conservés'
 	);
 
+	// As on the page Bilan: once it is over without a single arrival, nobody can tell who came.
+	const checkInUsed = $derived(!data.over || (data.attendance?.totals.arrived ?? 0) > 0);
+
 	function money(amount: number, currency: string): string {
 		return formatCurrency(amount, currency, 'fr-FR');
 	}
@@ -129,8 +132,8 @@
 									{/if}
 									<td class="px-4 py-3 text-foreground-alt">{formatSeatingTime(seating.startTime)}</td>
 									<td class="px-4 py-3 text-right text-foreground">{seating.booked}</td>
-									<td class="px-4 py-3 text-right text-foreground">{seating.arrived}</td>
-									<td class="px-4 py-3 text-right text-foreground">{seating.noShows}</td>
+									<td class="px-4 py-3 text-right text-foreground">{checkInUsed ? seating.arrived : '—'}</td>
+									<td class="px-4 py-3 text-right text-foreground">{checkInUsed ? seating.noShows : '—'}</td>
 									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{seating.walkIns.parties} · {seating.walkIns.guests}</td>
 									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{seating.comps.parties} · {seating.comps.guests}</td>
 								</tr>
@@ -142,8 +145,12 @@
 					<tr class="font-bold text-foreground">
 						<td colspan="3" class="px-4 py-3">Total événement</td>
 						<td class="px-4 py-3 text-right">{data.attendance.totals.booked}</td>
-						<td class="px-4 py-3 text-right">{data.attendance.totals.arrived}</td>
-						<td class="px-4 py-3 text-right">{data.attendance.totals.noShows}</td>
+						{#if checkInUsed}
+							<td class="px-4 py-3 text-right">{data.attendance.totals.arrived}</td>
+							<td class="px-4 py-3 text-right">{data.attendance.totals.noShows}</td>
+						{:else}
+							<td colspan="2" class="px-4 py-3 text-right whitespace-nowrap">Pointage non utilisé</td>
+						{/if}
 						<td class="px-4 py-3 text-right whitespace-nowrap">{data.attendance.totals.walkIns.parties} · {data.attendance.totals.walkIns.guests}</td>
 						<td class="px-4 py-3 text-right whitespace-nowrap">{data.attendance.totals.comps.parties} · {data.attendance.totals.comps.guests}</td>
 					</tr>
