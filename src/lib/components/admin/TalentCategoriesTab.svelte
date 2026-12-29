@@ -220,7 +220,8 @@
 {/snippet}
 
 {#snippet field(name: string, label: string, inputSnippet: InputSnippet, error: string | null)}
- <label for={name} class="block text-sm font-medium text-foreground-alt mb-1">{label}</label>
+ {@const form = inputSnippet === createInput ? "createTCat" : "editTCat"}
+ <label for="{form}{name[0].toUpperCase()}{name.slice(1)}" class="block text-sm font-medium text-foreground-alt mb-1">{label}</label>
  <div class="relative w-full">
  {@render inputSnippet(name)}
  {#if error}
