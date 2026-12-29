@@ -24,7 +24,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { id: 'e1', titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris', depositType: 'fixed', depositValue: 1675 } };
+const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { id: 'e1', titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris', depositType: 'fixed', depositValue: 1675 } };
 /** 200,00 €: 67,00 € of Deposit paid online, 133,00 € left for the evening. */
 const booking = {
 	id: 'r1', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR', guestName: 'Elio Conti', guestEmail: 'elio@example.com', guestPhone: null,
@@ -102,7 +102,7 @@ describe('« Informations de Paiement »', () => {
 
 	it('a cancelled booking still says who settled it, and has nothing left to undo', () => {
 		show({ status: 'cancelled', balanceSettledAmount: 13300, balanceSettledAt: '2026-12-20T20:00:00Z' });
-		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 20 décembre à 21 h 00');
+		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 20 déc. 2026 à 21 h 00');
 		expect(screen.queryByRole('button', { name: 'Annuler le règlement du solde' })).toBeNull();
 	});
 

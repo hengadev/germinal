@@ -104,7 +104,7 @@ describe('« C’est rendu »', () => {
 	});
 
 	it('is on the page of the booking too, which then says when it was given back', async () => {
-		const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
+		const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
 		const reservation = {
 			id: 'r1', accessToken: 'token', status: 'cancelled', isComp: false, quantity: 4, currency: 'EUR',
 			guestName: 'Elio Conti', guestEmail: 'elio@example.com', guestPhone: null, createdAt: '2026-12-08T10:00:00Z',
@@ -123,7 +123,7 @@ describe('« C’est rendu »', () => {
 
 		// Half past midnight in Paris: still the 25th in UTC.
 		show({ giftCardOwedOtherwise: 0, givenOtherwise: [{ amount: 3500, at: '2026-12-25T23:30:00Z' }] });
-		expect(plain(screen.getByText(/rendus autrement le/))).toBe('35,00 € rendus autrement le 26 décembre 2026');
+		expect(plain(screen.getByText(/rendus autrement le/))).toBe('35,00 € rendus autrement le 26 déc. 2026');
 		expect(screen.queryByRole('button', { name: 'C’est rendu' })).toBeNull();
 	});
 });

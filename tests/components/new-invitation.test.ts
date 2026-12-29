@@ -216,7 +216,7 @@ describe('in Admin', () => {
 
 describe('the page of a booking', () => {
 	it('says what a gift card paid, and gives it back like a bank card', async () => {
-		const seating = { titleEn: 'Dinner', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris' } };
+		const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
 		const reservation = {
 			id: 'b1000000', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR',
 			guestName: 'Alice Martin', guestEmail: 'alice@example.com', guestPhone: null, createdAt: '2027-01-08T10:00:00Z',
@@ -243,7 +243,7 @@ describe('the page of a booking', () => {
 		['no address', null, 0],
 	])('of a guest with %s', async (_what, guestEmail, lines) => {
 		vi.mock('qrcode', () => ({ default: { toDataURL: async () => 'data:,' } }));
-		const seating = { titleEn: 'Dinner', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris' } };
+		const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
 		const reservation = {
 			id: 'b1000000', accessToken: 'token', status: 'confirmed', isComp: true, quantity: 1, currency: 'EUR',
 			guestName: 'Alice Martin', guestEmail, guestPhone: '06 12 34 56 78', createdAt: '2027-01-08T10:00:00Z',

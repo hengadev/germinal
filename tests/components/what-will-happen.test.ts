@@ -45,7 +45,7 @@ function sheet(kind: 'cancel' | 'refund', changes: Partial<CancelRefundTarget> =
 }
 
 async function adminPanel(guestReach: GuestReach, { collected, door }: { collected: number; door: unknown }) {
-	const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
+	const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
 	const reservation = {
 		id: 'r1', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR', guestName: 'Elio Conti', guestEmail: null, guestPhone: null,
 		createdAt: '2026-12-08T10:00:00Z', totalAmount: 35500, depositAmount: 6500, balanceAmount: 29000, discountAmount: 0, balanceSettledAmount: collected,

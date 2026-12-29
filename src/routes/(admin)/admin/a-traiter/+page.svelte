@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime } from '#lib/utils/french-dates.ts';
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
@@ -8,15 +9,6 @@
 
 	type Alert = (typeof data.alerts)[number];
 
-	function formatDate(iso: string): string {
-		return new Date(iso).toLocaleString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
 
 	// One group per kind, each with one sentence on what to do.
 	const groups: { kind: Alert['kind']; title: string; whatToDo: string }[] = [
@@ -116,7 +108,7 @@
 										</td>
 										<td class="px-4 py-3">{alert.guestName}</td>
 										<td class="px-4 py-3">{alert.eventTitle}</td>
-										<td class="px-4 py-3 whitespace-nowrap">{formatDate(alert.seatingStart)}</td>
+										<td class="px-4 py-3 whitespace-nowrap">{dateTime(alert.seatingStart, alert.timeZone)}</td>
 										<td class="px-4 py-3 min-w-64 max-w-md">
 											<span class="line-clamp-2">{alert.detail}</span>
 											{#if alert.guestWasTold}

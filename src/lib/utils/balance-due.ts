@@ -161,6 +161,8 @@ export interface FilterableReservation {
 	guestName: string;
 	guestEmail: string | null;
 	eventTitle?: string;
+	/** Other names the search finds it by: the English ones. */
+	searchAlso?: (string | null | undefined)[];
 }
 
 export interface ReservationFilters {
@@ -184,8 +186,8 @@ export function filterReservations<T extends FilterableReservation>(
 		if (status && r.status !== status) return false;
 		if (seatingId && r.seatingId !== seatingId) return false;
 		if (query) {
-			const haystack = [r.guestName, r.guestEmail ?? '', r.eventTitle ?? '', r.sessionTitle];
-			if (!haystack.some((v) => v.toLowerCase().includes(query))) return false;
+			const haystack = [r.guestName, r.guestEmail ?? '', r.eventTitle ?? '', r.sessionTitle, ...(r.searchAlso ?? [])];
+			if (!haystack.some((v) => v?.toLowerCase().includes(query))) return false;
 		}
 		return true;
 	});

@@ -1,4 +1,5 @@
-import { dayOf, formatSeatingDate, formatSeatingTime, serviceKindOf } from '#lib/utils/event-time.ts';
+import { dayOf, serviceKindOf } from '#lib/utils/event-time.ts';
+import { formatDay, hourOf, plain, zoneNote } from '#lib/utils/french-dates.ts';
 import { fail } from '@sveltejs/kit';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS } from '#lib/mock-data.ts';
@@ -15,7 +16,7 @@ interface Titled {
 }
 
 /**
- * One line of the list, on the Event's clock (ADR 0006): « dim. 27 déc., 12:00 —
+ * One line of the list, on the Event's clock (ADR 0006): « dim. 27 déc., 12 h 00 —
  * Table d'hiver, déjeuner · 13 places ». The date comes first: a phone shows
  * only the beginning.
  */
@@ -26,7 +27,7 @@ function seatingLabel(
 	const { startTime: start, availableCapacity: left } = seating;
 	const zone = event.timeZone;
 	const year = (instant: Date | string) => dayOf(instant, zone).slice(0, 4);
-	const date = formatSeatingDate(start, zone, 'fr', {
+	const date = formatDay(dayOf(start, zone), {
 		weekday: 'short',
 		day: 'numeric',
 		month: 'short',
@@ -35,7 +36,10 @@ function seatingLabel(
 	const meal = serviceKindOf(start, zone) === 'lunch' ? 'déjeuner' : 'dîner';
 	const name = [event.titleFr || event.titleEn, seating.titleFr?.trim() || seating.titleEn?.trim() || meal];
 	const seats = left === null ? 'sans limite' : left === 0 ? 'complet' : `${left} place${left > 1 ? 's' : ''}`;
-	return `${date}, ${formatSeatingTime(start, zone, 'fr')} — ${name.filter(Boolean).join(', ')} · ${seats}`;
+	const note = zoneNote(start, zone);
+	const hour = `${hourOf(start, zone)}${note ? ` (${note})` : ''}`;
+	// An option of a list: nothing wraps there, and it is found by its text.
+	return `${plain(date)}, ${hour} — ${name.filter(Boolean).join(', ')} · ${seats}`;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
