@@ -1006,7 +1006,7 @@
 	{#snippet programme()}<Programme bind:this={programmeTab} {event} talents={data.talents ?? []} />{/snippet}
 	{#snippet visuels()}<Photos bind:this={visualsTab} event={data.event} onAltChange={handleAltChange} />{/snippet}
 	{#snippet pratique()}
-		<PracticalInfo bind:this={practicalTab} {event} />
+		<PracticalInfo bind:this={practicalTab} {event} dietaryRoles={data.dietaryRoles} />
 	{/snippet}
 	{#snippet apresEvenement()}
 		<AfterEvent bind:this={afterEventTab} {event} />

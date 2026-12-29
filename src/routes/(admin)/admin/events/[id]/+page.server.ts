@@ -374,6 +374,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const talents = talentsData.data.map((t: typeof talentsData.data[number]) => ({ id: t.id, firstName: t.firstName, lastName: t.lastName }));
 
 		const days = await loadScheduleDays(id);
+		const { dietaryRoleNames } = await import('#lib/server/services/staff-roles.ts');
+		const dietaryRoles = await dietaryRoleNames();
 		const schedule = await loadSeatingsEditor(id);
 		const { loadPricingEditor } = await import('#lib/server/services/service-pricing.ts');
 		const pricing = await loadPricingEditor(id);
@@ -431,6 +433,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			talents,
 			days,
 			schedule,
+			dietaryRoles,
 			pricing,
 			venueCapacity: event.venueCapacity,
 			sessions: sessionsData.map((s: typeof sessionsData[number]) => ({
