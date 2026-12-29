@@ -452,7 +452,7 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
   });
 }
 
-/** Gives back the names of the Event that has gone. */
+/** An Event with Reservations stays, whatever their state: they hold money and names to account for. */
 export class EventHasReservationsError extends Error {
   constructor(readonly reservations: number) {
     super(cannotDeleteEvent(reservations));

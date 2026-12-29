@@ -361,7 +361,7 @@
  </div>
  </td>
  <td class="px-6 py-4">
-<div class="flex flex-wrap items-center gap-2">
+ <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
  class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 text-green-700"
