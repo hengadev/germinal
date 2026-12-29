@@ -4,6 +4,7 @@ import { coupons, promotionCodes, eventSessions, events } from '../db/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { isStripeEnabled } from '../env';
 import { discountAmount } from '#lib/utils/pricing.ts';
+import { recordAuditLogIn } from './audit-log';
 
 export type PromoCodeForAdmin = {
 	id: string;
@@ -48,6 +49,13 @@ export function calculateDiscountAmount(
 	return discountAmount({ discountType, discountValue }, totalAmount);
 }
 
+/** What the Journal keeps of what an Admin does to a code. */
+const promoLine = (actorId: string, promotionCodeId: string) => ({
+	adminId: actorId,
+	entityType: 'promo_code',
+	entityId: promotionCodeId,
+});
+
 /**
  * Create a coupon + promotion code for an event (and mirror to Stripe if enabled).
  * A fixed-amount coupon is in the Event's currency (issue 042); a
@@ -61,7 +69,7 @@ export async function createPromoCode(input: {
 	discountValue: number;
 	maxRedemptions?: number;
 	expiresAt?: Date;
-}) {
+}, { actorId }: { actorId?: string } = {}) {
 	const normalizedCode = input.code.toUpperCase().trim();
 
 	const [event] = await db
@@ -133,6 +141,21 @@ export async function createPromoCode(input: {
 			active: true,
 			stripePromotionCodeId: stripePromoCodeId,
 		}).returning();
+
+		if (actorId) {
+			await recordAuditLogIn(tx, {
+				...promoLine(actorId, promoCode.id),
+				action: 'promo_code.create',
+				// Never the coupon's name: it is typed freely.
+				metadata: {
+					code: normalizedCode,
+					eventId: input.eventId,
+					discountType: input.discountType,
+					discountValue: input.discountValue,
+					currency,
+				},
+			});
+		}
 
 		return { coupon, promoCode };
 	});
@@ -290,16 +313,32 @@ export async function decrementRedemption(promotionCodeId: string): Promise<void
 /**
  * Deactivate a promotion code (and notify Stripe if enabled).
  */
-export async function deactivatePromoCode(promotionCodeId: string): Promise<void> {
+export async function deactivatePromoCode(
+	promotionCodeId: string,
+	{ actorId }: { actorId?: string } = {}
+): Promise<void> {
 	const promoCode = await db.query.promotionCodes.findFirst({
 		where: eq(promotionCodes.id, promotionCodeId),
-		columns: { stripePromotionCodeId: true, couponId: true },
+		columns: { code: true, stripePromotionCodeId: true, couponId: true },
+		with: { coupon: { columns: { eventId: true } } },
 	});
 	if (!promoCode) throw new Error('Promotion code not found');
 
-	await db.update(promotionCodes)
-		.set({ active: false, updatedAt: new Date() })
-		.where(eq(promotionCodes.id, promotionCodeId));
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	await db.transaction(async (tx: any) => {
+		// Only a code that was still on: asking twice writes one line.
+		const [switched] = await tx.update(promotionCodes)
+			.set({ active: false, updatedAt: new Date() })
+			.where(and(eq(promotionCodes.id, promotionCodeId), eq(promotionCodes.active, true)))
+			.returning({ id: promotionCodes.id });
+		if (switched && actorId) {
+			await recordAuditLogIn(tx, {
+				...promoLine(actorId, promotionCodeId),
+				action: 'promo_code.deactivate',
+				metadata: { code: promoCode.code, eventId: promoCode.coupon.eventId },
+			});
+		}
+	});
 
 	// Deactivate in Stripe if synced
 	if (promoCode.stripePromotionCodeId && isStripeEnabled()) {

@@ -8,7 +8,7 @@
  * identity.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
-import { events, eventSessions, reservations, users } from '../../src/lib/server/db/schema';
+import { auditLog, events, eventSessions, reservations, users } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -120,6 +120,29 @@ async function seedReservation(sessionId: string, guestEmail: string) {
 describe('guest notes and tags', () => {
 	beforeEach(async () => {
 		await setupTestDatabase();
+	});
+
+	it('writes the note and the tags in the Journal when they change, not otherwise', async () => {
+		const admin = await seedAdmin();
+		const session = await seedSession(10);
+		await seedReservation(session.id, 'alice@example.com');
+		const { actions } = await import('../../src/routes/(admin)/admin/clients/[key]/+page.server');
+		const save = (fields: Record<string, string>) =>
+			actions.save!({
+				locals: { user: { id: admin.id, role: 'admin' } },
+				params: { key: guestKeyFromEmail('alice@example.com')! },
+				request: new Request('http://x/admin/clients?/save', { method: 'POST', body: new URLSearchParams(fields) }),
+			} as never);
+		const written = async () =>
+			(await testDb.select().from(auditLog)).filter((line) => line.action === 'guest.notes.update' && line.adminId === admin.id).length;
+
+		await save({ note: '', tags: '' });
+		expect(await written()).toBe(0);
+		await save({ note: 'Table du fond', tags: 'VIP' });
+		await save({ note: ' Table du fond ', tags: 'VIP, vip' });
+		expect(await written()).toBe(1);
+		await save({ note: 'Table du fond', tags: 'VIP, Presse' });
+		expect(await written()).toBe(2);
 	});
 
 	it('saves and reads a note and tags, keyed by normalised email, with trim and duplicates dropped', async () => {

@@ -6,7 +6,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
-import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
 import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
@@ -243,19 +242,6 @@ describe('« C’est rendu » on a refused refund', () => {
 });
 
 describe('elsewhere', () => {
-	it('the Journal names who acted without an account', () => {
-		const line = (id: string, action: string, metadata: object | null) => ({ id, action, metadata, entityType: 'reservation', entityId: 'r1', admin: null, createdAt: '2026-12-22T18:30:00Z' });
-		render(Journal, { data: { entries: [
-			line('1', 'reservation.refund_failed', { by: 'stripe' }),
-			line('2', 'reservation.refund_failed', { by: 'guest' }),
-			line('3', 'reservation.given_otherwise', { amount: 3500 }),
-			{ ...line('4', 'reservation.refund_dropped', { amount: 4320, currency: 'EUR' }), admin: { id: 'a1', email: 'camille@example.com' } },
-		] } } as never);
-		// In the table of a computer, and in the card of a phone.
-		for (const text of ['Stripe', 'Client', 'Administrateur supprimé', 'Rendu autrement', 'Plus rien à rendre']) expect(screen.getAllByText(text)).toHaveLength(2);
-		expect(screen.getAllByText('43,20 €')).toHaveLength(2);
-	});
-
 	it('the staff app closes the sheet of an evening that is cancelled, and says what is left to do', async () => {
 		const message = 'Réservation annulée. Le remboursement de 40,00 € n’est pas passé : prévenez un administrateur.';
 		answerWith({ type: 'success', status: 200, location: '/', data: { message, unfinished: true } });

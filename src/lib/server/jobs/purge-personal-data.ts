@@ -136,6 +136,25 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		)
 		.returning({ id: auditLog.id });
 
+	// An invitation's older lines hold the name of its guest: it goes with the Reservation's,
+	// or, the Reservation being gone, at the age a Reservation's name goes.
+	await db
+		.update(auditLog)
+		.set({ metadata: sql`${auditLog.metadata} - 'name'` })
+		.where(
+			and(
+				eq(auditLog.action, 'reservation.invite'),
+				sql`${auditLog.metadata}->>'name' is not null`,
+				or(
+					sql`exists (select 1 from ${reservations} where ${reservations.id}::text = ${auditLog.entityId} and ${reservations.guestEmail} = ${ANONYMISED_EMAIL})`,
+					and(
+						lt(auditLog.createdAt, daysAgo(RETENTION.reservationAfterSessionDays, now)),
+						sql`not exists (select 1 from ${reservations} where ${reservations.id}::text = ${auditLog.entityId})`
+					)
+				)
+			)
+		);
+
 	const technical = await db
 		.update(reservations)
 		.set({ ipAddress: null, userAgent: null })

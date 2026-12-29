@@ -201,6 +201,35 @@ describe('eraseGuest (issue 055)', () => {
 		expect(untouched.guestEmail).toBe('autre@example.com');
 	});
 
+	it('takes the guest’s name out of the Journal’s older lines at the same moment', async () => {
+		const now = new Date();
+		const seating = await seedSeating(now, -48);
+		const theirs = await seedReservation(seating, 'jeanne@example.com');
+		const removed = (guestName: string) => ({
+			action: 'reservation.remove',
+			entityType: 'reservation',
+			entityId: crypto.randomUUID(),
+			metadata: { guestName, quantity: 2 }
+		});
+		await testDb.insert(auditLog).values([
+			{ action: 'reservation.invite', entityType: 'reservation', entityId: theirs.id, metadata: { name: 'Jeanne Example', quantity: 2 } },
+			removed(' jeanne example'),
+			removed('Paul Autre')
+		]);
+
+		expect((await eraseGuest('jeanne@example.com', now)).ok).toBe(true);
+
+		const lines = await testDb.select().from(auditLog);
+		expect(JSON.stringify(lines)).not.toMatch(/jeanne/i);
+		expect(lines.map((line) => line.metadata)).toEqual(
+			expect.arrayContaining([
+				{ quantity: 2 },
+				{ guestName: ANONYMISED_NAME, quantity: 2 },
+				{ guestName: 'Paul Autre', quantity: 2 }
+			])
+		);
+	});
+
 	it('refuses with a confirmed reservation on an upcoming seating', async () => {
 		const now = new Date();
 		const futureSeating = await seedSeating(now, 48);

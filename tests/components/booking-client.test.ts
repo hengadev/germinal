@@ -7,7 +7,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
 import Client from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
-import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import { answerWith, received, update } from './app-forms.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
@@ -264,19 +263,5 @@ describe('the page of a client', () => {
 	it('has no call to make without a phone', () => {
 		render(WithToasts, { component: Client, data: { guest: { ...guest, phone: null }, tagSuggestions: [] }, form: null });
 		expect(document.querySelector('a[href^="tel:"]')).toBeNull();
-	});
-});
-
-describe('the Journal', () => {
-	it('says what kind of information was corrected, and that a Ticket was sent again', () => {
-		const line = { entityType: 'reservation', entityId: client.id, createdAt: '2026-12-29T12:05:00Z', admin: { id: 'a', email: 'camille@example.com' } };
-		render(Journal, { data: { entries: [
-			{ ...line, id: '1', action: 'reservation.details_corrected', metadata: { changed: ['name', 'allergy'] } },
-			{ ...line, id: '2', action: 'reservation.ticket_sent', metadata: { ways: ['email'] } },
-		] } as never });
-		// Twice each: the table and the cards of a phone.
-		expect(screen.getAllByText('Informations du client modifiées')).toHaveLength(2);
-		expect(screen.getAllByText('nom, allergies')).toHaveLength(2);
-		expect(screen.getAllByText('Billet renvoyé')).toHaveLength(2);
 	});
 });

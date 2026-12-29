@@ -41,17 +41,19 @@ async function saveDemande(adminId: string, id: string, formData: FormData) {
 		adminNote: formData.get('adminNote') ?? undefined,
 	});
 
-	await recordAuditLog({
-		adminId,
-		action: 'demande.update',
-		entityType: 'contact_submission',
-		entityId: id,
-		// The note's text is private; the audit entry only records the change.
-		metadata: {
-			before: { status: before.status, hadNote: before.adminNote !== null },
-			after: { status: demande.status, hadNote: demande.adminNote !== null }
-		}
-	});
+	if (before.status !== demande.status || before.adminNote !== demande.adminNote) {
+		await recordAuditLog({
+			adminId,
+			action: 'demande.update',
+			entityType: 'contact_submission',
+			entityId: id,
+			// The note's text is private; the audit entry only records the change.
+			metadata: {
+				before: { status: before.status, hadNote: before.adminNote !== null },
+				after: { status: demande.status, hadNote: demande.adminNote !== null }
+			}
+		});
+	}
 
 	return demande;
 }
