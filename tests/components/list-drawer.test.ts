@@ -77,6 +77,22 @@ describe('the drawer of filters', () => {
 		expect(shown()).toBe('/admin/reservations');
 	});
 
+	it('closes with « Fermer » or Escape, and gives the keyboard back to « Filtres »', async () => {
+		draw();
+		const filters = screen.getByRole('button', { name: 'Filtres' });
+		filters.focus();
+		await open();
+		await fireEvent.click(within(drawer()).getByRole('button', { name: 'Fermer' }));
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(document.activeElement).toBe(filters);
+
+		await open();
+		// A tap on an empty part of the panel may leave the keyboard on nothing.
+		(document.activeElement as HTMLElement).blur();
+		await fireEvent.keyDown(document.body, { key: 'Escape' });
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
 	it.each([
 		[12, 'Voir les 12 résultats'],
 		[1, 'Voir le résultat'],

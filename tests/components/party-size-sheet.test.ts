@@ -293,3 +293,22 @@ it('« Confirmer », in the staff app, keeps the page where it is: its tab, its 
 	flushSync(closePartySize);
 	vi.unstubAllGlobals();
 });
+
+describe('the sheet of « Modifier le nombre », the keyboard on nothing', () => {
+	beforeEach(() => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+	});
+	afterEach(() => {
+		flushSync(closePartySize);
+		vi.unstubAllGlobals();
+	});
+
+	it('still closes on Escape', async () => {
+		openSheet(2);
+		const sheet = screen.getByRole('dialog');
+		await waitFor(() => expect(document.activeElement).toBe(sheet));
+		sheet.blur();
+		await fireEvent.keyDown(document.body, { key: 'Escape' });
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+});

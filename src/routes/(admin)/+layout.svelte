@@ -15,7 +15,7 @@
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import AppName from "#lib/components/AppName.svelte";
     import type { LayoutData } from "./$types";
-    import { Download, ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
+    import { Download, ExternalLink, KeyRound, LogOut, X } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
     import { canOfferInstall, initInstall, openInstall } from "#lib/components/install/install-prompt.svelte.ts";
@@ -243,8 +243,8 @@
 <!-- Mobile Menu Drawer (outside container for proper z-index) -->
 <Drawer bind:isOpen={mobileMenuOpen} label="Menu">
     <div class="flex flex-col gap-4 pt-2">
-        <!-- User Info -->
-        <div class="flex items-center gap-3 pb-4 border-b border-border-card">
+        <!-- User Info, and the way out: in sight however far down the menu is. -->
+        <div class="sticky top-0 z-10 -mx-4 -mt-6 flex items-center gap-3 border-b border-border-card bg-background px-4 pt-6 pb-4">
             <div
                 class="w-12 h-12 rounded-full flex items-center justify-center bg-muted border border-border-card"
             >
@@ -260,6 +260,14 @@
                     {data.user.role}
                 </p>
             </div>
+            <button
+                type="button"
+                onclick={() => (mobileMenuOpen = false)}
+                aria-label="Fermer"
+                class="-mr-1 shrink-0 p-3 rounded-md text-foreground hover:bg-muted transition-colors"
+            >
+                <X class="size-5" aria-hidden="true" />
+            </button>
         </div>
 
         <!-- Menu Items: the rest of the navigation, under the sidebar's headings -->

@@ -78,3 +78,46 @@ describe('the menu of the account, by keyboard', () => {
 		vi.restoreAllMocks();
 	});
 });
+
+describe('the menu ☰, by keyboard', () => {
+	const burger = () => screen.getByRole('button', { name: 'Menu' });
+	const panel = () => screen.queryByRole('dialog', { name: 'Menu' });
+	async function open() {
+		burger().focus();
+		await fireEvent.click(burger());
+		await waitFor(() => expect(panel()!.contains(document.activeElement)).toBe(true));
+		return panel()!;
+	}
+
+	it('has a name and a button « Fermer », which gives the keyboard back to ☰', async () => {
+		const opened = await open();
+		await fireEvent.click(within(opened).getByRole('button', { name: 'Fermer' }));
+		await waitFor(() => expect(panel()).toBeNull());
+		expect(document.activeElement).toBe(burger());
+	});
+
+	it('keeps Tab inside, both ways', async () => {
+		const opened = await open();
+		await waitFor(() => expect(within(opened).getByRole('button', { name: 'Fermer' })).toBeVisible());
+		await pressTab({ shift: true });
+		expect(opened.contains(document.activeElement)).toBe(true);
+		await pressTab();
+		expect(document.activeElement).toBe(within(opened).getByRole('button', { name: 'Fermer' }));
+	});
+
+	it.each([['in it'], ['on nothing']])('closes on Escape, the keyboard %s', async (where) => {
+		await open();
+		if (where === 'on nothing') (document.activeElement as HTMLElement).blur();
+		await press('Escape');
+		await waitFor(() => expect(panel()).toBeNull());
+		expect(document.activeElement).toBe(burger());
+	});
+
+	it('is out of reach while it is closed', async () => {
+		const opened = await open();
+		// jsdom does not write the property as an attribute.
+		expect(opened.inert).toBe(false);
+		await press('Escape');
+		await waitFor(() => expect(opened.inert).toBe(true));
+	});
+});

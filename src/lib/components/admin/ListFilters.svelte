@@ -3,7 +3,7 @@
 	// the list opens on its content: one line with the search and « Filtres », whose drawer
 	// holds the other fields. They apply as they are changed, as on a computer.
 	import { untrack, type Snippet } from 'svelte';
-	import { SlidersHorizontal } from '@lucide/svelte';
+	import { SlidersHorizontal, X } from '@lucide/svelte';
 	import { navigating } from '$app/state';
 	import Drawer from '#lib/components/ui/Drawer.svelte';
 	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
@@ -70,9 +70,17 @@
 
 <Drawer bind:isOpen={open} label="Filtres">
 	<div class="flex flex-col gap-4">
-		<div class="flex items-center justify-between gap-3">
-			<h2 class="text-lg font-semibold text-foreground">Filtres</h2>
+		<div class="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-3 bg-background px-4 pt-4 pb-1">
+			<h2 class="mr-auto text-lg font-semibold text-foreground">Filtres</h2>
 			<ResetFilters shown={filtered} {onreset} />
+			<button
+				type="button"
+				onclick={() => (open = false)}
+				aria-label="Fermer"
+				class="-mr-1 shrink-0 cursor-pointer rounded-md p-3 text-foreground transition-colors hover:bg-muted"
+			>
+				<X class="size-5" aria-hidden="true" />
+			</button>
 		</div>
 		{@render fields(`${uid}-drawer`)}
 		<div data-drawer-end>
