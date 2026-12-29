@@ -2,6 +2,7 @@ import type { LayoutServerLoad } from './$types';
 import { getSpotlightEvent, hasUpcomingEvents } from '#lib/server/services/events.ts';
 import { hasPublishedTalents } from '#lib/server/services/talents.ts';
 import { giftCardsOnSale } from '#lib/server/services/site-settings.ts';
+import { getMaintenanceState } from '#lib/server/maintenance.ts';
 import { MOCK_EVENTS, MOCK_TALENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { canBeSpotlight, isUpcoming } from '#lib/utils/event-access.ts';
 
@@ -47,6 +48,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		hasUpcomingEvents: upcomingEvents,
 		hasPublishedTalents: talentsPublished,
 		// « Carte cadeau » is linked only while the Admin has it on sale.
-		giftCardsOnSale: await giftCardsOnSale()
+		giftCardsOnSale: await giftCardsOnSale(),
+		siteClosed: (await getMaintenanceState()).effective
 	};
 };
