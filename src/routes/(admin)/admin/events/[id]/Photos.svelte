@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { deserialize } from '$app/forms';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import { mediaSending } from '#lib/utils/media-sending.svelte.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -154,7 +155,6 @@
 				entityId={event.id}
 				role="visual"
 				existingMedia={existingCoverMedia}
-				maxSizeMB={10}
 				onUpload={handleCoverUpload}
 				onRemove={handleCoverRemove}
 				onBeforeRemove={event ? beforeRemove : undefined}
@@ -197,7 +197,6 @@
 				entityType="event"
 				entityId={event.id}
 				role="visual"
-				maxSizeMB={100}
 				onUpload={handleVideoUpload}
 				onRemove={handleVideoRemove}
 			/>
@@ -233,7 +232,6 @@
 				entityId={event.id}
 				role="visual"
 				existingMedia={existingGalleryMedia}
-				maxSizeMB={10}
 				onUpload={handleGalleryUpload}
 				onRemove={handleGalleryRemove}
 				onReorder={handleGalleryReorder}
@@ -245,7 +243,7 @@
 
 		<!-- Hidden on a Draft, which saves itself (issue 018). -->
 		<div data-editor-save class="pt-4 border-t border-border-card">
-			<SendButton busy={save.busy} doing="Enregistrement…"
+			<SendButton busy={save.busy || mediaSending.busy} doing={mediaSending.busy ? 'Envoi de la photo…' : 'Enregistrement…'}
 				class="px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 			>
 				Enregistrer les photos

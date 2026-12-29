@@ -26,6 +26,7 @@
 	import { beforeNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import { mediaSending } from '#lib/utils/media-sending.svelte.ts';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
 	import { createLeaveGuard } from '#lib/utils/leave-guard.svelte.ts';
 	import { Popover } from 'bits-ui';
@@ -376,7 +377,7 @@
 		// deletion so the page behind never shows the empty Draft.
 		const pageLeaving = () => {
 			// Loaded again for a new version, the Event is not left: it is kept.
-			if (!saves.isDirty() && !isReloading()) sendLeaveBeacon();
+			if (!saves.isDirty() && !mediaSending.busy && !isReloading()) sendLeaveBeacon();
 		};
 		document.addEventListener('pagehide', pageLeaving);
 		return () => {
@@ -650,6 +651,11 @@
 		writeTypedTime();
 		// A Draft's change waiting for its idle time is saved now (issue 018).
 		saves.flush();
+		// A photo still on its way would be lost, and an empty Draft deleted under it.
+		if (mediaSending.busy) {
+			if (guard.hold(navigation)) guard.ask();
+			return;
+		}
 		if (!saves.isDirty()) {
 			// An empty Draft is deleted before the page behind loads, so the
 			// Events list never shows what was never filled in (issue 015).
@@ -1098,11 +1104,11 @@
 					bind:this={saveAllButton}
 					type="button"
 					onclick={askSaveAll}
-					disabled={savingAll || discarding}
+					disabled={savingAll || discarding || mediaSending.busy}
 					aria-haspopup="dialog"
 					class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors disabled:opacity-60"
 				>
-					{savingAll ? 'Enregistrement…' : 'Enregistrer'}
+					{mediaSending.busy ? 'Envoi de la photo…' : savingAll ? 'Enregistrement…' : 'Enregistrer'}
 				</button>
 			</div>
 		</section>
