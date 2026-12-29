@@ -76,11 +76,9 @@ describe.each(Object.entries(THEMES))('the texts of the two apps, %s theme', (_t
 		expect(contrast(colour('--accent-foreground'), colour('--accent'))).toBeGreaterThanOrEqual(4.5);
 	});
 
-	it.each(GROUNDS.slice(0, 3))('the example in an empty field, on %s', (ground) => {
-		const rule = /\.back-office ::placeholder\s*\{\s*color:\s*color-mix\(in oklab, currentcolor (\d+)%, transparent\)/;
-		const [, share] = rule.exec(CSS)!;
-		const example = { ...colour('--foreground'), alpha: Number(share) / 100 };
-		expect(contrast(example, colour(ground))).toBeGreaterThanOrEqual(4.5);
+	// The colour of the examples is one of the texts above, whatever the colour of the field.
+	it('writes the example in an empty field in a grey that is read', () => {
+		expect(CSS).toMatch(/\.back-office ::placeholder\s*\{\s*color:\s*var\(--muted-foreground\);/);
 	});
 });
 

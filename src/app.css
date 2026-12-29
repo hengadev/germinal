@@ -366,7 +366,7 @@
 
 	/* The example in an empty field of the two apps is read too. */
 	.back-office ::placeholder {
-		color: color-mix(in oklab, currentcolor 62%, transparent);
+		color: var(--muted-foreground);
 	}
 
 	button,
