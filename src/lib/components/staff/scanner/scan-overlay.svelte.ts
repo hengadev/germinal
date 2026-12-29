@@ -1,8 +1,7 @@
 /**
- * Shared open/close state of the scan overlay (issue 034): the staff
- * layout renders the page twice (mobile and desktop), so the overlay
- * lives once at the layout's top level and the BottomBar button and the
- * desktop sidebar drive it through this module.
+ * Shared open/close state of the scan overlay (issue 034), which lives at
+ * the staff layout's top level: the BottomBar button and the desktop
+ * sidebar drive it through this module.
  *
  * `eventId` is the Event being scanned; null means closed. `picking` is
  * the short list shown when several Events have a Day under way.

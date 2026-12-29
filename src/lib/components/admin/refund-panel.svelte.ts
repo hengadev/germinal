@@ -1,7 +1,8 @@
 /**
- * What the refund panel of a Reservation holds. The admin layout draws each
- * page twice, for a phone and for a computer: the amount being typed is the
- * same in both, and outlives a window that changes size.
+ * What the refund panel of a Reservation holds. When something is owed, its page
+ * has the panel at two places, one of them displayed: under the title on a phone,
+ * among the actions on a computer. The amount being typed is the same in both,
+ * and outlives a window that changes size.
  */
 export const refundPanel = $state({
 	reservationId: null as string | null,

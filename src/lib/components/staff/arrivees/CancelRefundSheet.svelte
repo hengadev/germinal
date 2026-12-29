@@ -35,7 +35,6 @@
 
 	const toast = getToastContext();
 
-	// The page renders twice (mobile and desktop): ids unique per copy.
 	const uid = $props.id();
 
 	const target = $derived(cancelRefundForm.target);

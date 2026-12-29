@@ -19,7 +19,6 @@
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
-	// The page renders twice (mobile and desktop): ids unique per copy.
 	const uid = $props.id();
 
 	const target = $derived(giftCardForm.target);

@@ -1,7 +1,7 @@
 /**
  * What was typed in a window, kept while the tab stays open: a window closed by accident
- * costs nothing. One object per key, which the two copies of a page share. In memory only,
- * never in storage: a gift card code is money, a message is personal.
+ * costs nothing. One object per key. In memory only, never
+ * in storage: a gift card code is money, a message is personal.
  */
 import { browser } from '$app/env';
 import { page } from '$app/state';

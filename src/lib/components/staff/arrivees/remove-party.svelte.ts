@@ -1,7 +1,6 @@
 /**
- * The question asked before a party added on the spot is removed. Shared by the two copies of
- * the event page: the card that asks, and the sheet drawn over everything. `target` null =
- * closed.
+ * The question asked before a party added on the spot is removed. Shared by the card that
+ * asks, and the sheet drawn over everything. `target` null = closed.
  */
 export interface RemovePartyTarget {
 	reservationId: string;

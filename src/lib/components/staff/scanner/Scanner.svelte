@@ -12,7 +12,6 @@
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { arrivalSentence } from '#lib/components/staff/arrivees/arrival-said.svelte.ts';
-	import { inSight } from '#lib/actions/focus-back.ts';
 	import { findPartyByHash, getSnapshot, sha256Hex } from '#lib/staff/offline/snapshot-store.ts';
 	import { withWaiting } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { onlineState, markOffline, markOnline } from '#lib/staff/offline/online-state.svelte.ts';
@@ -131,8 +130,7 @@
 		if (!(await withoutReload(() => openPage(`/staff/events/${eventId}?onglet=arrivees`, toast)))) return;
 		closeScanOverlay();
 		await tick();
-		// The page is drawn twice: the field of the copy on screen.
-		[...document.querySelectorAll<HTMLElement>('#arrivees-search')].find(inSight)?.focus();
+		document.getElementById('arrivees-search')?.focus();
 	}
 </script>
 

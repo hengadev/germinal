@@ -59,7 +59,7 @@ export const AUTOSAVE_ATTRIBUTE = 'data-editor-autosave';
 export const EDITOR_ROOT_ATTRIBUTE = 'data-editor-root';
 
 // Refreshes put off until a save of every held tab is over (issue 020),
-// per editor root (the admin layout mounts the editor twice).
+// per editor root: one editor can open over another (« Dupliquer »).
 const batches = new WeakMap<Element, (() => void)[]>();
 
 /**

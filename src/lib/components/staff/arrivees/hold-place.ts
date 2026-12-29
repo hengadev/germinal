@@ -48,8 +48,7 @@ export async function showKeyboard(): Promise<void> {
  * before the list changes; `bar` is what covers the top of it.
  */
 export async function holdPlace(list: HTMLElement, bar: HTMLElement): Promise<void> {
-	// The page is drawn twice: the copy that is not displayed has no place to hold.
-	if (!isStill() || list.getClientRects().length === 0) return;
+	if (!isStill()) return;
 	const edge = bar.getBoundingClientRect().bottom;
 	const onScreen = [...list.querySelectorAll('[data-party]')]
 		.map((card) => ({ card, at: card.getBoundingClientRect() }))

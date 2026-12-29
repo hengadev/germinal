@@ -42,7 +42,7 @@
 	} = $props();
 
 	const toast = getToastContext();
-	// The page is drawn twice: ids unique per copy.
+	// The page of a Reservation can have the panel at two places.
 	const uid = $props.id();
 
 	const money = (cents: number) => formatCurrency(cents, reservation.currency, 'fr-FR');

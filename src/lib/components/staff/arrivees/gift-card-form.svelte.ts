@@ -1,8 +1,6 @@
 /**
- * État partagé de la feuille « Carte cadeau » (issue 066) : la page du
- * portail Staff est rendue deux fois (mobile et bureau), la feuille passe
- * donc par ce module plutôt que par des props. `target` null = fermée.
- * Le formulaire vit dans la carte de chaque partie.
+ * État partagé de la feuille « Carte cadeau » (issue 066) : la carte de
+ * chaque partie l'ouvre, et la page n'en a qu'une. `target` null = fermée.
  */
 export interface GiftCardTarget {
 	reservationId: string;

@@ -190,7 +190,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		await waitFor(() => expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull());
 	}
 
-	// jsdom lays nothing out, so nothing is in sight unless told.
+	// jsdom lays nothing out, and a menu closes when its button is nowhere.
 	let rects: ReturnType<typeof vi.spyOn>;
 	beforeEach(() => {
 		rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -461,7 +461,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(received).toHaveLength(0);
 	});
 
-	it('leaves the page alone when a change waits, when it is out of sight, and when the network drops', async () => {
+	it('leaves the page alone when a change waits, and when the network drops', async () => {
 		const show = open(at(OPENED));
 		// As SvelteKit does: it asks for the data of the page, then shows what comes.
 		history.replaceState(null, '', '/admin/events/original');
@@ -471,11 +471,6 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 			await show(at(LATER, 'Table d’automne'));
 		});
 		const timesRead = () => asked().filter((request) => request === `GET ${DATA}`).length;
-		rects.mockReturnValue([]);
-		await comeBack();
-		expect(timesRead()).toBe(0);
-
-		rects.mockReturnValue([{}] as unknown as DOMRectList);
 		server.mockImplementation(async () => Promise.reject(new TypeError('no network')));
 		await comeBack();
 		server.mockImplementation(async () => new Response('Bad gateway', { status: 502 }));
@@ -697,12 +692,12 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(starts).toEqual(['20:00', '20:00']);
 	});
 
-	it('shows what was saved when it comes into sight, and what had been typed there', async () => {
-		// The admin layout draws the page twice, for a wide window and a narrow one.
-		rects.mockReturnValue([]);
-		const show = open(original);
+	it('shows the day that another screen has added, and keeps what had been typed here', async () => {
+		const show = open(at(OPENED));
 		await type('titleFr', 'Table de printemps');
-		await show(saved('original', 'Table d’hiver', 'public', ['2099-12-27', '2099-12-28', '2099-12-30']));
+		const { event } = at(LATER);
+		await show({ ...saved('original', 'Table d’hiver', 'public', ['2099-12-27', '2099-12-28', '2099-12-30']), event });
+		await looked();
 		expect(days()).toEqual(['2099-12-27', '2099-12-28', '2099-12-30']);
 		expect(prices()).toHaveProperty('original-2099-12-30', 7200);
 		expect(field('titleFr')).toHaveValue('Table de printemps');

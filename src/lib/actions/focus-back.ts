@@ -5,7 +5,7 @@
  */
 import { tick } from 'svelte';
 
-/** The pages are drawn twice: nothing in the copy that is put away can take the focus. */
+/** The header and the bar of a phone, and the sidebar of a computer, are always in the page: the ones not displayed cannot take the focus. */
 export function inSight(element: Element): boolean {
 	for (let at: Element | null = element; at; at = at.parentElement) {
 		if (getComputedStyle(at).display === 'none') return false;

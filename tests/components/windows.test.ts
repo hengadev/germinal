@@ -115,7 +115,7 @@ describe('Tab, with more than one window', () => {
 		expect(field('Dessous : premier')).toHaveFocus();
 	});
 
-	it('never goes to the window of the copy of the page that is put away', async () => {
+	it('never goes to a window that is not displayed', async () => {
 		render(Modal, { isOpen: true, children: content('Vue') });
 		const put = document.createElement('div');
 		put.style.display = 'none';

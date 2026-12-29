@@ -187,7 +187,7 @@ describe('a choice made with « Changer »', () => {
 			},
 			form: null,
 		});
-		// The page is drawn once here: the panel of « Menus & tarifs » is out of view.
+		// Another tab is open: the panel of « Menus & tarifs » is out of view.
 		const panel = within(document.getElementById('panel-tarifs')!);
 		const press = async (button: HTMLElement) => {
 			await fireEvent.pointerDown(button);

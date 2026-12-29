@@ -1,6 +1,5 @@
 <script module lang="ts">
-	// Both the mobile and the desktop instances share this module state:
-	// the stagger plays on the first load only (issue 033), not on every
+	// The stagger plays on the first load only (issue 033), not on every
 	// navigation back.
 	let firstLoad = true;
 </script>

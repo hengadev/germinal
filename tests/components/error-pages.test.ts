@@ -177,21 +177,21 @@ describe('without a network', () => {
 		expect(screen.queryByRole('link')).toBeNull();
 	});
 
-	it('the page opens by itself once it is back: one attempt, though it is drawn twice', async () => {
+	it('the page opens by itself once it is back: one attempt, even if the network comes back twice', async () => {
 		failAt(TASKS, 500);
-		render(StaffError);
 		render(StaffError);
 		const attempt = nextAttempt();
 		await network(true);
+		await network(true);
 		expect(goto).toHaveBeenCalledTimes(1);
 		expect(goto).toHaveBeenCalledWith(TASKS, { replace: true, refreshAll: true });
-		// Both copies wait, and neither speaks of a failure meanwhile.
-		expect(screen.getAllByRole('heading', { level: 1 }).map((h1) => h1.textContent)).toEqual(['Pas de réseau', 'Pas de réseau']);
-		expect(screen.getAllByRole('button', { name: 'Un instant…' })).toHaveLength(2);
+		// It waits, and does not speak of a failure meanwhile.
+		expect(title()).toBe('Pas de réseau');
+		expect(screen.getByRole('button', { name: 'Un instant…' })).toBeInTheDocument();
 
 		attempt.end(false);
-		await waitFor(() => expect(screen.getAllByText('Un problème est survenu')).toHaveLength(2));
-		expect(screen.getAllByText('Toujours pas de réponse.')).toHaveLength(2);
+		await waitFor(() => expect(title()).toBe('Un problème est survenu'));
+		expect(screen.getByText('Toujours pas de réponse.')).toBeInTheDocument();
 	});
 
 	it('a failure becomes « Pas de réseau » if the network goes meanwhile', async () => {

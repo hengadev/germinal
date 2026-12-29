@@ -11,10 +11,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { pageTrouble } from '#lib/page-error.ts';
 
-/**
- * One state for the whole page: Admin and Staff draw each page twice, for phones and for
- * computers, and both copies hear that the network is back.
- */
+/** Shared by all that tries again: the button, and the network that comes back. */
 export const retry = $state({ trying: false, failed: false });
 
 let attempt: Promise<void> | null = null;

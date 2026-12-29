@@ -1,6 +1,6 @@
 /**
- * The arrival just recorded, read aloud. Said from one place in the layout, outside the two
- * copies of the page, so that it is heard once.
+ * The arrival just recorded, read aloud. Said from the layout: the card that
+ * was tapped often leaves the list.
  */
 import { tick } from 'svelte';
 import { guests } from './helpers.ts';

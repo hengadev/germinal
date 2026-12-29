@@ -6,8 +6,6 @@
  */
 import { goBack, inSight, isAdrift, placeOf, take } from './focus-back.ts';
 
-export { inSight };
-
 /** The open windows, the last one opened at the end: only the top one holds Tab. */
 const windows: HTMLElement[] = [];
 

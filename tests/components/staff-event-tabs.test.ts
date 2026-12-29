@@ -69,8 +69,6 @@ beforeEach(() => {
 	server.mockImplementation(async () => new Response(null, { status: 204 }));
 	Element.prototype.scrollIntoView = () => {};
 	Element.prototype.animate = () => ({ cancel() {}, set onfinish(done: () => void) { queueMicrotask(done); } }) as never;
-	// It lays nothing out either: here, all that is drawn is displayed.
-	Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get: () => document.body });
 	// The browser of the tests scrolls nothing: it only remembers where it was told to.
 	Object.defineProperty(document.documentElement, 'scrollTop', { configurable: true, writable: true, value: 0 });
 	// An address changed without loading a page changes the address, and nothing else.

@@ -168,7 +168,7 @@ describe('in the admin area', () => {
 			currency: 'EUR', eventTitle: 'Dîner', sessionTime: '2099-01-22T18:30:00Z', createdAt: '2099-01-01T10:00:00Z',
 		});
 		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], events: [], sessions: [], seatings: [] } } as never);
-		// Drawn twice: for a computer, and for a phone.
+		// In the table of a computer, and in the card of a phone.
 		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun', 'Carte cadeau']) expect(screen.getAllByText(label)).toHaveLength(2);
 	});
 

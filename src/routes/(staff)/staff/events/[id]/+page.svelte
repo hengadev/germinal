@@ -91,8 +91,7 @@ import {
 		untrack(() => openEventView(id, today));
 	});
 
-	// The page is drawn twice: the copy that is not displayed has no place to keep.
-	const scroller = () => (tabPanel?.offsetParent ? scrollerOf(tabPanel) : null);
+	const scroller = () => (tabPanel ? scrollerOf(tabPanel) : null);
 	function keepPlace() {
 		const at = scroller();
 		if (!at) return;

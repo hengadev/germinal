@@ -119,11 +119,11 @@ describe('« Suppléments »', () => {
 		expect(received).toEqual([]);
 	});
 
-	it('keeps what was typed in both copies of the page', async () => {
-		show();
+	it('keeps what was typed when the figures are read again', async () => {
+		const { rerender } = show();
 		await type('Pain à emporter', '2');
-		render(WithToasts, props());
-		expect(screen.getAllByRole<HTMLInputElement>('spinbutton', { name: 'Pain à emporter' }).map((input) => input.value)).toEqual(['2', '2']);
+		await rerender(props({ totalAmount: 18000 }));
+		expect(field('Pain à emporter')).toHaveValue(2);
 	});
 
 	it('asks nothing for an invitation', async () => {

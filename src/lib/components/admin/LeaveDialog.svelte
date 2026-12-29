@@ -8,7 +8,6 @@
 	}: { guard: LeaveGuard; description?: string } = $props();
 </script>
 
-<span hidden {@attach (node: HTMLElement) => guard.drawnAt(node.parentElement!)}></span>
 <Modal bind:isOpen={guard.asking} title="Quitter sans enregistrer ?" {description}>
 	<div class="flex justify-end gap-3 mt-4">
 		<button

@@ -31,7 +31,7 @@
 		onadmitted: () => void;
 	} = $props();
 
-	// The page is drawn twice (phone and computer): ids unique per copy.
+	// One in each card of the list.
 	const uid = $props.id();
 	const toast = getToastContext();
 

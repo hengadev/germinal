@@ -1,8 +1,9 @@
 /**
  * État partagé de la feuille « Pour quel événement ? » : un raccourci de
  * l'en-tête (Nouvelle réservation, Fermer aux réservations, walk-in)
- * demande d'abord l'événement quand il y en a plusieurs. Le portail est
- * rendu deux fois (mobile et bureau), d'où ce module plutôt que des props.
+ * demande d'abord l'événement quand il y en a plusieurs. Ces
+ * raccourcis sont là deux fois, dans l'en-tête du téléphone et dans la barre
+ * latérale de l'ordinateur ; la feuille, une seule.
  */
 export interface PickableEvent {
 	eventId: string;
