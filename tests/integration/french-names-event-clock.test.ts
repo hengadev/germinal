@@ -26,7 +26,7 @@ vi.mock('../../src/lib/server/env', () => ({
 }));
 vi.mock('../../src/lib/server/db', () => ({ db: testDb, runMigrations: vi.fn(), withTimeout: vi.fn(), getQueryStats: vi.fn() }));
 // No admin is in the database to sign the Journal.
-vi.mock('../../src/lib/server/services/audit-log', () => ({ recordAuditLog: vi.fn() }));
+vi.mock('../../src/lib/server/services/audit-log', () => ({ recordAuditLog: vi.fn(), lastAuditEntry: vi.fn(async () => null) }));
 // SvelteKit's modules, which these tests do not load: nothing is sent nor followed.
 vi.mock('$app/forms', () => ({ enhance: () => ({}), deserialize: JSON.parse }));
 vi.mock('$app/navigation', () => ({

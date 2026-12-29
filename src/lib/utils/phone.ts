@@ -42,6 +42,13 @@ export function readablePhone(phone: string): string {
 	return whole(phone.replace(/^\+33(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '+33 $1 $2 $3 $4 $5'));
 }
 
+/** A number as it is said aloud in France: « 06 12 34 56 78 »; from elsewhere, with its code. */
+export function spokenPhone(typed: string): string {
+	const phone = internationalPhone(typed);
+	if (!phone?.startsWith('+33')) return readablePhone(phone ?? typed);
+	return whole(phone.replace(/^\+33(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '0$1 $2 $3 $4 $5'));
+}
+
 /**
  * Why a typed number is refused, in French. Undefined when it works, or when
  * none is given and none is needed. Two rows of the narrowest form, no more.

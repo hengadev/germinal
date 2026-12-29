@@ -245,7 +245,7 @@ ${env.PUBLIC_URL}/events/${options.event.id}`
 
 /**
  * Send ticket reminder SMS, with the email that brings the Ticket again:
- * « Envoyer un Rappel » on a Reservation. A Guest without an email gets the
+ * « Renvoyer le billet » on a Reservation. A Guest without an email gets the
  * Ticket's link in the text. False when no text could leave.
  */
 export async function sendTicketReminderSMS(options: {

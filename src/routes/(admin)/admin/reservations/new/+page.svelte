@@ -12,6 +12,7 @@
 	import { textablePhone } from '#lib/utils/phone.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import PhoneField from '#lib/components/ui/PhoneField.svelte';
+	import { DIETARY_REQUIREMENTS_MAX_LENGTH } from '#lib/utils/dietary-requirements.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -215,6 +216,17 @@
 					<option value="en">Anglais</option>
 				</select>
 			</div>
+		</div>
+
+		<div>
+			<label for="dietary" class={LABEL}>Allergies ou régime</label>
+			<textarea id="dietary" name="dietary" rows="3" maxlength={DIETARY_REQUIREMENTS_MAX_LENGTH} class={FIELD}></textarea>
+			<FieldRefusal send={invite} name="dietary" of="dietary" class="min-h-5 pt-1 text-xs leading-4" />
+			<label class="flex min-h-11 items-start gap-2 py-1 text-sm text-foreground">
+				<input id="dietaryConsent" type="checkbox" name="dietaryConsent" class="mt-0.5 h-4 w-4 flex-shrink-0" />
+				Le client accepte que cette information soit conservée jusqu’à 30 jours après la séance.
+			</label>
+			<FieldRefusal send={invite} name="dietaryConsent" of="dietaryConsent" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 		</div>
 
 		<div class="pt-2">

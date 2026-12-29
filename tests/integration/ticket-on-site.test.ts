@@ -129,7 +129,10 @@ async function sentAgain(s: Seeded): Promise<string[]> {
 	const email = await import('../../src/lib/server/services/email');
 	const { sendReservationReminder, resendTicketsForEmail } = await import('../../src/lib/server/services/reservations');
 	vi.mocked(email.sendTicketConfirmationEmail).mockClear();
+	// A Ticket is sent again until the meal ends: the clock stays before it, whatever the hour.
+	vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00Z`) });
 	await sendReservationReminder(s.party.id);
+	vi.useRealTimers();
 	await resendTicketsForEmail('alice@example.com');
 	const calls = vi.mocked(email.sendTicketConfirmationEmail).mock.calls;
 	expect(calls).toHaveLength(2);

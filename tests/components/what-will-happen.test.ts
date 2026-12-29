@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import { closeCancelRefund, openCancelRefund, type CancelRefundTarget } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
+import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import type { GuestReach } from '../../src/lib/utils/guest-notice.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -60,7 +61,7 @@ async function adminPanel(guestReach: GuestReach, { collected, door }: { collect
 	const cancellation = {
 		refundable: 6500, policyType: 'manual', policyTextFr: null, suggestedAmount: null, suggestedReasonFr: '', germinalAmount: 6500, germinalReasonFr: 'Tout est rendu.',
 	};
-	render(WithToasts, { component: Booking, data: { reservation, party, cancellation, refundOwed: null } });
+	render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation }, party, cancellation, refundOwed: null } });
 	await fireEvent.click(screen.getByRole('button', { name: 'Annuler la Réservation' }));
 }
 

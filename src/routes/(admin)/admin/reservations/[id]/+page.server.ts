@@ -18,6 +18,11 @@ import type { DepositHeld, DoorCredit } from '#lib/utils/deposit-refund.ts';
 import { guestReach } from '#lib/utils/guest-notice.ts';
 import type { MoneyAlert } from '#lib/server/services/money-alerts.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { guestKeyFromEmail, normaliseEmail } from '#lib/utils/guest-email.ts';
+import { nameOf as namePartsOf } from '#lib/utils/person-name.ts';
+
+/** The Journal's line of « Renvoyer le billet »; the page shows the last one. */
+const TICKET_SENT = 'reservation.ticket_sent';
 
 /** What À traiter says that this Reservation is owed. */
 type RefundOwed = Pick<MoneyAlert, 'kind' | 'amount' | 'detail'> & {
@@ -75,6 +80,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 		return {
 			cancellation,
+			tags: [] as string[],
+			guestKey: guestKeyFromEmail(reservation.guestEmail),
+			ticket: {
+				resendable: reservation.status === 'confirmed' && session.endTime > new Date(),
+				ways: { email: reservation.guestEmail as string | null, sms: null as string | null },
+				lastSent: null as { at: string; by: string | null } | null,
+			},
 			extraChoices: [] as ReservationExtraChoice[],
 			refundOwed: null as RefundOwed | null,
 			party: {
@@ -93,6 +105,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			reservation: {
 				id: reservation.id,
 				guestName: reservation.guestName,
+				...namePartsOf({ firstName: null, lastName: null, fullName: reservation.guestName }),
 				guestEmail: reservation.guestEmail,
 				guestPhone: reservation.guestPhone,
 				quantity: reservation.quantity,
@@ -161,7 +174,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}
 
 	// Database mode - use actual database
-	const { getReservationById } = await import('#lib/server/services/reservations.ts');
+	const { getReservationById, canSendTicketAgain } = await import('#lib/server/services/reservations.ts');
+	const { lastAuditEntry } = await import('#lib/server/services/audit-log.ts');
+	const { tagsByEmail } = await import('#lib/server/services/guest-notes.ts');
+	const { ticketWays } = await import('#lib/server/services/ticket-ways.ts');
+	const { ANONYMISED_EMAIL } = await import('#lib/server/jobs/purge-personal-data.ts');
 
 	if (!isUuid(params.id)) throw error(404, 'Reservation not found');
 	try {
@@ -263,9 +280,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			};
 		}
 
+		// The client behind this Reservation: the address is what names them.
+		const email = normaliseEmail(reservation.guestEmail);
+		const client = email === ANONYMISED_EMAIL ? null : email;
+		const tags = client ? ((await tagsByEmail([client])).get(client) ?? []) : [];
+		const lastSent = await lastAuditEntry(TICKET_SENT, params.id);
+
 		return {
 			cancellation,
 			refundOwed,
+			tags,
+			guestKey: guestKeyFromEmail(client),
+			ticket: {
+				resendable: canSendTicketAgain(reservation),
+				ways: ticketWays(reservation),
+				lastSent: lastSent && { at: lastSent.at.toISOString(), by: lastSent.by },
+			},
 			extraChoices: await loadReservationExtraChoices(params.id, reservation.eventSession.event.id),
 			party: {
 				depositPaid: heldTotal(deposit.held),
@@ -282,6 +312,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			reservation: {
 				id: reservation.id,
 				guestName: reservation.guestName,
+				...namePartsOf({ firstName: reservation.guestFirstName, lastName: reservation.guestLastName, fullName: reservation.guestName }),
 				guestEmail: reservation.guestEmail,
 				guestPhone: reservation.guestPhone,
 				quantity: reservation.quantity,
@@ -494,19 +525,75 @@ export const actions: Actions = {
 		return result.ok ? { message: result.message } : fail(400, { error: result.error });
 	},
 
-	reminder: async ({ params, request, locals }) => {
+	/**
+	 * Correct who the Guest is. The form sends what its page showed beside what was typed, so
+	 * that only what this Admin changed is written.
+	 */
+	correct: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+
+		const formData = await request.formData();
+		const read = (name: string) => String(formData.get(name) ?? '');
+		const fields = (prefix: string) => ({
+			firstName: read(`${prefix}firstName`),
+			lastName: read(`${prefix}lastName`),
+			email: read(`${prefix}email`),
+			phone: read(`${prefix}phone`),
+			dietary: read(`${prefix}dietary`),
+		});
+		if (!isUuid(params.id) || !formData.has('shown_firstName')) {
+			return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
+		}
+
+		if (env.USE_MOCK_DATA) {
+			return { success: true, message: 'Informations enregistrées.', emailChanged: false, email: null };
+		}
+
+		const { correctGuestDetails } = await import('#lib/server/services/guest-details.ts');
+		const result = await correctGuestDetails({
+			reservationId: params.id,
+			actorId: locals.user!.id,
+			shown: fields('shown_'),
+			typed: fields(''),
+			consent: formData.has('dietaryConsent'),
+		});
+		if (!result.ok) return fail(400, { error: result.error, field: result.field });
+		return {
+			success: true,
+			message: 'Informations enregistrées.',
+			emailChanged: result.changed.includes('email'),
+			email: result.email,
+		};
+	},
+
+	/** « Renvoyer le billet »: noted in the Journal when something left. */
+	reminder: async ({ params, locals }) => {
 		requireAdmin(locals);
 		if (env.USE_MOCK_DATA) {
 			// Mock mode - just return success
-			return { success: true, message: 'Reminder sent (mock)' };
+			return { success: true, message: 'Billet envoyé (données fictives)' };
 		}
+		if (!isUuid(params.id)) return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
 
+		const { sendReservationReminder, TicketNotSentError } = await import('#lib/server/services/reservations.ts');
 		try {
-			const { sendReservationReminder } = await import('#lib/server/services/reservations.ts');
-			await sendReservationReminder(params.id);
-			return { success: true, message: 'Reminder sent successfully' };
+			const sent = await sendReservationReminder(params.id);
+			const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+			await recordAuditLog({
+				adminId: locals.user!.id,
+				action: TICKET_SENT,
+				entityType: 'reservation',
+				entityId: params.id,
+				metadata: { ways: [sent.email && 'email', sent.sms && 'sms'].filter(Boolean) },
+			});
+			const { spokenPhone } = await import('#lib/utils/phone.ts');
+			const message = sent.email ? `Billet envoyé à ${sent.email}` : `Billet envoyé par SMS au ${spokenPhone(sent.sms!)}`;
+			return { success: true, message: sent.textFailed ? `${message}. Le SMS n’est pas parti.` : message };
 		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to send reminder' });
+			if (err instanceof TicketNotSentError) return fail(400, { error: err.message });
+			const { logger } = await import('#lib/server/logger.ts');
+			logger.error({ err, reservationId: params.id }, 'Sending a Ticket again failed');
+			return fail(500, { error: 'Le billet n’est pas parti.' });
 		}
 	},
 

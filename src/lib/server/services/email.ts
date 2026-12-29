@@ -533,7 +533,11 @@ ${(data.extras ?? []).map((extra) => `
   `.trim();
 }
 
-export async function sendTicketConfirmationEmail(data: TicketEmailData): Promise<void> {
+export async function sendTicketConfirmationEmail(
+	data: TicketEmailData,
+	/** `now`: whoever asks waits to know that Brevo has taken it, and it throws when not. */
+	{ now = false }: { now?: boolean } = {}
+): Promise<void> {
 	// A Walk-in (issue 020) may have no email at all: nobody to send to.
 	if (!data.guestEmail) {
 		logger.info({ reservationId: data.reservation.id }, '🎫 No guest email - ticket confirmation email skipped');
@@ -587,10 +591,10 @@ export async function sendTicketConfirmationEmail(data: TicketEmailData): Promis
 		return;
 	}
 
-	// Always queue for delivery with automatic retry
-	const { queueEmail } = await import('../jobs/process-email-queue');
+	// Queued for delivery with automatic retry, unless someone waits for the answer.
+	const { queueEmail, sendEmailNow } = await import('../jobs/process-email-queue');
 	const lang = data.locale ?? 'en';
-	await queueEmail({
+	await (now ? sendEmailNow : queueEmail)({
 		type: 'ticket_confirmation',
 		recipient: data.guestEmail,
 		subject: lang === 'fr'
@@ -604,7 +608,7 @@ export async function sendTicketConfirmationEmail(data: TicketEmailData): Promis
 			guestName: data.guestName,
 		},
 	});
-	logger.info({ to: data.guestEmail }, '📋 Ticket confirmation email queued');
+	logger.info({ to: data.guestEmail }, now ? '🎫 Ticket confirmation email sent' : '📋 Ticket confirmation email queued');
 }
 
 /**

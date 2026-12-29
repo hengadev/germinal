@@ -10,6 +10,7 @@ import { events } from '../db/schema';
 import { env } from '../env';
 import type { CreateReservationInput, CreateCompReservationInput, DoorPaid, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
 import type { TicketDelivery } from './ticket-notifications';
+import { ticketWays } from './ticket-ways';
 import { validatePromoCode, incrementRedemption } from './promo-codes';
 import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '#lib/utils/pricing.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -589,6 +590,9 @@ export async function createCompReservation(input: CreateCompReservationInput) {
 			expiresAt: now,
 			confirmedAt: now,
 			isComp: true,
+			// Given with the Guest's consent, which the Admin has ticked (the form refuses it without).
+			dietaryRequirements: input.dietaryRequirements ?? null,
+			dietaryConsentAt: input.dietaryRequirements ? now : null,
 		}).returning();
 
 		return { reservation, overflowSeats };
@@ -1106,60 +1110,77 @@ export async function processRefund(
 	return { success: true, refund, cancelledNow, door };
 }
 
+/** Nothing left, or nothing may: the message is written for the Admin who asked. */
+export class TicketNotSentError extends Error {
+	name = 'TicketNotSentError';
+}
+
+/** A Ticket is sent again for a confirmed Reservation whose meal is not over. */
+export function canSendTicketAgain(reservation: { status: string; eventSession: { endTime: Date } }): boolean {
+	return reservation.status === 'confirmed' && reservation.eventSession.endTime > new Date();
+}
+
 /**
- * Send reminder email/SMS for a reservation - admin action
+ * « Renvoyer le billet »: by email, by text, or both, and tell what left. The email is handed to
+ * Brevo at once; when it does not leave, no text says that it did.
  */
 export async function sendReservationReminder(reservationId: string) {
 	const reservation = await getReservationById(reservationId);
 
-	if (reservation.status !== 'confirmed') {
-		throw new Error('Can only send reminders for confirmed reservations');
+	if (!canSendTicketAgain(reservation)) {
+		throw new TicketNotSentError('Ce billet ne peut plus être renvoyé. Rechargez la page.');
 	}
+	const ways = ticketWays(reservation);
+	const notSent = () => new TicketNotSentError('Le billet n’est pas parti.');
 
 	// Re-send ticket confirmation email
-	const { sendTicketConfirmationEmail } = await import('./email');
-	await sendTicketConfirmationEmail({
-		reservation: reservation as any,
-		session: reservation.eventSession as any,
-		event: {
-			titleEn: reservation.eventSession.event.titleEn,
-			titleFr: reservation.eventSession.event.titleFr,
-			id: reservation.eventSession.event.id,
-			locationEn: reservation.eventSession.event.locationEn,
-			timeZone: reservation.eventSession.event.timeZone,
-		},
-		guestName: reservation.guestName,
-		guestEmail: reservation.guestEmail,
-		giftCardPaidAtDoor: reservation.giftCardPaidAtDoor,
-		accessToken: reservation.accessToken,
-		// Issue 026: the email is written in the Guest's language.
-		locale: (reservation.locale as 'fr' | 'en' | null) ?? null,
-	});
+	if (ways.email) {
+		const { sendTicketConfirmationEmail } = await import('./email');
+		try {
+			await sendTicketConfirmationEmail({
+				reservation: reservation as any,
+				session: reservation.eventSession as any,
+				event: {
+					titleEn: reservation.eventSession.event.titleEn,
+					titleFr: reservation.eventSession.event.titleFr,
+					id: reservation.eventSession.event.id,
+					locationEn: reservation.eventSession.event.locationEn,
+					timeZone: reservation.eventSession.event.timeZone,
+				},
+				guestName: reservation.guestName,
+				guestEmail: reservation.guestEmail,
+				giftCardPaidAtDoor: reservation.giftCardPaidAtDoor,
+				accessToken: reservation.accessToken,
+				// Issue 026: the email is written in the Guest's language.
+				locale: (reservation.locale as 'fr' | 'en' | null) ?? null,
+			}, { now: true });
+		} catch (error) {
+			logger.error({ err: error, reservationId }, 'Failed to send the Ticket again by email');
+			throw notSent();
+		}
+	}
 
-	// Send SMS if phone number exists and preference is not email-only
 	let texted = false;
-	if (reservation.guestPhone && reservation.notificationPreference !== 'email') {
+	if (ways.sms) {
 		try {
 			const { sendTicketReminderSMS } = await import('./sms');
 			texted = await sendTicketReminderSMS({
-				phone: reservation.guestPhone,
+				phone: ways.sms,
 				name: reservation.guestName,
 				event: reservation.eventSession.event,
 				eventTime: reservation.eventSession.startTime,
 				timeZone: reservation.eventSession.event.timeZone,
 				// Without an email, the text is what brings the Ticket again.
-				accessToken: reservation.guestEmail ? undefined : reservation.accessToken,
+				accessToken: ways.email ? undefined : reservation.accessToken,
 				// Issue 027: the SMS is written in the Guest's language.
 				locale: (reservation.locale as 'fr' | 'en' | null) ?? null,
 			});
 		} catch (error) {
-			logger.error({ err: error }, 'Failed to send reminder SMS');
-			// Don't throw - email might have been sent
+			// Not thrown: the email has left.
+			logger.error({ err: error, reservationId }, 'Failed to send the Ticket again by text');
 		}
 	}
-	if (!reservation.guestEmail && !texted) {
-		throw new Error('Rien n’est parti : pas d’email, et aucun SMS n’a pu partir.');
-	}
+	if (!ways.email && !texted) throw notSent();
 
-	return { success: true };
+	return { email: ways.email, sms: texted ? ways.sms : null, textFailed: !!ways.sms && !texted };
 }

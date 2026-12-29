@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2 } from '@lucide/svelte';
+	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2, UserPen, MailCheck } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -23,6 +23,10 @@
 				return { text: 'Plus rien à rendre', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'reservation.refunded_by_stripe':
 				return { text: 'Déjà remboursé par Stripe', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.details_corrected':
+				return { text: 'Informations du client modifiées', class: 'bg-blue-50 text-blue-700', icon: UserPen };
+			case 'reservation.ticket_sent':
+				return { text: 'Billet renvoyé', class: 'bg-blue-50 text-blue-700', icon: MailCheck };
 			case 'reservation.remove':
 				return { text: 'Groupe retiré', class: 'bg-orange-50 text-orange-700', icon: CalendarX };
 			case 'reservation.balance_settled_undo':
@@ -64,12 +68,19 @@
 		}
 	}
 
+	/** What kind of information was corrected: the Journal never holds the values. */
+	const CORRECTED: Record<string, string> = { name: 'nom', email: 'email', phone: 'téléphone', allergy: 'allergies' };
+
 	// A party removed has no page any more: the line says who it was. A refused
 	// refund closed by hand says how much it was.
 	function lineDetail(entry: PageData['entries'][number]): string | null {
 		if (entry.action === 'reservation.refund_given_otherwise' || entry.action === 'reservation.refund_dropped') {
 			const { amount, currency } = entry.metadata as { amount: number; currency: string };
 			return formatCurrency(amount, currency, 'fr-FR');
+		}
+		if (entry.action === 'reservation.details_corrected') {
+			const { changed } = entry.metadata as { changed: string[] };
+			return changed.map((kind) => CORRECTED[kind] ?? kind).join(', ');
 		}
 		if (entry.action !== 'reservation.remove') return null;
 		const { guestName, quantity } = entry.metadata as { guestName: string; quantity: number };

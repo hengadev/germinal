@@ -1,6 +1,9 @@
 <script lang="ts">
 	import BackLink from '#lib/components/admin/BackLink.svelte';
-	import { User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
+	import { Calendar, Clock, MapPin, CheckCircle2, ExternalLink, XCircle, MailCheck, Gift, BadgeCheck } from '@lucide/svelte';
+	import GuestDetails from '#lib/components/admin/GuestDetails.svelte';
+	import Question from '#lib/components/admin/Question.svelte';
+	import { spokenPhone } from '#lib/utils/phone.ts';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
@@ -179,15 +182,6 @@
 		}
 	});
 
-	const remind = sending({
-		says: 'once',
-		toast,
-		done: ({ message }) => {
-			form = { success: message };
-			return false;
-		}
-	});
-
 	// The Guest is told, and money may go back.
 	const cancelBooking = sending({
 		says: 'once',
@@ -197,7 +191,24 @@
 			form = told(answer);
 		}
 	});
-	const working = $derived(settle.busy || remind.busy || cancelBooking.busy);
+	const working = $derived(settle.busy || cancelBooking.busy);
+
+	// --- « Renvoyer le billet » ---
+	let question = $state<Question>();
+	const ways = $derived(data.ticket.ways);
+
+	/** It asks once, and says where the Ticket goes. */
+	function askTicket(from: EventTarget | null) {
+		const { email, sms } = ways;
+		const mobile = sms && spokenPhone(sms);
+		const text = email
+			? `Envoyer le billet à ${email} ?${mobile ? ` Un SMS au ${mobile} le lui signale aussi.` : ''}`
+			: `Envoyer le billet par SMS au ${mobile} ?`;
+		question?.ask(
+			{ title: 'Renvoyer le billet', text, confirm: 'Envoyer', doing: 'Envoi…', action: '?/reminder', says: 'once', plain: true },
+			from
+		);
+	}
 
 	// --- Cancel screen (issue 028) ---
 	// Pre-filled from the Event's Refund Policy: the suggested refund for a
@@ -252,87 +263,54 @@
 		};
 	});
 
+	const reference = $derived(data.reservation.id.substring(0, 8).toUpperCase());
+
 	// The French address, the English one only where there is none; empty without any.
 	const place = $derived(
 		data.reservation.session.event.locationFr || data.reservation.session.event.locationEn || ''
 	);
 
-	// Download calendar file
-	function downloadCalendar() {
-		const event = data.reservation.session;
-		const startDate = new Date(event.startTime);
-		const endDate = new Date(event.endTime);
-
-		const formatICSDate = (date: Date) => {
-			return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-		};
-
-		// A comma or a semicolon ends a value in this format, unless said otherwise.
-		const icsText = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
-
-		const icsContent = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//Germinal//Ticket//EN
-BEGIN:VEVENT
-UID:${data.reservation.id}@germinalstudio.co
-DTSTAMP:${formatICSDate(new Date())}
-DTSTART:${formatICSDate(startDate)}
-DTEND:${formatICSDate(endDate)}
-SUMMARY:${icsText(`${event.eventName} - ${event.name}`)}
-DESCRIPTION:${icsText(`Votre billet pour ${event.eventName}\nPersonnes : ${data.reservation.quantity}\nConfirmation : ${data.reservation.id}`)}
-LOCATION:${icsText(place)}
-STATUS:CONFIRMED
-END:VEVENT
-END:VCALENDAR`;
-
-		const blob = new Blob([icsContent], { type: 'text/calendar' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `ticket-${data.reservation.id}.ics`;
-		a.click();
-		URL.revokeObjectURL(url);
-	}
-
-	// Print ticket
-	function printTicket() {
-		window.print();
-	}
-
-	// View ticket on public site
+	// The Ticket as the client sees it, on the public site.
 	const publicTicketUrl = `/tickets/${data.reservation.accessToken}`;
 </script>
 
 <svelte:head>
-	<title>Réservation {data.reservation.id.substring(0, 8).toUpperCase()} | Tableau de bord Admin</title>
+	<title>{data.reservation.guestName} — Réservation {reference} | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<!-- Header -->
 	<BackLink href="/admin/reservations" />
-	<div class="flex items-start gap-3 mb-8">
-		<div class="flex-1 min-w-0">
-			<div class="flex items-start justify-between mb-2">
-				<div>
-					<h1 class="text-3xl lg:text-4xl font-bold mb-2">Détails de la Réservation</h1>
-					<p class="text-muted-foreground">
-						ID de Confirmation : {data.reservation.id.substring(0, 8).toUpperCase()}
-					</p>
-				</div>
-				<div class="flex items-center gap-2">
-					<span class={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium ${statusBadge.class} rounded-full`}>
-						{#if statusBadge.icon}
-							<svelte:component this={statusBadge.icon} size={16} />
+	<div class="mb-8">
+		<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+			<div class="min-w-0">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<h1 class="min-w-0 text-3xl lg:text-4xl font-bold break-words">
+						{#if data.guestKey}
+							<a href="/admin/clients/{data.guestKey}" class="inline-block py-1 underline decoration-1 underline-offset-4 hover:decoration-2">{data.reservation.guestName}</a>
+						{:else}
+							<span class="inline-block py-1">{data.reservation.guestName}</span>
 						{/if}
-						{statusBadge.text}
-					</span>
-					{#if data.reservation.isComp}
-						<span class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-purple-50 text-purple-700 rounded-full">
-							<Gift size={16} />
-							Invitation
-						</span>
-					{/if}
+					</h1>
+					{#each data.tags as tag (tag)}
+						<span class="rounded-full border border-border-input px-2.5 py-0.5 text-xs font-medium text-foreground-alt">{tag}</span>
+					{/each}
 				</div>
+				<p class="text-foreground-alt">Réservation {reference}</p>
+			</div>
+			<div class="flex items-center gap-2">
+				<span class={`inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium ${statusBadge.class} rounded-full`}>
+					{#if statusBadge.icon}
+						<svelte:component this={statusBadge.icon} size={16} />
+					{/if}
+					{statusBadge.text}
+				</span>
+				{#if data.reservation.isComp}
+					<span class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-purple-50 text-purple-700 rounded-full">
+						<Gift size={16} />
+						Invitation
+					</span>
+				{/if}
 			</div>
 		</div>
 	</div>
@@ -346,69 +324,7 @@ END:VCALENDAR`;
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 		<!-- Main Content (2 columns) -->
 		<div class="lg:col-span-2 space-y-6">
-			<!-- Guest Information -->
-			<div class="bg-background rounded-lg border border-border-card p-6">
-				<h2 class="text-lg font-semibold text-foreground mb-4">Informations de l'Invité</h2>
-				<div class="grid gap-4">
-					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-							<User size={18} class="text-muted-foreground" />
-						</div>
-						<div>
-							<div class="text-sm text-muted-foreground">Nom</div>
-							<div class="font-medium text-foreground">{data.reservation.guestName}</div>
-						</div>
-					</div>
-					{#if data.reservation.guestEmail}
-						<div class="flex items-center gap-3">
-							<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-								<Mail size={18} class="text-muted-foreground" />
-							</div>
-							<div>
-								<div class="text-sm text-muted-foreground">Email</div>
-								<div class="font-medium text-foreground">{data.reservation.guestEmail}</div>
-							</div>
-						</div>
-					{/if}
-					{#if data.reservation.guestPhone}
-						<div class="flex items-center gap-3">
-							<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-								<Phone size={18} class="text-muted-foreground" />
-							</div>
-							<div>
-								<div class="text-sm text-muted-foreground">Téléphone</div>
-								<div class="font-medium text-foreground">{data.reservation.guestPhone}</div>
-							</div>
-						</div>
-					{/if}
-					<div class="flex items-center gap-3">
-						<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-							<Ticket size={18} class="text-muted-foreground" />
-						</div>
-						<div>
-							<div class="text-sm text-muted-foreground">Billets</div>
-							<div class="font-medium text-foreground">{data.reservation.quantity} billet{data.reservation.quantity > 1 ? 's' : ''}</div>
-						</div>
-					</div>
-					<!-- Dietary Requirements (issue 041): Admins only, erased 30 days after the Seating. -->
-					{#if data.reservation.dietaryRequirements}
-						<div class="flex items-start gap-3">
-							<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
-								<Utensils size={18} class="text-muted-foreground" />
-							</div>
-							<div>
-								<div class="text-sm text-muted-foreground">Allergies ou régime alimentaire</div>
-								<div class="font-medium text-foreground whitespace-pre-line">{data.reservation.dietaryRequirements}</div>
-								{#if data.reservation.dietaryConsentAt}
-									<div class="text-xs text-muted-foreground mt-1">
-										Consentement donné le {dateTime(data.reservation.dietaryConsentAt, PARIS)} — effacé 30 jours après la séance.
-									</div>
-								{/if}
-							</div>
-						</div>
-					{/if}
-				</div>
-			</div>
+			<GuestDetails reservation={data.reservation} ticket={data.ticket} onResend={askTicket} />
 
 			<!-- Event Information -->
 			<div class="bg-background rounded-lg border border-border-card p-6">
@@ -700,35 +616,44 @@ END:VCALENDAR`;
 
 		<!-- Sidebar (1 column) -->
 		<div class="space-y-6">
-			<!-- QR Code -->
-			<div class="bg-background rounded-lg border border-border-card p-6">
-				<h2 class="text-lg font-semibold text-foreground mb-4">QR Code du Billet</h2>
-				{#if qrCodeUrl}
-					<div class="bg-muted rounded-lg p-4 mb-4">
-						<img
-							src={qrCodeUrl}
-							alt="Ticket QR Code"
-							class="w-full h-auto rounded-lg"
-						/>
-					</div>
-				{:else}
-					<div class="bg-muted rounded-lg p-8 text-center">
-						<div class="animate-pulse text-muted-foreground">Chargement...</div>
-					</div>
-				{/if}
-				<a
-					href={publicTicketUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="block w-full text-center px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
-				>
-					<ExternalLink size={16} class="inline mr-2" />
-					Voir le Billet Public
-				</a>
-			</div>
+			<!-- A Ticket lets in for a confirmed Reservation only. -->
+			{#if data.reservation.status === 'confirmed'}
+				<div class="bg-background rounded-lg border border-border-card p-6">
+					<h2 class="text-lg font-semibold text-foreground mb-4">QR Code du Billet</h2>
+					{#if qrCodeUrl}
+						<div class="bg-muted rounded-lg p-4 mb-4">
+							<img
+								src={qrCodeUrl}
+								alt="Ticket QR Code"
+								class="w-full h-auto rounded-lg"
+							/>
+						</div>
+					{:else}
+						<div class="bg-muted rounded-lg p-8 text-center">
+							<div class="animate-pulse text-muted-foreground">Chargement...</div>
+						</div>
+					{/if}
+					<a
+						href={publicTicketUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="flex min-h-11 w-full items-center justify-center gap-2 text-center px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
+					>
+						<ExternalLink size={16} aria-hidden="true" />
+						Ouvrir le billet du client
+					</a>
+				</div>
+			{/if}
 
 			<!-- Actions -->
-			<div class="bg-background rounded-lg border border-border-card p-6">
+			<!-- Not drawn with nothing to do: of a Reservation that is over, often. -->
+			<div
+				class="bg-background rounded-lg border border-border-card p-6 [&:not(:has(button,a,form,p,h3))]:hidden {refundOnTop &&
+				data.reservation.status !== 'confirmed' &&
+				!data.extraChoices?.length
+					? 'max-lg:hidden'
+					: ''}"
+			>
 				<h2 class="text-lg font-semibold text-foreground mb-4">Actions</h2>
 				<div class="flex flex-col gap-3">
 					<!-- `contents`, so that a panel with nothing to say takes no room. -->
@@ -737,16 +662,30 @@ END:VCALENDAR`;
 					</div>
 
 					<!-- Admin Actions -->
-					{#if data.reservation.status === 'confirmed'}
-						<form method="POST" action="?/reminder" use:enhance={remind.enhance}>
-							<SendButton busy={remind.busy} doing="Envoi…" disabled={working}
-								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
+					{#if data.ticket.resendable}
+						<div>
+							<button
+								type="button"
+								data-asks="ticket"
+								onclick={(event) => askTicket(event.currentTarget)}
+								disabled={working || (!ways.email && !ways.sms)}
+								class="w-full min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 							>
-								<MailCheck size={18} />
-								Envoyer un Rappel
-							</SendButton>
-						</form>
+								<MailCheck size={18} aria-hidden="true" />
+								Renvoyer le billet
+							</button>
+							<!-- Its place is kept: a first sending moves nothing. -->
+							<p class="mt-1 min-h-8 text-xs leading-4 text-foreground-alt">
+								{#if !ways.email && !ways.sms}
+									Ni email ni mobile où envoyer le billet.
+								{:else if data.ticket.lastSent}
+									Envoyé le {dateTime(data.ticket.lastSent.at, PARIS)}{data.ticket.lastSent.by ? ` par ${data.ticket.lastSent.by}` : ''}
+								{/if}
+							</p>
+						</div>
+					{/if}
 
+					{#if data.reservation.status === 'confirmed'}
 						{#if !showCancelPanel}
 							<button
 								type="button"
@@ -870,28 +809,13 @@ END:VCALENDAR`;
 						/>
 					{/if}
 
-					<div class="border-t border-border-card"></div>
-
-					<!-- Utility Actions -->
-					<button
-						onclick={downloadCalendar}
-						class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
-					>
-						<Download size={18} />
-						Ajouter au Calendrier
-					</button>
-					<button
-						onclick={printTicket}
-						class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
-					>
-						<Printer size={18} />
-						Imprimer le Billet
-					</button>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
+
+<Question bind:this={question} />
 
 {#if data.refundOwed?.upTo}
 	<RefusedClosed
@@ -904,15 +828,3 @@ END:VCALENDAR`;
 		currency={data.reservation.currency}
 	/>
 {/if}
-
-<style>
-	@media print {
-		:global(body) {
-			background: white;
-		}
-		:global(.container) {
-			max-width: 100%;
-			padding: 0;
-		}
-	}
-</style>

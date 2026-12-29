@@ -61,9 +61,10 @@ export function typedFields<T extends Record<string, string>>(
 				sent = { ...$state.snapshot(values) } as T;
 				taken = false;
 			},
-			after: () => {
+			after: async (answer) => {
 				accept(sent, saved());
 				taken = true;
+				await options.after?.(answer);
 			},
 			// The answer leads to another page, with what was sent saved: nothing left to ask
 			// about. Not so when the session has ended, and the login page opens.
@@ -79,6 +80,10 @@ export function typedFields<T extends Record<string, string>>(
 		/** « Enregistrer ». */
 		save,
 		sends,
+		/** « Annuler »: what is saved takes the place of what was typed. */
+		putBack: () => {
+			for (const name of names) values[name] = base[name];
+		},
 		/** Leaving now loses nothing that is wanted: the page itself is being erased. */
 		letGo: () => accept(values, { ...values }),
 		get dirty() {

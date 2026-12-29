@@ -2,7 +2,7 @@
 /**
  * « Nouvelle invitation » in Admin: the Ticket leaves for what was typed, the
  * address, the mobile, or both, in the language picked for the Guest, and the
- * answer says how it left. « Envoyer un Rappel » then reaches a Guest who has no
+ * answer says how it left. « Renvoyer le billet » then reaches a Guest who has no
  * email. Stand-ins take the place of Twilio and of the email queue: nothing is
  * sent.
  */
@@ -39,7 +39,8 @@ vi.mock('../../src/lib/server/env', () => ({
 	isBrevoConfigured: () => true,
 	isDevelopment: () => true,
 }));
-vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({ queueEmail }));
+// Sent again, the email goes at once: the same list of what left, for both ways in.
+vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({ queueEmail, sendEmailNow: queueEmail }));
 vi.mock('../../src/lib/server/db', () => ({
 	db: testDb,
 	runMigrations: vi.fn(),
@@ -191,7 +192,7 @@ describe('the Ticket leaves for what was typed', () => {
 			expect(await invite({ phone: MOBILE })).toMatchObject({
 				success: true,
 				warning: 'Le billet n’est pas parti',
-				message: 'L’invitation de Alice Martin est créée. Renvoyez-lui son billet avec « Envoyer un Rappel ».',
+				message: 'L’invitation de Alice Martin est créée. Renvoyez-lui son billet avec « Renvoyer le billet ».',
 			});
 			expect(await booked()).toMatchObject([{ status: 'confirmed' }]);
 		});
@@ -291,7 +292,36 @@ describe('the list of Seatings', () => {
 	});
 });
 
-describe('« Envoyer un Rappel »', () => {
+describe('the allergy of an invitation', () => {
+	const ALLERGY = 'Allergie aux arachides';
+
+	it('is kept with its consent', async () => {
+		expect(await invite({ email: EMAIL, dietary: ` ${ALLERGY} `, dietaryConsent: 'on' })).toMatchObject({ success: true });
+		expect(await booked()).toMatchObject([{ dietaryRequirements: ALLERGY, dietaryConsentAt: expect.any(Date) }]);
+	});
+
+	it('is refused without the box ticked, and nothing is made', async () => {
+		expect(await invite({ email: EMAIL, dietary: ALLERGY })).toMatchObject({
+			status: 400,
+			data: { field: 'dietaryConsent' },
+		});
+		expect(await booked()).toEqual([]);
+	});
+
+	it('left empty, asks for no tick and keeps none', async () => {
+		await invite({ email: EMAIL, dietary: '  ', dietaryConsent: 'on' });
+		expect(await booked()).toMatchObject([{ dietaryRequirements: null, dietaryConsentAt: null }]);
+	});
+
+	it('is not repeated by a failure of the database', async () => {
+		// Postgres keeps no NUL: the insert fails, with the whole row in what it says.
+		const answer = await invite({ email: EMAIL, dietary: `${ALLERGY}\u0000`, dietaryConsent: 'on' });
+		expect(answer).toMatchObject({ status: 400, data: { error: 'Échec de la création de l\'invitation' } });
+		expect(JSON.stringify(answer)).not.toContain('arachides');
+	});
+});
+
+describe('« Renvoyer le billet »', () => {
 	async function sendAgain() {
 		const [{ id, accessToken }] = await booked();
 		vi.clearAllMocks();
@@ -314,7 +344,7 @@ describe('« Envoyer un Rappel »', () => {
 	it('says that nothing left, when the text was the only way', async () => {
 		await invite({ phone: MOBILE });
 		const { answer } = await sendAgain();
-		const nothing = { status: 400, data: { error: 'Rien n’est parti : pas d’email, et aucun SMS n’a pu partir.' } };
+		const nothing = { status: 400, data: { error: 'Le billet n’est pas parti.' } };
 
 		sendText.mockRejectedValueOnce(new Error('21408: country not opened'));
 		expect(await answer()).toMatchObject(nothing);

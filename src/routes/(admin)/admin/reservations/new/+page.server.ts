@@ -5,8 +5,10 @@ import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS } from '#lib/mock-data.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { isTwilioEnabled } from '#lib/server/services/sms.ts';
+import { ticketMobile } from '#lib/server/services/ticket-ways.ts';
+import { DIETARY_REQUIREMENTS_MAX_LENGTH, needsDietaryConsent } from '#lib/utils/dietary-requirements.ts';
 import type { TicketDelivery } from '#lib/server/services/ticket-notifications.ts';
-import { phoneProblem, readablePhone, textablePhone } from '#lib/utils/phone.ts';
+import { phoneProblem, readablePhone } from '#lib/utils/phone.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { NAME_PART_MAX_LENGTH, joinName, nameFromInput } from '#lib/utils/person-name.ts';
 
@@ -102,7 +104,7 @@ function whatWasSent(ticket: TicketDelivery, name: string, email: string, mobile
 	if (ways.length === 0) {
 		return {
 			warning: 'Le billet n’est pas parti',
-			message: `L’invitation de ${name} est créée. Renvoyez-lui son billet avec « Envoyer un Rappel ».`,
+			message: `L’invitation de ${name} est créée. Renvoyez-lui son billet avec « Renvoyer le billet ».`,
 		};
 	}
 	const missing = ticket.sms === false ? 'Le SMS' : ticket.email === false ? 'L’email' : undefined;
@@ -144,7 +146,7 @@ export const actions: Actions = {
 			return fail(400, { error: wrongPhone, field: 'phone' });
 		}
 		// The Ticket has to have somewhere to go: an address, or a mobile where texts are on.
-		const mobile = isTwilioEnabled() ? textablePhone(phone) : null;
+		const mobile = ticketMobile(phone);
 		if (email ? !email.includes('@') : !mobile) {
 			const error = `Il faut un email${isTwilioEnabled() ? ' ou un mobile' : ''} valide pour envoyer le billet.`;
 			return fail(400, { error, field: 'email' });
@@ -153,6 +155,15 @@ export const actions: Actions = {
 		const quantity = parseInt(quantityRaw ?? '1', 10);
 		if (!Number.isFinite(quantity) || quantity < 1) {
 			return fail(400, { error: 'La quantité doit être un nombre entier positif', field: 'quantity' });
+		}
+
+		// A textarea has its own ends of line.
+		const dietary = (formData.get('dietary')?.toString() ?? '').replace(/\r\n/g, '\n').trim();
+		if (dietary.length > DIETARY_REQUIREMENTS_MAX_LENGTH) {
+			return fail(400, { error: `${DIETARY_REQUIREMENTS_MAX_LENGTH} caractères au plus.`, field: 'dietary' });
+		}
+		if (needsDietaryConsent(dietary, formData.has('dietaryConsent'))) {
+			return fail(400, { error: 'Cochez la case pour enregistrer cette information.', field: 'dietaryConsent' });
 		}
 
 		if (env.USE_MOCK_DATA) {
@@ -175,6 +186,7 @@ export const actions: Actions = {
 				// What was typed says how to reach this Guest; the box, whether to text them too.
 				notificationPreference: !mobile ? 'email' : !email ? 'sms' : formData.has('alsoByText') ? 'both' : 'email',
 				locale: formData.get('locale') === 'en' ? 'en' : 'fr',
+				dietaryRequirements: dietary || undefined,
 			});
 
 			const { message, warning } = whatWasSent(ticket, name, email, mobile ?? '');
@@ -182,8 +194,10 @@ export const actions: Actions = {
 				overflowSeats > 0 ? ` ${overflowSeats} place${overflowSeats > 1 ? 's' : ''} au-delà de la capacité.` : '';
 			return { success: true, message: message + overflow, warning, reservationId: reservation.id };
 		} catch (err) {
+			// A failed query names what was typed, the allergy with it: not said, not logged.
+			const written = err instanceof Error && !('query' in err);
 			return fail(400, {
-				error: err instanceof Error ? err.message : 'Échec de la création de l\'invitation',
+				error: written ? err.message : 'Échec de la création de l\'invitation',
 			});
 		}
 	},
