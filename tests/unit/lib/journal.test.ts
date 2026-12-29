@@ -92,6 +92,19 @@ describe('the sentence of a line of the Journal', () => {
 		expect(said(closed)).toBe('Table d’hiver fermé aux réservations · 19 h 00');
 		expect(said({ ...closed, action: 'seating.reopen_bookings' })).toBe('Table d’hiver rouvert aux réservations · 19 h 00');
 		expect(said({ ...closed, metadata: { seatingIds: ['gone'] } })).toBe('Séance supprimée : fermée aux réservations');
+
+		// Done on another day: the day they share is said once.
+		const before = { ...closed, at: '2030-12-20T10:00:00.000Z' };
+		expect(said({ ...before, metadata: { seatingIds: ['s1', 's2'] } })).toBe('Table d’hiver fermé aux réservations · 19 h 00, 21 h 15 le 25 déc. 2030');
+		expect(said({ ...before, metadata: { seatingIds: ['s1', 's3'] } })).toBe(
+			'Table d’hiver fermé aux réservations · 19 h 00 le 25 déc. 2030, 19 h 00 le 27 déc. 2030'
+		);
+	});
+
+	it('says from which Event another was made, deleted since or not', () => {
+		const copy = (entityId: string) => line('event.duplicate', { sourceId: 'e1' }, { entityType: 'event', entityId });
+		expect(said(copy('e1'))).toBe('Table d’hiver créé en dupliquant : Table d’hiver');
+		expect(said(copy('gone'))).toBe('Événement supprimé depuis, créé en dupliquant : Table d’hiver');
 	});
 
 	it.each([

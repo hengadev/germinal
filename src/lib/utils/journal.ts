@@ -196,6 +196,16 @@ function seatingHour(seating: { start: string; timeZone: string }, at: string) {
 		: `${hourOf(seating.start, seating.timeZone)} le ${day}`;
 }
 
+/** Several Seatings of one other day: that day is said once, after their hours. */
+function seatingHours(seatings: { start: string; timeZone: string }[], at: string) {
+	const days = new Set(seatings.map((seating) => shortDate(seating.start, seating.timeZone)));
+	const [day] = days;
+	if (days.size > 1 || day === shortDate(at, seatings[0].timeZone)) {
+		return seatings.map((seating) => seatingHour(seating, at)).join(', ');
+	}
+	return `${seatings.map((seating) => hourOf(seating.start, seating.timeZone)).join(', ')} le ${day}`;
+}
+
 const when = (start: string, timeZone: string) => `${shortDate(start, timeZone)}, ${hourOf(start, timeZone)}`;
 
 /** The Reservation of a line: by the name of its Client, or what is left of it. */
@@ -417,7 +427,7 @@ function bookings(line: JournalLine, names: JournalNames): Part[] {
 	const { eventId, eventTitle } = seatings[0];
 	return [
 		eventPart(eventId, eventTitle),
-		{ text: ` ${done} aux réservations · ${seatings.map((seating) => seatingHour(seating, line.at)).join(', ')}` },
+		{ text: ` ${done} aux réservations · ${seatingHours(seatings, line.at)}` },
 	];
 }
 
@@ -485,7 +495,9 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 		case 'event.delete':
 			return [{ text: 'Événement supprimé' }];
 		case 'event.duplicate':
-			return [event(id), { text: ' créé en dupliquant : ' }, event(meta.sourceId)];
+			return names.events.has(id)
+				? [event(id), { text: ' créé en dupliquant : ' }, event(meta.sourceId)]
+				: [{ text: 'Événement supprimé depuis, créé en dupliquant : ' }, event(meta.sourceId)];
 		case 'session.delete':
 			return [{ text: 'Séance supprimée' }];
 		case 'talent.delete':
