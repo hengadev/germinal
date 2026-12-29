@@ -6,6 +6,7 @@
     import NavBadge from "./NavBadge.svelte";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import AppName from "#lib/components/AppName.svelte";
+    import SiteClosed from "#lib/components/admin/SiteClosed.svelte";
 
     interface SidebarProps {
         data: {
@@ -19,9 +20,10 @@
             moneyAlertsTotal: number | null;
             newDemandesCount: number;
         };
+        siteClosed?: { forced: boolean } | null;
     }
 
-    let { data }: SidebarProps = $props();
+    let { data, siteClosed = null }: SidebarProps = $props();
 
     // Sidebar collapse state
     let isCollapsed = $state(false);
@@ -106,6 +108,10 @@
             </div>
         {/if}
     </div>
+
+    {#if siteClosed}
+        <SiteClosed forced={siteClosed.forced} look={isCollapsed ? 'narrow' : 'menu'} />
+    {/if}
 
     <!-- Navigation Items -->
     <nav class="flex-1 overflow-y-auto py-6 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">

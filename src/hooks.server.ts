@@ -12,7 +12,7 @@ import { runMigrations } from '#lib/server/db/index.ts';
 import { initMonitoring, captureException } from '#lib/server/monitoring.ts';
 import { logger } from '#lib/server/logger.ts';
 import { redactUrl } from '#lib/utils/redaction.ts';
-import { fixedLang } from '#lib/utils/page-lang.ts';
+import { fixedLang, visitorLang } from '#lib/utils/page-lang.ts';
 import { trackHttpRequest } from '#lib/server/metrics.ts';
 import { generateToken } from '#lib/server/csrf.ts';
 import { getMaintenanceState, isMaintenanceBypassPath, maintenanceResponse } from '#lib/server/maintenance.ts';
@@ -122,8 +122,10 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 
 	// The icons, colours and install links of the site and environment served
 	const site = siteOf(hostname, event.route.id);
-	// app.html says French, the language the server draws in: only a page in English says otherwise.
-	const inEnglish = fixedLang(event.route.id, event.url) === 'en';
+	// app.html says French, the language the server draws in: only a page in English says
+	// otherwise. The page of the visitors runs no script: the server picks its language.
+	const inEnglish =
+		event.route.id === '/maintenance' && visitorLang(event.request.headers.get('accept-language')) === 'en';
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => {
 			const page = withSiteHead(html, site, hostname);
@@ -141,9 +143,10 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 // empty, fresh or unreachable database and in mock-data mode; database reads go through a
 // short-lived cache since this runs on every request, and if the read fails the site fails
 // open (doesn't go down over a settings-read hiccup) unless the env forces maintenance.
-// /maintenance itself, /api/health, /metrics (internal only) and the Stripe webhook stay reachable on every domain.
-async function isClosedForMaintenance(url: URL): Promise<boolean> {
-	if (isMaintenanceBypassPath(url.pathname) || isAdminDomain(url.hostname) || isStaffDomain(url.hostname)) {
+// /maintenance itself, /api/health, /metrics (internal only), the Stripe webhook and what the guests
+// need for their ticket stay reachable on every domain.
+async function isClosedForMaintenance(url: URL, routeId: string | null): Promise<boolean> {
+	if (isMaintenanceBypassPath(url.pathname, routeId) || isAdminDomain(url.hostname) || isStaffDomain(url.hostname)) {
 		return false;
 	}
 	return (await getMaintenanceState()).effective;
@@ -153,7 +156,7 @@ async function isClosedForMaintenance(url: URL): Promise<boolean> {
 // redirects and errors included, under its route id. Maintenance answers are
 // left out: their 503s are wanted, and would set off the alert on server errors.
 export const handle: Handle = async (input) => {
-	if (await isClosedForMaintenance(input.event.url)) return maintenanceResponse(input.event);
+	if (await isClosedForMaintenance(input.event.url, input.event.route.id)) return maintenanceResponse(input.event);
 
 	return trackHttpRequest(input.event.request.method, input.event.route.id, async () => handleRequest(input));
 };

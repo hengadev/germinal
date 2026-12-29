@@ -2568,3 +2568,33 @@ export async function sendTaskAssignmentEmail(data: TaskAssignmentEmailData): Pr
 	});
 	logger.info({ to: data.email }, '📋 Task assignment email queued');
 }
+
+// ============================================
+// THE TEST OF A NEW SENDER
+// ============================================
+
+/**
+ * Sent from an address of « Adresse expéditeur » before it is kept, and at once rather than by
+ * the queue: the answer says whether emails can leave from it. False when it did not leave.
+ */
+export async function sendSenderTestEmail({ recipient, sender }: { recipient: string; sender: string }): Promise<boolean> {
+	if (!isBrevoConfigured()) {
+		logger.warn({ sender }, '📧 Brevo not configured - the sender test email did not leave');
+		return false;
+	}
+	const text = `Cet email de test est parti de ${sender}. S’il vous est parvenu, les emails de Germinal peuvent partir de cette adresse.`;
+	try {
+		await sendBrevoEmail(env.BREVO_API_KEY, {
+			sender: { email: sender, name: env.SMTP_FROM_NAME },
+			to: [{ email: recipient }],
+			replyTo: { email: env.CONTACT_EMAIL, name: env.SMTP_FROM_NAME },
+			subject: 'Germinal : email de test',
+			textContent: text,
+			htmlContent: `<!DOCTYPE html><html lang="fr"><body style="font-family: sans-serif;"><p>${escapeHtml(text)}</p></body></html>`,
+		});
+		return true;
+	} catch (error) {
+		logger.error({ err: error, sender }, '❌ Failed to send the sender test email');
+		return false;
+	}
+}

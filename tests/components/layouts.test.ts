@@ -109,6 +109,13 @@ describe.each([
 		expect(screen.getByRole('complementary')).toHaveAccessibleName('Menu principal');
 	});
 
+	it('hold in the page what is out of its flow', () => {
+		// Else a text for a screen reader, low in a page, makes the document taller than a phone:
+		// a finger, or a link to a place of the page, then pushes the header off the screen.
+		draw();
+		expect(document.querySelector('main')).toHaveClass('relative');
+	});
+
 	describe('« Aller au contenu »', () => {
 		const link = () => screen.getByRole('link', { name: 'Aller au contenu' });
 
@@ -278,6 +285,22 @@ describe.each([
 			arriveAt(`/${app}/autre`);
 			expect(main().scrollTop).toBe(0);
 		});
+	});
+});
+
+describe('a link to a place of a page of the admin', () => {
+	it('leaves the page there, and a link to the tab of an Event is at the top', () => {
+		history.replaceState(null, '', '/admin/bilan');
+		render(InLayout, { layout: AdminLayout as never, data: ADMIN });
+		const main = document.querySelector('main')!, place = document.createElement('div');
+		place.id = 'maintenance';
+		main.append(place);
+		// The browser has brought the place in sight.
+		main.scrollTop = 300;
+		arriveAt('/admin/settings#maintenance');
+		expect(main.scrollTop).toBe(300);
+		arriveAt('/admin/events/e1#bilan');
+		expect(main.scrollTop).toBe(0);
 	});
 });
 

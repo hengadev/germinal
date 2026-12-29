@@ -279,8 +279,11 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   let event;
   try {
     event = await getEventById(params.id);
-  } catch {
-    throw error(404, 'Event not found');
+  } catch (err) {
+    // Only an Event that is not there is « introuvable »: any other failure is ours, answers
+    // 500 and reaches the server's log.
+    if (err instanceof Error && err.message === 'Event not found') error(404, 'Event not found');
+    throw err;
   }
   // Event access (issue 030): an Event the viewer may not see is not found.
   let accessEvent = toAccessEvent(event);
@@ -309,72 +312,68 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
     return { view: access.view, indexed, project: { ...page.project, next: await nextProjectOf(event.id) }, event: null, schedule: [], sessions: [] };
   }
 
-  try {
-    const scheduleRows = await getPublishedScheduleByEventId(event.id);
-    const offers = await getServiceOffersByEventId(event.id);
+  const scheduleRows = await getPublishedScheduleByEventId(event.id);
+  const offers = await getServiceOffersByEventId(event.id);
 
-    const rows = scheduleRows.map((row) => ({
-      dayDate: row.dayDate,
-      serviceKind: row.serviceKind,
-      item: {
-        id: row.item.id,
-        serviceId: row.item.serviceId,
-        titleEn: row.item.titleEn,
-        titleFr: row.item.titleFr,
-        descriptionEn: row.item.descriptionEn ?? null,
-        descriptionFr: row.item.descriptionFr ?? null,
-        startTime: row.item.startTime.toISOString(),
-        endTime: row.item.endTime.toISOString(),
-        priceAmount: row.item.price?.amount ?? null,
-        currency: row.item.price?.currency ?? offers.get(row.item.serviceId)?.currency ?? 'EUR',
-        availableCapacity: row.item.availableCapacity,
-        totalCapacity: row.item.totalCapacity,
-        allowWaitlist: row.item.allowWaitlist,
-        badgeType: row.item.badgeType ?? 'none',
-        soldOut: row.item.availableCapacity === 0,
-        isPast: row.item.startTime < now,
-        // Why it cannot be booked (e.g. its Service has no price yet), and
-        // whether its Waitlist is open — as Event access decides.
-        ...seatingAvailability({
-          event: accessEvent,
-          seating: toAccessSeating(row.item, row.item.price),
-          viewer,
-          now,
-        }),
-      }
-    }));
+  const rows = scheduleRows.map((row) => ({
+    dayDate: row.dayDate,
+    serviceKind: row.serviceKind,
+    item: {
+      id: row.item.id,
+      serviceId: row.item.serviceId,
+      titleEn: row.item.titleEn,
+      titleFr: row.item.titleFr,
+      descriptionEn: row.item.descriptionEn ?? null,
+      descriptionFr: row.item.descriptionFr ?? null,
+      startTime: row.item.startTime.toISOString(),
+      endTime: row.item.endTime.toISOString(),
+      priceAmount: row.item.price?.amount ?? null,
+      currency: row.item.price?.currency ?? offers.get(row.item.serviceId)?.currency ?? 'EUR',
+      availableCapacity: row.item.availableCapacity,
+      totalCapacity: row.item.totalCapacity,
+      allowWaitlist: row.item.allowWaitlist,
+      badgeType: row.item.badgeType ?? 'none',
+      soldOut: row.item.availableCapacity === 0,
+      isPast: row.item.startTime < now,
+      // Why it cannot be booked (e.g. its Service has no price yet), and
+      // whether its Waitlist is open — as Event access decides.
+      ...seatingAvailability({
+        event: accessEvent,
+        seating: toAccessSeating(row.item, row.item.price),
+        viewer,
+        now,
+      }),
+    }
+  }));
 
-    const schedule = buildSchedule(rows, (serviceId) => {
-      const offer = offers.get(serviceId);
-      return {
-        menu: offer?.menu ?? null,
-        drinks: offer?.drinks ?? null,
-        priceAmount: offer?.priceAmount ?? null,
-        currency: offer?.currency ?? 'EUR',
-      };
-    });
-
+  const schedule = buildSchedule(rows, (serviceId) => {
+    const offer = offers.get(serviceId);
     return {
-      project: null,
-      // The public page never carries Practical Info (issue 040) — not even
-      // for the Admin previewing a Draft — and the announcement shows only
-      // the Visuals, never the Event Photos (issue 045).
-      // Each meal's Drinks card (issue 087) travels with its Menu, in the
-      // schedule's Services.
-      event: onlyVisuals(withoutPracticalInfo(event)),
-      indexed,
-      schedule,
-      sessions: rows.map((row) => row.item),
-      // The Event's active Extras (issue 080), resolved to the page's
-      // language by EventAnnouncement; the mock branch returns none.
-      extras: await loadBookableExtras(event.id),
-      // Whether a Guest who gives a phone number is really written to there.
-      textMessages: isTwilioEnabled(),
-      // Which page this is: the announcement, or the Admin preview of a
-      // Draft (issue 033) — the banner and disabled booking hang off it.
-      view: access.view
+      menu: offer?.menu ?? null,
+      drinks: offer?.drinks ?? null,
+      priceAmount: offer?.priceAmount ?? null,
+      currency: offer?.currency ?? 'EUR',
     };
-  } catch {
-    throw error(404, 'Event not found');
-  }
+  });
+
+  return {
+    project: null,
+    // The public page never carries Practical Info (issue 040) — not even
+    // for the Admin previewing a Draft — and the announcement shows only
+    // the Visuals, never the Event Photos (issue 045).
+    // Each meal's Drinks card (issue 087) travels with its Menu, in the
+    // schedule's Services.
+    event: onlyVisuals(withoutPracticalInfo(event)),
+    indexed,
+    schedule,
+    sessions: rows.map((row) => row.item),
+    // The Event's active Extras (issue 080), resolved to the page's
+    // language by EventAnnouncement; the mock branch returns none.
+    extras: await loadBookableExtras(event.id),
+    // Whether a Guest who gives a phone number is really written to there.
+    textMessages: isTwilioEnabled(),
+    // Which page this is: the announcement, or the Admin preview of a
+    // Draft (issue 033) — the banner and disabled booking hang off it.
+    view: access.view
+  };
 };

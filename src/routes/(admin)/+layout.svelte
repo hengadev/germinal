@@ -22,6 +22,8 @@
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from '#lib/utils/number-wheel.ts';
     import { markAppOpened } from "#lib/components/launch/session.ts";
+    import SiteClosed from "#lib/components/admin/SiteClosed.svelte";
+    import { untrack } from "svelte";
 
     let {
         data,
@@ -38,6 +40,14 @@
 
     // The launch screen plays once per opening of the app (root layout).
     onMount(markAppOpened);
+
+    // Said from the next page on, and until the next one: a line that came or left when the
+    // data of the open page is read again (the switch of Paramètres) would move what is there.
+    const path = $derived(page.url.pathname);
+    const siteClosed = $derived.by(() => {
+        path;
+        return untrack(() => data.siteClosed);
+    });
 
     // Mobile menu drawer state
     let mobileMenuOpen = $state(false);
@@ -64,6 +74,10 @@
     // A Back says `shallow` too when it goes to such an address.
     afterNavigate(({ type, shallow, from, to }) => {
         if (shallow && type !== "popstate") return;
+        // An address that names a place of the page has been brought to it already. The tabs of
+        // the event editor are in the address too, and name no place.
+        const place = to?.url.hash.slice(1);
+        if (type !== "popstate" && place && document.getElementById(place)) return;
         if (browser && mainEl) {
             // A Back is given its place (below), and a filter keeps it.
             const filtered = type === "goto" && from?.url.pathname === to?.url.pathname;
@@ -112,10 +126,12 @@
 
 <!-- The page is drawn once; what surrounds it changes at `lg`. Below, it scrolls in <main>, between
      the header and the bar. Above, the window scrolls: nothing around the page may have an
-     overflow there, or what is `sticky` would no longer stick to the window. -->
+     overflow there, or what is `sticky` would no longer stick to the window. <main> is `relative`
+     to hold what is out of the flow, such as a text for a screen reader: else the document gets
+     taller than the phone, and the whole screen can be pushed up. -->
 <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
     <!-- Beside the page on a computer -->
-    <AdminSidebar {data} />
+    <AdminSidebar {data} {siteClosed} />
 
     <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. -->
     <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
@@ -148,11 +164,15 @@
         </div>
     </header>
 
+    {#if siteClosed}
+        <SiteClosed forced={siteClosed.forced} look="line" />
+    {/if}
+
     <main
         id="contenu"
         bind:this={mainEl}
         {@attach keepHeight}
-        class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+        class="focus-override outline-none relative flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
     >
         {@render children()}
     </main>
