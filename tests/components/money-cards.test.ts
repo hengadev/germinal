@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
+import EventBilan from '../../src/routes/(admin)/admin/events/[id]/Bilan.svelte';
 import Analytics from '../../src/routes/(admin)/admin/analytics/+page.svelte';
 import Bilan from '../../src/routes/(admin)/admin/bilan/+page.svelte';
 import { summarizeEvent } from '../../src/lib/utils/bilan.ts';
@@ -102,5 +103,22 @@ describe('the card of an Event of Analytiques', () => {
 		render(Analytics, { data: data as never });
 		const card = screen.getByRole('article', { name: LONG });
 		expect(pairs(card)).toEqual([['Payé en ligne', '12 500,00 €'], ['Part', '100 %'], ['Places', '120'], ['Commandes', '60'], ['Rang', '1']]);
+	});
+});
+
+describe('the card of a Seating of the « Bilan » of an Event', () => {
+	const none = { parties: 0, guests: 0 };
+	const seating = { id: 's1', startTime: '2026-12-20T11:30:00Z', booked: 12, arrived: 10, noShows: 2, walkIns: { parties: 1, guests: 3 }, comps: none };
+	const attendance = {
+		days: [{ date: '2026-12-20', services: [{ kind: 'lunch' as const, seatings: [seating] }] }],
+		totals: { booked: 12, arrived: 10, noShows: 2, walkIns: { parties: 1, guests: 3 }, comps: none },
+	};
+
+	it('says the day, the hour, the Service and every figure, and the total after', () => {
+		render(EventBilan, { data: { event: { timeZone: 'Europe/Paris' }, attendance, over: true, money: [] } });
+		const card = screen.getByRole('article', { name: /^Dimanche\s20\sdécembre.*12\sh\s30$/ });
+		const figures = [['Réservés', '12'], ['Arrivés', '10'], ['No-shows', '2'], ['Walk-ins', '1 · 3'], ['Invitations', '0 · 0']];
+		expect(pairs(card)).toEqual([['Service', 'Déjeuner'], ...figures]);
+		expect(pairs(screen.getByRole('article', { name: 'Total événement' }))).toEqual(figures);
 	});
 });
