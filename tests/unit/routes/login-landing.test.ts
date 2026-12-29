@@ -218,6 +218,7 @@ describe('where a sign-out lands', () => {
 		const url = new URL(`https://${host}/logout`);
 
 		expect(await outcome(() => logout({ cookies, url } as any))).toBe('/login');
-		expect(cookies.delete).toHaveBeenCalledOnce();
+		// The session's, and the one without which no page kept by the browser is shown.
+		expect(cookies.delete).toHaveBeenCalledTimes(2);
 	});
 });

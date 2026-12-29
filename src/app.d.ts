@@ -28,6 +28,8 @@ declare global {
 			csrfToken: string;
 			/** The launch screen this page opens with (Admin and Staff apps), if any. */
 			launchScreen?: { label: string } | null;
+			/** The cookie without which this page is not shown again (Admin and Staff apps). */
+			signedInMark?: string;
 		}
 		// interface PageState {}
 		// interface Platform {}

@@ -4,14 +4,17 @@ import { guardAdminApp } from '#lib/server/auth-guards.ts';
 import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
+import { markSignedIn } from '#lib/server/signed-in-mark.ts';
 
-export const load: LayoutServerLoad = async ({ locals, url, isDataRequest }) => {
+export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cookies }) => {
 	const user = guardAdminApp({ locals, url });
 
 	// Pass user to admin pages
 	return {
 		user,
 		csrfToken: locals.csrfToken,
+		// Signed out, a page that the browser kept shows nothing.
+		signedInMark: markSignedIn(cookies, url, user.id),
 		staffPortalUrl: getStaffUrl(url.hostname) + '/staff',
 		// Issue 042: open money alerts, for the « À traiter » badge. Best-effort:
 		// a failure must not take the whole back office down. The badge then says that nothing is
