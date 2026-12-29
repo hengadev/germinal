@@ -420,8 +420,9 @@ describe('the settings', () => {
 
 	it('says that a picture is deleted, in French', async () => {
 		answerWith({ type: 'success', status: 200, location: '/', data: { success: true } });
-		draw(SettingsPage, { data: { settings: { heroImage: { url: '/a.jpg', size: 1, mimeType: 'image/jpeg' } }, maintenanceForcedByEnv: false } });
-		await press('Supprimer l\'image hero');
-		await waitFor(() => expect(toastsShown()).toEqual(['Image hero supprimé']));
+		draw(SettingsPage, { data: { settings: { heroImage: { id: 'm1', type: 'image', url: '/a.jpg', size: 1, mimeType: 'image/jpeg' } }, maintenanceForcedByEnv: false } });
+		await press('Supprimer la photo');
+		await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer la photo' }));
+		await waitFor(() => expect(toastsShown()).toEqual(['Photo d’accueil supprimée']));
 	});
 });

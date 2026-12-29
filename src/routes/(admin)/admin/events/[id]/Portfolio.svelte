@@ -8,6 +8,7 @@
 	import { enhance, deserialize } from '$app/forms';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
 	import DeletePhoto from './DeletePhoto.svelte';
+	import { mediaSending } from '#lib/utils/media-sending.svelte.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -245,7 +246,7 @@
 				entityId={event?.id}
 				role="event_photo"
 				existingMedia={existingPhotos}
-				maxSizeMB={10}
+				{coverId}
 				onUpload={handleUpload}
 				onRemove={handleRemove}
 				onReorder={handleReorder}
@@ -266,7 +267,6 @@
 					entityId={event?.id}
 					role="event_photo"
 					existingMedia={existingVideos}
-					maxSizeMB={100}
 					onUpload={handleVideoUpload}
 					onRemove={handleRemove}
 					onReorder={handleVideoReorder}
@@ -304,7 +304,7 @@
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex pt-4 border-t border-border-card">
-				<SendButton busy={savePhotos.busy} doing="Enregistrement…"
+				<SendButton busy={savePhotos.busy || mediaSending.busy} doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 				>
 					Enregistrer les photos

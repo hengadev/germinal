@@ -11,6 +11,11 @@ export async function createMedia(input: CreateMediaInput) {
   return newMedia;
 }
 
+export async function getMediaByKey(s3Key: string) {
+  const [found] = await db.select().from(media).where(eq(media.s3Key, s3Key)).limit(1);
+  return found ?? null;
+}
+
 export async function getMediaForEvent(eventId: string) {
   return await db.query.media.findMany({
     where: eq(media.eventId, eventId),

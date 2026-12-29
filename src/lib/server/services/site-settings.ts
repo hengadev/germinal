@@ -1,28 +1,13 @@
 import { db } from '../db';
 import { siteSettings, media } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import { uploadStreamToS3, deleteFromS3 } from './s3';
-import { createMedia, deleteMedia } from './media';
-import { randomUUID } from 'node:crypto';
+import { deleteMedia } from './media';
 import { env } from '../env';
 import { logger } from '#lib/server/logger.ts';
 import { getCached, invalidateCacheTags, CACHE_TAGS } from '../cache';
 
 const SETTINGS_CACHE_KEY = 'site-settings';
 const SETTINGS_CACHE_TTL_MS = 30 * 1000; // 30 seconds
-
-function getExtension(mimeType: string): string {
-    const map: Record<string, string> = {
-        'image/jpeg': '.jpg',
-        'image/png': '.png',
-        'image/webp': '.webp',
-        'image/gif': '.gif',
-        'video/mp4': '.mp4',
-        'video/webm': '.webm',
-        'video/quicktime': '.mov',
-    };
-    return map[mimeType] || '';
-}
 
 export async function getSiteSettings() {
     const row = await db.query.siteSettings.findFirst({
@@ -46,23 +31,6 @@ export async function getCachedSiteSettings() {
     });
 }
 
-async function uploadSiteMedia(file: File, siteRole: 'hero_image' | 'hero_video') {
-    const key = `site/${randomUUID()}${getExtension(file.type)}`;
-    const uploadResult = await uploadStreamToS3(key, file.stream(), file.type, file.size);
-    const mediaType = file.type.startsWith('image/') ? 'image' : 'video';
-    return createMedia({
-        type: mediaType,
-        url: uploadResult.url,
-        s3Key: uploadResult.key,
-        mimeType: file.type,
-        size: file.size,
-        eventId: null,
-        talentId: null,
-        isCover: false,
-        siteRole,
-    });
-}
-
 async function getOrCreateSettings() {
     const existing = await db.select().from(siteSettings).where(eq(siteSettings.id, 1)).limit(1);
     if (existing.length > 0) return existing[0];
@@ -70,46 +38,35 @@ async function getOrCreateSettings() {
     return row;
 }
 
-export async function updateHeroImage(file: File) {
+/**
+ * Makes a file that has arrived the home page's photo or video. The former file leaves the
+ * storage once the new one is saved. False when the file is gone, or is not one for this place.
+ */
+export async function setHeroMedia(siteRole: 'hero_image' | 'hero_video', mediaId: string): Promise<boolean> {
+    const [found] = await db.select().from(media).where(eq(media.id, mediaId)).limit(1);
+    const type = siteRole === 'hero_image' ? 'image' : 'video';
+    if (!found || found.type !== type || found.eventId || found.talentId || (found.siteRole && found.siteRole !== siteRole)) {
+        return false;
+    }
+
+    const column = siteRole === 'hero_image' ? 'heroImageId' : 'heroVideoId';
     const current = await getOrCreateSettings();
 
-    const newMedia = await uploadSiteMedia(file, 'hero_image');
-
+    await db.update(media).set({ siteRole }).where(eq(media.id, mediaId));
     await db.update(siteSettings)
-        .set({ heroImageId: newMedia.id, updatedAt: new Date() })
+        .set({ [column]: mediaId, updatedAt: new Date() })
         .where(eq(siteSettings.id, 1));
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
 
-    if (current.heroImageId) {
+    const former = current[column];
+    if (former && former !== mediaId) {
         try {
-            await deleteMedia(current.heroImageId);
+            await deleteMedia(former);
         } catch (err) {
-            logger.warn({ err }, '[SiteSettings] Failed to delete old hero image');
+            logger.warn({ err }, '[SiteSettings] Failed to delete the former home page file');
         }
     }
-
-    return newMedia;
-}
-
-export async function updateHeroVideo(file: File) {
-    const current = await getOrCreateSettings();
-
-    const newMedia = await uploadSiteMedia(file, 'hero_video');
-
-    await db.update(siteSettings)
-        .set({ heroVideoId: newMedia.id, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
-    invalidateCacheTags([CACHE_TAGS.SETTINGS]);
-
-    if (current.heroVideoId) {
-        try {
-            await deleteMedia(current.heroVideoId);
-        } catch (err) {
-            logger.warn({ err }, '[SiteSettings] Failed to delete old hero video');
-        }
-    }
-
-    return newMedia;
+    return true;
 }
 
 export async function clearHeroImage() {
