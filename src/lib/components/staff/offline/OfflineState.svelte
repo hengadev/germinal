@@ -18,20 +18,11 @@
 	import { sendWaitingArrivals } from '#lib/staff/offline/send-arrivals.ts';
 	import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
 	import { queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
+	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 
 	let { onverify, children }: { onverify: () => void; children?: Snippet } = $props();
 
-	const copyLabel = $derived.by(() => {
-		if (!onlineState.copyTakenAt) return null;
-		const parts = new Intl.DateTimeFormat('fr-FR', {
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).formatToParts(new Date(onlineState.copyTakenAt));
-		const hour = parts.find((p) => p.type === 'hour')?.value;
-		const minute = parts.find((p) => p.type === 'minute')?.value;
-		return hour && minute ? `${hour === '24' ? '00' : hour} h ${minute}` : null;
-	});
+	const copyLabel = $derived(onlineState.copyTakenAt ? hourOf(new Date(onlineState.copyTakenAt), PARIS) : null);
 
 	const pending = $derived(queueState.pending);
 	const conflicts = $derived(queueState.conflicts.length);

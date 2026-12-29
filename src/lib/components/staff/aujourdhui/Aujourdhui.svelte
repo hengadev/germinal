@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { hourOf } from '#lib/utils/french-dates.ts';
 	/**
 	 * « Aujourd'hui » (issue 056) : le Jour en cours en chiffres — attendus,
 	 * arrivés, à venir, No-shows des séances terminées, Walk-ins, invitations
@@ -56,17 +57,7 @@
 	}
 
 	/** « 12 h 00 », sur l'horloge de l'événement. */
-	function timeLabel(iso: string): string {
-		const parts = new Intl.DateTimeFormat('fr-FR', {
-			hour: 'numeric',
-			minute: '2-digit',
-			hourCycle: 'h23',
-			timeZone
-		}).formatToParts(new Date(iso));
-		const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
-		const minute = parts.find((p) => p.type === 'minute')?.value ?? '';
-		return `${Number(hour)} h ${minute}`;
-	}
+	const timeLabel = (iso: string) => hourOf(iso, timeZone);
 
 	const serviceLabel = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
 </script>

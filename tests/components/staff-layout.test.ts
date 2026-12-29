@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
-import { settleTimeLabel } from '../../src/lib/components/staff/arrivees/helpers.ts';
+import { hourOf } from '../../src/lib/utils/french-dates.ts';
 import { closeInviteForm, inviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
@@ -279,8 +279,8 @@ describe('what reads the tickets', () => {
 describe('what stands under the name of the app', () => {
 	it.each([
 		['nothing, while all is well', {}, {}, ''],
-		['the age of the phone’s copy', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, {}, 'Hors ligne · copie de 14 h 36'],
-		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T14:36:00' }, { pending: 2 }, 'Hors ligne · 2 arrivées en attente'],
+		['the age of the phone’s copy', { online: false, copyTakenAt: '2026-12-26T13:36:00Z' }, {}, 'Hors ligne · copie de 14 h 36'],
+		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T13:36:00Z' }, { pending: 2 }, 'Hors ligne · 2 arrivées en attente'],
 		['one that waits although the network is there', {}, { pending: 1 }, '1 arrivée en attente'],
 		['those of somebody else after them', {}, { pending: 1, others: { count: 2, names: ['Sofiane'] } }, '1 arrivée en attente, 2 arrivées de Sofiane en attente'],
 		['that they leave', {}, { pending: 2, sending: true }, 'Envoi…'],
@@ -305,7 +305,7 @@ describe('what stands under the name of the app', () => {
 		await fireEvent.click(header(app).getByRole('button', { name: /1\sà vérifier/ }));
 		expect(await screen.findByText('Greta Olsen')).toBeInTheDocument();
 		expect(screen.getByText('Cette réservation n’est pas confirmée.')).toBeInTheDocument();
-		const hour = settleTimeLabel(new Date('2026-12-26T19:00:00Z'));
+		const hour = hourOf('2026-12-26T19:00:00Z', 'Europe/Paris');
 		expect(screen.getByText(`2 personnes à ${hour}, à la main`)).toBeInTheDocument();
 	});
 });

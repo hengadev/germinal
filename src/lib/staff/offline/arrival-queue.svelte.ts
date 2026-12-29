@@ -9,7 +9,7 @@
 import { CONFLICTS_STORE, QUEUE_STORE, withStores } from './snapshot-store';
 import { countWaiting } from './pending-arrivals.svelte.ts';
 import type { ArrivalAccount, ArrivalConflict, ArrivalEntry } from './replay';
-import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 import type { ScanParty } from '#lib/components/staff/scanner/types.ts';
 import type { ToastState } from '#lib/components/toast/state.svelte.ts';
 
@@ -138,7 +138,7 @@ export async function withWaiting<Party extends ScanParty>(party: Party, timeZon
 	return {
 		...party,
 		arrived: waiting.reduce((sum, { guests }) => sum + guests, party.arrived),
-		enteredAt: settleTimeLabel(new Date(last.queuedAt), timeZone)
+		enteredAt: hourOf(new Date(last.queuedAt), timeZone ?? PARIS)
 	};
 }
 

@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+	import { dayOf } from '#lib/utils/event-time.ts';
+	import { formatDay } from '#lib/utils/french-dates.ts';
 	import { onMount } from 'svelte';
 	import { CalendarDays, ChevronDown } from '@lucide/svelte';
 	import { datesOf } from '#lib/components/staff/event-dates.ts';
@@ -22,9 +24,10 @@
 	}
 
 	function formatRange(startDate: Date, endDate: Date | null, timeZone: string): string {
-		const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone });
-		const start = fmt.format(startDate);
-		const end = endDate ? fmt.format(endDate) : start;
+		const format = (date: Date) =>
+			formatDay(dayOf(date, timeZone), { day: 'numeric', month: 'long', year: 'numeric' });
+		const start = format(startDate);
+		const end = endDate ? format(endDate) : start;
 		return start === end ? start : `${start} – ${end}`;
 	}
 

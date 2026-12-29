@@ -9,7 +9,7 @@
  * stores of their own: nothing here erases them.
  */
 import { markOffline, markOnline, onlineState } from './online-state.svelte';
-import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import { hourOf } from '#lib/utils/french-dates.ts';
 import type { ScanParty } from '#lib/components/staff/scanner/types.ts';
 
 export interface SnapshotParty extends ScanParty {
@@ -226,7 +226,7 @@ export async function countInSnapshot(
 					.find((party) => party.id === reservationId);
 				if (!snapshot || !party) return;
 				party.arrived = arrived;
-				party.enteredAt = settleTimeLabel(at, snapshot.timeZone);
+				party.enteredAt = hourOf(at, snapshot.timeZone);
 				store.put(snapshot);
 			};
 			return reading;

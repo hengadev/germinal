@@ -1,10 +1,10 @@
 /** What the door is told of a Ticket: the meal expected, and a Ticket already used. */
+import { wholeHours } from '../../../../src/lib/utils/french-dates';
 import { describe, expect, it } from 'vitest';
 import {
 	isMealExpected,
 	scanMeal,
 	usedTicketMessage,
-	wholeHours,
 } from '../../../../src/lib/components/staff/arrivees/helpers';
 
 const at = (hour: string) => new Date(`2099-01-22T${hour}:00Z`);
