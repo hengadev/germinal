@@ -7,7 +7,8 @@
 	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
-	import { listAddress, oneOf } from '#lib/utils/list-address.svelte.ts';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
+	import { oneOf } from '#lib/utils/one-of.ts';
 	import {
 		balanceToCollect,
 		filterReservations,

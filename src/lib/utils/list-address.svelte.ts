@@ -21,11 +21,6 @@ export function address(): URL {
 	return new URL(browser ? location.href : page.url.href);
 }
 
-/** What the address says of a menu; `''`, the whole list, when it is none of its choices. */
-export function oneOf<const T extends string>(value: string | null, choices: readonly T[]): T | '' {
-	return choices.find((choice) => choice === value) ?? '';
-}
-
 /** What an action left in the address, to be said once: any choice forgets it. */
 const ONCE = ['erased', 'issued'];
 
@@ -56,6 +51,8 @@ export function listAddress<T extends string = never>({
 		if (going && going.pathname !== here.pathname) return;
 		// An answer may still be awaited: what it was asked stays asked.
 		const url = new URL(going ?? here);
+		// A field that a menu empties holds it no more.
+		for (const name of fields) if (name in changes) typed[name] = changes[name];
 		const values: [string, string][] = [
 			...fields.map((name): [string, string] => [name, typed[name].trim()]),
 			...Object.entries(changes)

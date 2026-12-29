@@ -5,7 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneOf } from '#lib/utils/list-address.svelte.ts';
+import { oneOf } from '#lib/utils/one-of.ts';
 import ListChoices from './ListChoices.svelte';
 import { arriveAt, arriveFrom, goto } from './app-navigation.ts';
 import { settle, start } from './app-navigating.svelte.ts';
