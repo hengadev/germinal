@@ -231,6 +231,7 @@ describe('the last error page, which knows neither the app nor its menu', () => 
 		expect(title()).toBe('Cette page n’existe pas ou plus');
 		expect(link(back)).toBeInTheDocument();
 		expect(screen.queryByRole('navigation')).toBeNull();
+		expect(screen.getByRole('main')).toContainElement(link(back));
 	});
 
 	it('keeps the dark theme of the apps, and takes it away with itself', () => {

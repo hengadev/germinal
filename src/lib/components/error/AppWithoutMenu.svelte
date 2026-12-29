@@ -18,7 +18,7 @@
 	});
 </script>
 
-<div class="back-office flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
+<main class="back-office flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
 	<div class="w-full max-w-md">
 		<div class="mb-10 text-center">
 			<Logo class="mx-auto block h-7 w-auto" />
@@ -26,4 +26,4 @@
 		</div>
 		<BackOfficeError {app} />
 	</div>
-</div>
+</main>
