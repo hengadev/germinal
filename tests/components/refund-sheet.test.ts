@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import { cancelRefundForm, closeCancelRefund, openCancelRefund, type CancelRefundTarget } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
 import PartyCard from '../../src/lib/components/staff/arrivees/PartyCard.svelte';
-import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import Bookings from '../../src/routes/(admin)/admin/reservations/+page.svelte';
 import { formatCurrency } from '../../src/lib/utils/currency.ts';
 import { answerWith, received, update } from './app-forms.ts';
@@ -172,8 +171,4 @@ describe('in the admin area', () => {
 		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun', 'Carte cadeau']) expect(screen.getAllByText(label)).toHaveLength(2);
 	});
 
-	it('the Journal names a refund that did not go through', () => {
-		render(Journal, { data: { entries: [{ id: 'l1', action: 'reservation.refund_failed', entityType: 'reservation', entityId: 'r1', admin: null, createdAt: '2099-01-22T18:30:00Z' }] } } as never);
-		expect(screen.getAllByText('Remboursement non abouti')).toHaveLength(2);
-	});
 });

@@ -28,8 +28,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 async function saveSender(senderEmail: string | null, adminId: string) {
-    const { updateSenderEmail } = await import('#lib/server/services/site-settings.ts');
+    const { getSiteSettings, updateSenderEmail } = await import('#lib/server/services/site-settings.ts');
+    const before = (await getSiteSettings())?.senderEmail ?? env.SMTP_FROM_EMAIL;
+    const after = senderEmail ?? env.SMTP_FROM_EMAIL;
     await updateSenderEmail(senderEmail);
+    if (before === after) return;
 
     const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
     await recordAuditLog({
@@ -37,7 +40,8 @@ async function saveSender(senderEmail: string | null, adminId: string) {
         action: 'settings.update',
         entityType: 'settings',
         entityId: 'site_settings',
-        metadata: { field: 'senderEmail' },
+        // The site's own address, not a person's.
+        metadata: { field: 'senderEmail', before, after },
     });
 }
 

@@ -1,0 +1,237 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+	journalSentence,
+	noNames,
+	sentenceText,
+	actorWithoutAccount,
+	TYPE_OF_ACTION,
+	UNKNOWN_ACTION,
+	type JournalLine,
+	type JournalNames,
+} from '../../../src/lib/utils/journal';
+
+const ZONE = 'Europe/Paris';
+const AT = '2030-12-25T10:00:00.000Z';
+
+const line = (action: string, metadata: unknown = null, rest: Partial<JournalLine> = {}): JournalLine => ({
+	action,
+	entityType: action.startsWith('reservation.') ? 'reservation' : 'other',
+	entityId: 'r1',
+	metadata,
+	at: AT,
+	...rest,
+});
+
+function names(): JournalNames {
+	const found = noNames();
+	const event = { eventId: 'e1', eventTitle: 'Table d’hiver', timeZone: ZONE };
+	found.reservations.set('r1', { ...event, name: 'Alice Fontaine', erased: false, currency: 'EUR', start: '2030-12-25T18:00:00.000Z' });
+	found.reservations.set('r2', { ...event, name: 'Anonymised', erased: true, currency: 'EUR', start: '2030-12-25T18:00:00.000Z' });
+	found.seatings.set('s1', { ...event, start: '2030-12-25T18:00:00.000Z' });
+	found.seatings.set('s2', { ...event, start: '2030-12-25T20:15:00.000Z' });
+	found.seatings.set('s3', { ...event, start: '2030-12-27T18:00:00.000Z' });
+	found.events.set('e1', 'Table d’hiver');
+	found.roles.set('role1', 'Salle');
+	found.demandes.set('d1', 'Marc Duval');
+	found.giftCards.add('g1');
+	found.clients.set('sha256:abc', { key: 'a2V5', name: 'Alice Fontaine' });
+	return found;
+}
+
+/** With the no-break spaces of the dates and of the money written as spaces. */
+const said = (of: JournalLine) => sentenceText(journalSentence(of, names())).replace(/\s/g, ' ');
+
+describe('the sentence of a line of the Journal', () => {
+	it('names the Client, the two hours of a Move and the Event', () => {
+		expect(said(line('reservation.moved', { fromSeatingId: 's1', toSeatingId: 's2' }))).toBe(
+			'Réservation d’Alice Fontaine déplacée de 19 h 00 à 21 h 15 · Table d’hiver'
+		);
+	});
+
+	it('says the day of a Seating that is not the day of the line', () => {
+		expect(said(line('reservation.moved', { fromSeatingId: 's1', toSeatingId: 's3' }))).toContain(
+			'de 19 h 00 à 19 h 00 le 27 déc. 2030'
+		);
+	});
+
+	it('links what still exists', () => {
+		const parts = journalSentence(line('reservation.cancel'), names());
+		expect(parts.filter((part) => part.href).map((part) => part.href)).toEqual(['/admin/reservations/r1', '/admin/events/e1']);
+	});
+
+	it('says what is left once it is gone, without a link', () => {
+		const parts = journalSentence(line('reservation.cancel', null, { entityId: 'gone' }), names());
+		expect(sentenceText(parts)).toBe('Réservation supprimée : annulée');
+		expect(parts.some((part) => part.href)).toBe(false);
+	});
+
+	it('says « Client effacé » for a guest erased', () => {
+		expect(said(line('reservation.details_corrected', { changed: ['name', 'phone'] }, { entityId: 'r2' }))).toBe(
+			'Réservation (Client effacé) : informations du client modifiées (nom, téléphone) · Table d’hiver, 25 déc. 2030, 19 h 00'
+		);
+	});
+
+	it('tells a party removed at the door, with the name only an older line holds', () => {
+		const meta = { eventId: 'e1', quantity: 3, seatingId: 's1', seatingStart: '2030-12-25T18:00:00.000Z', origin: 'walk_in' };
+		expect(said(line('reservation.remove', meta, { entityId: 'gone' }))).toBe(
+			'Réservation supprimée : Walk-in de 3 personnes retiré · Table d’hiver, 25 déc. 2030, 19 h 00'
+		);
+		expect(said(line('reservation.remove', { guestName: 'Ana', quantity: 1 }, { entityId: 'gone' }))).toBe(
+			'Réservation supprimée (Ana) : groupe de 1 personne retiré'
+		);
+		expect(said(line('reservation.remove', { guestName: 'Anonymised', quantity: 1 }, { entityId: 'gone' }))).toContain(
+			'(Client effacé)'
+		);
+	});
+
+	it('says the Seatings closed to bookings', () => {
+		const closed = line('seating.close_bookings', { seatingIds: ['s1'] }, { entityType: 'session', entityId: 's1' });
+		expect(said(closed)).toBe('Table d’hiver fermé aux réservations · 19 h 00');
+		expect(said({ ...closed, action: 'seating.reopen_bookings' })).toBe('Table d’hiver rouvert aux réservations · 19 h 00');
+		expect(said({ ...closed, metadata: { seatingIds: ['gone'] } })).toBe('Séance supprimée : fermée aux réservations');
+	});
+
+	it.each([
+		[{ field: 'maintenanceMode', enabled: true }, 'Site fermé au public'],
+		[{ field: 'maintenanceMode', enabled: false }, 'Site rouvert au public'],
+		[{ field: 'giftCardsEnabled', enabled: false }, 'Vente de cartes cadeaux arrêtée'],
+		[{ field: 'senderEmail', before: 'a@x.fr', after: 'b@x.fr' }, 'Adresse expéditeur : a@x.fr → b@x.fr'],
+		[{ field: 'senderEmail' }, 'Adresse expéditeur modifiée'],
+		[{ field: 'heroImage' }, 'Photo d’accueil modifiée'],
+		[{ field: 'heroVideo', cleared: true }, 'Vidéo d’accueil retirée'],
+		[null, 'Paramètres modifiés'],
+	])('says which setting changed: %j', (metadata, sentence) => {
+		expect(said(line('settings.update', metadata, { entityType: 'settings' }))).toBe(sentence);
+	});
+
+	it('says the money of the lines about money', () => {
+		expect(said(line('reservation.refund', { amount: 4500 }))).toMatch(/^Réservation d’Alice Fontaine : 45,00 € remboursés · /);
+		expect(said(line('reservation.refund'))).toContain('Alice Fontaine remboursée');
+		expect(said(line('reservation.refund_failed', { amount: 0, owedOtherwise: 2000 }))).toContain('20,00 € à rendre autrement');
+		expect(said(line('reservation.refund_failed', { amount: 1000, missing: 3000, reason: 'x' }))).toContain(
+			'remboursement de 30,00 € non abouti'
+		);
+		expect(said(line('reservation.balance_settled', { collected: 4500 }))).toContain('Solde réglé (45,00 €)');
+	});
+
+	it('says by which ways a Ticket was sent again, and what a refused refund leaves', () => {
+		expect(said(line('reservation.ticket_sent', { ways: ['email', 'sms'] }))).toContain('billet renvoyé par email et SMS');
+		expect(said(line('reservation.refund_dropped', { amount: 4320, currency: 'EUR' }))).toContain('plus rien à rendre (43,20 €)');
+		expect(said(line('reservation.given_otherwise', { amount: 3500 }))).toContain('35,00 € rendus autrement');
+		expect(said(line('reservation.refund_failed', { by: 'stripe' }))).toContain('remboursement non abouti');
+	});
+
+	it('names a role, a demande, a gift card and a client, with their page', () => {
+		const role = line('staff_role.update', { name: 'Salle' }, { entityType: 'staff_role', entityId: 'role1' });
+		expect(said(role)).toBe('Rôle « Salle » modifié');
+		expect(said({ ...role, action: 'staff_role.delete', entityId: 'gone' })).toBe('Rôle « Salle » supprimé');
+		expect(said(line('gift_card.issue', { code: '••••AB', amount: 5000 }, { entityType: 'gift_card', entityId: 'g1' }))).toBe(
+			'Carte cadeau ••••AB émise (50,00 €)'
+		);
+		const demande = line('demande.update', { before: { status: 'new' }, after: { status: 'lost' } }, { entityType: 'contact_submission', entityId: 'd1' });
+		expect(said(demande)).toBe('Demande de Marc Duval : Nouvelle → Perdue');
+		const notes = line('guest.notes.update', {}, { entityType: 'guest', entityId: 'sha256:abc' });
+		expect(journalSentence(notes, names())[1]).toEqual({ text: 'Alice Fontaine', href: '/admin/clients/a2V5' });
+		expect(said({ ...notes, entityId: 'sha256:gone' })).toBe('Notes d’un client modifiées (Client effacé)');
+	});
+
+	it('says « Autre action », never a code, for an action it does not know', () => {
+		expect(said(line('spaceship.launch'))).toBe(UNKNOWN_ACTION);
+		expect(said(line('reservation.something'))).toBe(UNKNOWN_ACTION);
+		expect(said(line('constructor', null, { entityType: 'constructor' }))).toBe(UNKNOWN_ACTION);
+	});
+
+	it('never says « undefined » of a line that holds nothing', () => {
+		for (const action of [...Object.keys(TYPE_OF_ACTION), 'settings.update']) {
+			for (const metadata of [null, {}]) {
+				for (const entityId of ['r1', 'gone', null]) {
+					const sentence = said(line(action, metadata, { entityId }));
+					expect(sentence, action).not.toMatch(/undefined|null|NaN|\[object/);
+					expect(sentence, action).not.toBe(UNKNOWN_ACTION);
+				}
+			}
+		}
+	});
+
+	it('says who acted without an account', () => {
+		expect(actorWithoutAccount({ by: 'stripe' })).toBe('Stripe');
+		expect(actorWithoutAccount({ by: 'guest' })).toBe('Client');
+		expect(actorWithoutAccount({ cancelledBy: 'guest' })).toBe('Client');
+		expect(actorWithoutAccount(null)).toBe('Compte supprimé');
+	});
+});
+
+const sources = (folder: string): string[] =>
+	readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+		const path = join(folder, entry.name);
+		if (entry.isDirectory()) return sources(path);
+		return /\.(ts|js|svelte)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : [];
+	});
+
+/** The object written after `open`, braces and all. */
+function objectAt(source: string, open: number) {
+	let depth = 0;
+	for (let end = open; end < source.length; end++) {
+		if (source[end] === '{') depth++;
+		else if (source[end] === '}' && --depth === 0) return source.slice(open, end + 1);
+	}
+	return source.slice(open);
+}
+
+/** Every place that writes a line, read from the code. */
+function writtenLines() {
+	const files = [...sources('src'), ...sources('scripts')].map((path) => ({
+		path,
+		source: readFileSync(path, 'utf8'),
+	}));
+	const constants = new Map(
+		files.flatMap(({ source }) => [...source.matchAll(/const ([A-Z_]+) = '([a-z_]+\.[a-z_.]+)'/g)].map((m) => [m[1], m[2]] as const))
+	);
+	// A constant imported by a second name.
+	for (const { source } of files) {
+		for (const [, other, name] of source.matchAll(/\b([A-Z_]+) as ([A-Z_]+)\b/g)) {
+			const action = constants.get(other);
+			if (action) constants.set(name, action);
+		}
+	}
+	return files
+		// The helper itself passes on what it is given.
+		.filter(({ path }) => !path.endsWith(join('services', 'audit-log.ts')))
+		.flatMap(({ path, source }) => {
+			const calls = [...source.matchAll(/\brecordAuditLog\(|\.insert\(auditLog\)/g)];
+			return calls.map((call) => {
+				const after = source.slice(call.index + call[0].length);
+				const opening = after.match(/^(\s*\.values\()?\s*\{/);
+				const body = opening ? objectAt(source, call.index + call[0].length + opening[0].length - 1) : '';
+				const expression = body.match(/\baction(?::\s*([^,}]+))?/)?.[1]?.trim() ?? '';
+				const actions = [
+					...[...expression.matchAll(/'([a-z_]+\.[a-z_.]+)'/g)].map((m) => m[1]),
+					...(expression.match(/\b[A-Z_]{4,}\b/g) ?? []).flatMap((name) => constants.get(name) ?? []),
+				];
+				return { where: `${path}: ${expression || call[0]}`, actions, field: body.match(/field: '(\w+)'/)?.[1] };
+			});
+		});
+}
+
+describe('every line the code writes', () => {
+	const written = writtenLines();
+
+	it('has an action that can be read from the code', () => {
+		expect(written.length).toBeGreaterThan(50);
+		expect(written.filter((call) => call.actions.length === 0).map((call) => call.where)).toEqual([]);
+	});
+
+	it('has a sentence and a « Type »', () => {
+		for (const { actions, field, where } of written) {
+			for (const action of actions) {
+				const sentence = said(line(action, field ? { field } : {}));
+				expect(sentence, where).not.toBe(UNKNOWN_ACTION);
+				if (action === 'settings.update') expect(sentence, where).not.toBe('Paramètres modifiés');
+				else expect(TYPE_OF_ACTION[action], where).toBeDefined();
+			}
+		}
+	});
+});

@@ -58,25 +58,6 @@ export async function recordAuditLog(input: RecordAuditLogInput): Promise<void> 
 	}
 }
 
-/**
- * Returns the audit trail as a simple reverse-chronological list (most
- * recent first). No filtering/search for v1 per the issue scope.
- */
-export async function listAuditLog(limit = 200) {
-	return db.query.auditLog.findMany({
-		with: {
-			admin: {
-				columns: {
-					id: true,
-					email: true,
-				},
-			},
-		},
-		orderBy: [desc(auditLog.createdAt)],
-		limit,
-	});
-}
-
 /** The last time an action was done to something, and by whom; null for a deleted account. */
 export async function lastAuditEntry(action: AuditAction, entityId: string) {
 	const [entry] = await db
