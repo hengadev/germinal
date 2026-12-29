@@ -131,7 +131,8 @@
 	{/if}
 {/snippet}
 
-<div class="flex items-center justify-end gap-2 {written ? 'flex-wrap' : ''}" data-row-actions={list}>
+<!-- In a table, the 44 px of a button do not make the row taller than what it says. -->
+<div class="flex items-center justify-end gap-2 {written ? 'flex-wrap' : ''} {card ? '' : '-my-3'}" data-row-actions={list}>
 	{#if written}
 		{#each possible as action (action.label)}
 			{#if action.href}

@@ -446,19 +446,22 @@
  </div>
  {/if}
  <div class="min-w-0 flex-1">
- <svelte:element this={group.title ? "h3" : "h2"} class="font-semibold text-foreground truncate">
+ <!-- The ⋮ takes its room from the title only, which may have two lines. -->
+ <div class="flex items-start">
+ <svelte:element this={group.title ? "h3" : "h2"} class="min-w-0 flex-1 font-semibold text-foreground">
  <a href="/admin/events/{event.id}" class="flex min-h-11 items-center hover:underline">
- <span class="truncate">{adminEventTitle(event)}</span>
+ <span class="line-clamp-2 break-words">{adminEventTitle(event)}</span>
  </a>
  </svelte:element>
+ <div class="-mr-3 shrink-0">
+ <RowActions card name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
+ </div>
+ </div>
  <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
  <MapPin size={14} class="flex-shrink-0" />
  <span class="truncate">{event.locationFr ?? event.locationEn ?? "—"}</span>
  </div>
  {@render standing(event)}
- </div>
- <div class="-mt-1 -mr-2 shrink-0">
- <RowActions card name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
  </div>
  </div>
 
