@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import TeamPage from '../../src/routes/(admin)/admin/team/+page.svelte';
 import RolesTab from '../../src/routes/(admin)/admin/team/RolesTab.svelte';
 import WithToasts from './WithToasts.svelte';
 import { accept, refuse } from './app-forms.ts';
+import { refreshAll } from './app-navigation.ts';
+import { alertsShown } from './alerts.ts';
 import { toastsShown } from './toasts.ts';
 
 const roles = [{ id: 'porte', name: 'Porte', permissions: ['guest_list'], archivedAt: null, assignmentCount: 0 }];
@@ -53,7 +56,7 @@ describe('Équipe, Rôles', () => {
 		await fireEvent.click(button('Annuler'));
 		await fireEvent.click(button('Nouveau rôle'));
 		expect(nameField().value).toBe('');
-		expect(screen.queryByRole('alert')).toBeNull();
+		expect(alertsShown()).toEqual([]);
 	});
 
 	it('writes the refusal of a change in the form of that role only', async () => {
@@ -62,8 +65,8 @@ describe('Équipe, Rôles', () => {
 		await fireEvent.click(button('Modifier le rôle'));
 		await fireEvent.click(button('Enregistrer'));
 
-		await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1));
-		expect(button('Enregistrer').closest('form')).toContainElement(screen.getByRole('alert'));
+		await waitFor(() => expect(alertsShown()).toEqual(['Le nom du rôle est requis']));
+		expect(button('Enregistrer').closest('form')).toContainElement(screen.getByText('Le nom du rôle est requis'));
 	});
 
 	it('says in a toast why an archived role is refused, since no form is open', async () => {
@@ -71,5 +74,22 @@ describe('Équipe, Rôles', () => {
 		await fireEvent.click(button('Archiver le rôle'));
 
 		await waitFor(() => expect(toastsShown()).toEqual(['Rôle introuvable']));
+	});
+});
+
+describe('Équipe, when the roles do not come', () => {
+	const page = (staffRoles: typeof roles | null) => ({ talents: [], categories: [], currentUserId: 'me', textMessages: false, staffRoles });
+
+	it('says so in place of an empty list, and « Réessayer » reads them', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
+		const { rerender } = render(WithToasts, { component: TeamPage, data: page(null), form: null });
+		await fireEvent.click(screen.getByRole('tab', { name: 'Rôles' }));
+		expect(await screen.findByText('Les rôles n’ont pas pu être chargés.')).toBeVisible();
+		expect(screen.queryByText(/^Aucun rôle/)).toBeNull();
+
+		refreshAll.mockImplementationOnce(async () => rerender({ data: page(roles) }));
+		await fireEvent.click(button('Réessayer'));
+		expect(await screen.findByText('Porte')).toBeVisible();
+		vi.unstubAllGlobals();
 	});
 });

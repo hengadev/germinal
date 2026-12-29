@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminTab from '../../src/routes/(admin)/admin/team/AdminTab.svelte';
+import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
@@ -66,8 +67,50 @@ describe('Équipe, Admin', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Envoyer un nouveau lien' }));
 		await fireEvent.click(within(dialog()).getByRole('button', { name: 'Envoyer le lien' }));
 
-		await waitFor(() => expect(toastsShown()).toEqual(['Le lien n’a pas pu être envoyé. Réessayez.']));
+		await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('Le lien n’a pas pu être envoyé. Réessayez.'));
+		expect(toastsShown()).toEqual([]);
 		expect(within(dialog()).getByRole('button', { name: 'Envoyer le lien' })).toBeEnabled();
 		expect(row('Noé')).toHaveTextContent('Mot de passe : lien expiré');
+	});
+
+	it('does not say that a link left when nothing answered', async () => {
+		answer = () => {
+			throw new TypeError('Failed to fetch');
+		};
+		await fireEvent.click(screen.getByRole('button', { name: 'Envoyer un nouveau lien' }));
+		await fireEvent.click(within(dialog()).getByRole('button', { name: 'Envoyer le lien' }));
+		await waitFor(() =>
+			expect(within(dialog()).getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.')
+		);
+	});
+
+	it('keeps the window of a deactivation until it is done, and says why it is not', async () => {
+		answer = () => Response.json({ message: 'Authentication required' }, { status: 401 });
+		await fireEvent.click(within(row('Inès')).getByTitle('Désactiver l\'administrateur'));
+		const asked = within(screen.getByRole('dialog', { name: 'Désactiver le compte admin' }));
+		await fireEvent.click(asked.getByRole('button', { name: 'Désactiver' }));
+		await waitFor(() => expect(asked.getByRole('alert')).toHaveTextContent(/^Votre session est terminée\..*Se connecter ↗$/));
+		expect(server).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe.each([
+	['Staff', StaffTab, { textMessages: false }, 'Le staff n’a pas pu être chargé.', 'Aucun membre du staff'],
+	['Admin', AdminTab, { currentUserId: 'me' }, 'Les comptes admin n’ont pas pu être chargés.', 'Aucun compte admin'],
+])('Équipe, %s, when the list does not come', (_, component, props, sentence, nobody) => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('says so, not « Erreur 500 » nor that there is nobody, and « Réessayer » reads it', async () => {
+		server.mockImplementation(async () => new Response('<h1>Bad Gateway</h1>', { status: 502 }));
+		vi.stubGlobal('fetch', server);
+		render(WithToasts, { component, ...props });
+		expect(await screen.findByText(sentence)).toBeVisible();
+		expect(screen.queryByText(/Erreur|JSON|^Aucun/)).toBeNull();
+
+		server.mockImplementation(async () => Response.json([]));
+		await fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+		expect(await screen.findByText(nobody)).toBeVisible();
 	});
 });

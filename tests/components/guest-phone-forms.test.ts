@@ -10,6 +10,7 @@ import Invite from '../../src/lib/components/staff/event-menu/Invite.svelte';
 import { closeInviteForm, openInviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import SpotForm from '../../src/lib/components/staff/event-menu/SpotForm.svelte';
 import { closeSpotForm, openSpotForm } from '../../src/lib/components/staff/event-menu/spot-form.svelte.ts';
+import { alertsShown } from './alerts.ts';
 import { accept, received } from './app-forms.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -69,9 +70,6 @@ describe.each(FORMS)('%s', (_name, button, open) => {
 		vi.unstubAllGlobals();
 	});
 
-	/** Without the places that wait for a sentence. */
-	const said = () => screen.queryAllByRole('alert').map((place) => place.textContent!.trim()).filter(Boolean);
-
 	it('stops at a wrong number, and sends a good one as it was typed', async () => {
 		open();
 		await screen.findByLabelText(/^Téléphone/);
@@ -82,12 +80,12 @@ describe.each(FORMS)('%s', (_name, button, open) => {
 		const send = screen.getByRole('button', { name: button });
 		await fireEvent.click(send);
 
-		expect(said()).toEqual([expect.stringMatching(/^Numéro non valide\./)]);
+		expect(alertsShown()).toEqual([expect.stringMatching(/^Numéro non valide\./)]);
 		expect(screen.getByLabelText(/^Téléphone/)).toHaveFocus();
 		expect(received).toEqual([]);
 
 		await type(/^Téléphone/, '06.12.34.56.78');
-		expect(said()).toEqual([]);
+		expect(alertsShown()).toEqual([]);
 		await fireEvent.click(send);
 		await waitFor(() => expect(received.map((form) => form.get('phone'))).toEqual(['06.12.34.56.78']));
 	});

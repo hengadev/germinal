@@ -1,9 +1,12 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
-    import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2, Loader2 } from "@lucide/svelte";
-    import type { SubmitFunction } from "$app/forms";
+    import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2 } from "@lucide/svelte";
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import RowAction from "#lib/components/admin/RowAction.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
@@ -61,66 +64,24 @@
         }
     }
 
-    // The form being submitted, to disable its button and show a spinner.
-    let pending = $state<string | null>(null);
-
-    // The form the server refused, and why: written in that form until the next
-    // try, because a toast would be gone before the mistake is corrected.
-    let refused = $state<{ key: string; reason: string } | null>(null);
-
-    // Close the open form once the server accepted it; errors keep it open.
-    const closeOnSuccess: SubmitFunction = ({ formElement }) => {
-        const key = formElement.dataset.key ?? '';
-        pending = key;
-        refused = null;
-        return async ({ result, update }) => {
-            await update({ reset: false });
-            pending = null;
-            if (result.type === 'success') {
-                showCreateForm = false;
-                newName = '';
-                newPermissions = [];
-                editingId = null;
-                toast.success('Succès', result.data?.success ?? 'Rôle enregistré');
-            } else if (result.type === 'failure') {
-                refused = { key, reason: result.data?.error ?? 'Une erreur est survenue' };
-            }
-        };
+    // Closes the open form once the server has accepted it.
+    const accepted = ({ success }: { success?: string }) => {
+        showCreateForm = false;
+        newName = '';
+        newPermissions = [];
+        editingId = null;
+        toast.success('Succès', success ?? 'Rôle enregistré');
     };
-
-    // Same pending state for one-click actions; deleting asks first.
-    const rowAction: SubmitFunction = ({ formElement, cancel }) => {
-        if (formElement.dataset.confirm && !confirm(formElement.dataset.confirm)) {
-            cancel();
-            return;
-        }
-        pending = formElement.dataset.key ?? null;
-        return async ({ result, update }) => {
-            await update();
-            pending = null;
-            if (result.type === 'success') {
-                toast.success('Succès', result.data?.success ?? 'Rôle mis à jour');
-            } else if (result.type === 'failure') {
-                toast.error('Erreur', result.data?.error ?? 'Une erreur est survenue');
-            }
-        };
-    };
+    const create = sending({ says: 'once', reset: false, after: accepted });
+    const edit = sending({ says: 'text', reset: false, after: accepted });
 
     function startEdit(role: StaffRoleRow) {
-        refused = null;
+        edit.clear();
         editingId = role.id;
         editName = role.name;
         editPermissions = [...role.permissions];
     }
 </script>
-
-{#snippet refusal(key: string)}
-    {#if refused?.key === key}
-        <p role="alert" class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm font-medium">
-            {refused.reason}
-        </p>
-    {/if}
-{/snippet}
 
 <div class="space-y-6">
     <div class="flex items-center justify-between">
@@ -131,7 +92,7 @@
             </p>
         </div>
         <button
-            onclick={() => { showCreateForm = !showCreateForm; editingId = null; refused = null; }}
+            onclick={() => { showCreateForm = !showCreateForm; editingId = null; create.clear(); }}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
@@ -143,8 +104,7 @@
         <form
             method="POST"
             action="?/createStaffRole"
-            data-key="create"
-            use:enhance={closeOnSuccess}
+            use:enhance={create.enhance}
             class="bg-background border border-border-card rounded-lg p-6 space-y-4"
         >
             <h3 class="text-md font-semibold">Créer un rôle</h3>
@@ -179,12 +139,11 @@
                     Cocher une permission agissant sur les groupes coche aussi la liste des invités.
                 </p>
             </div>
-            {@render refusal('create')}
             <div class="flex items-center gap-3">
-                <button type="submit" disabled={pending === 'create'} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors disabled:opacity-50">
-                    {#if pending === 'create'}<Loader2 size={16} class="animate-spin" />{:else}<CheckCircle2 size={16} />{/if}
+                <SendButton busy={create.busy} doing="Création…" class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
+                    <CheckCircle2 size={16} />
                     <span>Créer</span>
-                </button>
+                </SendButton>
                 <button
                     type="button"
                     onclick={() => { showCreateForm = false; newName = ''; newPermissions = []; }}
@@ -194,6 +153,7 @@
                     <span>Annuler</span>
                 </button>
             </div>
+            <SendProblem problem={create.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
         </form>
     {/if}
 
@@ -226,7 +186,7 @@
                         </td>
                         <td class="px-6 py-4 align-top">
                             {#if editingId === role.id}
-                                <form id="edit-role-{role.id}" method="POST" action="?/updateStaffRole" data-key="update-{role.id}" use:enhance={closeOnSuccess} class="space-y-3">
+                                <form id="edit-role-{role.id}" method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="space-y-3">
                                     <input type="hidden" name="id" value={role.id} />
                                     <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
                                         {#each STAFF_PERMISSIONS as perm (perm)}
@@ -242,17 +202,17 @@
                                             </label>
                                         {/each}
                                     </div>
-                                    {@render refusal(`update-${role.id}`)}
                                     <div class="flex items-center gap-2">
-                                        <button type="submit" disabled={pending === `update-${role.id}`} class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 disabled:opacity-50">
-                                            {#if pending === `update-${role.id}`}<Loader2 size={14} class="animate-spin" />{:else}<CheckCircle2 size={14} />{/if}
+                                        <SendButton busy={edit.busy} doing="Enregistrement…" class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90">
+                                            <CheckCircle2 size={14} />
                                             <span>Enregistrer</span>
-                                        </button>
+                                        </SendButton>
                                         <button type="button" onclick={() => (editingId = null)} class="inline-flex items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
                                             <X size={14} />
                                             <span>Annuler</span>
                                         </button>
                                     </div>
+                                    <SendProblem problem={edit.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
                                 </form>
                             {:else}
                                 <div class="flex flex-wrap gap-1">
@@ -278,19 +238,32 @@
                                 >
                                     <Pencil size={16} />
                                 </button>
-                                <form method="POST" action="?/archiveStaffRole" data-key="archive-{role.id}" use:enhance={rowAction}>
-                                    <input type="hidden" name="id" value={role.id} />
-                                    <button type="submit" disabled={pending?.endsWith(role.id)} class="disabled:opacity-50 p-2 text-foreground hover:bg-muted rounded-lg transition-colors" title="Archiver" aria-label="Archiver le rôle">
-                                        <Archive size={16} />
-                                    </button>
-                                </form>
+                                <RowAction
+                                    action="?/archiveStaffRole"
+                                    fields={{ id: role.id }}
+                                    doing="Enregistrement…"
+                                    saved="Rôle mis à jour"
+                                    iconOnly
+                                    class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                                    title="Archiver"
+                                    aria-label="Archiver le rôle"
+                                >
+                                    <Archive size={16} />
+                                </RowAction>
                                 {#if role.assignmentCount === 0}
-                                    <form method="POST" action="?/deleteStaffRole" data-key="delete-{role.id}" data-confirm="Supprimer le rôle « {role.name} » ?" use:enhance={rowAction}>
-                                        <input type="hidden" name="id" value={role.id} />
-                                        <button type="submit" disabled={pending?.endsWith(role.id)} class="disabled:opacity-50 p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer" aria-label="Supprimer le rôle">
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </form>
+                                    <RowAction
+                                        action="?/deleteStaffRole"
+                                        fields={{ id: role.id }}
+                                        ask="Supprimer le rôle « {role.name} » ?"
+                                        doing="Suppression…"
+                                        saved="Rôle mis à jour"
+                                        iconOnly
+                                        class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                                        title="Supprimer"
+                                        aria-label="Supprimer le rôle"
+                                    >
+                                        <Trash2 size={16} />
+                                    </RowAction>
                                 {/if}
                             </div>
                         </td>
@@ -321,19 +294,32 @@
                             </p>
                         </div>
                         <div class="flex items-center gap-1">
-                            <form method="POST" action="?/restoreStaffRole" data-key="restore-{role.id}" use:enhance={rowAction}>
-                                <input type="hidden" name="id" value={role.id} />
-                                <button type="submit" disabled={pending?.endsWith(role.id)} class="disabled:opacity-50 p-2 text-foreground hover:bg-muted rounded-lg transition-colors" title="Restaurer" aria-label="Restaurer le rôle">
-                                    <ArchiveRestore size={16} />
-                                </button>
-                            </form>
+                            <RowAction
+                                action="?/restoreStaffRole"
+                                fields={{ id: role.id }}
+                                doing="Enregistrement…"
+                                saved="Rôle mis à jour"
+                                iconOnly
+                                class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                                title="Restaurer"
+                                aria-label="Restaurer le rôle"
+                            >
+                                <ArchiveRestore size={16} />
+                            </RowAction>
                             {#if role.assignmentCount === 0}
-                                <form method="POST" action="?/deleteStaffRole" data-key="delete-{role.id}" data-confirm="Supprimer le rôle « {role.name} » ?" use:enhance={rowAction}>
-                                    <input type="hidden" name="id" value={role.id} />
-                                    <button type="submit" disabled={pending?.endsWith(role.id)} class="disabled:opacity-50 p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer" aria-label="Supprimer le rôle">
-                                        <Trash2 size={16} />
-                                    </button>
-                                </form>
+                                <RowAction
+                                    action="?/deleteStaffRole"
+                                    fields={{ id: role.id }}
+                                    ask="Supprimer le rôle « {role.name} » ?"
+                                    doing="Suppression…"
+                                    saved="Rôle mis à jour"
+                                    iconOnly
+                                    class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                                    title="Supprimer"
+                                    aria-label="Supprimer le rôle"
+                                >
+                                    <Trash2 size={16} />
+                                </RowAction>
                             {/if}
                         </div>
                     </div>
