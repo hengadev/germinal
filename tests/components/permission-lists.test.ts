@@ -2,7 +2,7 @@
  * The permissions of a Staff Role, and of one person on one Event: the form shows what will be
  * saved, and posts it.
  */
-import { choose, menuItems, openMenu } from './row-menu.ts';
+import { choose, menuItems, menuName, openMenu } from './row-menu.ts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Team from '../../src/routes/(admin)/admin/events/[id]/Team.svelte';
@@ -210,7 +210,7 @@ describe('Team tab, the access of a person', () => {
 			data: { event: { id: 'dinner' }, textMessages: false },
 			eventStaff: [],
 		});
-		await fireEvent.click(await screen.findByRole('button', { name: 'Ajuster les permissions de Théo Marchand' }));
+		await choose(await screen.findByRole('button', { name: menuName('Théo Marchand') }), 'Ajuster les permissions');
 	};
 	const patched = () =>
 		server.mock.calls.flatMap(([, init]) => (init?.method === 'PATCH' ? [JSON.parse(String(init.body))] : []));
@@ -230,12 +230,12 @@ describe('Team tab, the access of a person', () => {
 		expect(patched()[0]).toEqual({ userId: 'theo', permissions: ['tasks', 'guest_list', 'scan_check_in'] });
 	});
 
-	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to « Ajuster » after « %s »', async (name) => {
+	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to the ⋮ after « %s »', async (name) => {
 		await open();
 		button(name).focus();
 		await fireEvent.click(button(name));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull());
-		await waitFor(() => expect(button('Ajuster les permissions de Théo Marchand')).toHaveFocus());
+		await waitFor(() => expect(button(menuName('Théo Marchand'))).toHaveFocus());
 	});
 
 	it('does not show as withdrawn a guest list that the server adds back', async () => {
