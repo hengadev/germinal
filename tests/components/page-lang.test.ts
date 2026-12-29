@@ -2,9 +2,9 @@
  * The language that the page declares once it runs in the browser: the public site follows the
  * visitor, the login, Admin and Staff stay in French.
  */
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { locale, waitLocale } from 'svelte-i18n';
+import { isLoading, locale, waitLocale } from 'svelte-i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import RootLayout from '../../src/routes/+layout.svelte';
 import { page } from './app-state.ts';
@@ -47,5 +47,32 @@ describe.each([
 	it('follows the visitor on the public site', async () => {
 		expect(await declared('/(public)/events', 'https://germinalstudio.co/events', browser)).toBe(visitors);
 		expect(await declared(null, 'https://germinalstudio.co/nothing', browser)).toBe(visitors);
+	});
+});
+
+/** The dictionaries of the public site come after the server's page. */
+describe('while the translations are on their way', () => {
+	afterEach(() => {
+		page.error = null;
+		(isLoading as unknown as { set: (value: boolean) => void }).set(false);
+	});
+
+	async function shows(routeId: string, error: { message: string } | null = null) {
+		page.route.id = routeId;
+		page.error = error;
+		render(RootLayout, { children });
+		await waitLocale();
+		(isLoading as unknown as { set: (value: boolean) => void }).set(true);
+		await tick();
+		return screen.queryByText('La page') !== null;
+	}
+
+	it('the login stays on screen: it has nothing to translate', async () => {
+		expect(await shows('/(auth)/login')).toBe(true);
+	});
+
+	it('waits on the public site, and for its error page at the address of the login', async () => {
+		expect(await shows('/(public)/events')).toBe(false);
+		expect(await shows('/(auth)/login', { message: 'Not Found' })).toBe(false);
 	});
 });

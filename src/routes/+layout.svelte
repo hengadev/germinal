@@ -26,8 +26,9 @@
         }
     });
 
-    // The login and the password pages hold no translated text: they do not wait for any.
-    const waits = $derived($isLoading && !page.route.id?.startsWith('/(auth)/'));
+    // The login and the password pages hold no translated text: they do not wait for any. Their
+    // error page may be the public site's, which does.
+    const waits = $derived($isLoading && (!page.route.id?.startsWith('/(auth)/') || Boolean(page.error)));
 
     // The service worker: it keeps the site's files in the browser, and the page that says "Pas de
     // réseau" ready. A new version takes over at once (`autoUpdate`), in every open tab; the page
