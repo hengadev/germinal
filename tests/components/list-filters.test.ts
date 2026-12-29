@@ -9,6 +9,8 @@ import Reservations from '../../src/routes/(admin)/admin/reservations/+page.svel
 import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
 import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
 import Clients from '../../src/routes/(admin)/admin/clients/+page.svelte';
+import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
+import WithToasts from './WithToasts.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
@@ -245,5 +247,28 @@ describe('Clients', () => {
 		draw('/admin/clients?sort=visits&tag=Presse', { sort: 'visits', tag: 'Presse' });
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
 		expect(shown()).toBe('/admin/clients?sort=visits');
+	});
+});
+
+describe('Cartes cadeaux', () => {
+	const draw = (address: string, given: object = {}) => {
+		goTo(address);
+		return render(WithToasts, { component: GiftCards, data: { cards: [], search: '', status: '', issued: false, ...given }, form: null } as never);
+	};
+
+	it('says in the menu what the list shows, when the page is opened again', () => {
+		draw('/admin/cartes-cadeaux?status=cancelled', { status: 'cancelled' });
+		expect(value('Statut')).toBe('cancelled');
+		expect(noResult()).toBeInTheDocument();
+		expect(reset()).toBeInTheDocument();
+	});
+
+	it('searches while it is typed, and applies the status at once', async () => {
+		draw('/admin/cartes-cadeaux');
+		expect(reset()).toBeNull();
+		await change('Statut', 'used_up');
+		await type('Rechercher', 'Marchetti Hélène');
+		await after(300);
+		expect(shown()).toBe('/admin/cartes-cadeaux?status=used_up&search=Marchetti Hélène');
 	});
 });

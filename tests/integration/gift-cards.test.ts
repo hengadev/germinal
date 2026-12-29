@@ -242,3 +242,23 @@ describe('list (issue 076)', () => {
 		expect(rows.map((r) => r.id)).toEqual([cancelled.id]);
 	});
 });
+
+describe('search of the Admin list', () => {
+	it('finds a name in any order without accents, and a code with or without its separators, the closest first', async () => {
+		const forHelene = await svc.issueGiftCard({ amount: 1000, recipientFirstName: 'Hélène', recipientLastName: 'Marchetti' });
+		const forHelena = await svc.issueGiftCard({ amount: 1000, recipientFirstName: 'Héléna', recipientLastName: 'Petit' });
+		const found = async (search: string) => (await svc.listGiftCards({ search })).map((card) => card.id);
+
+		expect(await found('marchetti helene')).toEqual([forHelene.id]);
+		// The newest has one letter of difference: after the one that has the name.
+		expect(await found('helene')).toEqual([forHelene.id, forHelena.id]);
+
+		const { code } = forHelene;
+		const dashed = `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`;
+		for (const typed of [code, dashed, dashed.toLowerCase().replaceAll('-', ' '), code.slice(-4)]) {
+			expect(await found(typed), typed).toEqual([forHelene.id]);
+		}
+		const wrong = code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A');
+		expect(await found(wrong)).toEqual([]);
+	});
+});
