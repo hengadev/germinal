@@ -20,6 +20,7 @@
  * The sale of a gift card is not the money of an Event: what it pays is, on the
  * Event where it is used. Two currencies are never added up.
  */
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { and, eq, gt, gte, inArray, sql } from 'drizzle-orm';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import type { CurrencyMoney } from '#lib/utils/bilan.ts';
@@ -129,9 +130,8 @@ export async function onlinePayments(
 	]);
 
 	// Missing on an Event published unfinished (ADR 0008).
-	const titleOf = (row: { titleFr: string | null; titleEn: string | null }) => row.titleFr ?? row.titleEn ?? 'Sans titre';
 	const all = byBankCard.map(({ titleFr, titleEn, refundedAmount, ...asked }) =>
-		paidByBankCard({ ...asked, eventTitle: titleOf({ titleFr, titleEn }) }, refundedAmount)
+		paidByBankCard({ ...asked, eventTitle: adminEventTitle({ titleFr, titleEn }) }, refundedAmount)
 	);
 	const received = new Map<string, number>();
 	all.forEach((payment, index) => {
@@ -149,7 +149,7 @@ export async function onlinePayments(
 				givenBack: card.givenBack + putBack,
 			});
 		} else {
-			all.push(withStatus({ ...paid, eventTitle: titleOf({ titleFr, titleEn }), status: 'succeeded', received: paid.amount, givenBack: putBack }));
+			all.push(withStatus({ ...paid, eventTitle: adminEventTitle({ titleFr, titleEn }), status: 'succeeded', received: paid.amount, givenBack: putBack }));
 		}
 	}
 	return all;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { ArrowLeft, CheckCircle, CalendarPlus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
@@ -57,15 +58,7 @@
 	const send: SubmitFunction = (submission) =>
 		(submission.action.search.startsWith('?/createEvent') ? create : fields.save).enhance(submission);
 
-	function formatDate(date: Date): string {
-		return new Date(date).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	const formatDate = (date: Date) => dateTime(new Date(date), PARIS);
 </script>
 
 <svelte:head>

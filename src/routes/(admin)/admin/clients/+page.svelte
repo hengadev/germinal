@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { Search, ChevronLeft, ChevronRight, Users, Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { guestKeyFromEmail } from '#lib/utils/guest-email.ts';
@@ -7,13 +8,7 @@
 	let { data }: { data: PageData } = $props();
 	const uid = $props.id();
 
-	function formatDate(dateString: string): string {
-		return new Date(dateString).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
+	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
 
 	function hrefWith(params: Record<string, string | number>): string {
 		const search = new URLSearchParams();
@@ -181,7 +176,7 @@
 										{/each}
 									{/if}
 								</td>
-								<td class="px-6 py-4 text-foreground">{guest.lastVisit ? formatDate(guest.lastVisit) : '—'}</td>
+								<td class="px-6 py-4 text-foreground">{guest.lastVisit ? shortDate(guest.lastVisit, guest.lastVisitTimeZone) : '—'}</td>
 								<td class="px-6 py-4 text-foreground">{guest.upcoming}</td>
 								<td class="px-6 py-4 text-foreground">
 									{#if guest.newsletter === null}
@@ -209,7 +204,7 @@
 					<div class="flex items-center justify-between gap-2">
 						<span class="font-medium text-foreground truncate">{guest.name}</span>
 						{#if guest.lastVisit}
-							<span class="text-xs text-muted-foreground whitespace-nowrap">{formatDate(guest.lastVisit)}</span>
+							<span class="text-xs text-muted-foreground whitespace-nowrap">{shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
 						{/if}
 					</div>
 					<p class="text-sm text-muted-foreground truncate">{guest.email}</p>

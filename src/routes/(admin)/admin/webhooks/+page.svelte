@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import { CreditCard, AlertTriangle, CheckCircle2, Clock, XCircle, ExternalLink, RotateCcw, User, Mail, Ticket, Calendar, RefreshCw } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
@@ -20,26 +21,9 @@
 		}
 	}
 
-	// Format date and time
-	function formatDateTime(dateString: string): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function formatDate(dateString: string): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric'
-		});
-	}
+	// Paris time, whatever the computer.
+	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
+	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
 </script>
 
 <svelte:head>
@@ -142,7 +126,7 @@
 											{payment.reservation.eventTitle}
 										</div>
 										<div class="text-muted-foreground text-xs">
-											{payment.reservation.sessionTitle}
+											{wholeHours(payment.reservation.sessionTitle ?? '')}
 										</div>
 									</div>
 								{:else}
@@ -151,7 +135,7 @@
 							</td>
 							<td class="px-6 py-4">
 								<div class="text-sm font-semibold text-foreground">
-									{formatCurrency(payment.amount, payment.currency)}
+									{formatCurrency(payment.amount, payment.currency, 'fr-FR')}
 								</div>
 							</td>
 							<td class="px-6 py-4">
@@ -236,7 +220,7 @@
 						<div>
 							<div class="text-xs text-muted-foreground">Amount</div>
 							<div class="text-sm font-semibold text-foreground">
-								{formatCurrency(payment.amount, payment.currency)}
+								{formatCurrency(payment.amount, payment.currency, 'fr-FR')}
 							</div>
 						</div>
 						<div>

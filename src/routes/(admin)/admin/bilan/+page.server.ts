@@ -21,6 +21,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			id: event.id,
 			titleFr: event.titleFr,
 			titleEn: event.titleEn,
+			timeZone: event.timeZone,
 			lastSeatingEnd: event.lastSeatingEnd,
 			summary: summarizeEvent(event.seatings),
 			money: event.money

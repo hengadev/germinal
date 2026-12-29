@@ -4,6 +4,7 @@
  * its file both read them here. What counts as money is the rule of
  * event-money, the same as in Bilan.
  */
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { MOCK_EVENTS, MOCK_PAYMENTS, MOCK_RESERVATIONS, MOCK_SESSIONS } from '#lib/mock-data.ts';
 import { env } from '#lib/server/env.ts';
@@ -148,7 +149,7 @@ export function mockPayments(since: Date | null): OnlinePayment[] {
 				reservationStatus: reservation.status as OnlinePayment['reservationStatus'],
 				places: reservation.quantity,
 				eventId: event.id,
-				eventTitle: event.titleFr ?? event.titleEn,
+				eventTitle: adminEventTitle(event),
 				date,
 				currency: payment.currency,
 				status: payment.status as OnlinePayment['status'],

@@ -244,7 +244,7 @@
  {#if category.color}
  <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white text-sm font-medium"
  style="background-color: {category.color}">
- {category.displayNameEn.charAt(0).toUpperCase()}
+ {(category.displayNameFr || category.displayNameEn).charAt(0).toUpperCase()}
  </div>
  {:else}
  <div class="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
@@ -253,8 +253,8 @@
  {/if}
  <div>
  <div class="font-medium text-foreground">
- {category.displayNameEn}
- <span class="text-muted-foreground font-normal"> / {category.displayNameFr}</span>
+ {category.displayNameFr || category.displayNameEn}
+ <span class="text-muted-foreground font-normal"> / {category.displayNameEn}</span>
  </div>
  <div class="text-sm text-muted-foreground">{category.slug}</div>
  </div>
@@ -307,7 +307,7 @@
  {#if category.color}
  <div class="w-12 h-12 rounded-lg flex items-center justify-center text-white text-lg font-medium flex-shrink-0"
  style="background-color: {category.color}">
- {category.displayNameEn.charAt(0).toUpperCase()}
+ {(category.displayNameFr || category.displayNameEn).charAt(0).toUpperCase()}
  </div>
  {:else}
  <div class="w-12 h-12 bg-muted rounded-lg flex items-center justify-center flex-shrink-0">
@@ -316,10 +316,10 @@
  {/if}
  <div class="min-w-0 flex-1">
  <h2 class="font-semibold text-foreground truncate">
- {category.displayNameEn}
+ {category.displayNameFr || category.displayNameEn}
  </h2>
  <p class="text-sm text-muted-foreground truncate">
- {category.displayNameFr}
+ {category.displayNameEn}
  </p>
  <p class="text-sm text-muted-foreground truncate">
  {category.slug}
@@ -520,7 +520,7 @@
  </button>
  </div>
  <p class="text-muted-foreground text-sm">
- Êtes-vous sûr de vouloir supprimer "{selectedCategory?.displayNameEn}" ? Cette action ne peut pas être annulée.
+ Êtes-vous sûr de vouloir supprimer "{selectedCategory?.displayNameFr || selectedCategory?.displayNameEn}" ? Cette action ne peut pas être annulée.
  </p>
  </div>
  <div class="pt-4">
@@ -538,7 +538,7 @@
  </Drawer>
 {:else}
  <Modal bind:isOpen={deleteDialogOpen} title="Supprimer la Catégorie"
- description="Êtes-vous sûr de vouloir supprimer '{selectedCategory?.displayNameEn}' ? Cette action ne peut pas être annulée.">
+ description="Êtes-vous sûr de vouloir supprimer '{selectedCategory?.displayNameFr || selectedCategory?.displayNameEn}' ? Cette action ne peut pas être annulée.">
         <form method="POST" action="?/deleteCategory" use:enhance={remove.enhance} class="mt-6">
             <input type="hidden" name="id" value={selectedCategory?.id} />
             <div class="flex w-full justify-end gap-3">

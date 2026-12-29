@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Filter, Calendar, Send, AlertTriangle } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
@@ -51,26 +52,8 @@
 		return `?${params.toString()}`;
 	});
 
-	// Format date and time
-	function formatDateTime(dateString: string | undefined): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function formatDate(dateString: string): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric'
-		});
-	}
+	// Paris time, whatever the computer.
+	const formatDateTime = (dateString: string | undefined) => (dateString ? dateTime(dateString, PARIS) : '-');
 
 	// Navigate with filters
 	function applyFilters() {

@@ -22,6 +22,7 @@ import { db } from '../db';
 import { eventSessions, events, reservations, subscribers } from '../db/schema';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { emailFromGuestKey, guestKeyFromEmail } from '#lib/utils/guest-email.ts';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { paidByReservation } from './event-money';
 import { getGuestNotes, tagsByEmail, type GuestNotesRecord } from './guest-notes';
 
@@ -71,6 +72,8 @@ export interface GuestRow {
 	/** Paid per currency. */
 	amounts: GuestAmount[];
 	lastVisit: string | null;
+	/** The clock of the Event of that visit, which its Day is read on. */
+	lastVisitTimeZone: string;
 	/** Confirmed Reservations whose Seating is not over. */
 	upcoming: number;
 	/** Tags from the Guest's notes-and-tags row (issue 050). */
@@ -92,6 +95,8 @@ export interface GuestReservation {
 	eventTitleFr: string | null;
 	eventTitleEn: string | null;
 	seatingStart: string;
+	/** The Event's clock. */
+	timeZone: string;
 	quantity: number;
 	status: string;
 	guestsArrived: number;
@@ -114,6 +119,7 @@ interface GuestAggregates {
 	guestsArrived: number;
 	noShows: number;
 	lastVisit: Date | null;
+	lastVisitTimeZone: string | null;
 	upcoming: number;
 }
 
@@ -124,6 +130,7 @@ const aggregateSelect = {
 	guestsArrived: sql<number>`coalesce(sum(${arrivedExpr}) filter (where ${reservations.status} = 'confirmed' and ${overExpr}), 0)::int`,
 	noShows: sql<number>`coalesce(sum(greatest(${reservations.quantity} - ${arrivedExpr}, 0)) filter (where ${countsNoShowsExpr}), 0)::int`,
 	lastVisit: sql<Date | null>`max(${eventSessions.endTime}) filter (where ${visitExpr})`,
+	lastVisitTimeZone: sql<string | null>`(array_agg((select ${events.timeZone} from ${events} where ${events.id} = ${eventSessions.eventId}) order by ${eventSessions.endTime} desc) filter (where ${visitExpr}))[1]`,
 	upcoming: sql<number>`count(*) filter (where ${reservations.status} = 'confirmed' and not ${overExpr})::int`
 };
 
@@ -218,6 +225,7 @@ export async function listGuests(params: {
 		noShows: row.noShows,
 		amounts: amounts.get(row.email) ?? [],
 		lastVisit: row.lastVisit ? new Date(row.lastVisit).toISOString() : null,
+		lastVisitTimeZone: row.lastVisitTimeZone ?? DEFAULT_EVENT_TIME_ZONE,
 		upcoming: row.upcoming,
 		tags: tags.get(row.email) ?? [],
 		newsletter: newsletter.get(row.email) ?? null
@@ -251,6 +259,7 @@ interface GuestReservationHistoryRow {
 	eventTitleFr: string | null;
 	eventTitleEn: string | null;
 	seatingStart: Date;
+	timeZone: string;
 	quantity: number;
 	status: string;
 	guestsArrived: number;
@@ -278,6 +287,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 			eventTitleFr: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			quantity: reservations.quantity,
 			status: reservations.status,
 			guestsArrived: arrivedExpr,
@@ -301,6 +311,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 		noShows: aggregate.noShows,
 		amounts: perCurrency([...paid.values()].flat()),
 		lastVisit: aggregate.lastVisit ? new Date(aggregate.lastVisit).toISOString() : null,
+		lastVisitTimeZone: aggregate.lastVisitTimeZone ?? DEFAULT_EVENT_TIME_ZONE,
 		upcoming: aggregate.upcoming,
 		tags: notes?.tags ?? [],
 		newsletter,
