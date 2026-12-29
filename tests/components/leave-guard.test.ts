@@ -284,7 +284,7 @@ describe('the page of a talent', () => {
 
 		answerWith({ type: 'success', location: '/', status: 200, data: {} });
 		await press('Mettre à jour le Talent');
-		await waitFor(() => expect(goto).toHaveBeenLastCalledWith('/admin/team', { replace: true }));
-		expect(await leave('/admin/team')).toBe(true);
+		await waitFor(() => expect(goto).toHaveBeenLastCalledWith('/admin/talents', { replace: true }));
+		expect(await leave('/admin/talents')).toBe(true);
 	});
 });

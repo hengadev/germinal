@@ -72,7 +72,7 @@ describe('elsewhere', () => {
 
 	it('the categories of the talents', () => {
 		const category = { id: 'c1', name: 'danse', displayNameEn: 'Dance', displayNameFr: 'Danse', slug: 'danse', sortOrder: 0, published: true };
-		render(WithToasts, { component: TalentCategoriesTab, categories: [category], isMobile: true });
+		render(WithToasts, { component: TalentCategoriesTab, categories: [category] });
 		expect(outline()).toEqual(['2 Danse']);
 	});
 

@@ -39,7 +39,7 @@
 			saved = sent;
 			toast.success('Succès', success ?? 'Talent mis à jour');
 			// In place of the form: a way back must not find it sent.
-			await goto('/admin/team', { replace: true });
+			await goto('/admin/talents', { replace: true });
 			return false;
 		}
 	});
@@ -109,7 +109,7 @@
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
-		<BackLink href="/admin/team" />
+		<BackLink href="/admin/talents" />
 		<div class="flex items-start gap-3 mb-8">
 			<div>
 				<h1 class="text-3xl lg:text-4xl font-bold mb-2">Modifier le Talent</h1>
@@ -593,7 +593,7 @@
 						/>
 					</div>
 					<a
-						href="/admin/team"
+						href="/admin/talents"
 						class="block lg:flex-1 px-6 py-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium text-center"
 					>
 						Annuler
