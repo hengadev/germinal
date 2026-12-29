@@ -140,7 +140,10 @@ describe('the amounts of the Ticket', () => {
 	it('nothing paid on site: the whole Balance is left', async () => {
 		const s = await seed();
 		expect(await amounts(s)).toEqual({ paid: 0, left: 7000 });
-		for (const text of await sentAgain(s)) expect(text).toMatch(/Reste à régler sur place :?\D*70,00/);
+		for (const text of await sentAgain(s)) {
+			expect(text).toMatch(/Reste à régler sur place :?\D*70,00/);
+			expect(text).not.toContain('Réglé sur place');
+		}
 	});
 
 	it('a part paid with a gift card at the door: what was paid and what is left', async () => {
@@ -148,7 +151,10 @@ describe('the amounts of the Ticket', () => {
 		await payByCard(s, 2550);
 		expect(await amounts(s)).toEqual({ paid: 2550, left: 4450 });
 		for (const text of await sentAgain(s)) {
+			expect(text).toMatch(/Réglé sur place :?\D*25,50/);
 			expect(text).toMatch(/Reste à régler sur place :?\D*44,50/);
+			// In the text and in the page of the email, so that the amounts add up in both.
+			expect(text.match(/Réglé sur place/g)).toHaveLength(2);
 			expect(text).not.toMatch(/70,00/);
 		}
 	});
@@ -159,6 +165,7 @@ describe('the amounts of the Ticket', () => {
 		await payOnTerminal(s);
 		expect(await amounts(s)).toEqual({ paid: 7000, left: 0 });
 		for (const text of await sentAgain(s)) {
+			expect(text).toMatch(/Réglé sur place :?\D*70,00/);
 			expect(text).toContain('Solde réglé');
 			expect(text).not.toContain('Reste à régler');
 		}

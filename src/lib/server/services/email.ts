@@ -6,7 +6,7 @@ import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
 import { formatCurrency } from '#lib/utils/currency.ts';
-import { balanceToCollect } from '#lib/utils/balance-due.ts';
+import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -250,16 +250,14 @@ export async function sendContactEmail(data: ContactEmailData): Promise<void> {
 }
 
 /**
- * What a Ticket email asks for at the venue: it is sent again after the party
- * may have paid there, so never the first Balance. It only goes to a booking
- * that stands, whatever the status of the row it was read from.
+ * What was paid at the venue, and what a Ticket email still asks for there: it
+ * is sent again after the party may have paid, so never the first Balance. It
+ * only goes to a booking that stands, whatever the status of the row it was
+ * read from.
  */
-function leftOnSite(data: TicketEmailData): number {
-	return balanceToCollect({
-		...data.reservation,
-		status: 'confirmed',
-		giftCardPaidAtDoor: data.giftCardPaidAtDoor,
-	}) ?? 0;
+function atTheVenue(data: TicketEmailData): { paid: number; left: number } {
+	const party = { ...data.reservation, status: 'confirmed', giftCardPaidAtDoor: data.giftCardPaidAtDoor };
+	return { paid: paidOnSite(party), left: balanceToCollect(party) ?? 0 };
 }
 
 export function generateTicketTextTemplate(data: TicketEmailData): string {
@@ -273,6 +271,7 @@ export function generateTicketTextTemplate(data: TicketEmailData): string {
 	// empty renders no section at all.
 	const where = venueOf(data.event, lang);
 	const practicalInfo = localizedPracticalInfo(data.event, lang);
+	const venue = atTheVenue(data);
 
 	const L = fr ? {
 		heading: 'Confirmation de votre billet',
@@ -285,6 +284,7 @@ export function generateTicketTextTemplate(data: TicketEmailData): string {
 		extras: 'Suppléments',
 		depositPaid: 'Acompte payé :',
 		giftCardPaid: 'dont payé par carte cadeau :',
+		paidOnSite: 'Réglé sur place :',
 		balanceDue: 'Reste à régler sur place :',
 		balanceSettled: 'Solde réglé',
 		view: 'VOIR VOS BILLETS :',
@@ -303,6 +303,7 @@ export function generateTicketTextTemplate(data: TicketEmailData): string {
 		extras: 'Extras',
 		depositPaid: 'Deposit paid: ',
 		giftCardPaid: 'of which by gift card: ',
+		paidOnSite: 'Paid at the venue: ',
 		balanceDue: 'Balance due at the venue: ',
 		balanceSettled: 'Balance settled',
 		view: 'VIEW YOUR TICKETS:',
@@ -330,8 +331,9 @@ ${data.reservation.quantity} × ${money(bookedUnitPriceAmount(data.reservation),
 ${extra.quantity} × ${localizedText(extra.nameEn, extra.nameFr, lang)} — ${money(extra.unitPrice * extra.quantity, data.reservation.currency)}`).join('')}
 ${L.total}${money(data.reservation.totalAmount, data.reservation.currency)}${data.reservation.balanceAmount > 0 ? `
 ${L.depositPaid}${money(data.reservation.depositAmount, data.reservation.currency)}${data.reservation.giftCardAmount > 0 ? `
-${L.giftCardPaid}${money(data.reservation.giftCardAmount, data.reservation.currency)}` : ''}
-${leftOnSite(data) > 0 ? `${L.balanceDue}${money(leftOnSite(data), data.reservation.currency)}` : L.balanceSettled}` : ''}
+${L.giftCardPaid}${money(data.reservation.giftCardAmount, data.reservation.currency)}` : ''}${venue.paid > 0 ? `
+${L.paidOnSite}${money(venue.paid, data.reservation.currency)}` : ''}
+${venue.left > 0 ? `${L.balanceDue}${money(venue.left, data.reservation.currency)}` : L.balanceSettled}` : ''}
 
 ${L.view}
 ${env.PUBLIC_URL}/tickets/${data.accessToken}
@@ -357,6 +359,7 @@ export function generateTicketHtmlTemplate(data: TicketEmailData): string {
 	// empty renders no section at all.
 	const where = venueOf(data.event, lang);
 	const practicalInfo = localizedPracticalInfo(data.event, lang);
+	const venue = atTheVenue(data);
 
 	const L = fr ? {
 		htmlTitle: 'Confirmation de votre billet',
@@ -372,6 +375,7 @@ export function generateTicketHtmlTemplate(data: TicketEmailData): string {
 		extras: 'Suppléments',
 		depositPaid: 'Acompte payé',
 		giftCardPaid: 'dont payé par carte cadeau',
+		paidOnSite: 'Réglé sur place',
 		balanceDue: 'Reste à régler sur place',
 		balanceSettled: 'Solde réglé',
 		button: 'Voir vos billets',
@@ -392,6 +396,7 @@ export function generateTicketHtmlTemplate(data: TicketEmailData): string {
 		extras: 'Extras',
 		depositPaid: 'Deposit paid',
 		giftCardPaid: 'of which by gift card',
+		paidOnSite: 'Paid at the venue',
 		balanceDue: 'Balance due at the venue',
 		balanceSettled: 'Balance settled',
 		button: 'View Your Tickets',
@@ -476,11 +481,17 @@ ${(data.extras ?? []).map((extra) => `
         <td style="padding: 8px 0; text-align: right;">
           ${money(data.reservation.giftCardAmount, data.reservation.currency)}
         </td>
+      </tr>` : ''}${venue.paid > 0 ? `
+      <tr>
+        <td style="padding: 8px 0;">${L.paidOnSite}</td>
+        <td style="padding: 8px 0; text-align: right;">
+          ${money(venue.paid, data.reservation.currency)}
+        </td>
       </tr>` : ''}
-      <tr>${leftOnSite(data) > 0 ? `
+      <tr>${venue.left > 0 ? `
         <td style="padding: 8px 0; font-weight: 600;">${L.balanceDue}</td>
         <td style="padding: 8px 0; text-align: right; font-weight: 600;">
-          ${money(leftOnSite(data), data.reservation.currency)}
+          ${money(venue.left, data.reservation.currency)}
         </td>` : `
         <td colspan="2" style="padding: 8px 0; font-weight: 600;">${L.balanceSettled}</td>`}
       </tr>` : ''}
