@@ -7,7 +7,7 @@ const knownUser = vi.hoisted(() => ({ value: null as null | Record<string, unkno
 vi.mock('#lib/server/db/index.ts', () => ({
 	db: {
 		select: () => ({
-			from: () => ({ where: () => ({ limit: async () => (knownUser.value ? [knownUser.value] : []) }) }),
+			from: () => ({ where: async () => (knownUser.value ? [knownUser.value] : []) }),
 		}),
 	},
 }));

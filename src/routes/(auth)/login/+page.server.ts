@@ -1,7 +1,4 @@
 import { redirect, fail, error, type Actions } from '@sveltejs/kit';
-import { db } from '#lib/server/db/index.ts';
-import { users } from '#lib/server/db/schema.ts';
-import { eq } from 'drizzle-orm';
 import { verifyPassword, verifyPasswordForUnknownUser, verifyPasswordMock, getMockCredentials } from '#lib/server/auth.ts';
 import { createSession, SESSION_COOKIE_MAX_AGE } from '#lib/server/session.ts';
 import { env } from '#lib/server/env.ts';
@@ -13,8 +10,13 @@ import {
 import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
 import { homeOf, redirectHome } from '#lib/server/auth-guards.ts';
 import { pageToReturnTo } from '#lib/server/login-return.ts';
+import { accountToSignIn } from '#lib/server/services/team-accounts.ts';
+import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import type { StaffPortalUser } from '#lib/server/services/staff-portal.ts';
 import type { PageServerLoad } from './$types';
+
+/** The same of a wrong password and of an address that no account has. */
+const WRONG = 'Email ou mot de passe incorrect.';
 
 // The page they had asked for, or the home page of their app
 async function letIn(user: StaffPortalUser, url: URL): Promise<never> {
@@ -79,11 +81,12 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const email = formData.get('email');
+		const typed = formData.get('email');
 		const password = formData.get('password');
 
 		// Validate input
-		if (!email || typeof email !== 'string') {
+		const email = typeof typed === 'string' ? normaliseEmail(typed) : null;
+		if (typeof typed !== 'string' || !email) {
 			return fail(400, { error: "L'email est requis" });
 		}
 
@@ -95,7 +98,7 @@ export const actions: Actions = {
 			const role = await verifyPasswordMock(email, password);
 
 			if (!role) {
-				return fail(400, { error: "Email ou mot de passe invalide" });
+				return fail(400, { error: WRONG });
 			}
 
 			// Reset only the login rate-limit counter on success.
@@ -116,7 +119,7 @@ export const actions: Actions = {
 		}
 
 		// Database mode: verify against database
-		const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+		const user = await accountToSignIn(typed);
 
 		// Verify password. An unknown email still runs one verification (against
 		// a dummy hash) and gets the same error, so neither the answer nor its
@@ -126,7 +129,7 @@ export const actions: Actions = {
 			: await verifyPasswordForUnknownUser(password);
 
 		if (!user || !validPassword) {
-			return fail(400, { error: 'Invalid email or password' });
+			return fail(400, { error: WRONG });
 		}
 
 		// Said only after the right password: a stranger learns nothing from it.
