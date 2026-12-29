@@ -474,7 +474,7 @@ END:VCALENDAR`;
 						{$t('tickets.paymentDetails')}
 					</h3>
 					<dl class="divide-y divide-border-card">
-						{#if data.reservation.balanceAmount > 0}
+						{#if data.reservation.balanceAmount > 0 || data.reservation.paidOnSite > 0}
 							<!-- A Deposit was paid online; the Balance is settled at the venue (issue 023). -->
 							<div class="flex items-center justify-between py-2.5 gap-4">
 								<dt class="text-sm text-muted-foreground">{$t('booking.deposit.total')}</dt>
@@ -502,12 +502,30 @@ END:VCALENDAR`;
 									</dd>
 								</div>
 							{/if}
-							<div class="flex items-center justify-between py-2.5 gap-4">
-								<dt class="font-serif text-base text-foreground">{$t('tickets.balanceDue')}</dt>
-								<dd class="font-mono text-base font-semibold text-foreground">
-									{formatCurrency(data.reservation.balanceAmount, data.reservation.currency, $locale ?? undefined)}
-								</dd>
-							</div>
+							{#if data.reservation.paidOnSite > 0}
+								<div class="flex items-center justify-between py-2.5 gap-4">
+									<dt class="flex items-center gap-2 text-sm text-muted-foreground">
+										<CreditCard size={15} class="text-muted-foreground" />
+										{$t('tickets.paidOnSite')}
+									</dt>
+									<dd class="text-sm font-semibold text-foreground">
+										{formatCurrency(data.reservation.paidOnSite, data.reservation.currency, $locale ?? undefined)}
+									</dd>
+								</div>
+							{/if}
+							<!-- Null once the booking no longer stands: nothing is asked for. -->
+							{#if data.reservation.balanceToCollect !== null}
+								<div class="flex items-center justify-between py-2.5 gap-4">
+									{#if data.reservation.balanceToCollect === 0 && data.reservation.paidOnSite > 0}
+										<dt class="font-serif text-base text-foreground">{$t('tickets.balanceSettled')}</dt>
+									{:else}
+										<dt class="font-serif text-base text-foreground">{$t('tickets.balanceDue')}</dt>
+										<dd class="font-mono text-base font-semibold text-foreground">
+											{formatCurrency(data.reservation.balanceToCollect, data.reservation.currency, $locale ?? undefined)}
+										</dd>
+									{/if}
+								</div>
+							{/if}
 						{:else}
 							<div class="flex items-center justify-between py-2.5 gap-4">
 								<dt class="flex items-center gap-2 text-sm text-muted-foreground">

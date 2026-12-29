@@ -6,6 +6,7 @@ import type { ContactEmailData } from '#lib/types/contact.ts';
 import type { RefundedReservationState, TicketEmailData } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
@@ -248,6 +249,19 @@ export async function sendContactEmail(data: ContactEmailData): Promise<void> {
 	}
 }
 
+/**
+ * What a Ticket email asks for at the venue: it is sent again after the party
+ * may have paid there, so never the first Balance. It only goes to a booking
+ * that stands, whatever the status of the row it was read from.
+ */
+function leftOnSite(data: TicketEmailData): number {
+	return balanceToCollect({
+		...data.reservation,
+		status: 'confirmed',
+		giftCardPaidAtDoor: data.giftCardPaidAtDoor,
+	}) ?? 0;
+}
+
 export function generateTicketTextTemplate(data: TicketEmailData): string {
 	// Issue 026: the email is written in the Guest's language, defaulting
 	// to English when it is unknown (null).
@@ -272,6 +286,7 @@ export function generateTicketTextTemplate(data: TicketEmailData): string {
 		depositPaid: 'Acompte payé :',
 		giftCardPaid: 'dont payé par carte cadeau :',
 		balanceDue: 'Reste à régler sur place :',
+		balanceSettled: 'Solde réglé',
 		view: 'VOIR VOS BILLETS :',
 		present: 'Présentez ce lien ou le QR code à l’entrée de l’événement.',
 		calendar: 'AJOUTER AU CALENDRIER :',
@@ -289,6 +304,7 @@ export function generateTicketTextTemplate(data: TicketEmailData): string {
 		depositPaid: 'Deposit paid: ',
 		giftCardPaid: 'of which by gift card: ',
 		balanceDue: 'Balance due at the venue: ',
+		balanceSettled: 'Balance settled',
 		view: 'VIEW YOUR TICKETS:',
 		present: 'Present this link or QR code at the event entrance.',
 		calendar: 'ADD TO CALENDAR:',
@@ -315,7 +331,7 @@ ${extra.quantity} × ${localizedText(extra.nameEn, extra.nameFr, lang)} — ${mo
 ${L.total}${money(data.reservation.totalAmount, data.reservation.currency)}${data.reservation.balanceAmount > 0 ? `
 ${L.depositPaid}${money(data.reservation.depositAmount, data.reservation.currency)}${data.reservation.giftCardAmount > 0 ? `
 ${L.giftCardPaid}${money(data.reservation.giftCardAmount, data.reservation.currency)}` : ''}
-${L.balanceDue}${money(data.reservation.balanceAmount, data.reservation.currency)}` : ''}
+${leftOnSite(data) > 0 ? `${L.balanceDue}${money(leftOnSite(data), data.reservation.currency)}` : L.balanceSettled}` : ''}
 
 ${L.view}
 ${env.PUBLIC_URL}/tickets/${data.accessToken}
@@ -357,6 +373,7 @@ export function generateTicketHtmlTemplate(data: TicketEmailData): string {
 		depositPaid: 'Acompte payé',
 		giftCardPaid: 'dont payé par carte cadeau',
 		balanceDue: 'Reste à régler sur place',
+		balanceSettled: 'Solde réglé',
 		button: 'Voir vos billets',
 		qrHint: 'Présentez ce QR code à l’entrée de l’événement',
 		calendar: 'Ajouter au calendrier',
@@ -376,6 +393,7 @@ export function generateTicketHtmlTemplate(data: TicketEmailData): string {
 		depositPaid: 'Deposit paid',
 		giftCardPaid: 'of which by gift card',
 		balanceDue: 'Balance due at the venue',
+		balanceSettled: 'Balance settled',
 		button: 'View Your Tickets',
 		qrHint: 'Present this QR code at the event entrance',
 		calendar: 'Add to your calendar',
@@ -459,11 +477,12 @@ ${(data.extras ?? []).map((extra) => `
           ${money(data.reservation.giftCardAmount, data.reservation.currency)}
         </td>
       </tr>` : ''}
-      <tr>
+      <tr>${leftOnSite(data) > 0 ? `
         <td style="padding: 8px 0; font-weight: 600;">${L.balanceDue}</td>
         <td style="padding: 8px 0; text-align: right; font-weight: 600;">
-          ${money(data.reservation.balanceAmount, data.reservation.currency)}
-        </td>
+          ${money(leftOnSite(data), data.reservation.currency)}
+        </td>` : `
+        <td colspan="2" style="padding: 8px 0; font-weight: 600;">${L.balanceSettled}</td>`}
       </tr>` : ''}
     </table>
 

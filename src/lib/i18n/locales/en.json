@@ -528,6 +528,8 @@
     "depositPaid": "Deposit paid",
     "giftCardPaid": "of which paid by gift card",
     "balanceDue": "Balance due at the venue",
+    "paidOnSite": "Paid at the venue",
+    "balanceSettled": "Balance settled",
     "extras": "Extras"
   },
   "newsletterSignup": {

@@ -67,6 +67,9 @@ export type CreateCompReservationInput = {
 	locale?: 'fr' | 'en';
 };
 
+/** For the lookups that have to say what is left to pay at the venue. */
+export type DoorPaid = { giftCardPaidAtDoor: number };
+
 export type ReservationWithDetails = Reservation & {
 	eventSession: typeof eventSessions.$inferSelect & {
 		event: {
@@ -103,6 +106,8 @@ export type TicketEmailData = {
 	guestEmail: string | null;
 	guestName: string;
 	accessToken: string;
+	/** What gift cards paid at the door so far; a Ticket sent again asks for what is left. */
+	giftCardPaidAtDoor?: number;
 	reservation: Reservation;
 	session: typeof eventSessions.$inferSelect;
 	event: {
