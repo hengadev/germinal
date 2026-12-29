@@ -14,6 +14,7 @@ import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
 import { bookedUnitPriceAmount } from '#lib/utils/seating-price.ts';
 import { localizedText } from '#lib/utils/event-text.ts';
 import { localizedPracticalInfo } from '#lib/utils/practical-info.ts';
+import { LINK_LASTS } from '#lib/utils/password-links.ts';
 
 // An Event may be published with English text missing (ADR 0008): the
 // emails fall back to the other language rather than print "null". Which
@@ -2128,8 +2129,9 @@ function teamEmailHtml(email: {
 	heading: string;
 	subheading: string;
 	before: string;
-	button: string;
-	url: string;
+	/** Without them, the email leads nowhere. */
+	button?: string;
+	url?: string;
 	after?: string;
 }): string {
 	return `
@@ -2148,7 +2150,7 @@ function teamEmailHtml(email: {
 
   <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
     ${email.before.trim()}
-
+${email.url ? `
     <div style="margin: 24px 0; text-align: center;">
       <a href="${escapeHtmlAttr(email.url)}"
          style="display: inline-block; background-color: #1a1a1a; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600;">
@@ -2156,10 +2158,10 @@ function teamEmailHtml(email: {
       </a>
     </div>
 
-    ${email.after ? `${email.after.trim()}\n\n    ` : ''}<p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
+    ${email.after ? `${email.after.trim()}\n\n    ` : ''}<p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; overflow-wrap: break-word; word-break: break-word;">
       Le bouton ne fonctionne pas ? Copiez ce lien : ${email.url}
     </p>
-  </div>
+` : ''}  </div>
 
   <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
     <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
@@ -2204,7 +2206,7 @@ Votre compte est prêt sur le ${app.name} : vous y trouverez ${app.contents}. Il
 CHOISIR MON MOT DE PASSE :
 ${app.resetUrl}
 
-Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à ${app.helper}.
+Ce lien est valable ${LINK_LASTS.invitation.said}. Passé ce délai, demandez-en un nouveau à ${app.helper}.
 
 Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :
 ${app.homeUrl}
@@ -2225,7 +2227,7 @@ function generateInviteHtmlTemplate(firstName: string, app: InviteApp): string {
 		button: 'Choisir mon mot de passe',
 		url: app.resetUrl,
 		after: `
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures. Passé ce délai, demandez-en un nouveau à ${app.helper}.</p>
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable ${LINK_LASTS.invitation.said}. Passé ce délai, demandez-en un nouveau à ${app.helper}.</p>
 
     <p style="margin: 24px 0 0 0; font-size: 14px;">
       Ensuite, connectez-vous à cette adresse, avec votre email et votre mot de passe :<br>
@@ -2260,11 +2262,8 @@ export async function sendAdminInviteEmail(data: InviteEmailData): Promise<void>
 
 async function sendInviteEmail(data: InviteEmailData, app: InviteApp): Promise<void> {
 	if (!isBrevoConfigured()) {
-		logger.info({
-			to: data.email,
-			resetToken: data.resetToken,
-			resetUrl: app.resetUrl,
-		}, '📧 Brevo not configured - invite email would have been sent');
+		// Without the link: whoever reads the log could choose the password.
+		logger.info({ to: data.email }, '📧 Brevo not configured - invite email would have been sent');
 		return;
 	}
 
@@ -2279,7 +2278,6 @@ async function sendInviteEmail(data: InviteEmailData, app: InviteApp): Promise<v
 		metadata: {
 			email: data.email,
 			name: `${data.firstName} ${data.lastName}`,
-			resetToken: data.resetToken,
 		},
 	});
 	logger.info({ to: data.email }, '📋 Invite email queued');
@@ -2309,7 +2307,7 @@ Voici un nouveau lien pour choisir votre mot de passe sur le ${name} de Germinal
 CHOISIR MON MOT DE PASSE :
 ${resetUrl}
 
-Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.
+Ce lien est valable ${LINK_LASTS.password.said} et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.
 
 ---
 Ceci est une notification automatique de Germinal.
@@ -2327,7 +2325,7 @@ function generatePasswordResetHtmlTemplate({ name, resetUrl }: PasswordResetApp)
 		button: 'Choisir mon mot de passe',
 		url: resetUrl,
 		after: `
-    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable 24 heures et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>`,
+    <p style="margin: 0 0 16px 0; font-size: 14px; color: #6c757d;">Ce lien est valable ${LINK_LASTS.password.said} et remplace les précédents. Passé ce délai, demandez-en un autre à un administrateur. Si vous n’avez rien demandé, prévenez-le aussi.</p>`,
 	});
 }
 
@@ -2352,11 +2350,7 @@ async function sendPasswordResetEmail(data: PasswordResetEmailData, app: Passwor
 	const htmlBody = generatePasswordResetHtmlTemplate(app);
 
 	if (!isBrevoConfigured()) {
-		logger.info({
-			to: data.email,
-			resetToken: data.resetToken,
-			resetUrl: app.resetUrl,
-		}, '📧 Brevo not configured - password reset email would have been sent');
+		logger.info({ to: data.email }, '📧 Brevo not configured - password reset email would have been sent');
 		return;
 	}
 
@@ -2370,10 +2364,68 @@ async function sendPasswordResetEmail(data: PasswordResetEmailData, app: Passwor
 		htmlBody,
 		metadata: {
 			email: data.email,
-			resetToken: data.resetToken,
 		},
 	});
 	logger.info({ to: data.email }, '📋 Password reset email queued');
+}
+
+interface AddressChange {
+	firstName: string;
+	/** The app they use: an Admin the Admin app, everyone else the Staff app. */
+	role: 'admin' | 'staff';
+	oldEmail: string;
+	newEmail: string;
+}
+
+/**
+ * An Admin has changed the address that someone signs in with: both addresses are told. The old
+ * one may not be theirs any more: its email has no link, and does not say what the new one is.
+ */
+export async function sendAddressChangedEmails({ firstName, role, oldEmail, newEmail }: AddressChange): Promise<void> {
+	const appName = role === 'admin' ? 'back-office admin' : 'portail staff';
+	const homeUrl = role === 'admin' ? adminLink('/admin') : staffLink('/staff');
+	const heading = 'L’adresse de votre compte a changé';
+	const warning = 'Si vous ne vous y attendiez pas, prévenez un administrateur.';
+	const toNew = `Un administrateur a changé l’adresse de votre compte sur le ${appName} de Germinal. Connectez-vous maintenant avec celle-ci, et le même mot de passe qu’avant.`;
+	const toOld = `Un administrateur a changé l’adresse de votre compte sur le ${appName} de Germinal. Celle où vous lisez ce message ne sert plus à se connecter.`;
+
+	const paragraph = (text: string) => `<p style="margin: 0 0 16px 0; font-size: 16px;">${escapeHtml(text)}</p>`;
+	const messages = [
+		{ recipient: newEmail, says: toNew, url: homeUrl },
+		{ recipient: oldEmail, says: toOld, url: undefined },
+	];
+
+	if (!isBrevoConfigured()) {
+		logger.info({ to: messages.map(({ recipient }) => recipient) }, '📧 Brevo not configured - address change emails would have been sent');
+		return;
+	}
+
+	const { queueEmail } = await import('../jobs/process-email-queue');
+	for (const { recipient, says, url } of messages) {
+		await queueEmail({
+			type: 'account_address_changed',
+			recipient,
+			subject: `${heading} - Germinal`,
+			textBody: [
+				heading,
+				`Bonjour ${firstName},`,
+				says,
+				...(url ? [`ME CONNECTER :\n${url}`] : []),
+				warning,
+				'---\nCeci est une notification automatique de Germinal.',
+			].join('\n\n'),
+			htmlBody: teamEmailHtml({
+				title: heading,
+				heading,
+				subheading: `Votre compte sur le ${appName} de Germinal`,
+				before: [`Bonjour ${firstName},`, says, warning].map(paragraph).join('\n    '),
+				button: 'Me connecter',
+				url,
+			}),
+			metadata: { email: recipient },
+		});
+	}
+	logger.info({ count: messages.length }, '📋 Address change emails queued');
 }
 
 interface StaffAssignmentEmailData {

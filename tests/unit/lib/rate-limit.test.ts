@@ -15,6 +15,7 @@ const IP = '203.0.113.7';
 /** The documented budget of every policy (see the POLICIES table). */
 const EXPECTED_BUDGETS: Record<RateLimitAction, { maxAttempts: number; windowSeconds: number }> = {
 	login: { maxAttempts: 5, windowSeconds: 15 * 60 },
+	'forgotten-password': { maxAttempts: 5, windowSeconds: 15 * 60 },
 	'reservation-create': { maxAttempts: 10, windowSeconds: 10 * 60 },
 	inquiry: { maxAttempts: 5, windowSeconds: 60 * 60 },
 	'newsletter-signup': { maxAttempts: 5, windowSeconds: 60 * 60 },
@@ -75,6 +76,7 @@ describe('rate-limit policy table', () => {
 		const keys = [...redis().store.keys()].sort();
 		expect(keys).toEqual([
 			'ratelimit:find-ticket:203.0.113.7',
+			'ratelimit:forgotten-password:203.0.113.7',
 			'ratelimit:gift-card-validation:203.0.113.7',
 			'ratelimit:inquiry:203.0.113.7',
 			'ratelimit:login:203.0.113.7',

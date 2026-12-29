@@ -641,6 +641,9 @@ export const users = pgTable('users', {
     // Set when an admin or staff account is deactivated (role back to 'user');
     // the purge-personal-data job anonymises the account a year later.
     deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
+    // The role a deactivated account comes back with. Unknown (null) for one
+    // deactivated before this column: it comes back as Staff, never as Admin.
+    formerRole: userRoleEnum('former_role'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

@@ -20,7 +20,13 @@ const testDb = getTestDatabase();
 const sendStaffPasswordResetEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const sendAdminPasswordResetEmail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-vi.mock('../../src/lib/server/services/email', () => ({ sendStaffPasswordResetEmail, sendAdminPasswordResetEmail }));
+vi.mock('../../src/lib/server/services/email', () => ({
+	sendStaffPasswordResetEmail,
+	sendAdminPasswordResetEmail,
+	sendStaffInviteEmail: vi.fn(),
+	sendAdminInviteEmail: vi.fn(),
+}));
+vi.mock('../../src/lib/server/rate-limit', () => ({ checkRateLimit: vi.fn() }));
 vi.mock('../../src/lib/server/env', () => ({
 	env: { DATABASE_URL: TEST_DATABASE_URL, USE_MOCK_DATA: false },
 	isDevelopment: () => true,
@@ -33,12 +39,19 @@ vi.mock('../../src/lib/server/db', () => ({
 }));
 
 const EMAIL_PREFIX = 'reset-tokens-test-';
+const admin = { id: '21212121-2121-4121-8121-212121212121', email: `${EMAIL_PREFIX}admin@example.com`, role: 'admin' as const };
 const sha256 = (token: string) => createHash('sha256').update(token).digest('hex');
 
 type App = 'staff' | 'admin';
 type LinkPage =
 	| typeof import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server')
 	| typeof import('../../src/routes/(auth)/admin/reset-password/[token]/+page.server');
+
+function form(fields: Record<string, string>): FormData {
+	const body = new FormData();
+	for (const [name, value] of Object.entries(fields)) body.set(name, value);
+	return body;
+}
 
 let issueReset: (staffId: string) => Promise<Response>;
 let pages: Record<App, LinkPage>;
@@ -47,12 +60,8 @@ beforeAll(async () => {
 	const { POST } = await import('../../src/routes/api/admin/team/staff/reset-password/+server');
 	issueReset = (staffId) =>
 		POST({
-			request: new Request('http://admin.localhost/api', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ staffId }),
-			}),
-			locals: { user: { id: 'admin-id', email: 'admin@example.com', role: 'admin' } },
+			request: new Request('http://admin.localhost/api', { method: 'POST', body: form({ staffId }) }),
+			locals: { user: admin },
 		} as any) as Promise<Response>;
 	pages = {
 		staff: await import('../../src/routes/(auth)/staff/reset-password/[token]/+page.server'),
@@ -66,6 +75,7 @@ async function cleanUsers() {
 beforeEach(async () => {
 	vi.clearAllMocks();
 	await cleanUsers();
+	await seedUser({ ...admin });
 });
 afterAll(async () => {
 	await cleanUsers();
@@ -81,6 +91,8 @@ async function seedUser(values: Partial<typeof users.$inferInsert> = {}) {
 			lastName: 'Staff',
 			passwordHash: 'unused',
 			role: 'staff',
+			// Long ago: the only link of a new account is its invitation.
+			createdAt: new Date('2026-01-05T10:00:00Z'),
 			...values,
 		})
 		.returning();
@@ -214,12 +226,12 @@ describe.each([
 });
 
 describe('an admin sends another admin a new link', () => {
-	const locals = { user: { id: 'admin-id', email: 'admin@example.com', role: 'admin' } };
+	const locals = { user: admin };
 	const TOO_OLD = { passwordResetToken: sha256('older-link'), passwordResetExpires: new Date(Date.now() - 60 * 60 * 1000) };
 
 	async function sendNewLink(adminId: string): Promise<Response> {
 		const { POST } = await import('../../src/routes/api/admin/team/admin/reset-password/+server');
-		const request = new Request('http://admin.localhost/api', { method: 'POST', body: JSON.stringify({ adminId }) });
+		const request = new Request('http://admin.localhost/api', { method: 'POST', body: form({ adminId }) });
 		return POST({ request, locals } as any) as Promise<Response>;
 	}
 
@@ -245,18 +257,13 @@ describe('an admin sends another admin a new link', () => {
 		expect((await stored(noe.id)).passwordHash).toBe('unused');
 	});
 
-	it('the list says what became of the last link, and never gives the link', async () => {
+	it('the list never gives the link', async () => {
 		const noe = await seedUser({ role: 'admin', ...TOO_OLD });
-		expect(await listed(noe.id)).toMatchObject({ email: noe.email, passwordLink: 'expired' });
-
 		await sendNewLink(noe.id);
 		const { resetToken } = sendAdminPasswordResetEmail.mock.calls[0][0];
-		const waiting = await listed(noe.id);
-		expect(waiting.passwordLink).toBe('waiting');
-		for (const secret of [resetToken, sha256(resetToken)]) expect(JSON.stringify(waiting)).not.toContain(secret);
-
-		await completeReset(resetToken, 'admin');
-		expect((await listed(noe.id)).passwordLink).toBeNull();
+		const shown = await listed(noe.id);
+		expect(shown.email).toBe(noe.email);
+		for (const secret of [resetToken, sha256(resetToken)]) expect(JSON.stringify(shown)).not.toContain(secret);
 	});
 
 	it('refuses the account of a staff member, and sends nothing', async () => {

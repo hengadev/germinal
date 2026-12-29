@@ -99,6 +99,10 @@
 			</button>
 		</form>
 
+		<p class="mt-4 text-center">
+			<a href="/forgot-password" class="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline">Mot de passe oublié ?</a>
+		</p>
+
 		{#if data.showMockCredentials && data.mockCredentials.length > 0}
 			<div class="mt-6 text-center text-sm text-muted-foreground">
 				<p>{$t('admin.login.mockCredentials')}</p>
