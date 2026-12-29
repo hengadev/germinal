@@ -2158,7 +2158,7 @@ ${email.url ? `
       </a>
     </div>
 
-    ${email.after ? `${email.after.trim()}\n\n    ` : ''}<p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d;">
+    ${email.after ? `${email.after.trim()}\n\n    ` : ''}<p style="margin: 24px 0 0 0; font-size: 12px; color: #6c757d; overflow-wrap: break-word; word-break: break-word;">
       Le bouton ne fonctionne pas ? Copiez ce lien : ${email.url}
     </p>
 ` : ''}  </div>
