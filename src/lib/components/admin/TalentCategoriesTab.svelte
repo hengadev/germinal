@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import { page } from '$app/state';
 	import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Tag, Trash2 } from '@lucide/svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
@@ -190,7 +191,7 @@
 	</div>
 {:else}
 	<!-- Table view for desktop -->
-	<div class="bg-background rounded-lg border border-border-card overflow-x-auto hidden lg:block">
+	<SlidingBox label="Catégories" class="bg-background rounded-lg border border-border-card hidden lg:block">
 		<table class="w-full">
 			<thead class="bg-muted border-b border-border-card">
 				<tr>
@@ -217,7 +218,7 @@
 				{/each}
 			</tbody>
 		</table>
-	</div>
+	</SlidingBox>
 
 	<!-- Card view for mobile -->
 	<div class="lg:hidden space-y-4">
