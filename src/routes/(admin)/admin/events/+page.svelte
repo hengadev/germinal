@@ -23,6 +23,8 @@
     import SearchInput from "#lib/components/admin/SearchInput.svelte";
     import NoResult from "#lib/components/admin/NoResult.svelte";
     import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import ListFilters from "#lib/components/admin/ListFilters.svelte";
     import { listAddress } from "#lib/utils/list-address.svelte.ts";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
@@ -124,9 +126,21 @@
  );
  }
 
- // A click on the row opens the Event, one on what the row holds does its own thing.
+ // A click on the row opens the Event, one on what the row holds does its own thing. One that
+ // ends a selection of text opens nothing.
  function openRow(click: MouseEvent, id: string) {
- if (!(click.target as Element).closest("a, button")) goto(`/admin/events/${id}`);
+ if ((click.target as Element).closest("a, button") || window.getSelection()?.toString()) return;
+ const href = `/admin/events/${id}`;
+ if (click.ctrlKey || click.metaKey) window.open(href, "_blank", "noopener");
+ else goto(href);
+ }
+
+ function actionsOf(event: Event): RowActionItem[] {
+     return [
+         { label: "Modifier", icon: Edit, href: `/admin/events/${event.id}` },
+         { label: "Dupliquer", icon: Copy, run: () => openDuplicateDialog(event) },
+         { label: "Supprimer", icon: Trash2, danger: true, run: (from) => askDelete(event, from) },
+     ];
  }
 
  // A Draft may have no Days, hence no dates (issue 036). Its Days are on the Event's clock.
@@ -344,7 +358,7 @@
  {/if}
  <div class="min-w-0">
  <p class="font-medium text-foreground break-words">
- {adminEventTitle(event)}
+ <a href="/admin/events/{event.id}" class="hover:underline">{adminEventTitle(event)}</a>
  </p>
  {@render standing(event)}
  </div>
@@ -397,33 +411,7 @@
  </div>
  </td>
  <td class="px-3 xl:px-4 py-4">
- <div class="flex items-center justify-end gap-2">
- <a
- href="/admin/events/{event.id}"
- class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
- title="Modifier"
- >
- <Edit size={18} />
- </a>
- <button
- type="button"
- onclick={() => openDuplicateDialog(event)}
- class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
- title="Dupliquer"
- aria-label="Dupliquer"
- >
- <Copy size={18} />
- </button>
- <button
- onclick={(e) => askDelete(event, e.currentTarget)}
- type="button"
- data-asks="delete-event"
- class="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
- title="Supprimer"
- >
- <Trash2 size={18} />
- </button>
- </div>
+ <RowActions name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
  </td>
  </tr>
  {/each}
@@ -458,9 +446,17 @@
  </div>
  {/if}
  <div class="min-w-0 flex-1">
- <svelte:element this={group.title ? "h3" : "h2"} class="font-semibold text-foreground truncate">
- {adminEventTitle(event)}
+ <!-- The ⋮ takes its room from the title only, which may have two lines. -->
+ <div class="flex items-start">
+ <svelte:element this={group.title ? "h3" : "h2"} class="min-w-0 flex-1 font-semibold text-foreground">
+ <a href="/admin/events/{event.id}" class="flex min-h-11 items-center hover:underline">
+ <span class="line-clamp-2 break-words">{adminEventTitle(event)}</span>
+ </a>
  </svelte:element>
+ <div class="-mr-3 shrink-0">
+ <RowActions card name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
+ </div>
+ </div>
  <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
  <MapPin size={14} class="flex-shrink-0" />
  <span class="truncate">{event.locationFr ?? event.locationEn ?? "—"}</span>
@@ -469,7 +465,7 @@
  </div>
  </div>
 
- <div class="flex flex-wrap items-center gap-2 mb-3">
+ <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
  class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 text-green-700"
@@ -509,33 +505,6 @@
  {completeness.complete}/{completeness.total}
  </span>
  {/if}
- </div>
-
- <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-card">
- <a
- href="/admin/events/{event.id}"
- class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
- >
- <Edit size={16} />
- Modifier
- </a>
- <button
- type="button"
- onclick={() => openDuplicateDialog(event)}
- class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
- >
- <Copy size={16} />
- Dupliquer
- </button>
- <button
- onclick={(e) => askDelete(event, e.currentTarget)}
- type="button"
- data-asks="delete-event"
- class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-muted rounded-lg transition-colors"
- >
- <Trash2 size={16} />
- Supprimer
- </button>
  </div>
  </div>
  </div>

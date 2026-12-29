@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { dateTime } from '#lib/utils/french-dates.ts';
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { enhance } from "$app/forms";
     import { browser } from "$app/env";
     import {
@@ -18,6 +18,10 @@
     import type { EventStaffWithUser } from "#lib/server/services/event-staff.ts";
     import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
+    import { isAdrift, rowButton } from "#lib/actions/focus-back.ts";
+    import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList } from "#lib/utils/read-list.ts";
@@ -32,13 +36,20 @@
     interface Props {
         data: PageData;
         form?: ActionData;
-        /** Who a task can go to: the list of « Team ». */
+        /** Who a task can go to: the list of « Staff ». */
         eventStaff: EventStaffWithUser[];
     }
 
     let { data, form, eventStaff }: Props = $props();
 
     const toast = getToastContext();
+    const wide = wideScreen();
+    const actionsOf = (task: Task): RowActionItem[] => [
+        { label: 'Modifier', icon: Edit, run: (from) => openEditDialog(task, from) },
+        { label: 'Supprimer', icon: Trash2, danger: true, run: (from) => openDeleteDialog(task, from) },
+    ];
+    /** Where the keyboard goes once the task that was asked about has left the list. */
+    let goOn = () => {};
 
     interface Task {
         id: string;
@@ -205,10 +216,16 @@
             toast.success('Succès', 'Tâche supprimée avec succès');
             deleteDialogOpen = false;
             selectedTask = null;
-            await loadData();
+            // Without the spinner, which would take every row away.
+            await loadData(true);
+            await tick();
+            if (isAdrift()) goOn();
         });
 
-    function openDeleteDialog(task: Task) {
+    /** `from` has the keyboard for the window to give it back: Safari gives none at a click. */
+    function openDeleteDialog(task: Task, from: HTMLButtonElement) {
+        from.focus({ preventScroll: true });
+        goOn = rowButton(from);
         selectedTask = task;
         remove.clear();
         deleteDialogOpen = true;
@@ -232,7 +249,8 @@
     }
     type EditFields = ReturnType<typeof savedFields>;
 
-    function openEditDialog(task: Task) {
+    function openEditDialog(task: Task, from: HTMLButtonElement) {
+        from.focus({ preventScroll: true });
         selectedTask = task;
         edit.clear();
         ({
@@ -289,7 +307,7 @@
             );
             emptyKeptText(editKey(edited));
             editDialogOpen = false;
-            await loadData();
+            await loadData(true);
         });
     }
 
@@ -489,7 +507,7 @@
             {#each tasks as task (task.id)}
                 {@const statusBadge = getStatusBadge(task.status)}
                 <div class="bg-background border border-border-card rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                    <div class="flex items-start justify-between gap-4">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                                 <h3 class="min-w-0 basis-full break-words text-base font-semibold text-foreground lg:basis-auto">{task.title}</h3>
@@ -513,24 +531,7 @@
                                 <span>• {formatDate(task.dueDate)}</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button
-                                onclick={() => openEditDialog(task)}
-                                class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                                title="Modifier la tâche"
-                                disabled={processing}
-                            >
-                                <Edit size={16} />
-                            </button>
-                            <button
-                                onclick={() => openDeleteDialog(task)}
-                                class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Supprimer la tâche"
-                                disabled={processing}
-                            >
-                                <Trash2 size={16} />
-                            </button>
-                        </div>
+                        <RowActions name={task.title} list="event-tasks" actions={actionsOf(task)} card={wide.current === false} />
                     </div>
                 </div>
             {/each}
@@ -540,11 +541,11 @@
 
 <!-- Delete Task Dialog/Drawer -->
 {#if isMobile}
-    <Drawer bind:isOpen={deleteDialogOpen}>
+    <Drawer bind:isOpen={deleteDialogOpen} label="Supprimer la tâche">
         <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-xl font-semibold tracking-tight">Supprimer la tâche</h2>
-                <button type="button" onclick={() => (deleteDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
+                <button type="button" onclick={() => (deleteDialogOpen = false)} aria-label="Fermer" class="-m-1 p-3 hover:bg-muted rounded-md transition-colors">
                     <X class="text-foreground size-5" />
                 </button>
             </div>
@@ -555,11 +556,11 @@
         <div class="pt-4">
             <div class="flex w-full justify-end gap-3">
                 <button type="button" onclick={() => (deleteDialogOpen = false)}
-                    class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
+                    class="min-h-11 px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
                 <SendButton type="button" busy={remove.busy} disabled={processing} doing="Suppression…"
-                    onclick={() => selectedTask && deleteTask(selectedTask)} class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
+                    onclick={() => selectedTask && deleteTask(selectedTask)} class="min-h-11 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
                     Supprimer
                 </SendButton>
             </div>
@@ -588,11 +589,11 @@
 
 <!-- Edit Task Dialog/Drawer -->
 {#if isMobile}
-    <Drawer bind:isOpen={editDialogOpen}>
+    <Drawer bind:isOpen={editDialogOpen} label="Modifier la tâche">
         <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-xl font-semibold tracking-tight">Modifier la tâche</h2>
-                <button type="button" onclick={() => (editDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
+                <button type="button" onclick={() => (editDialogOpen = false)} aria-label="Fermer" class="-m-1 p-3 hover:bg-muted rounded-md transition-colors">
                     <X class="text-foreground size-5" />
                 </button>
             </div>
@@ -698,17 +699,20 @@
 
             <TellPerson person={editPerson} known={samePerson} textMessages={data.textMessages} bind:notify={editNotify} disabled={processing} />
 
-            <div class="flex w-full justify-end gap-3 pt-2">
-                <button type="button" onclick={cancelEdit}
-                    class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
-                    Annuler
-                </button>
-                <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
-                    class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
-                    Enregistrer
-                </SendButton>
+            <div data-drawer-end>
+                <!-- Above the buttons, which so stay under the finger when a reason comes. -->
+                <SendProblem problem={edit.problem} place={edit.problem ? "mb-3" : ""} />
+                <div class="flex w-full justify-end gap-3">
+                    <button type="button" onclick={cancelEdit}
+                        class="min-h-11 px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
+                        Annuler
+                    </button>
+                    <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                        class="min-h-11 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
+                        Enregistrer
+                    </SendButton>
+                </div>
             </div>
-            <SendProblem problem={edit.problem} />
         </form>
     </Drawer>
 {:else}

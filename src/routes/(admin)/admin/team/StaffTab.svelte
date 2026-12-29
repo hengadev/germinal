@@ -193,10 +193,10 @@
                                     <AccountActions
                                         account={staff}
                                         list="staff"
-                                        onedit={(event) => editor?.open(staff, event.currentTarget)}
-                                        onlink={(event) => askForLink(staff, event.currentTarget)}
-                                        ondeactivate={(event) =>
-                                            question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), event.currentTarget)}
+                                        onedit={(from) => editor?.open(staff, from)}
+                                        onlink={(from) => askForLink(staff, from)}
+                                        ondeactivate={(from) =>
+                                            question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), from)}
                                     />
                                 </td>
                             </tr>
@@ -227,12 +227,12 @@
                     {/snippet}
                     {#snippet actions()}
                         <AccountActions
-                            written
+                            card
                             account={staff}
                             list="staff"
-                            onedit={(event) => editor?.open(staff, event.currentTarget)}
-                            onlink={(event) => askForLink(staff, event.currentTarget)}
-                            ondeactivate={(event) => question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), event.currentTarget)}
+                            onedit={(from) => editor?.open(staff, from)}
+                            onlink={(from) => askForLink(staff, from)}
+                            ondeactivate={(from) => question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), from)}
                         />
                     {/snippet}
                 </ValuesCard>

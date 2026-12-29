@@ -59,7 +59,7 @@
 	</dl>
 {/snippet}
 
-<article aria-labelledby="{id}-title" class="relative rounded-lg border border-border-card bg-background p-4">
+<article aria-labelledby="{id}-title" class="relative scroll-my-4 rounded-lg border border-border-card bg-background p-4">
 	<svelte:element this={`h${level}`} id="{id}-title" class="break-words font-semibold text-foreground">
 		{#if href}
 			<a {href} class="after:absolute after:inset-0 after:rounded-lg">{title}</a>

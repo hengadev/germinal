@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventPage from '../../src/routes/(admin)/admin/events/[id]/+page.svelte';
 import TellPerson from '../../src/routes/(admin)/admin/events/[id]/TellPerson.svelte';
 import WithToasts from './WithToasts.svelte';
+import { choose as chooseInMenu, menuName } from './row-menu.ts';
 import { toastsShown } from './toasts.ts';
 
 const theo = { id: 'theo', firstName: 'Théo', lastName: 'Marchand', email: 'theo@example.com', phone: '06 12 34 56 78', role: 'staff' };
@@ -62,8 +63,9 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const editTask = async () => chooseInMenu(await screen.findByRole('button', { name: menuName('Dresser les tables') }), 'Modifier');
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const openTab = (name: 'Team' | 'Tasks') => fireEvent.click(screen.getByRole('tab', { name }));
+const openTab = (name: 'Staff' | 'Tâches') => fireEvent.click(screen.getByRole('tab', { name }));
 const field = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string | RegExp, value: string) => fireEvent.input(field(label), { target: { value } });
 
@@ -85,7 +87,7 @@ const boxSays = () => box()?.closest('label')?.textContent?.trim();
 const alreadyTheirs = () => screen.queryByText(/^Aucun message/)?.textContent;
 
 /** The editor of a dinner in Tokyo. The lists of its team and tasks have arrived. */
-async function open(tab: 'Team' | 'Tasks', textMessages = true) {
+async function open(tab: 'Staff' | 'Tâches', textMessages = true) {
 	const data = {
 		event: { id: 'dinner', titleFr: 'Table d’hiver', visibility: 'public', timeZone: 'Asia/Tokyo', media: [] },
 		days: [],
@@ -109,7 +111,7 @@ describe('the line that says who will be told', () => {
 	});
 });
 
-describe('« Team » of an Event', () => {
+describe('« Staff » of an Event', () => {
 	async function pick(person: Person) {
 		await choose('Membre du staff', `${person.firstName} ${person.lastName}`);
 		await choose(/^Rôle$/, 'Bar');
@@ -117,14 +119,14 @@ describe('« Team » of an Event', () => {
 
 	it('marks who can no longer sign in, and nobody else', async () => {
 		team = [theo, { ...omar, role: 'user' }];
-		await open('Team');
+		await open('Staff');
 		const rowOf = ({ email }: Person) => screen.getByText(email).closest('tr')!;
 		expect(rowOf(omar)).toHaveTextContent('Omar Diallo Compte désactivé');
 		expect(rowOf(theo)).not.toHaveTextContent('Compte désactivé');
 	});
 
 	it('says before « Assigner » who will be told, and how', async () => {
-		await open('Team');
+		await open('Staff');
 		await press('Assigner du staff');
 		expect(box()).toBeNull();
 
@@ -139,7 +141,7 @@ describe('« Team » of an Event', () => {
 	});
 
 	it('promises no text where texts are off', async () => {
-		await open('Team', false);
+		await open('Staff', false);
 		await press('Assigner du staff');
 		await pick(theo);
 		expect(boxSays()).toBe('Prévenir Théo Marchand par email');
@@ -148,7 +150,7 @@ describe('« Team » of an Event', () => {
 	});
 
 	it('adds them, tells them, and says what has left', async () => {
-		await open('Team');
+		await open('Staff');
 		await press('Assigner du staff');
 		await pick(theo);
 		await press('Assigner');
@@ -159,7 +161,7 @@ describe('« Team » of an Event', () => {
 	});
 
 	it('tells nobody once the box is unticked, that time only', async () => {
-		await open('Team');
+		await open('Staff');
 		await press('Assigner du staff');
 		await pick(theo);
 		await fireEvent.click(box()!);
@@ -178,14 +180,14 @@ describe('« Team » of an Event', () => {
 	});
 });
 
-describe('« Tasks » of an Event', () => {
+describe('« Tâches » of an Event', () => {
 	it('offers someone as soon as they are on the team', async () => {
-		await open('Team');
+		await open('Staff');
 		await press('Assigner du staff');
 		await choose('Membre du staff', 'Théo Marchand');
 		await choose(/^Rôle$/, 'Bar');
 		await press('Assigner');
-		await openTab('Tasks');
+		await openTab('Tâches');
 		await press('Ajouter une tâche');
 
 		await choose('Assigner à', 'Théo Marchand (theo@example.com)');
@@ -194,7 +196,7 @@ describe('« Tasks » of an Event', () => {
 
 	it('gives a new task, with its deadline on the clock of the Event', async () => {
 		team = [theo];
-		await open('Tasks');
+		await open('Tâches');
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		expect(box()).toBeNull();
@@ -211,7 +213,7 @@ describe('« Tasks » of an Event', () => {
 
 	it('tells nobody of a new task once the box is unticked, that time only', async () => {
 		team = [theo];
-		await open('Tasks');
+		await open('Tâches');
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		await choose('Assigner à', 'Théo');
@@ -226,7 +228,7 @@ describe('« Tasks » of an Event', () => {
 	});
 
 	it('says so when a new task is for nobody', async () => {
-		await open('Tasks');
+		await open('Tâches');
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		await press('Créer la tâche');
@@ -235,10 +237,25 @@ describe('« Tasks » of an Event', () => {
 
 	it('names the person of a task, and gives its deadline on the clock of the Event', async () => {
 		tasks = [task(theo)];
-		await open('Tasks');
+		await open('Tâches');
 		const row = within(document.getElementById('panel-tasks')!);
 		expect(row.getByText(/Théo Marchand/)).toBeVisible();
 		expect(row.getByText(/20 mars.*17\sh\s00/)).toBeVisible();
+	});
+
+	it('keeps the buttons of a task in sight on a phone, with the reason of a failure', async () => {
+		vi.stubGlobal('innerWidth', 390);
+		team = [theo, ines];
+		tasks = [task(theo)];
+		await open('Tâches');
+		await editTask();
+		const drawer = await screen.findByRole('dialog', { name: 'Modifier la tâche' });
+		const end = drawer.querySelector<HTMLElement>('[data-drawer-end]')!;
+		expect(end.parentElement?.lastElementChild).toBe(end);
+		const save = within(end).getByRole('button', { name: 'Enregistrer' });
+		expect(within(end).getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+		// Above them: when it comes, they do not move.
+		expect(within(end).getByRole('alert').compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	});
 
 	describe.each([
@@ -251,13 +268,13 @@ describe('« Tasks » of an Event', () => {
 		});
 
 		async function openTask() {
-			await open('Tasks');
+			await open('Tâches');
 			await openAgain();
 		}
 		/** After a save, the window closes and the list loads again. */
 		async function openAgain() {
 			await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-			await fireEvent.click(await screen.findByRole('button', { name: 'Modifier la tâche' }));
+			await editTask();
 			await screen.findByRole('dialog');
 		}
 		const change = () => saved().at(-1);

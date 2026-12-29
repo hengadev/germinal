@@ -75,13 +75,15 @@
 			<ResetFilters shown={filtered} {onreset} />
 		</div>
 		{@render fields(`${uid}-drawer`)}
-		<button
-			type="button"
-			onclick={() => (open = false)}
-			aria-busy={waiting}
-			class="min-h-11 w-full cursor-pointer rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background"
-		>
-			{seeResults}
-		</button>
+		<div data-drawer-end>
+			<button
+				type="button"
+				onclick={() => (open = false)}
+				aria-busy={waiting}
+				class="min-h-11 w-full cursor-pointer rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background"
+			>
+				{seeResults}
+			</button>
+		</div>
 	</div>
 </Drawer>

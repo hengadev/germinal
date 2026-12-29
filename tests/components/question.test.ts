@@ -2,6 +2,7 @@
  * The one question before an action: nothing leaves before its button, the window stays with
  * the reason when it is not done, and the keyboard goes back to the row.
  */
+import { choose } from './row-menu.ts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,9 +123,9 @@ describe('a question whose action is a request', () => {
 		vi.stubGlobal('fetch', fetched);
 		const posted = () => fetched.mock.calls.filter(([, init]) => init?.method === 'POST');
 		render(WithToasts, { component: StaffTab, textMessages: false });
-		const key = await screen.findByTitle('Réinitialiser le mot de passe');
+		const [key] = await screen.findAllByRole('button', { name: 'Actions pour Ana Blum' });
 
-		await fireEvent.click(key);
+		await choose(key, 'Réinitialiser le mot de passe');
 		expect(screen.getByRole('dialog')).toHaveTextContent('Un email partira à ana@example.com');
 		expect(posted()).toEqual([]);
 

@@ -2,10 +2,11 @@
  * The list of Events: its groups, what each row says, and the two windows of « Supprimer »,
  * from the table of a computer and from the cards of a phone.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
 import { goto } from './app-navigation.ts';
+import { choose, menuItem, menuItems, menuName, openMenu } from './row-menu.ts';
 import WithToasts from './WithToasts.svelte';
 
 const event = (id: string, titleFr: string, more: object = {}) => ({
@@ -47,10 +48,8 @@ const SIZES = [
 	['a phone', () => within(screen.getByRole('table').parentElement!.parentElement!.nextElementSibling as HTMLElement)],
 ] as const;
 
-const deleteOf = (list: ReturnType<typeof within>, title: string) => {
-	const row = list.getByText(title).closest('tr') ?? list.getByText(title).closest('.cursor-pointer')!;
-	return fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Supprimer' }));
-};
+const deleteOf = (list: ReturnType<typeof within>, title: string) =>
+	choose(list.getByRole('button', { name: menuName(title) }), 'Supprimer');
 
 describe.each(SIZES)('the list of Events on %s', (_size, list) => {
 	it('is in groups, each row saying when it is and how full', () => {
@@ -109,5 +108,43 @@ describe('the order', () => {
 		draw();
 		expect((screen.getByLabelText('Trier par') as HTMLSelectElement).value).toBe('next');
 		expect(screen.getByRole('option', { name: 'Prochains d’abord' })).toBeInTheDocument();
+	});
+});
+
+describe.each(SIZES)('a row of the list of Events on %s', (_size, list) => {
+	const title = () => list().getByRole('link', { name: 'Table d’hiver' });
+	const menu = () => list().getByRole('button', { name: menuName('Table d’hiver') });
+
+	it('has its title as a link, and « Modifier » goes to the same page', async () => {
+		draw();
+		expect(title()).toHaveAttribute('href', '/admin/events/e1');
+		await openMenu(menu());
+		expect(menuItem('Modifier')).toHaveAttribute('href', '/admin/events/e1');
+		expect(menuItems().map((item) => item.textContent!.trim())).toEqual(['Modifier', 'Dupliquer', 'Supprimer']);
+	});
+
+	it('opens at a click elsewhere, in a new tab with Ctrl, and not when text is selected', async () => {
+		const open = vi.spyOn(window, 'open').mockReturnValue(null);
+		draw();
+		const elsewhere = list().getByText('Dans 4 semaines');
+		await fireEvent.click(elsewhere);
+		expect(goto).toHaveBeenCalledWith('/admin/events/e1');
+
+		goto.mockReset();
+		await fireEvent.click(elsewhere, { ctrlKey: true });
+		expect(open).toHaveBeenCalledWith('/admin/events/e1', '_blank', 'noopener');
+		const selected = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'Dans' } as Selection);
+		await fireEvent.click(elsewhere);
+		expect(goto).not.toHaveBeenCalled();
+		selected.mockRestore();
+		open.mockRestore();
+	});
+
+	it('asks for the Days of a copy from the ⋮, and gets the keyboard back', async () => {
+		draw();
+		await choose(menu(), 'Dupliquer');
+		const window = await screen.findByRole('dialog', { name: 'Dupliquer l’événement' });
+		await fireEvent.click(within(window).getByRole('button', { name: 'Annuler' }));
+		await waitFor(() => expect(menu()).toHaveFocus());
 	});
 });

@@ -197,11 +197,11 @@
                                     <AccountActions
                                         account={admin}
                                         list="admin"
-                                        onedit={(event) => editor?.open(admin, event.currentTarget)}
-                                        onlink={(event) => askForLink(admin, event.currentTarget)}
+                                        onedit={(from) => editor?.open(admin, from)}
+                                        onlink={(from) => askForLink(admin, from)}
                                         ondeactivate={isSelf
                                             ? undefined
-                                            : (event) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), event.currentTarget)}
+                                            : (from) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), from)}
                                     />
                                 </td>
                             </tr>
@@ -233,14 +233,14 @@
                     {/snippet}
                     {#snippet actions()}
                         <AccountActions
-                            written
+                            card
                             account={admin}
                             list="admin"
-                            onedit={(event) => editor?.open(admin, event.currentTarget)}
-                            onlink={(event) => askForLink(admin, event.currentTarget)}
+                            onedit={(from) => editor?.open(admin, from)}
+                            onlink={(from) => askForLink(admin, from)}
                             ondeactivate={isSelf
                             ? undefined
-                            : (event) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), event.currentTarget)}
+                            : (from) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), from)}
                         />
                     {/snippet}
                 </ValuesCard>

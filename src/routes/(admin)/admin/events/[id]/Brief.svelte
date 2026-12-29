@@ -106,7 +106,7 @@
 </script>
 
 <div class="space-y-6">
-    <div class="bg-background border border-border-card rounded-lg p-6">
+    <div class="bg-background border border-border-card rounded-lg p-4 lg:p-6">
         <h2 class="text-md font-semibold mb-1">Brief</h2>
         <p class="text-sm text-muted-foreground mb-4">
             Ce que le staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle assigné à l'événement.
@@ -132,7 +132,7 @@
                 <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} />
             {:else if briefRoles.length === 0}
                 <p class="text-sm text-muted-foreground">
-                    Assignez du staff dans l'onglet Team pour écrire une partie par rôle.
+                    Assignez du staff dans l’onglet « Staff » pour écrire une partie par rôle.
                 </p>
             {:else}
                 {#each briefRoles as role (role.id)}

@@ -55,7 +55,7 @@ const event = (visibility: 'draft' | 'public') => ({
 	hasReservations: false,
 	textMessages: false,
 });
-const PANELS = { Team: 'team', Tasks: 'tasks', Brief: 'brief', Promotions: 'promotions' };
+const PANELS = { Staff: 'team', Tâches: 'tasks', Brief: 'brief', Promotions: 'promotions' };
 async function open(tab: keyof typeof PANELS, visibility: 'draft' | 'public' = 'public') {
 	render(WithToasts, { component: EventPage, data: event(visibility), form: null });
 	await fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${tab}`) }));
@@ -68,8 +68,8 @@ const type = (label: string, value: string) => fireEvent.input(screen.getByLabel
 
 describe('a list that could not be read', () => {
 	it.each([
-		['Tasks', '/api/admin/events/dinner/tasks', 'Les tâches n’ont pas pu être chargées.', 'Aucune tâche créée pour cet événement pour le moment.'],
-		['Team', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', '1 membre du staff assigné'],
+		['Tâches', '/api/admin/events/dinner/tasks', 'Les tâches n’ont pas pu être chargées.', 'Aucune tâche créée pour cet événement pour le moment.'],
+		['Staff', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', '1 membre du staff assigné'],
 		['Brief', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', 'Pour le rôle : Bar'],
 	] as const)('%s says so, counts nothing, and « Réessayer » reads it', async (tab, list, sentence, read) => {
 		instead[list] = failed;
@@ -90,7 +90,7 @@ describe('a list that could not be read', () => {
 	});
 
 	it('keeps the list on screen when it is read again without a word', async () => {
-		const panel = await open('Team');
+		const panel = await open('Staff');
 		instead['/api/admin/events/dinner/staff'] = failed;
 		await fireEvent(window, new Event('focus'));
 		document.dispatchEvent(new Event('visibilitychange'));
@@ -100,7 +100,7 @@ describe('a list that could not be read', () => {
 
 	it('says that the roles could not be read, where one is chosen', async () => {
 		instead['/api/admin/staff-roles?assignable=1'] = failed;
-		const panel = await open('Team');
+		const panel = await open('Staff');
 		await press('Assigner du staff');
 		expect(panel.getByText('Les rôles n’ont pas pu être chargés.')).toBeVisible();
 	});
@@ -110,7 +110,7 @@ describe('what a task or the team sends', () => {
 	it('« Créer la tâche » without an answer keeps the text, once, and says to look first', async () => {
 		let lose!: (error: Error) => void;
 		instead['POST /api/admin/tasks'] = () => new Promise((_, reject) => (lose = reject));
-		const panel = await open('Tasks');
+		const panel = await open('Tâches');
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		await press('Créer la tâche');
@@ -124,7 +124,7 @@ describe('what a task or the team sends', () => {
 
 	it('gives back the role of someone when the session has ended, and reads nothing again', async () => {
 		instead['PATCH /api/admin/events/dinner/staff'] = signedOut;
-		await open('Team');
+		await open('Staff');
 		const role = screen.getByLabelText<HTMLSelectElement>('Rôle de Théo Marchand');
 		server.mockClear();
 		await fireEvent.change(role, { target: { value: 'door' } });
@@ -137,7 +137,7 @@ describe('what a task or the team sends', () => {
 	it('says a 500 in words for the reader, under the button that assigns', async () => {
 		lists['/api/admin/staff'] = () => [theo, { ...theo, id: 'ines', firstName: 'Inès' }];
 		instead['POST /api/admin/events/dinner/staff'] = failed;
-		const panel = await open('Team');
+		const panel = await open('Staff');
 		await press('Assigner du staff');
 		await fireEvent.change(screen.getByLabelText('Membre du staff'), { target: { value: 'ines' } });
 		await fireEvent.change(screen.getByLabelText(/^Rôle$/), { target: { value: 'bar' } });

@@ -5,6 +5,8 @@
 	import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Tag, Trash2 } from '@lucide/svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import Question from '#lib/components/admin/Question.svelte';
+	import RowActions from '#lib/components/admin/RowActions.svelte';
+	import type { RowActionItem } from '#lib/components/admin/row-actions.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -133,6 +135,10 @@
 
 	const countOf = ({ talentCount = 0 }: Category) => `${talentCount} ${talentCount > 1 ? 'talents' : 'talent'}`;
 	const rowButton = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer';
+	const actionsOf = (category: Category): RowActionItem[] => [
+		{ label: 'Modifier', icon: Edit, run: (from) => openEditDialog(category, from) },
+		{ label: 'Supprimer', icon: Trash2, danger: true, run: (from) => askDelete(category, from) }
+	];
 	const input = 'w-full px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 </script>
 
@@ -172,17 +178,6 @@
 	{/if}
 {/snippet}
 
-{#snippet actions(category: Category)}
-	<button type="button" onclick={(e) => openEditDialog(category, e.currentTarget)} class="{rowButton} text-foreground-alt hover:text-foreground hover:bg-muted">
-		<Edit size={16} aria-hidden="true" />
-		Modifier
-	</button>
-	<button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)} class="{rowButton} text-red-700 dark:text-red-300 hover:bg-muted">
-		<Trash2 size={16} aria-hidden="true" />
-		Supprimer
-	</button>
-{/snippet}
-
 {#if categories.length === 0}
 	<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 		<Tag size={48} class="mx-auto mb-4 text-muted-foreground" />
@@ -212,7 +207,7 @@
 						<td class="px-3 xl:px-4 py-3">{@render arrows(category, index)}</td>
 						<td class="px-3 xl:px-4 py-3">{@render status(category.published)}</td>
 						<td class="px-3 xl:px-4 py-3">
-							<div class="flex items-center justify-end gap-1">{@render actions(category)}</div>
+							<RowActions name={category.displayNameFr} list="talent-categories" actions={actionsOf(category)} />
 						</td>
 					</tr>
 				{/each}
@@ -233,8 +228,8 @@
 					<span>{countOf(category)}</span>
 				</div>
 				{@render arrows(category, index)}
-				<div class="flex flex-wrap justify-between gap-2 pt-3 border-t border-border-card">
-					{@render actions(category)}
+				<div class="pt-3 border-t border-border-card">
+					<RowActions name={category.displayNameFr} list="talent-categories" actions={actionsOf(category)} card />
 				</div>
 			</div>
 		{/each}

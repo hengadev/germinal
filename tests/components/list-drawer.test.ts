@@ -55,6 +55,15 @@ describe('the drawer of filters', () => {
 		expect(within(drawer()).getByRole('group', { name: 'Passées' })).toBeInTheDocument();
 	});
 
+	it('keeps in sight the button that shows the results', async () => {
+		draw();
+		await open();
+		const end = drawer().querySelector<HTMLElement>('[data-drawer-end]')!;
+		expect(within(end).getByRole('button', { name: /^Voir le/ })).toBeInTheDocument();
+		// At the very end: what would come after it would push it out of sight.
+		expect(end.parentElement?.lastElementChild).toBe(end);
+	});
+
 	it('goes back to the first page on another choice', async () => {
 		draw('/admin/reservations?page=3');
 		await fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'booked' } });
