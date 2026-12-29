@@ -166,7 +166,7 @@
 				<span class="flex flex-wrap items-center justify-between gap-x-2">
 					<span class="text-sm font-semibold {active ? 'text-foreground' : 'text-foreground-alt'}">{MEAL[kind]}</span>
 					{#if m.differs || m.count > 0}
-						<span class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
+						<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
 							<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 							{m.differs ? 'personnalisé' : `${m.count} exception${m.count > 1 ? 's' : ''}`}
 						</span>

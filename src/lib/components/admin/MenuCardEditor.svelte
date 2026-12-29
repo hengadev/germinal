@@ -81,10 +81,10 @@
 
 	// Inputs that read as the printed card until touched.
 	const BARE =
-		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60';
-	const LABEL = `${BARE} text-[11px] uppercase tracking-[0.2em] text-muted-foreground`;
+		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground';
+	const LABEL = `${BARE} text-xs uppercase tracking-[0.2em] text-muted-foreground`;
 	const TOOL =
-		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
+		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-xs text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
 </script>
 
 <datalist id="menu-course-labels">
@@ -242,7 +242,7 @@
 									bind:value={dish.noteEn}
 									placeholder={dish.noteFr || 'Note (optional)'}
 									aria-label="Note du « ou » du plat {d + 1} de l’étape {i + 1} (anglais)"
-									class="{BARE} text-[10px] uppercase tracking-[0.15em] text-muted-foreground"
+									class="{BARE} text-xs uppercase tracking-[0.15em] text-muted-foreground"
 								/>
 							{:else}
 								<input
@@ -250,7 +250,7 @@
 									bind:value={dish.noteFr}
 									placeholder="Une note ? Options sans gluten…"
 									aria-label="Note du « ou » du plat {d + 1} de l’étape {i + 1}"
-									class="{BARE} text-[10px] uppercase tracking-[0.15em] text-muted-foreground"
+									class="{BARE} text-xs uppercase tracking-[0.15em] text-muted-foreground"
 								/>
 							{/if}
 						{/if}

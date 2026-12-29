@@ -121,7 +121,7 @@
                     <div class="my-3 mx-3 border-t border-border-card" role="separator"></div>
                 {/if}
             {:else}
-                <p class="px-3 {groupIndex > 0 ? 'pt-4' : ''} pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-3 {groupIndex > 0 ? 'pt-4' : ''} pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
             {/if}
             <ul class="space-y-0.5" aria-label={group.label}>
                 {#each group.items as item (item.href)}
@@ -143,7 +143,7 @@
                                 <span class="tracking-tight">{item.label}</span>
                                 <NavBadge count={badge} class="ml-auto text-xs px-2 py-0.5 min-w-5" />
                             {:else}
-                                <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 right-1.5 text-[10px] px-1 min-w-4 leading-4" />
+                                <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 right-1.5 text-xs px-1 min-w-4 leading-4" />
                             {/if}
                         </a>
                     </li>

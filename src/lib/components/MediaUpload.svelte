@@ -882,7 +882,7 @@
 		bottom: 0.5rem;
 		left: 0.5rem;
 		padding: 0.125rem 0.5rem;
-		font-size: 0.625rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		color: white;
 		background-color: rgba(0, 0, 0, 0.6);

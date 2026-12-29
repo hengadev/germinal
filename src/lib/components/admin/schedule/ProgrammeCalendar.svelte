@@ -241,7 +241,7 @@
 				type="button"
 				onclick={() => selectWeekday(weekday.day)}
 				title="Sélectionner tous les {weekday.long}s"
-				class="py-1.5 text-[11px] sm:text-xs font-medium text-foreground-alt rounded-md hover:bg-muted hover:text-foreground capitalize cursor-pointer"
+				class="py-1.5 text-xs font-medium text-foreground-alt rounded-md hover:bg-muted hover:text-foreground capitalize cursor-pointer"
 			>
 				<span class="sm:hidden">{weekday.long.slice(0, 2)}</span><span class="hidden sm:inline">{weekday.long.slice(0, 3)}.</span>
 			</button>
@@ -278,7 +278,7 @@
 					</span>
 					{#if reserved[date]}
 						<!-- Said in full in the cell's name. -->
-						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-[9px] min-[360px]:text-[10px] sm:text-[11px] leading-none tabular-nums">{reserved[date]} rés.</span>
+						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-xs leading-none tabular-nums tracking-tighter min-[360px]:tracking-normal">{reserved[date]} rés.</span>
 					{/if}
 					{#if isDay && programme.isCustom(date)}
 						<span class="absolute {reserved[date] ? 'top-1 left-1.5' : 'bottom-1.5 left-1/2 -translate-x-1/2'} size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>

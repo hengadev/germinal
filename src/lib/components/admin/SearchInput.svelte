@@ -59,6 +59,6 @@
 			<X size={14} />
 		</button>
 	{:else}
-		<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-[11px] text-muted-foreground" aria-hidden="true">/</kbd>
+		<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-xs text-muted-foreground" aria-hidden="true">/</kbd>
 	{/if}
 </div>

@@ -193,7 +193,7 @@
                     </svg>
                     <!-- In the corner, above the three lines. The name of the button says it. -->
                     <span aria-hidden="true">
-                        <NavBadge count={menuCount} class="absolute top-0 right-0 text-[10px] px-1 min-w-4 leading-4" />
+                        <NavBadge count={menuCount} class="absolute top-0 right-0 text-xs px-1 min-w-4 leading-4" />
                     </span>
                 </button>
             </div>
@@ -225,13 +225,13 @@
                 <a
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    class="relative flex-1 flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
+                    class="relative flex-auto flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
                         ? 'text-foreground'
                         : 'text-foreground-alt hover:text-foreground'}"
                 >
                     <item.icon size={20} strokeWidth={2} />
-                    <span class="text-[10px] font-medium">{item.shortLabel ?? item.label}</span>
-                    <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-[10px] px-1 min-w-4 leading-4" />
+                    <span class="text-xs font-medium whitespace-nowrap max-[359px]:tracking-tight">{item.shortLabel ?? item.label}</span>
+                    <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-xs px-1 min-w-4 leading-4" />
                 </a>
             {/each}
         </div>
@@ -265,7 +265,7 @@
         <!-- Menu Items: the rest of the navigation, under the sidebar's headings -->
         {#each menuGroups as group (group.label)}
             <div>
-                <p class="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
                 {#each group.items as item (item.href)}
                     {@const active = isAdminNavActive(item.href, page.url.pathname)}
                     {@const badge = badgeOf(item)}

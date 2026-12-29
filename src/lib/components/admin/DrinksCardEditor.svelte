@@ -91,10 +91,10 @@
 
 	// Inputs that read as the printed card until touched.
 	const BARE =
-		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60';
-	const LABEL = `${BARE} text-[11px] uppercase tracking-[0.2em] text-muted-foreground`;
+		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground';
+	const LABEL = `${BARE} text-xs uppercase tracking-[0.2em] text-muted-foreground`;
 	const TOOL =
-		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
+		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-xs text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
 </script>
 
 <div class="flex flex-wrap items-center gap-2 border-b border-border-card pb-3">
@@ -207,9 +207,9 @@
 										bind:value={drink.price}
 										placeholder="Prix"
 										aria-label="Prix de la boisson {d + 1} de la section {s + 1} (facultatif)"
-										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60"
+										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground"
 										style="font-family: var(--font-sans)"
-										messageClass="-ml-44 min-h-4 w-64 text-right text-[11px] leading-4"
+										messageClass="-ml-44 min-h-4 w-64 text-right text-xs leading-4"
 									/>
 								</div>
 								{#if section.drinks.length > 1}
