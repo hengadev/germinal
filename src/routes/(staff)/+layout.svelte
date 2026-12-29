@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { afterNavigate, beforeNavigate } from "$app/navigation";
+    import { afterNavigate, beforeNavigate, snapshot } from "$app/navigation";
     import { page } from "$app/state";
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
@@ -72,6 +72,16 @@
     let mainEl: HTMLElement;
     afterNavigate(({ from, to }) => {
         if (from && from.url.pathname !== to?.url.pathname) mainEl.scrollTop = 0;
+    });
+
+    // A Back or a reload finds the place again, once the page is drawn. The page of an Event
+    // keeps its own, one for each tab (event-view).
+    snapshot({
+        id: "staff-main-place",
+        capture: () => (page.url.pathname.startsWith("/staff/events/") ? null : mainEl.scrollTop),
+        restore: (top: number | null) => {
+            if (top !== null) mainEl.scrollTop = top;
+        },
     });
 
     // Set up toast context for all staff pages

@@ -13,6 +13,9 @@
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();
@@ -38,6 +41,11 @@
 			return { label: 'Épuisée', classes: 'bg-muted text-muted-foreground' };
 		return { label: 'Active', classes: 'bg-foreground/10 text-foreground' };
 	}
+
+	// The search and the status are in the address, and the server answers them.
+	const list = listAddress({ typed: ['search'] });
+	const filtered = $derived(Boolean(data.search || data.status));
+	const showAll = () => list.clear('status');
 
 	// « Émettre une carte » : a modal, like the other « create » actions.
 	let issueOpen = $state(false);
@@ -100,7 +108,7 @@
 
 	<!-- Search and status filter -->
 	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<form action="/admin/cartes-cadeaux" method="get" class="flex flex-col sm:flex-row gap-4">
+		<div class="flex flex-col sm:flex-row gap-4">
 			<div class="flex-1">
 				<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Rechercher</label>
 				<div class="relative">
@@ -108,8 +116,7 @@
 					<input
 						id="{uid}-search"
 						type="text"
-						name="search"
-						value={data.search}
+						bind:value={list.typed.search}
 						placeholder="Code, nom ou email…"
 						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
@@ -119,7 +126,8 @@
 				<label for="{uid}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
 				<select
 					id="{uid}-status"
-					name="status"
+					value={data.status}
+					onchange={(event) => list.choose({ status: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
 					{#each statusOptions as option (option.value)}
@@ -127,20 +135,20 @@
 					{/each}
 				</select>
 			</div>
-			<div class="flex items-end">
-				<button type="submit" class="px-4 py-2.5 border border-border-input rounded-lg text-sm text-foreground hover:bg-muted">Appliquer</button>
-			</div>
-		</form>
-		<p class="mt-3 text-sm text-muted-foreground">
-			{data.cards.length} carte{data.cards.length > 1 ? 's' : ''}
-		</p>
+		</div>
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<p>{data.cards.length} carte{data.cards.length > 1 ? 's' : ''}</p>
+			<ResetFilters shown={filtered} onreset={showAll} />
+		</div>
 	</div>
 
-	{#if data.cards.length === 0}
+	{#if data.cards.length === 0 && filtered}
+		<NoResult onreset={showAll} />
+	{:else if data.cards.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Gift size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune carte trouvée</h2>
-			<p class="text-muted-foreground">Ajustez la recherche ou émettez une première carte.</p>
+			<p class="text-muted-foreground">Émettez une première carte.</p>
 		</div>
 	{:else}
 		<div class="bg-background rounded-lg border border-border-card overflow-hidden">

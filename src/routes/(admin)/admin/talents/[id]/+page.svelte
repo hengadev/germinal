@@ -1,7 +1,8 @@
 <script lang="ts">
+	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
+	import { User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
@@ -37,7 +38,8 @@
 		done: async ({ success }) => {
 			saved = sent;
 			toast.success('Succès', success ?? 'Talent mis à jour');
-			await goto('/admin/team');
+			// In place of the form: a way back must not find it sent.
+			await goto('/admin/team', { replace: true });
 			return false;
 		}
 	});
@@ -107,15 +109,8 @@
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
+		<BackLink href="/admin/team" />
 		<div class="flex items-start gap-3 mb-8">
-			<a
-				href="/admin/team"
-				aria-label="Retour aux talents"
-				title="Retour aux talents"
-				class="shrink-0 inline-flex items-center justify-center size-9 lg:size-10 -ml-2 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-			>
-				<ArrowLeft size={20} />
-			</a>
 			<div>
 				<h1 class="text-3xl lg:text-4xl font-bold mb-2">Modifier le Talent</h1>
 				<p class="text-muted-foreground">

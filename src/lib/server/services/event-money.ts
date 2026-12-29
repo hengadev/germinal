@@ -3,13 +3,21 @@
  * Event, Analytiques and their files read, and the first page and the Clients.
  *
  * What a Guest paid online is what was received, less what was given back,
- * taken off once:
+ * taken off once, and never more than was received:
  * - the bank card: the amount of its Payment, once it went through, less its
- *   `refunded_amount`;
+ *   `refunded_amount`, less what Stripe refused and someone gave back by
+ *   another means (« C’est rendu »), less what the bank gave back to the Guest
+ *   by settling a dispute in their favour (`disputes.status = 'lost'`; one
+ *   that is open or won moves nothing);
  * - the gift card: `gift_card_amount`, what it paid when the booking was made,
- *   less what was put back on the card since, the ledger's 'refund' lines. Only
- *   once the Reservation was sold, that is confirmed or cancelled: an expired
- *   one gave its card everything back, and one under way may still do so.
+ *   less what was put back on the card since, the ledger's 'refund' lines, less
+ *   what it could not take and someone gave back by another means. Only once
+ *   the Reservation was sold, that is confirmed or cancelled: an expired one
+ *   gave its card everything back, and one under way may still do so.
+ *
+ * A refused refund closed with « Plus rien à rendre » changes nothing. What was
+ * given by another means is known by the Journal only, which is erased after
+ * three years (jobs/purge-personal-data.ts).
  *
  * What a Guest paid on site is the Balance: on the terminal, and with gift cards
  * at the door (the ledger's 'door' lines, never part of `gift_card_amount`).
@@ -27,6 +35,7 @@ import type { CurrencyMoney } from '#lib/utils/bilan.ts';
 import { db } from '../db';
 import { events, eventSessions, payments, reservations } from '../db/schema';
 import { giftCardPaidAtDoor } from './door-payments';
+import { depositsGivenByHand } from './deposit';
 
 type PaymentStatus = (typeof payments.$inferSelect)['status'];
 
@@ -56,9 +65,10 @@ const WENT_THROUGH: PaymentStatus[] = ['succeeded', 'partially_refunded', 'refun
 type Asked = Omit<OnlinePayment, 'received' | 'givenBack'>;
 
 /** The rule for the bank card. `status` is the one of the Payment. */
-export function paidByBankCard(asked: Asked, refundedAmount: number): OnlinePayment {
-	const wentThrough = WENT_THROUGH.includes(asked.status);
-	return withStatus({ ...asked, received: wentThrough ? asked.amount : 0, givenBack: wentThrough ? refundedAmount : 0 });
+export function paidByBankCard(asked: Asked, givenBack: number): OnlinePayment {
+	const received = WENT_THROUGH.includes(asked.status) ? asked.amount : 0;
+	// A lost dispute and a refund by another means can tell of the same money.
+	return withStatus({ ...asked, received, givenBack: Math.min(received, givenBack) });
 }
 
 /** Given back in full, in part or not at all: said by the amounts, whatever paid them. */
@@ -75,7 +85,14 @@ const putBackOnGiftCard = sql<number>`(
 	where l.reservation_id = reservations.id and l.reason = 'refund'
 )`;
 
-/** Every payment asked online, for some Events or Reservations, or since a date: two queries, however many. */
+/** What the bank gave back to the Guest of a Payment: the disputes that it settled for them. */
+const lostToDisputes = sql<number>`(
+	select coalesce(sum(d.amount), 0)::int
+	from disputes d
+	where d.payment_id = payments.id and d.status = 'lost'
+)`;
+
+/** Every payment asked online, for some Events or Reservations, or since a date: three queries, however many. */
 export async function onlinePayments(
 	only: { eventIds?: string[]; reservationIds?: string[]; since?: Date | null } = {}
 ): Promise<OnlinePayment[]> {
@@ -92,7 +109,7 @@ export async function onlinePayments(
 		titleFr: events.titleFr,
 		titleEn: events.titleEn,
 	};
-	const [byBankCard, byGiftCard] = await Promise.all([
+	const [byBankCard, byGiftCard, byHand] = await Promise.all([
 		db
 			.select({
 				...booking,
@@ -101,6 +118,7 @@ export async function onlinePayments(
 				status: payments.status,
 				amount: payments.amount,
 				refundedAmount: payments.refundedAmount,
+				lost: lostToDisputes,
 			})
 			.from(payments)
 			.innerJoin(reservations, eq(reservations.id, payments.reservationId))
@@ -127,17 +145,22 @@ export async function onlinePayments(
 					since ? gte(reservations.createdAt, since) : undefined
 				)
 			),
+		depositsGivenByHand(),
 	]);
 
 	// Missing on an Event published unfinished (ADR 0008).
-	const all = byBankCard.map(({ titleFr, titleEn, refundedAmount, ...asked }) =>
-		paidByBankCard({ ...asked, eventTitle: adminEventTitle({ titleFr, titleEn }) }, refundedAmount)
+	const all = byBankCard.map(({ titleFr, titleEn, refundedAmount, lost, ...asked }) =>
+		paidByBankCard(
+			{ ...asked, eventTitle: adminEventTitle({ titleFr, titleEn }) },
+			refundedAmount + (byHand.get(asked.reservationId)?.bankCard ?? 0) + lost
+		)
 	);
 	const received = new Map<string, number>();
 	all.forEach((payment, index) => {
 		if (payment.received > 0) received.set(payment.reservationId, index);
 	});
 	for (const { titleFr, titleEn, putBack, ...paid } of byGiftCard) {
+		const givenBack = Math.min(paid.amount, putBack + (byHand.get(paid.reservationId)?.giftCard ?? 0));
 		const index = received.get(paid.reservationId);
 		const card = index === undefined ? undefined : all[index];
 		if (index !== undefined && card && card.currency === paid.currency) {
@@ -146,10 +169,10 @@ export async function onlinePayments(
 				...card,
 				amount: card.amount + paid.amount,
 				received: card.received + paid.amount,
-				givenBack: card.givenBack + putBack,
+				givenBack: card.givenBack + givenBack,
 			});
 		} else {
-			all.push(withStatus({ ...paid, eventTitle: adminEventTitle({ titleFr, titleEn }), status: 'succeeded', received: paid.amount, givenBack: putBack }));
+			all.push(withStatus({ ...paid, eventTitle: adminEventTitle({ titleFr, titleEn }), status: 'succeeded', received: paid.amount, givenBack }));
 		}
 	}
 	return all;

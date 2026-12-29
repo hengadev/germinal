@@ -138,7 +138,7 @@ async function booking(
 	}
 
 	const camille = await admin();
-	const call = async (action: 'refund' | 'settleBalance' | 'undoSettleBalance' | 'cancel', fields: Record<string, string>, user = { id: camille.id, role: 'admin' }) => {
+	const call = async (action: 'refund' | 'settleBalance' | 'undoSettleBalance' | 'cancel' | 'closeRefused', fields: Record<string, string>, user = { id: camille.id, role: 'admin' }) => {
 		const answer = (await (await page()).actions[action]({
 			request: new Request('http://x/', { method: 'POST', body: new URLSearchParams(fields) }),
 			locals: { user }, params: { id },
@@ -147,7 +147,7 @@ async function booking(
 	};
 	const load = async () =>
 		(await (await page()).load({ params: { id }, locals: { user: { id: camille.id, role: 'admin' } } } as never)) as {
-			refundOwed: { kind: string; amount: number; detail: string } | null;
+			refundOwed: { kind: string; amount: number; detail: string; upTo: number | null } | null;
 			party: { depositPaid: number };
 			reservation: { status: string; balanceSettledAt: string | null; balanceSettledByName: string | null; lastSettlement: object; session: { event: object } };
 		};
@@ -372,6 +372,162 @@ describe('a Reservation kept on purpose', () => {
 		expect(await b.alerts()).toEqual([]);
 		await handleRefund({ payment_intent: `pi_${b.id}`, amount: 10000, amount_refunded: 10000 } as never);
 		expect(await b.alerts()).toEqual([{ kind: 'refunded_but_active', amount: 10000 }]);
+	});
+});
+
+describe('« C’est rendu » on a refused refund', () => {
+	const ACTIONS = { otherwise: 'reservation.refund_given_otherwise', nothing: 'reservation.refund_dropped' } as const;
+	type How = keyof typeof ACTIONS;
+	/** The window, as it sends one of its two answers. */
+	const press = (b: Awaited<ReturnType<typeof booking>>, how: How, upTo = 4320, user?: { id: string; role: string }) =>
+		b.call('closeRefused', { how, upTo: String(upTo) }, user);
+	const closings = async (b: Awaited<ReturnType<typeof booking>>) =>
+		(await b.journal()).filter((line) => Object.values<string>(ACTIONS).includes(line.action));
+	const refuseRefunds = () => (bank.refusal = stripeError('StripeInvalidRequestError', 'Charge ch_1 has been charged back.', 'charge_disputed'));
+	const nobodyWasWrittenTo = () => {
+		for (const send of Object.values(notifications)) expect(send).not.toHaveBeenCalled();
+	};
+
+	describe.each([
+		['otherwise', '43,20 € rendus à Elio Conti : c’est noté.', 5680],
+		['nothing', 'Plus rien à rendre à Elio Conti pour 43,20 € : c’est noté.', 10000],
+	] as const)('answered « %s »', (how, said, stillHeld) => {
+		it.each(['confirmed', 'cancelled', 'expired'] as const)('the alert of a %s Reservation goes, and no money moves', async (status) => {
+			const b = await booking({ status });
+			const before = await b.row();
+			expect((await b.load()).refundOwed).toMatchObject({ kind: 'refund_failed', amount: 4320, upTo: 4320 });
+
+			expect((await press(b, how)).said).toBe(said);
+			// Whoever has no seat is still owed the rest of what they paid.
+			const rest = status === 'expired' ? [{ kind: 'paid_without_seat', amount: 5680 }] : [];
+			expect(await b.alerts()).toEqual(rest);
+			expect((await b.load()).party.depositPaid).toBe(stillHeld);
+			expect(await closings(b)).toMatchObject([
+				{ action: ACTIONS[how], adminId: b.camille.id, createdAt: expect.any(Date), metadata: { amount: 4320, currency: 'EUR' } },
+			]);
+			expect([bank.asked, await b.refunded(), await b.row()]).toEqual([0, 0, before]);
+			nobodyWasWrittenTo();
+		});
+
+		it('counts once when pressed twice, or by two Admins at once', async () => {
+			const b = await booking();
+			const other = { id: (await admin('Noé')).id, role: 'admin' };
+			const answers = await Promise.all([press(b, how), press(b, how, 4320, other)]);
+			expect(answers.map((answer) => answer.said).sort()).toEqual([said, 'C’était déjà noté.'].sort());
+			expect((await press(b, how)).said).toBe('C’était déjà noté.');
+			expect(await closings(b)).toHaveLength(1);
+			expect((await b.load()).party.depositPaid).toBe(stillHeld);
+		});
+
+		it('leaves what was refused since the page was opened', async () => {
+			const b = await booking();
+			refuseRefunds();
+			await b.refund('70');
+			expect((await press(b, how)).said).toBe(said);
+			expect((await b.load()).refundOwed).toMatchObject({ amount: 2680, upTo: 7000 });
+			// The same press again closes nothing of the new amount.
+			expect((await press(b, how)).said).toBe('C’était déjà noté.');
+			expect(await b.alerts()).toEqual([{ kind: 'refund_failed', amount: 2680 }]);
+		});
+
+		it('asks again only for what is refused after it', async () => {
+			const b = await booking();
+			await press(b, how);
+			refuseRefunds();
+			await b.refund('20');
+			expect((await b.load()).refundOwed).toMatchObject({ amount: 2000, upTo: 6320 });
+			expect((await press(b, how)).said).toBe('C’était déjà noté.');
+			await press(b, how, 6320);
+			expect(await b.alerts()).toEqual([]);
+			expect((await closings(b)).map((line) => line.metadata)).toMatchObject([{ amount: 4320 }, { amount: 2000 }]);
+		});
+
+		it('then a cancellation by Germinal gives back what is still held, and nothing after it', async () => {
+			const b = await booking();
+			await press(b, how);
+			await b.call('cancel', { cancelledBy: 'germinal' });
+			expect([left(), await b.refunded()]).toEqual([stillHeld, stillHeld]);
+			expect(await b.alerts()).toEqual([]);
+			expect((await b.refund('1')).said).toBe('Le maximum est de 0,00 €.');
+			expect(left()).toBe(stillHeld);
+		});
+
+		it('then a cancellation by the Guest, and a gesture, never give more than is held', async () => {
+			const b = await booking();
+			await press(b, how);
+			await b.call('cancel', { cancelledBy: 'guest', amount: '10' });
+			// A gesture on the cancelled Reservation: all that is left, once.
+			const rest = stillHeld - 1000;
+			expect((await b.refund(String(rest / 100))).said).toMatch(/remboursés\.$/);
+			expect([left(), await b.refunded()]).toEqual([stillHeld, stillHeld]);
+			expect((await b.refund('1')).said).toBe('Le maximum est de 0,00 €.');
+			expect(await b.alerts()).toEqual([]);
+		});
+	});
+
+	it('two answers at once: the first one counts', async () => {
+		const b = await booking();
+		const answers = await Promise.all([press(b, 'otherwise'), press(b, 'nothing')]);
+		expect(answers.map((answer) => answer.said)).toContain('C’était déjà noté.');
+		expect(await closings(b)).toHaveLength(1);
+	});
+
+	it('is not there for a request that Stripe left without an answer: that one is asked again first', async () => {
+		const b = await booking({ lastError: null, status: 'cancelled' });
+		bank.losesAnswers = true;
+		bank.gave = 0;
+		await b.refund('43,20');
+		expect((await b.load()).refundOwed).toMatchObject({ amount: 4320, upTo: null });
+		expect((await press(b, 'otherwise')).said).toBe('Stripe n’a pas répondu pour ce remboursement : redemandez-le d’abord.');
+		expect(await closings(b)).toEqual([]);
+		expect(await b.alerts()).toEqual([{ kind: 'refund_failed', amount: 4320 }]);
+	});
+
+	it('writes nothing once Stripe has given a part back since the page was opened', async () => {
+		const b = await booking();
+		const { handleRefund } = await import('../../src/lib/server/services/payments');
+		await handleRefund({ payment_intent: `pi_${b.id}`, amount: 10000, amount_refunded: 2000 } as never);
+		expect((await press(b, 'otherwise')).said).toBe('Le montant à rendre a changé : vérifiez avant de recommencer.');
+		expect((await b.load()).refundOwed).toMatchObject({ amount: 2320, upTo: 2320 });
+		expect(await closings(b)).toEqual([]);
+	});
+
+	it('what Stripe gives back after all is written down, and nothing is given a third time', async () => {
+		const b = await booking();
+		await press(b, 'otherwise');
+		const { handleRefund } = await import('../../src/lib/server/services/payments');
+		await handleRefund({ payment_intent: `pi_${b.id}`, amount: 10000, amount_refunded: 4320 } as never);
+		expect(await b.refunded()).toBe(4320);
+		// 100,00 paid, 43,20 by hand and 43,20 by Stripe: 13,60 are left.
+		expect((await b.load()).party.depositPaid).toBe(1360);
+		expect(await b.alerts()).toEqual([]);
+		await b.call('cancel', { cancelledBy: 'germinal' });
+		expect(left()).toBe(1360);
+	});
+
+	it('a late payment delivered again does not pay back what was given by hand', async () => {
+		const b = await booking({ status: 'expired' });
+		await press(b, 'otherwise');
+		const { handleCheckoutSuccess } = await import('../../src/lib/server/services/payments');
+		await handleCheckoutSuccess({ id: `pi_${b.id}`, payment_intent: `pi_${b.id}`, payment_status: 'paid' } as never);
+		expect(bank.asked).toBe(0);
+	});
+
+	it('nothing is asked of a payment without a seat once all of it is closed', async () => {
+		for (const how of ['otherwise', 'nothing'] as const) {
+			await setupTestDatabase();
+			const b = await booking({ status: 'expired', lastError: 'Refund failed: {"target":10000,"code":"charge_disputed","message":"Disputed."}' });
+			await press(b, how, 10000);
+			expect(await b.alerts()).toEqual([]);
+		}
+	});
+
+	it('takes nothing from a page that names no amount or no answer, nor from the Staff', async () => {
+		const b = await booking();
+		expect((await b.call('closeRefused', { how: 'otherwise' })).said).toBe('Cette page n’est plus à jour. Rechargez-la.');
+		expect((await b.call('closeRefused', { upTo: '4320' })).said).toBe('Cette page n’est plus à jour. Rechargez-la.');
+		await expect(press(b, 'otherwise', 4320, { id: b.camille.id, role: 'staff' })).rejects.toMatchObject({ status: 403 });
+		expect(await closings(b)).toEqual([]);
 	});
 });
 

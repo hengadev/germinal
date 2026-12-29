@@ -21,6 +21,8 @@ import { isUuid } from '#lib/utils/uuid.ts';
 
 /** What À traiter says that this Reservation is owed. */
 type RefundOwed = Pick<MoneyAlert, 'kind' | 'amount' | 'detail'> & {
+	/** For « C’est rendu »; null when the button is not offered. */
+	upTo: number | null;
 	stripeSays: string | null;
 	guestWasTold: boolean;
 	unanswered: boolean;
@@ -105,6 +107,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				giftCardOwedOtherwise: 0,
 				giftCardOwedUpTo: 0,
 				givenOtherwise: [] as { amount: number; at: string }[],
+				refusedClosed: [] as { amount: number; otherwise: boolean; at: string }[],
 				giftCardDoorRedemptions: [],
 				extrasAmount: 0,
 				extras: [] as { extraId: string; nameFr: string; unit: 'per_person' | 'per_unit'; unitPrice: number; quantity: number }[],
@@ -240,6 +243,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			stripeSays: alert.stripeSays ?? null,
 			guestWasTold: alert.guestWasTold ?? false,
 			unanswered: alert.unanswered ?? false,
+			upTo: alert.refusedUpTo ?? null,
 		};
 		const giftCardPaidAtDoor = doorRedemptions.reduce((paid: number, row: { amount: number }) => paid - row.amount, 0);
 
@@ -291,6 +295,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				giftCardOwedOtherwise: deposit.owedOtherwise,
 				giftCardOwedUpTo: deposit.owedOtherwiseEver,
 				givenOtherwise: deposit.givenOtherwise.map(({ amount, at }) => ({ amount, at: at.toISOString() })),
+				refusedClosed: deposit.refusedClosed.map((closed) => ({ ...closed, at: closed.at.toISOString() })),
 				// Issue 066: gift cards redeemed at the door for the Balance.
 				giftCardDoorRedemptions,
 				// The Extras chosen at booking (issue 068), and their share of
@@ -466,6 +471,18 @@ export const actions: Actions = {
 			logger.error({ err, reservationId: params.id }, 'Admin refund failed');
 			return fail(500, { error: 'Le remboursement n’a pas abouti. Réessayez avec le même montant : il ne partira pas deux fois.' });
 		}
+	},
+
+	/** « C’est rendu » on a refused refund: given by another means, or nothing left to give. */
+	closeRefused: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+		const formData = await request.formData();
+		const { CLOSINGS, closeRefusedRefund } = await import('#lib/server/services/refund-failure.ts');
+		const how = CLOSINGS.find((closing) => closing === formData.get('how'));
+		if (!how) return fail(400, { error: 'Cette page n’est plus à jour. Rechargez-la.' });
+		const upTo = Number(formData.get('upTo') || NaN);
+		const result = await closeRefusedRefund({ reservationId: params.id, upTo, how, actorId: locals.user!.id });
+		return result.ok ? { message: result.message } : fail(400, { error: result.error });
 	},
 
 	/** « C’est rendu »: what a gift card could not take was given back by hand. */

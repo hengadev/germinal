@@ -31,6 +31,12 @@ export interface DepositPaid {
 	owedOtherwiseEver: number;
 	/** Given back by hand, as someone said it, oldest first. */
 	givenOtherwise: { amount: number; at: Date }[];
+	/**
+	 * Refunds that Stripe refused and that someone closed (« C’est rendu »),
+	 * oldest first. Given by another means (`otherwise`), the amount is no
+	 * longer held; with nothing left to give back, it still is.
+	 */
+	refusedClosed: { amount: number; otherwise: boolean; at: Date }[];
 	/** What a bank card paid; null when a gift card paid everything, or nobody. */
 	payment: Payment | null;
 }
@@ -39,6 +45,99 @@ export interface DepositPaid {
 export const OWED_OTHERWISE_ACTION = 'reservation.refund_failed';
 /** The Journal's action once a person has given such an amount back. */
 export const GIVEN_OTHERWISE_ACTION = 'reservation.given_otherwise';
+/** The Journal's two ways of closing a refund that Stripe refused. */
+export const REFUSED_GIVEN_OTHERWISE_ACTION = 'reservation.refund_given_otherwise';
+export const REFUSED_NOTHING_OWED_ACTION = 'reservation.refund_dropped';
+
+interface JournalLine {
+	reservationId: string | null;
+	action: string;
+	metadata: unknown;
+	at: Date;
+}
+
+/** The Journal's lines about money given back by hand, oldest first. */
+async function moneyLines(runner: typeof db, reservationIds?: string[]): Promise<JournalLine[]> {
+	return runner
+		.select({
+			reservationId: auditLog.entityId,
+			action: auditLog.action,
+			metadata: auditLog.metadata,
+			at: auditLog.createdAt,
+		})
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.entityType, 'reservation'),
+				inArray(auditLog.action, [
+					OWED_OTHERWISE_ACTION,
+					GIVEN_OTHERWISE_ACTION,
+					REFUSED_GIVEN_OTHERWISE_ACTION,
+					REFUSED_NOTHING_OWED_ACTION,
+				]),
+				reservationIds ? inArray(auditLog.entityId, reservationIds) : undefined
+			)
+		)
+		.orderBy(asc(auditLog.createdAt));
+}
+
+const amountOf = (metadata: unknown) => (metadata as { amount: number }).amount;
+const sumOf = (amounts: { amount: number }[]) => amounts.reduce((sum, { amount }) => sum + amount, 0);
+
+/** What the lines of one Reservation tell. */
+function readMoneyLines(lines: JournalLine[]) {
+	const owed = lines
+		.filter((line) => line.action === OWED_OTHERWISE_ACTION)
+		.map(({ metadata }) => metadata as { owedOtherwise?: number; giftCard?: GiftCardRefusal; door?: boolean } | null);
+	const owedOtherwiseEver = owed.reduce((sum, line) => sum + (line?.owedOtherwise ?? 0), 0);
+	// What a card paid at the door is no part of the Deposit: it takes nothing from its share.
+	const ofTheDeposit = owed.reduce((sum, line) => (line?.door ? sum : sum + (line?.owedOtherwise ?? 0)), 0);
+	const givenOtherwise = lines
+		.filter((line) => line.action === GIVEN_OTHERWISE_ACTION)
+		.map(({ metadata, at }) => ({ amount: amountOf(metadata), at }));
+	const refusedClosed = lines
+		.filter((line) => line.action === REFUSED_GIVEN_OTHERWISE_ACTION || line.action === REFUSED_NOTHING_OWED_ACTION)
+		.map(({ action, metadata, at }) => ({
+			amount: amountOf(metadata),
+			otherwise: action === REFUSED_GIVEN_OTHERWISE_ACTION,
+			at,
+		}));
+
+	// The amounts are closed oldest first: of what was given, the part that was of the Deposit.
+	let left = sumOf(givenOtherwise);
+	let depositGiven = 0;
+	for (const line of owed) {
+		const part = Math.min(line?.owedOtherwise ?? 0, left);
+		left -= part;
+		if (!line?.door) depositGiven += part;
+	}
+
+	return {
+		owed,
+		owedOtherwiseEver,
+		ofTheDeposit,
+		givenOtherwise,
+		owedOtherwise: owedOtherwiseEver - sumOf(givenOtherwise),
+		refusedClosed,
+		/** Of the Deposit, what left by another means, by what had paid it. */
+		byHand: { bankCard: sumOf(refusedClosed.filter((line) => line.otherwise)), giftCard: depositGiven },
+	};
+}
+
+/**
+ * What people gave back by hand of every Deposit, by Reservation id. One query
+ * whatever is asked of it: such lines are rare.
+ */
+export async function depositsGivenByHand(): Promise<Map<string, { bankCard: number; giftCard: number }>> {
+	const lines = new Map<string, JournalLine[]>();
+	for (const line of await moneyLines(db)) {
+		if (!line.reservationId) continue;
+		const own = lines.get(line.reservationId);
+		if (own) own.push(line);
+		else lines.set(line.reservationId, [line]);
+	}
+	return new Map([...lines].map(([id, own]) => [id, readMoneyLines(own).byHand]));
+}
 
 /** The Deposits of several Reservations, by id. */
 export async function depositsPaid(
@@ -82,40 +181,14 @@ export async function depositsPaid(
 				)
 		: [];
 	// Every Reservation: a card used at the door can leave money to give by hand too.
-	const byHand: { reservationId: string | null; action: string; metadata: unknown; at: Date }[] = rows.length
-		? await runner
-				.select({
-					reservationId: auditLog.entityId,
-					action: auditLog.action,
-					metadata: auditLog.metadata,
-					at: auditLog.createdAt,
-				})
-				.from(auditLog)
-				.where(
-					and(
-						eq(auditLog.entityType, 'reservation'),
-						inArray(auditLog.action, [OWED_OTHERWISE_ACTION, GIVEN_OTHERWISE_ACTION]),
-						inArray(auditLog.entityId, reservationIds)
-					)
-				)
-				.orderBy(asc(auditLog.createdAt))
-		: [];
+	const byHand = rows.length ? await moneyLines(runner, reservationIds) : [];
 
 	for (const { id, giftCardAmount, payment } of rows) {
 		const own = lines.filter((line) => line.reservationId === id);
 		const giftCardRefunded = own.reduce((sum, line) => (line.reason === 'refund' ? sum + line.amount : sum), 0);
-		const ownByHand = byHand.filter((line) => line.reservationId === id);
-		const owed = ownByHand
-			.filter((line) => line.action === OWED_OTHERWISE_ACTION)
-			.map(({ metadata }) => metadata as { owedOtherwise?: number; giftCard?: GiftCardRefusal; door?: boolean } | null);
-		const owedOtherwiseEver = owed.reduce((sum, line) => sum + (line?.owedOtherwise ?? 0), 0);
-		// What a card paid at the door is no part of the Deposit: it takes nothing from its share.
-		const ofTheDeposit = owed.reduce((sum, line) => (line?.door ? sum : sum + (line?.owedOtherwise ?? 0)), 0);
-		const givenOtherwise = ownByHand
-			.filter((line) => line.action === GIVEN_OTHERWISE_ACTION)
-			.map(({ metadata, at }) => ({ amount: (metadata as { amount: number }).amount, at }));
-		const owedOtherwise = givenOtherwise.reduce((owed, { amount }) => owed - amount, owedOtherwiseEver);
-		const share = Math.max(0, giftCardAmount - giftCardRefunded - ofTheDeposit);
+		const journal = readMoneyLines(byHand.filter((line) => line.reservationId === id));
+		const { owed, owedOtherwise, owedOtherwiseEver, givenOtherwise, refusedClosed } = journal;
+		const share = Math.max(0, giftCardAmount - giftCardRefunded - journal.ofTheDeposit);
 
 		const card = own.find((line) => line.reason === 'booking');
 		let refusal: GiftCardRefusal | null = null;
@@ -124,9 +197,11 @@ export async function depositsPaid(
 		const giftCard = refusal || !card ? 0 : Math.min(share, card.room);
 		const lost = share - giftCard;
 
-		const bankCard = refundableAmount(payment);
+		const refundable = refundableAmount(payment);
+		// Stripe does not know what was given by another means: it is not offered again.
+		const bankCard = Math.max(0, refundable - journal.byHand.bankCard);
 		deposits.set(id, {
-			paid: bankCard + (payment?.refundedAmount ?? 0) + giftCardAmount,
+			paid: refundable + (payment?.refundedAmount ?? 0) + giftCardAmount,
 			held: {
 				giftCard,
 				bankCard,
@@ -137,6 +212,7 @@ export async function depositsPaid(
 			owedOtherwise,
 			owedOtherwiseEver,
 			givenOtherwise,
+			refusedClosed,
 			payment,
 		});
 	}
@@ -153,6 +229,7 @@ export async function depositPaid(runner: typeof db, reservationId: string): Pro
 			owedOtherwise: 0,
 			owedOtherwiseEver: 0,
 			givenOtherwise: [],
+			refusedClosed: [],
 			payment: null,
 		}
 	);

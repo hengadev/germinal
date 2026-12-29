@@ -4,6 +4,7 @@
     import { isLoading, locale } from 'svelte-i18n';
     import { browser } from '$app/env';
     import { afterNavigate } from '$app/navigation';
+    import { notePage } from '#lib/utils/way-back.ts';
     import { page } from '$app/state';
     import { onMount } from 'svelte';
     import Logo from '#lib/components/Logo.svelte';
@@ -37,6 +38,9 @@
         const { registerSW } = await import('virtual:pwa-register');
         registerSW({ immediate: true, onNeedReload: versionReady });
     });
+
+    // Where « ← Retour » may lead (way-back).
+    afterNavigate(notePage);
 
     // The next change of page brings the new version. A change of the address on the same page,
     // as a search box or a tab writes it, is not one.

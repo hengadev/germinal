@@ -7,7 +7,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
-import { events, eventSessions, giftCardLedger, giftCards, payments, reservations } from '../../src/lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+import { auditLog, disputes, events, eventSessions, giftCardLedger, giftCards, payments, reservations, users } from '../../src/lib/server/db/schema';
 import { addDays, dayOf } from '../../src/lib/utils/event-time';
 import { closeTestDatabase, getTestDatabase, seedServiceForSession, setupTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
@@ -113,6 +114,7 @@ async function booking(
 		if (giftCardBack) await testDb.insert(giftCardLedger).values({ ...line, amount: giftCardBack, reason: 'refund' });
 		if (giftCardAtDoor) await testDb.insert(giftCardLedger).values({ ...line, amount: -giftCardAtDoor, reason: 'door' });
 	}
+	return reservation.id;
 }
 
 const asAdmin = (address: string, params = {}) =>
@@ -317,5 +319,106 @@ describe('an Event paid in every way', () => {
 	it('an unknown period is the one of 30 days, on the page and in the file', async () => {
 		expect(await readAnalytiques('nope')).toBe(await readAnalytiques('30d'));
 		expect((await analytiquesFile('nope')).lines).toEqual((await analytiquesFile('30d')).lines);
+	});
+});
+
+describe('money that Stripe can no longer give back', () => {
+	// Received: 120,00 (bank card, 2 places) + 50,00 (gift card, 3 places, cancelled) + 90,00 (bank card, 1 place) = 260,00.
+	let id: string, refused: string, lost: string, disputed: string;
+	let adminId: string;
+	beforeEach(async () => {
+		const event = await pastEvent('Braises');
+		id = event.id;
+		refused = await booking(event.seatingId, { places: 2, card: 12000 });
+		lost = await booking(event.seatingId, { places: 3, status: 'cancelled', giftCard: 5000 });
+		disputed = await booking(event.seatingId, { places: 1, card: 9000 });
+		await testDb
+			.update(payments)
+			.set({ lastError: 'Refund failed: {"target":4320,"code":"charge_disputed","message":"Charged back."}' })
+			.where(eq(payments.reservationId, refused));
+		// What the card could not take: 20,00 paid at the door first, then 30,00 of the Deposit.
+		for (const [minutes, owedOtherwise, door] of [[2, 2000, true], [1, 3000, false]] as const) {
+			await testDb.insert(auditLog).values({
+				action: 'reservation.refund_failed', entityType: 'reservation', entityId: lost,
+				createdAt: new Date(Date.now() - minutes * 60_000), metadata: { amount: 0, owedOtherwise, ...(door ? { door } : {}) },
+			});
+		}
+		[{ id: adminId }] = await testDb
+			.insert(users)
+			.values({ email: `${crypto.randomUUID()}@example.com`, firstName: 'Camille', lastName: 'Roussel', passwordHash: 'x', role: 'admin' })
+			.returning();
+	});
+
+	const close = async (how: 'otherwise' | 'nothing', reservationId = refused, upTo = 4320) => {
+		const { closeRefusedRefund } = await import('../../src/lib/server/services/refund-failure');
+		expect(await closeRefusedRefund({ reservationId, upTo, how, actorId: adminId })).toMatchObject({ ok: true });
+	};
+	const giveByHand = async (upTo: number) => {
+		const { recordGivenOtherwise } = await import('../../src/lib/server/services/deposit');
+		expect(await recordGivenOtherwise({ reservationId: lost, upTo, actorId: adminId })).toMatchObject({ ok: true });
+	};
+	const dispute = async (reservationId: string, amount: number, status: (typeof disputes.$inferInsert)['status']) => {
+		const [payment] = await testDb.select().from(payments).where(eq(payments.reservationId, reservationId));
+		await testDb.insert(disputes).values({ paymentId: payment.id, stripeDisputeId: `dp_${++seq}`, status, amount });
+	};
+
+	/** The same two amounts, in the five places. */
+	async function reads(kept: string, givenBack: string) {
+		const comma = (amount: string) => amount.replace('.', ',');
+		expect(await readBilan()).toMatch(new RegExp(`Braises Terminé le [^€]*? — ${comma(kept)} € Total `));
+		expect(await readTab(id)).toContain(`Acomptes conservés ${comma(kept)} € Remboursements ${comma(givenBack)} € `);
+		expect(await readAnalytiques()).toContain(`${comma(kept)} € Payé en ligne`);
+		expect((await bilanFile()).lines[1].split(',').slice(-5)).toEqual(['EUR', kept, givenBack, '0.00', kept]);
+		expect((await analytiquesFile()).lines).toContain(`Payé en ligne,${kept},EUR`);
+	}
+
+	it('a refused refund given by another means counts as given back, once', async () => {
+		await reads('260.00', '0.00');
+		await close('otherwise');
+		await reads('216.80', '43.20');
+		await close('otherwise');
+		await reads('216.80', '43.20');
+	});
+
+	it('« Plus rien à rendre » changes nothing by itself', async () => {
+		await close('nothing');
+		await reads('260.00', '0.00');
+	});
+
+	it('what a gift card could not take counts once given, and only the part of the Deposit', async () => {
+		// The oldest is closed first: the 20,00 of the door, out of « Soldes encaissés » already.
+		await giveByHand(2000);
+		await reads('260.00', '0.00');
+		await giveByHand(5000);
+		await reads('230.00', '30.00');
+	});
+
+	it('a dispute that the bank settled for the Guest is no longer kept; open or won, nothing moves', async () => {
+		await dispute(disputed, 9000, 'needs_response');
+		await dispute(refused, 1000, 'won');
+		await reads('260.00', '0.00');
+		await testDb.update(disputes).set({ status: 'under_review' });
+		await reads('260.00', '0.00');
+		await testDb.update(disputes).set({ status: 'lost' }).where(eq(disputes.amount, 9000));
+		await reads('170.00', '90.00');
+	});
+
+	it('all of them together: 260,00 - 43,20 - 30,00 - 90,00', async () => {
+		await close('otherwise');
+		await giveByHand(5000);
+		await dispute(disputed, 9000, 'lost');
+		await reads('96.80', '163.20');
+	});
+
+	it('given by another means and lost to a dispute, on one payment: never below zero, never twice', async () => {
+		// The whole 120,00 was owed and given by hand, then the bank took it too: 120,00 came in, no more can leave.
+		await testDb
+			.update(payments)
+			.set({ lastError: 'Refund failed: {"target":12000,"code":"charge_disputed","message":"Charged back."}' })
+			.where(eq(payments.reservationId, refused));
+		await close('otherwise', refused, 12000);
+		await dispute(refused, 12000, 'lost');
+		// 50,00 + 90,00 are left, of the two others.
+		await reads('140.00', '120.00');
 	});
 });
