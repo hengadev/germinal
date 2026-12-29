@@ -180,7 +180,7 @@ describe('guest summary', () => {
 
 	it('counts visits, arrivals and No-shows only on Seatings that are over, and upcoming apart', async () => {
 		const { past, future } = await seedEvent();
-		// Past: party of 4, 3 in — a visit, so no No-show. Second past visit fully arrived.
+		// Past: party of 4, 3 in — 1 No-show. Second past visit fully arrived.
 		const four = await seedReservation(past.id, { guestEmail: 'bob@example.com', guestName: 'Bob', quantity: 4 });
 		await seedCheckIn(four.id, 2);
 		await seedCheckIn(four.id, 1);
@@ -196,7 +196,7 @@ describe('guest summary', () => {
 		const [bob] = (await listGuests({})).guests;
 		expect(bob.visits).toBe(2);
 		expect(bob.guestsArrived).toBe(5);
-		expect(bob.noShows).toBe(0);
+		expect(bob.noShows).toBe(1);
 		expect(bob.upcoming).toBe(1);
 		expect(bob.lastVisit).not.toBeNull();
 	});
@@ -281,7 +281,7 @@ describe('guest summary', () => {
 		expect(detail).not.toBeNull();
 		expect(detail!.email).toBe('frank@example.com');
 		expect(detail!.visits).toBe(1);
-		expect(detail!.noShows).toBe(0);
+		expect(detail!.noShows).toBe(1);
 		expect(detail!.upcoming).toBe(1);
 		expect(detail!.amounts).toEqual([{ currency: 'EUR', amount: 6500 }]);
 		expect(detail!.reservations).toHaveLength(2);

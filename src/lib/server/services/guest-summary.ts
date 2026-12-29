@@ -9,9 +9,9 @@
  * over; upcoming Reservations are counted apart.
  *
  * A visit is a confirmed Reservation of which at least one Guest was checked
- * in. When nobody used the check-in for the whole Event, nobody can tell: its
- * confirmed Reservations are visits. A No-show is counted in Guests, only for a
- * Reservation of which nobody came, so that none is both.
+ * in. A No-show is a Guest who was not, as in Bilan: a party of 4 with 3 in is
+ * a visit and 1 No-show. When nobody used the check-in for the whole Event,
+ * nobody can tell: its confirmed Reservations are visits, without a No-show.
  *
  * What was paid is the rule of event-money: online less what was given back,
  * and on site. It is kept per currency, never summed across currencies.
@@ -50,7 +50,8 @@ const checkInUsedExpr = sql<boolean>`${eventSessions.eventId} in (
 
 const visitExpr = sql`${reservations.status} = 'confirmed' and ${overExpr} and (${arrivedExpr} > 0 or not ${checkInUsedExpr})`;
 
-const noShowExpr = sql`${bookedExpr} and ${overExpr} and ${arrivedExpr} = 0 and ${checkInUsedExpr}`;
+/** Booked for a Seating that is over, at an Event that used the check-in: who is missing did not come. */
+const countsNoShowsExpr = sql`${bookedExpr} and ${overExpr} and ${checkInUsedExpr}`;
 
 const isGuestEmailExpr = sql`${emailExpr} <> '' and ${emailExpr} <> ${ANONYMISED_EMAIL}`;
 
@@ -121,7 +122,7 @@ const aggregateSelect = {
 	name: sql<string>`(array_agg(${reservations.guestName} order by ${eventSessions.endTime} desc, ${reservations.createdAt} desc))[1]`,
 	visits: sql<number>`count(*) filter (where ${visitExpr})::int`,
 	guestsArrived: sql<number>`coalesce(sum(${arrivedExpr}) filter (where ${reservations.status} = 'confirmed' and ${overExpr}), 0)::int`,
-	noShows: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${noShowExpr}), 0)::int`,
+	noShows: sql<number>`coalesce(sum(greatest(${reservations.quantity} - ${arrivedExpr}, 0)) filter (where ${countsNoShowsExpr}), 0)::int`,
 	lastVisit: sql<Date | null>`max(${eventSessions.endTime}) filter (where ${visitExpr})`,
 	upcoming: sql<number>`count(*) filter (where ${reservations.status} = 'confirmed' and not ${overExpr})::int`
 };
