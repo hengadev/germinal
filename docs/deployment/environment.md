@@ -46,12 +46,12 @@ bootstrap only get the rewritten file; they read it the next time they run.
 
 ## Rules that are easy to get wrong
 
-- **Videos of 50 Mo take two keys of `/app`, set together:**
+- **Videos of 50 MB take two keys of `/app`, set together:**
   `MAX_FILE_SIZE=52428800` and `BODY_SIZE_LIMIT=55M`. The second counts the
-  whole request, a little more than the file. A photo stays at 10 Mo. With
-  `MAX_FILE_SIZE` alone, a video stops 1 Mo under `BODY_SIZE_LIMIT` (14 Mo
+  whole request, a little more than the file. A photo stays at 10 MB. With
+  `MAX_FILE_SIZE` alone, a video stops 1 MB under `BODY_SIZE_LIMIT` (14 MB
   with `15M`); with `BODY_SIZE_LIMIT` alone, everything stays at the
-  `MAX_FILE_SIZE` in place (10 Mo by default). The pages write the limit that
+  `MAX_FILE_SIZE` in place (10 MB by default). The pages write the limit that
   is really applied.
 - **`DATABASE_URL` is never stored.** The templates assemble it from
   `APP_DB_USER`, `APP_DB_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` and

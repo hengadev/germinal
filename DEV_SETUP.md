@@ -327,12 +327,12 @@ pnpm drizzle-kit push
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MAX_FILE_SIZE` | `10485760` (10MB) | Max upload size in bytes; a photo never goes over 10 Mo, a video over 50 Mo |
-| `BODY_SIZE_LIMIT` | `512K` | Max size of a whole request in production; a file must fit 1 Mo under it |
+| `MAX_FILE_SIZE` | `10485760` (10MB) | Max upload size in bytes; a photo never goes over 10 MB, nor a video over 50 MB |
+| `BODY_SIZE_LIMIT` | `512K` | Max size of a whole request in production; a file must be 1 MB under it |
 | `ALLOWED_IMAGE_TYPES` | `image/jpeg,image/png,image/webp,image/gif` | Allowed image MIME types |
 | `ALLOWED_VIDEO_TYPES` | `video/mp4,video/webm,video/quicktime` | Allowed video MIME types |
 
-For videos of 50 Mo, set both together: `MAX_FILE_SIZE=52428800` and `BODY_SIZE_LIMIT=55M`. One alone does not raise the limit to 50 Mo.
+For videos of 50 MB, set both together: `MAX_FILE_SIZE=52428800` and `BODY_SIZE_LIMIT=55M`. One alone does not raise the limit to 50 MB.
 
 ---
 
