@@ -10,9 +10,10 @@ const events = [
 const ids = (list: { id: string }[]) => list.map((event) => event.id);
 
 describe('parseEventListSort', () => {
-	it('defaults to the last modified first', () => {
-		expect(parseEventListSort(null)).toBe('modified');
-		expect(parseEventListSort('nonsense')).toBe('modified');
+	it('defaults to the groups, the next Events first', () => {
+		expect(parseEventListSort(null)).toBe('next');
+		expect(parseEventListSort('nonsense')).toBe('next');
+		expect(parseEventListSort('modified')).toBe('modified');
 		expect(parseEventListSort('title')).toBe('title');
 	});
 });
