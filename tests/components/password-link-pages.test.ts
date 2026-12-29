@@ -11,6 +11,11 @@ describe.each([
 	const working = { valid: true, loginUrl, csrfToken: '' };
 	const usedUp = { valid: false, loginUrl, csrfToken: '' };
 
+	it.each(['7 jours', '24 heures'])('says how long the link works: %s', (lasts) => {
+		render(Page, { data: { ...working, lasts }, form: null });
+		expect(screen.getByText(`Ce lien est valable ${lasts} après son envoi.`)).toBeVisible();
+	});
+
 	it('says that the password is saved, and leads to the login of the app', () => {
 		// Without JavaScript, the page is read again after the form, and by then its link is used up.
 		render(Page, { data: usedUp, form: { success: true } });
@@ -27,7 +32,10 @@ describe.each([
 		render(Page, { data, form });
 
 		expect(screen.getByRole('heading', { name: 'Ce lien ne fonctionne plus' })).toBeVisible();
-		expect(screen.getByText(`Demandez un nouveau lien à ${askWho}.`)).toBeVisible();
+		expect(screen.getByText(/^Une invitation est valable 7 jours, un lien pour un nouveau mot de passe 24 heures\./)).toBeVisible();
+		// Whoever missed the invitation asks for it again: an Admin is for an address that is not the right one.
+		expect(screen.getByRole('link', { name: 'Recevoir un nouveau lien' })).toHaveAttribute('href', loginUrl.replace('/login', '/forgot-password'));
+		expect(screen.getByText(new RegExp(`S’il n’arrive pas, adressez-vous à ${askWho}\\.$`))).toBeVisible();
 		expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', loginUrl);
 		expect(screen.queryByLabelText('Nouveau mot de passe')).toBeNull();
 	});

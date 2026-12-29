@@ -369,7 +369,13 @@
                                             </span>
                                         </div>
                                         <div>
-                                            <p class="text-sm font-medium text-foreground">{staff.user.firstName} {staff.user.lastName}</p>
+                                            <p class="text-sm font-medium text-foreground">
+                                                {staff.user.firstName} {staff.user.lastName}
+                                                <!-- They keep their place in the team, and cannot sign in any more. -->
+                                                {#if staff.user.role === 'user'}
+                                                    <span class="ml-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Compte désactivé</span>
+                                                {/if}
+                                            </p>
                                             <p class="text-xs text-muted-foreground">{staff.user.email}</p>
                                         </div>
                                     </div>

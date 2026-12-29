@@ -26,6 +26,11 @@ describe('the login page', () => {
 		expect(screen.queryByText(WRONG_PASSWORD)).toBeNull();
 	});
 
+	it('leads to « Mot de passe oublié ? »', () => {
+		render(LoginPage, { data, form: null });
+		expect(screen.getByRole('link', { name: 'Mot de passe oublié ?' })).toHaveAttribute('href', '/forgot-password');
+	});
+
 	it('says in French that a password is wrong', () => {
 		render(LoginPage, { data, form: { error: 'Invalid email or password' } });
 

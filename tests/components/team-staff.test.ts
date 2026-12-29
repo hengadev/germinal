@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
 import { alertsShown } from './alerts.ts';
@@ -20,17 +20,13 @@ async function openForm(textMessages: boolean) {
 	await fireEvent.click(screen.getByRole('button', { name: 'Ajouter un membre du staff' }));
 	await type(/^Prénom/, 'Rose');
 	await type(/^Nom/, 'Martel');
-	await type('Adresse email', 'rose@example.com');
-	await waitFor(() => expect(screen.getByLabelText(/^Mot de passe temporaire/)).toHaveValue('a-long-password'));
+	await type(/^Adresse email/, 'rose@example.com');
 }
 
 describe('Équipe, Staff', () => {
 	beforeEach(() => {
-		answer = () => Response.json({ success: 'Invitation de Rose Martel envoyée.' }, { status: 201 });
-		server.mockImplementation(async (url, init) => {
-			if (init?.method === 'POST') return answer();
-			return Response.json(String(url).endsWith('generate-password') ? { password: 'a-long-password' } : []);
-		});
+		answer = () => Response.json({ success: 'Invitation envoyée à rose@example.com' }, { status: 201 });
+		server.mockImplementation(async (_url, init) => (init?.method === 'POST' ? answer() : Response.json([])));
 		vi.stubGlobal('fetch', server);
 	});
 	afterEach(() => {
@@ -64,10 +60,10 @@ describe('Équipe, Staff', () => {
 		await fireEvent.input(phone(), { target: { value: '06.12.34.56.78' } });
 		await create();
 
-		await waitFor(() => expect(toastsShown()).toEqual(['Invitation de Rose Martel envoyée.']));
+		await waitFor(() => expect(toastsShown()).toEqual(['Invitation envoyée à rose@example.com']));
 		expect(screen.getByRole('listitem', { name: 'Compte créé' })).toBeVisible();
 		expect(asked()).toEqual([
-			['/api/admin/team/staff', { firstName: 'Rose', lastName: 'Martel', email: 'rose@example.com', phone: '06.12.34.56.78', password: 'a-long-password', inviteMethod: 'sms' }],
+			['/api/admin/team/staff', { firstName: 'Rose', lastName: 'Martel', email: 'rose@example.com', phone: '06.12.34.56.78', inviteMethod: 'sms' }],
 		]);
 		expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
 	});
@@ -85,5 +81,61 @@ describe('Équipe, Staff', () => {
 		expect(toastsShown()).toHaveLength(1);
 		await vi.advanceTimersByTimeAsync(3_000);
 		expect(toastsShown()).toEqual([]);
+	});
+
+	it('asks for no password, stars what is required, and leaves with Enter', async () => {
+		await openForm(false);
+		expect(screen.queryByLabelText(/mot de passe/i)).toBeNull();
+		for (const label of ['Prénom *', 'Nom *', 'Adresse email *']) expect(screen.getByLabelText(label)).toBeRequired();
+		// Enter in a field presses the button of its form.
+		const email = screen.getByLabelText<HTMLInputElement>('Adresse email *');
+		email.form!.requestSubmit();
+		await waitFor(() => expect(asked()).toHaveLength(1));
+	});
+
+	it('says under the address that it cannot be right, and keeps what is typed', async () => {
+		answer = () => Response.json({ error: 'Cette adresse n’est pas valide.', field: 'email' }, { status: 400 });
+		await openForm(false);
+		await type(/^Adresse email/, 'nina.essai');
+		await create();
+
+		const email = screen.getByLabelText(/^Adresse email/);
+		await waitFor(() => expect(email).toHaveAccessibleDescription('Cette adresse n’est pas valide.'));
+		await waitFor(() => expect(email).toHaveFocus());
+		expect(email).toHaveValue('nina.essai');
+		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Rose');
+		expect(toastsShown()).toEqual([]);
+	});
+
+	it('keeps on screen that the invitation did not leave', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		answer = () => Response.json({ warning: 'Le compte est créé, mais l’invitation n’est pas partie.', unsent: true }, { status: 201 });
+		await openForm(false);
+		await create();
+		await waitFor(() => expect(screen.getByRole('listitem', { name: 'L’invitation n’est pas partie' })).toBeVisible());
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(toastsShown()).toHaveLength(1);
+	});
+
+	it('asks whether to bring back the deactivated account that has the address: « Annuler » keeps the form', async () => {
+		const question = 'Cette personne a déjà un compte, désactivé le 25 décembre. Le réactiver ?';
+		answer = () =>
+			Response.json(
+				{ error: question, field: 'email', sleeping: { id: 'rose', firstName: 'Rose', lastName: 'Martel', formerRole: 'staff' } },
+				{ status: 409 }
+			);
+		await openForm(false);
+		await create();
+		const dialog = within(await screen.findByRole('dialog', { name: 'Réactiver Rose Martel ?' }));
+		expect(dialog.getByText(question)).toBeVisible();
+		await fireEvent.click(dialog.getByRole('button', { name: 'Annuler' }));
+		expect(screen.getByLabelText(/^Adresse email/)).toHaveValue('rose@example.com');
+
+		await create();
+		answer = () => Response.json({ success: 'Le compte de Rose Martel est réactivé.' });
+		await fireEvent.click(await screen.findByRole('button', { name: 'Réactiver' }));
+		await waitFor(() => expect(toastsShown()).toEqual(['Le compte de Rose Martel est réactivé.']));
+		expect(asked().at(-1)).toEqual(['/api/admin/team/staff/reactivate', { staffId: 'rose' }]);
+		expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
 	});
 });

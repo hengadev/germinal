@@ -1,70 +1,42 @@
 <script lang="ts">
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
-    import { enhance } from "$app/forms";
-    import {
-        Plus,
-        Mail,
-        Key,
-        UserX,
-        RefreshCw,
-        CheckCircle2,
-        XCircle,
-        Loader2,
-        Eye,
-        EyeOff,
-        MessageSquare,
-    } from "@lucide/svelte";
+    import { Loader2, Plus, UserX } from "@lucide/svelte";
     import type { ActionData } from "./$types";
-    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import Question from "#lib/components/admin/Question.svelte";
-    import SendButton from "#lib/components/admin/SendButton.svelte";
-    import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
-    import { sending } from "#lib/utils/sending.svelte.ts";
-    import PhoneField from "#lib/components/ui/PhoneField.svelte";
+    import type { SleepingAccount, TeamAccount } from "#lib/utils/team-account.ts";
+    import AccountActions from "./AccountActions.svelte";
+    import AccountState from "./AccountState.svelte";
+    import DeactivatedAccounts from "./DeactivatedAccounts.svelte";
+    import EditAccount from "./EditAccount.svelte";
+    import NewAccount from "./NewAccount.svelte";
+    import { askDeactivate, askLink, askReactivate, listToComeBackTo, routeOf } from "./team-asks.ts";
 
     interface Props {
         form?: ActionData;
         /** Text messages can leave: without them, an invitation only goes by email. */
         textMessages: boolean;
+        /** An account that has just been reactivated belongs to the other tab. */
+        onelsewhere?: (id: string) => void;
     }
 
-    let { form, textMessages }: Props = $props();
+    let { textMessages, onelsewhere }: Props = $props();
 
-    const toast = getToastContext();
-
-    interface StaffUser {
-        id: string;
-        email: string;
-        firstName: string;
-        lastName: string;
-        phone: string | null;
-        role: string;
-        createdAt: Date;
-    }
-
-    let staffList = $state<StaffUser[]>([]);
+    let staffList = $state<TeamAccount[]>([]);
+    const working = $derived(staffList.filter((account) => !account.deactivatedAt));
+    const deactivated = $derived(staffList.filter((account) => account.deactivatedAt));
+    /** Reactivated since the page is open. */
+    let back = $state<string[]>([]);
     let loading = $state(true);
     /** Nothing is known of the accounts: not the same as none. */
     let unread = $state(false);
     let showCreateForm = $state(false);
-    let createFormError = $state<string | null>(null);
-
-    // Create form state
-    let newStaffFirstName = $state('');
-    let newStaffLastName = $state('');
-    let newStaffEmail = $state('');
-    let newStaffPhone = $state('');
-    let phoneField = $state<PhoneField>();
-    let newStaffPassword = $state('');
-    let showPassword = $state(false);
-    let inviteMethod = $state<'email' | 'sms'>('email');
 
     async function loadStaff(quiet = false) {
         if (!quiet) loading = true;
-        const accounts = await readList<StaffUser[]>('/api/admin/staff');
+        const accounts = await readList<TeamAccount[]>(routeOf("staff"));
         if (accounts) staffList = accounts;
         unread = !accounts;
         loading = false;
@@ -74,111 +46,37 @@
         loadStaff();
     });
 
-    const generate = sending({ says: 'button', toast });
-    const generatePassword = () =>
-        generate.request('/api/admin/team/staff/generate-password', {}, ({ password }) => {
-            newStaffPassword = password;
-        });
-
-    function openCreateForm() {
-        showCreateForm = true;
-        inviteMethod = 'email'; // Reset to default
-        generatePassword();
+    /** An account of this list is back, from here or from the other tab. */
+    export function welcomeBack(id: string) {
+        back.push(id);
+        return loadStaff(true);
     }
 
-    // Whoever gets the account is told.
-    const create = sending({ says: 'once' });
-
-    async function createStaff() {
-        create.clear();
-        createFormError = null;
-        if (!newStaffFirstName || newStaffFirstName.length < 1 || newStaffFirstName.length > 100) {
-            createFormError = 'Le prénom est requis (1-100 caractères)';
-            return;
-        }
-
-        if (!newStaffLastName || newStaffLastName.length < 1 || newStaffLastName.length > 100) {
-            createFormError = 'Le nom est requis (1-100 caractères)';
-            return;
-        }
-
-        if (!newStaffEmail || !newStaffPassword) {
-            createFormError = 'L\'email et le mot de passe sont requis';
-            return;
-        }
-
-        if (newStaffPassword.length < 8) {
-            createFormError = 'Le mot de passe doit contenir au moins 8 caractères';
-            return;
-        }
-
-        if (newStaffEmail.includes('germinal.com')) {
-            createFormError = 'L\'email ne peut pas contenir "germinal.com"';
-            return;
-        }
-
-        if (!phoneField?.check()) return;
-
-        const formData = new FormData();
-        formData.append('firstName', newStaffFirstName);
-        formData.append('lastName', newStaffLastName);
-        formData.append('email', newStaffEmail);
-        formData.append('phone', newStaffPhone);
-        formData.append('password', newStaffPassword);
-        formData.append('inviteMethod', inviteMethod);
-
-        await create.request('/api/admin/team/staff', { method: 'POST', body: formData }, async (result) => {
-            if (result.warning) {
-                toast.warning('Le SMS n’est pas parti', result.warning, 12_000);
-            } else {
-                toast.success('Compte créé', result.success);
-            }
-            newStaffFirstName = '';
-            newStaffLastName = '';
-            newStaffEmail = '';
-            newStaffPhone = '';
-            newStaffPassword = '';
-            showCreateForm = false;
-            await loadStaff();
-        });
-    }
+    /** Someone who was in the other list comes back there. */
+    const cameBack = (account: SleepingAccount) =>
+        listToComeBackTo(account) === "staff" ? welcomeBack(account.id) : (onelsewhere?.(account.id), loadStaff(true));
 
     let question = $state<Question>();
+    let editor = $state<EditAccount>();
 
-    const askReset = ({ id, email }: StaffUser, from: EventTarget | null) =>
+    const askForLink = (account: TeamAccount, from: EventTarget | null) =>
         question?.ask(
-            {
-                title: 'Envoyer un email de réinitialisation ?',
-                text: `Un email partira à ${email}, avec un lien pour choisir un mot de passe. Un email parti ne se rattrape pas.`,
-                confirm: 'Envoyer l’email',
-                doing: 'Envoi…',
-                says: { then: 'Réessayez\u00a0: seul le dernier email reçu comptera.' },
-                plain: true,
-                request: [
-                    '/api/admin/team/staff/reset-password',
-                    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId: id }) },
-                ],
-                saved: 'Email de réinitialisation envoyé avec succès',
-            },
+            askLink("staff", account, () => {
+                // Not the whole list again: only this line has changed.
+                if (account.invitation) account.invitation = "waiting";
+            }),
             from,
         );
 
-    function askDeactivate(staff: StaffUser, from: EventTarget | null) {
-        const body = new FormData();
-        body.append('staffId', staff.id);
+    /** The address of the new account belongs to a deactivated one. */
+    const askForReturn = (account: SleepingAccount, text: string, from: EventTarget | null) =>
         question?.ask(
-            {
-                title: 'Désactiver le membre du staff',
-                text: `Êtes-vous sûr de vouloir désactiver ${staff.firstName} ${staff.lastName} (${staff.email}) ? Cela l'empêchera d'accéder au portail staff.`,
-                confirm: 'Désactiver',
-                doing: 'Enregistrement…',
-                request: ['/api/admin/team/staff/deactivate', { method: 'POST', body }],
-                saved: 'Staff désactivé avec succès',
-                done: () => loadStaff(true),
-            },
+            askReactivate("staff", account, text, () => {
+                showCreateForm = false;
+                return cameBack(account);
+            }),
             from,
         );
-    }
 
     const formatDate = (date: Date | string) => shortDate(new Date(date), PARIS);
 </script>
@@ -191,7 +89,7 @@
             <p class="text-muted-foreground">Gérer les comptes et accès du staff</p>
         </div>
         <button
-            onclick={openCreateForm}
+            onclick={() => (showCreateForm = true)}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
@@ -201,181 +99,16 @@
 
     <!-- Create Staff Form -->
     {#if showCreateForm}
-        <div class="bg-background border border-border-card rounded-lg p-6">
-            <h3 class="text-lg font-semibold mb-4">Créer un nouveau compte staff</h3>
-
-            <div class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label for="staff-firstname" class="block text-sm font-medium text-foreground mb-1">
-                            Prénom <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="staff-firstname"
-                            type="text"
-                            bind:value={newStaffFirstName}
-                            placeholder="Jean"
-                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={create.busy}
-                        />
-                    </div>
-                    <div>
-                        <label for="staff-lastname" class="block text-sm font-medium text-foreground mb-1">
-                            Nom <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="staff-lastname"
-                            type="text"
-                            bind:value={newStaffLastName}
-                            placeholder="Dupont"
-                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={create.busy}
-                        />
-                    </div>
-                </div>
-
-                <div>
-                    <label for="staff-email" class="block text-sm font-medium text-foreground mb-1">
-                        Adresse email
-                    </label>
-                    <input
-                        id="staff-email"
-                        type="email"
-                        bind:value={newStaffEmail}
-                        placeholder="staff@exemple.com"
-                        class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={create.busy}
-                    />
-                </div>
-
-                <div>
-                    <label for="staff-phone" class="block text-sm font-medium text-foreground mb-1">
-                        Numéro de téléphone
-                        {#if inviteMethod === 'sms'}
-                            <span class="text-red-500">*</span>
-                        {:else}
-                            <span class="text-xs text-muted-foreground">(optionnel)</span>
-                        {/if}
-                    </label>
-                    <PhoneField
-                        bind:this={phoneField}
-                        id="staff-phone"
-                        bind:value={newStaffPhone}
-                        forTexts={inviteMethod === 'sms'}
-                        class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={create.busy}
-                    />
-                </div>
-
-                {#if textMessages}
-                <div>
-                    <label class="block text-sm font-medium text-foreground mb-2">
-                        Méthode d'envoi de l'invitation
-                    </label>
-                    <div class="flex flex-col sm:flex-row gap-4">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="radio"
-                                bind:group={inviteMethod}
-                                value="email"
-                                class="w-4 h-4 text-primary border-border-input focus:ring-primary"
-                                disabled={create.busy}
-                            />
-                            <Mail size={16} class="text-muted-foreground" />
-                            <span class="text-sm">Email</span>
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input
-                                type="radio"
-                                bind:group={inviteMethod}
-                                value="sms"
-                                class="w-4 h-4 text-primary border-border-input focus:ring-primary"
-                                disabled={create.busy}
-                            />
-                            <MessageSquare size={16} class="text-muted-foreground" />
-                            <span class="text-sm">SMS</span>
-                        </label>
-                    </div>
-                </div>
-                {/if}
-
-                <div>
-                    <label for="staff-password" class="block text-sm font-medium text-foreground mb-1">
-                        Mot de passe temporaire (généré automatiquement)
-                    </label>
-                    <div class="flex gap-2">
-                        <div class="relative flex-1">
-                            <input
-                                id="staff-password"
-                                type={showPassword ? "text" : "password"}
-                                bind:value={newStaffPassword}
-                                placeholder="Génération..."
-                                class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary pr-10"
-                                disabled={create.busy}
-                                readonly
-                            />
-                            <button
-                                type="button"
-                                onclick={() => showPassword = !showPassword}
-                                class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                title={showPassword ? "Masquer" : "Afficher"}
-                            >
-                                {#if showPassword}
-                                    <EyeOff size={16} />
-                                {:else}
-                                    <Eye size={16} />
-                                {/if}
-                            </button>
-                        </div>
-                        <SendButton
-                            type="button"
-                            busy={generate.busy}
-                            doing="Création…"
-                            iconOnly
-                            onclick={generatePassword}
-                            class="inline-flex items-center gap-2 px-3 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
-                            title="Régénérer le mot de passe"
-                            disabled={create.busy}
-                        >
-                            <RefreshCw size={16} />
-                        </SendButton>
-                    </div>
-                    <p class="text-xs text-muted-foreground mt-1">
-                        {#if inviteMethod === 'sms'}
-                            Un SMS avec le lien de définition du mot de passe sera envoyé au membre du staff.
-                        {:else}
-                            Un email d'invitation sera envoyé au membre du staff pour définir son mot de passe.
-                        {/if}
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    <SendButton type="button" busy={create.busy} doing="Création…" onclick={createStaff} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
-                            <CheckCircle2 size={16} />
-                            <span>Créer le compte</span>
-                        </SendButton>
-                    <button
-                        onclick={() => {
-                            showCreateForm = false;
-                            newStaffFirstName = '';
-                            newStaffLastName = '';
-                            newStaffEmail = '';
-                            newStaffPhone = '';
-                            newStaffPassword = '';
-                            inviteMethod = 'email';
-                            createFormError = null;
-                            create.clear();
-                        }}
-                        class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
-                        disabled={create.busy}
-                    >
-                        <XCircle size={16} />
-                        <span>Annuler</span>
-                    </button>
-                </div>
-                <SendProblem problem={createFormError ? { text: createFormError } : create.problem} />
-            </div>
-        </div>
+        <NewAccount
+            list="staff"
+            {textMessages}
+            oncancel={() => (showCreateForm = false)}
+            oncreated={() => {
+                showCreateForm = false;
+                return loadStaff(true);
+            }}
+            onsleeping={askForReturn}
+        />
     {/if}
 
     <!-- Staff List -->
@@ -388,7 +121,7 @@
         <div class="bg-background border border-border-card rounded-lg p-8">
             <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadStaff(true)} class="justify-center" />
         </div>
-    {:else if staffList.length === 0}
+    {:else if working.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <UserX size={48} class="mx-auto text-muted-foreground mb-4" />
             <h3 class="text-lg font-semibold text-foreground mb-2">Aucun membre du staff</h3>
@@ -396,7 +129,7 @@
                 Créez des comptes staff pour donner accès au portail staff aux membres de l'équipe.
             </p>
             <button
-                onclick={openCreateForm}
+                onclick={() => (showCreateForm = true)}
                 class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
             >
                 <Plus size={18} />
@@ -424,7 +157,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-border-card">
-                        {#each staffList as staff (staff.id)}
+                        {#each working as staff (staff.id)}
                             <tr class="hover:bg-muted/50 transition-colors">
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-3">
@@ -439,6 +172,11 @@
                                             {#if staff.phone}
                                                 <p class="text-xs text-muted-foreground">{staff.phone}</p>
                                             {/if}
+                                            <AccountState
+                                                account={staff}
+                                                isBack={back.includes(staff.id)}
+                                                onlink={(event) => askForLink(staff, event.currentTarget)}
+                                            />
                                         </div>
                                     </div>
                                 </td>
@@ -451,26 +189,14 @@
                                     <p class="text-sm text-muted-foreground">{formatDate(staff.createdAt)}</p>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center justify-end gap-2">
-                                        <button
-                                            type="button"
-                                            data-asks="reset-password"
-                                            onclick={(event) => askReset(staff, event.currentTarget)}
-                                            class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                                            title="Réinitialiser le mot de passe"
-                                        >
-                                            <Key size={16} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            data-asks="deactivate-staff"
-                                            onclick={(event) => askDeactivate(staff, event.currentTarget)}
-                                            class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                            title="Désactiver le staff"
-                                        >
-                                            <UserX size={16} />
-                                        </button>
-                                    </div>
+                                    <AccountActions
+                                        account={staff}
+                                        list="staff"
+                                        onedit={(event) => editor?.open(staff, event.currentTarget)}
+                                        onlink={(event) => askForLink(staff, event.currentTarget)}
+                                        ondeactivate={(event) =>
+                                            question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), event.currentTarget)}
+                                    />
                                 </td>
                             </tr>
                         {/each}
@@ -479,6 +205,10 @@
             </div>
         </div>
     {/if}
+    {#if !loading && !unread}
+        <DeactivatedAccounts accounts={deactivated} list="staff" onback={cameBack} />
+    {/if}
 </div>
 
+<EditAccount bind:this={editor} list="staff" onsaved={() => loadStaff(true)} />
 <Question bind:this={question} />

@@ -111,6 +111,9 @@ const POLICIES = {
 	// Admin/Staff login: 5 attempts per 15 minutes per client IP. The only
 	// policy whose counter resets on success (see resetLoginRateLimit).
 	login: { namespace: 'login', maxAttempts: 5, windowMs: 15 * 60 * 1000 },
+	// « Mot de passe oublié »: as many as the login, counted apart. Asking for
+	// a link leaves the attempts to sign in as they are.
+	'forgotten-password': { namespace: 'forgotten-password', maxAttempts: 5, windowMs: 15 * 60 * 1000 },
 	// Reservation creation: 10 attempts per 10 minutes per client IP
 	// (from the app config, src/lib/server/env.ts `config.rateLimit`).
 	'reservation-create': {
