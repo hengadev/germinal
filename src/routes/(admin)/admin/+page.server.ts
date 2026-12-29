@@ -1,9 +1,11 @@
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
-import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
+import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
+import { lastDays } from '#lib/utils/sales-days.ts';
 import { moneyAlertCounts, type MoneyAlertKind } from '#lib/server/services/money-alerts.ts';
 
 interface RecentBooking {
@@ -32,7 +34,10 @@ interface UpcomingSession {
 }
 
 interface DashboardStats {
-	revenueThisWeek: number;
+	/** The full price of the Reservations confirmed in the last 7 days. */
+	bookedThisWeek: CurrencyAmount[];
+	/** Of that, what was paid online, less what was given back. */
+	paidOnlineThisWeek: CurrencyAmount[];
 	ticketsThisWeek: number;
 	upcomingSessionsCount: number;
 	pendingReservationsCount: number;
@@ -40,15 +45,17 @@ interface DashboardStats {
 
 async function getMockDashboardData() {
 	const now = new Date();
-	const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-	const recentPayments = MOCK_PAYMENTS.filter(
-		(p) => p.status === 'succeeded' && new Date(p.createdAt) >= oneWeekAgo
-	);
-	const revenueThisWeek = recentPayments.reduce((sum, p) => sum + p.amount, 0);
+	const { since } = lastDays(7, now);
 
 	const recentConfirmed = MOCK_RESERVATIONS.filter(
-		(r) => r.status === 'confirmed' && r.confirmedAt && new Date(r.confirmedAt) >= oneWeekAgo
+		(r) => r.status === 'confirmed' && r.confirmedAt && new Date(r.confirmedAt) >= since
+	);
+	const bookedThisWeek = sumByCurrency(recentConfirmed, (r) => r.totalAmount);
+	const { mockPayments } = await import('#lib/server/services/analytics.ts');
+	const confirmedIds = new Set<string>(recentConfirmed.map((r) => r.id));
+	const paidOnlineThisWeek = sumByCurrency(
+		mockPayments(null).filter((payment) => confirmedIds.has(payment.reservationId)),
+		(payment) => payment.received - payment.givenBack
 	);
 	const ticketsThisWeek = recentConfirmed.reduce((sum, r) => sum + r.quantity, 0);
 
@@ -98,7 +105,7 @@ async function getMockDashboardData() {
 		});
 
 	return {
-		stats: { revenueThisWeek, ticketsThisWeek, upcomingSessionsCount, pendingReservationsCount },
+		stats: { bookedThisWeek, paidOnlineThisWeek, ticketsThisWeek, upcomingSessionsCount, pendingReservationsCount },
 		recentBookings,
 		upcomingSessions
 	};
@@ -106,20 +113,21 @@ async function getMockDashboardData() {
 
 async function getDbDashboardData() {
 	const { db } = await import('#lib/server/db/index.ts');
-	const { payments, reservations, eventSessions } = await import('#lib/server/db/schema.ts');
+	const { reservations, eventSessions } = await import('#lib/server/db/schema.ts');
+	const { keptOf, onlinePayments } = await import('#lib/server/services/event-money.ts');
 	const { eq, and, gte, gt, or, desc, asc, inArray, sql } = await import('drizzle-orm');
 
 	const now = new Date();
-	const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-	const recentPayments = await db.query.payments.findMany({
-		where: and(eq(payments.status, 'succeeded'), gte(payments.createdAt, oneWeekAgo))
-	});
-	const revenueThisWeek = recentPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+	const { since } = lastDays(7, now);
 
 	const recentConfirmed = await db.query.reservations.findMany({
-		where: and(eq(reservations.status, 'confirmed'), gte(reservations.confirmedAt, oneWeekAgo))
+		where: and(eq(reservations.status, 'confirmed'), gte(reservations.confirmedAt, since))
 	});
+	const bookedThisWeek = sumByCurrency(recentConfirmed, (r) => r.totalAmount);
+	const paidOnlineThisWeek = sumByCurrency(
+		await onlinePayments({ reservationIds: recentConfirmed.map((r) => r.id) }),
+		keptOf
+	);
 	const ticketsThisWeek = recentConfirmed.reduce((sum, r) => sum + r.quantity, 0);
 
 	const upcomingAll = await db.query.eventSessions.findMany({
@@ -199,7 +207,7 @@ async function getDbDashboardData() {
 	}));
 
 	return {
-		stats: { revenueThisWeek, ticketsThisWeek, upcomingSessionsCount, pendingReservationsCount },
+		stats: { bookedThisWeek, paidOnlineThisWeek, ticketsThisWeek, upcomingSessionsCount, pendingReservationsCount },
 		recentBookings,
 		upcomingSessions
 	};

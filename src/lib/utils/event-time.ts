@@ -154,9 +154,13 @@ export function serviceKindOf(instant: Date | string, zone: string): ServiceKind
 	return serviceKindOfMinutes(minutesOf(instant, zone));
 }
 
-function nextDay(day: string): string {
+/**
+ * The Day `days` after `day` (before, when negative), counted on the calendar:
+ * the two days of the change of hour have 23 and 25 hours.
+ */
+export function addDays(day: string, days: number): string {
 	const [year, month, date] = day.split('-').map(Number);
-	return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
+	return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
 /** First instant of `day` in `zone` (local midnight). */
@@ -166,7 +170,7 @@ export function dayStart(day: string, zone: string): Date {
 
 /** Last representable instant (ms) of `day` in `zone`. */
 export function dayEnd(day: string, zone: string): Date {
-	return new Date(dayStart(nextDay(day), zone).getTime() - 1);
+	return new Date(dayStart(addDays(day, 1), zone).getTime() - 1);
 }
 
 function intlLocale(locale: EventTimeLocale): string {

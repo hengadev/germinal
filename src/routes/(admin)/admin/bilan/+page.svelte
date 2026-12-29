@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { netMoney, type AveragesCell, type EventBilanSummary } from '#lib/utils/bilan.ts';
+	import { netMoney, totalOfEvents } from '#lib/utils/bilan.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -32,39 +32,20 @@
 	}
 
 	// The totals row: sums over the listed Events, money per currency.
-	const totals = $derived(
-		data.events.reduce<EventBilanSummary & { money: Record<string, number> }>(
-			(acc, event) => {
-				acc.booked += event.summary.booked;
-				acc.arrived += event.summary.arrived;
-				acc.noShows += event.summary.noShows;
-				acc.walkInGuests += event.summary.walkInGuests;
-				acc.compGuests += event.summary.compGuests;
-				if (event.summary.capacity !== null) {
-					acc.capacity = (acc.capacity ?? 0) + event.summary.capacity;
-				}
-				for (const m of event.money) {
-					acc.money[m.currency] = (acc.money[m.currency] ?? 0) + netMoney(m);
-				}
-				return acc;
-			},
-			{
-				booked: 0,
-				arrived: 0,
-				noShows: 0,
-				walkInGuests: 0,
-				compGuests: 0,
-				capacity: null,
-				fillRate: null,
-				noShowRate: null,
-				money: {}
-			}
-		)
+	const totals = $derived(totalOfEvents(data.events.map((event) => event.summary)));
+	const moneyTotals = $derived(
+		data.events.reduce<Record<string, number>>((acc, event) => {
+			for (const m of event.money) acc[m.currency] = (acc[m.currency] ?? 0) + netMoney(m);
+			return acc;
+		}, {})
 	);
-	const totalFillRate = $derived(
-		totals.capacity !== null && totals.capacity > 0 ? totals.arrived / totals.capacity : null
-	);
-	const totalNoShowRate = $derived(totals.booked > 0 ? totals.noShows / totals.booked : null);
+
+	const NOT_USED = 'Pointage non utilisé';
+
+	/** How many Events a total rate is over. */
+	function over(count: number): string {
+		return `sur ${count} événement${count > 1 ? 's' : ''}`;
+	}
 
 	const lunchCells = $derived(data.averages.filter((c) => c.kind === 'lunch'));
 	const dinnerCells = $derived(data.averages.filter((c) => c.kind === 'dinner'));
@@ -132,8 +113,12 @@
 								<div class="text-xs text-muted-foreground">Terminé le {formatDate(event.lastSeatingEnd)}</div>
 							</td>
 							<td class="px-4 py-3 text-right text-foreground">{event.summary.booked}</td>
-							<td class="px-4 py-3 text-right text-foreground">{event.summary.arrived}</td>
-							<td class="px-4 py-3 text-right text-foreground">{event.summary.noShows}</td>
+							{#if event.summary.checkInUsed}
+								<td class="px-4 py-3 text-right text-foreground">{event.summary.arrived}</td>
+								<td class="px-4 py-3 text-right text-foreground">{event.summary.noShows}</td>
+							{:else}
+								<td colspan="2" class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{NOT_USED}</td>
+							{/if}
 							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.walkInGuests}</td>
 							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.compGuests}</td>
 							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.capacity ?? '—'}</td>
@@ -163,14 +148,24 @@
 							<td class="px-4 py-3">Total</td>
 							<td class="px-4 py-3 text-right">{totals.booked}</td>
 							<td class="px-4 py-3 text-right">{totals.arrived}</td>
-							<td class="px-4 py-3 text-right">{totals.noShows}</td>
+							<td class="px-4 py-3 text-right">{totals.noShows ?? '—'}</td>
 							<td class="px-4 py-3 text-right">{totals.walkInGuests}</td>
 							<td class="px-4 py-3 text-right">{totals.compGuests}</td>
 							<td class="px-4 py-3 text-right">{totals.capacity ?? '—'}</td>
-							<td class="px-4 py-3 text-right">{percent(totalFillRate)}</td>
-							<td class="px-4 py-3 text-right">{percent(totalNoShowRate)}</td>
+							<td class="px-4 py-3 text-right align-top whitespace-nowrap">
+								{percent(totals.fillRate)}
+								{#if totals.fillRateEvents > 0}
+									<div class="text-xs font-normal text-foreground-alt">{over(totals.fillRateEvents)}</div>
+								{/if}
+							</td>
+							<td class="px-4 py-3 text-right align-top whitespace-nowrap">
+								{percent(totals.noShowRate)}
+								{#if totals.noShowRateEvents > 0}
+									<div class="text-xs font-normal text-foreground-alt">{over(totals.noShowRateEvents)}</div>
+								{/if}
+							</td>
 							<td class="px-4 py-3 text-right whitespace-nowrap">
-								{#each Object.entries(totals.money) as [currency, amount] (currency)}
+								{#each Object.entries(moneyTotals) as [currency, amount] (currency)}
 									<div>{money(amount, currency)}</div>
 								{/each}
 							</td>
@@ -187,7 +182,7 @@
 			<h2 class="text-base font-semibold text-foreground">Moyennes</h2>
 			<p class="text-sm text-muted-foreground">
 				Taux de no-show et Walk-ins par Service et jour de la semaine, pondérés par les personnes.
-				Une case reste vide sous 3 séances.
+				Une case reste vide sous 3 séances. Les événements sans aucune arrivée n’y sont pas.
 			</p>
 		</div>
 		<div class="overflow-x-auto">

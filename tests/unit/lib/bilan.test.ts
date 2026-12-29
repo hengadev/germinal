@@ -9,6 +9,7 @@ import {
 	summarizeEvent,
 	weekdayFromDayDate,
 	computeAverages,
+	totalOfEvents,
 	MIN_SEATINGS_FOR_AVERAGE,
 	type BilanSeatingRow
 } from '../../../src/lib/utils/bilan';
@@ -113,5 +114,41 @@ describe('computeAverages', () => {
 		expect(cells.map((c) => `${c.kind}:${c.weekday}`)).toEqual(['lunch:3', 'dinner:3']);
 		expect(cells[0].noShowRate).not.toBeNull();
 		expect(cells[1].noShowRate).toBeNull();
+	});
+});
+
+describe('the rates of the Events', () => {
+	const noLimit = [row({ eventId: 'a', booked: 10, arrived: 8, noShows: 2, totalCapacity: null })];
+	const noArrival = [row({ eventId: 'b', booked: 36, arrived: 0, noShows: 36, totalCapacity: 40 })];
+	const noReservation = [row({ eventId: 'c', booked: 0, arrived: 0, noShows: 0, totalCapacity: 40 })];
+	const filled = [row({ eventId: 'd', booked: 20, arrived: 15, noShows: 5, totalCapacity: 30 })];
+
+	it('gives no fill rate to an Event without a limit, but its No-show rate', () => {
+		expect(summarizeEvent(noLimit)).toMatchObject({ checkInUsed: true, fillRate: null, noShowRate: 0.2 });
+	});
+
+	it('gives no rate to an Event without a single arrival, nor to one without a Reservation', () => {
+		for (const rows of [noArrival, noReservation]) {
+			expect(summarizeEvent(rows)).toMatchObject({ checkInUsed: false, fillRate: null, noShowRate: null });
+		}
+	});
+
+	it('takes each total over the Events for which it means something, and says how many', () => {
+		const totals = totalOfEvents([noLimit, noArrival, noReservation, filled].map(summarizeEvent));
+		// The fill rate: the arrivals of the one with seats, over these seats. Not 23 / 30.
+		expect(totals).toMatchObject({ fillRate: 0.5, fillRateEvents: 1, noShows: 7, noShowRateEvents: 2, booked: 66, capacity: 110 });
+		expect(totals.noShowRate).toBeCloseTo(7 / 30);
+		expect(totalOfEvents([summarizeEvent(noArrival)])).toMatchObject({ noShows: null, fillRate: null, noShowRate: null, fillRateEvents: 0 });
+	});
+
+	it('leaves the same Events out of the averages, whole and not meal by meal', () => {
+		const seatings = [
+			...noArrival,
+			...noReservation,
+			// The lunch had no arrival, the dinner had one: the Event used the check-in.
+			row({ eventId: 'e', kind: 'lunch', booked: 4, arrived: 0, noShows: 4 }),
+			row({ eventId: 'e', kind: 'dinner', booked: 0, arrived: 1, noShows: 0 }),
+		];
+		expect(computeAverages(seatings).map((cell) => [cell.kind, cell.seatings])).toEqual([['lunch', 1], ['dinner', 1]]);
 	});
 });
