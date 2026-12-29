@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { logger } from '#lib/server/logger.ts';
 import { db } from '../db';
 import { waitlist } from '../db/schema';
+import { emailMetadata } from '../email-metadata';
 
 /**
  * Whether someone of the Waitlist has been told, in `notified` and `notified_at`:
@@ -31,16 +32,7 @@ export async function waitsAgain(id: string): Promise<void> {
 
 /** What an email of the queue knows of the Waitlist entry it is for, if it is for one. */
 export function waitlistEntryOf(metadata: unknown): { id: string; textMayHaveLeft: boolean } | null {
-	let known = metadata;
-	// Written with JSON.stringify into a jsonb column: it comes back as a text.
-	if (typeof known === 'string') {
-		try {
-			known = JSON.parse(known);
-		} catch {
-			return null;
-		}
-	}
-	const { waitlistEntryId: id, textMayHaveLeft } = (known ?? {}) as { waitlistEntryId?: unknown; textMayHaveLeft?: unknown };
+	const { waitlistEntryId: id, textMayHaveLeft } = emailMetadata(metadata);
 	return typeof id === 'string' ? { id, textMayHaveLeft: textMayHaveLeft === true } : null;
 }
 
