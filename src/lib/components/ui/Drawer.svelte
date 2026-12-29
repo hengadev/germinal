@@ -174,8 +174,9 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 0 1rem;
-		/* A field reached with the keyboard is not left under the title or the last buttons. */
-		scroll-padding-block: 6rem 5rem;
+		/* A field reached with the keyboard, or refused, is not left under the title or the last
+		   buttons: its label above and its reason under it are seen too. */
+		scroll-padding-block: 8rem 7rem;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
 		border-top-left-radius: var(--border-top-radius);
 		border-top-right-radius: var(--border-top-radius);
