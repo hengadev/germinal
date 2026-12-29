@@ -5,7 +5,7 @@
 	 * before it is tapped.
 	 */
 	import { MapPin } from '@lucide/svelte';
-	import { clockText, formatDay, wholeHours } from '#lib/utils/french-dates.ts';
+	import { clockText, formatDay } from '#lib/utils/french-dates.ts';
 	import { capital, datesOf } from './event-dates.ts';
 	import type { StaffEventAbout } from '#lib/server/services/staff-portal.ts';
 
@@ -16,7 +16,7 @@
 	const and = (items: string[]) => new Intl.ListFormat('fr-FR').format(items);
 
 	/** « 19 h 00 et 21 h 15 », each hour held together. */
-	const hours = (times: string[]) => and(times.map((time) => wholeHours(clockText(time))));
+	const hours = (times: string[]) => and(times.map(clockText));
 	const mealLabel = (kind: Meals[number]['kind']) => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
 
 	// The same hours every day are said once; otherwise each Day has its own line.

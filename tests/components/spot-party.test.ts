@@ -81,13 +81,13 @@ describe('the form of a walk-in', () => {
 	it('says what is left at each hour', async () => {
 		draw();
 		await open();
-		expect(screen.getAllByRole('radio').map((radio) => radio.closest('label')!.textContent!.trim())).toEqual([
+		expect(screen.getAllByRole('radio').map((radio) => radio.closest('label')!.textContent!.trim().replaceAll('\u00a0', ' '))).toEqual([
 			'12 h 00',
 			'19 h 00 · 3 places libres',
 			'21 h 15 · complet',
 			'22 h 30 · complet, 2 personnes de trop',
 		]);
-		expect(hour(/^19 h 00/)).toBeChecked();
+		expect(hour(/^19\sh\s00/)).toBeChecked();
 	});
 
 	it('says before saving that the party goes over, and still sends it', async () => {
@@ -98,12 +98,12 @@ describe('the form of a walk-in', () => {
 		expect(over()).toBe('');
 		await press('Ajouter une personne');
 		expect(over()).toBe('25 personnes pour 24 places');
-		await fireEvent.click(hour(/^21 h 15/));
+		await fireEvent.click(hour(/^21\sh\s15/));
 		expect(over()).toBe('28 personnes pour 24 places');
-		await fireEvent.click(hour(/^12 h 00/));
+		await fireEvent.click(hour(/^12\sh\s00/));
 		expect(over()).toBe('');
 
-		await fireEvent.click(hour(/^21 h 15/));
+		await fireEvent.click(hour(/^21\sh\s15/));
 		saved();
 		await press('Enregistrer');
 		await waitFor(() => expect(received).toHaveLength(1));
@@ -115,7 +115,7 @@ describe('the form of a walk-in', () => {
 		await open();
 		await type(/^Prénom/, 'Ana');
 		await press('Ajouter une personne');
-		await fireEvent.click(hour(/^21 h 15/));
+		await fireEvent.click(hour(/^21\sh\s15/));
 		await tapBeside();
 
 		await open('comp');
@@ -124,7 +124,7 @@ describe('the form of a walk-in', () => {
 
 		await open();
 		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Ana');
-		expect(hour(/^21 h 15/)).toBeChecked();
+		expect(hour(/^21\sh\s15/)).toBeChecked();
 		expect(screen.getByRole('group', { name: 'Personnes' })).toHaveTextContent('3');
 	});
 
@@ -278,7 +278,7 @@ describe('the list, once a party is saved', () => {
 			onrevealed,
 		});
 
-		expect(await screen.findByRole('button', { name: /^21 h 15 :/ })).toHaveAttribute('aria-pressed', 'true');
+		expect(await screen.findByRole('button', { name: /^21\sh\s15 :/ })).toHaveAttribute('aria-pressed', 'true');
 		expect(screen.getByRole('button', { name: 'Dîner' })).toHaveAttribute('aria-pressed', 'true');
 		await waitFor(() => expect(screen.getByRole('article', { name: 'Ana Rivière' }).closest('details')).toHaveProperty('open', true));
 		expect(onrevealed).toHaveBeenCalledOnce();

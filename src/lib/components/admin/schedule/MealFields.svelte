@@ -7,7 +7,7 @@
 	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
-	import { wholeHours } from '#lib/utils/french-dates.ts';
+	import { plain } from '#lib/utils/french-dates.ts';
 	import {
 		BADGES,
 		FACET_FIELDS,
@@ -175,7 +175,7 @@
 			case 'served':
 				return base.served ? 'servi' : 'non servi';
 			case 'starts':
-				return base.starts.length ? wholeHours(base.starts.map(frClock).join(' · ')) : 'aucune séance';
+				return base.starts.length ? base.starts.map(frClock).join(' · ') : 'aucune séance';
 			case 'duration':
 				return durationLabel(base.duration);
 			case 'capacity':
@@ -270,11 +270,11 @@
 									e.preventDefault();
 									e.currentTarget.blur();
 								}}
-								aria-label="Séance de {frClock(start)}"
+								aria-label="Séance de {plain(frClock(start))}"
 								class="bg-transparent pl-3 py-1.5 text-sm tabular-nums focus:outline-none"
 							/>
 							{#if value.duration !== null}
-								<span class="px-1 text-xs text-muted-foreground tabular-nums" aria-hidden="true">→ {wholeHours(frClock(endOf(start, value.duration)))}</span>
+								<span class="px-1 text-xs text-muted-foreground tabular-nums" aria-hidden="true">→ {frClock(endOf(start, value.duration))}</span>
 							{/if}
 							{#if onsetinfo}
 								<button
@@ -282,7 +282,7 @@
 									onclick={() => (openStart = openStart === start ? null : start)}
 									aria-expanded={openStart === start}
 									aria-controls="{idPrefix}-info"
-									aria-label="Titre, description et badge de la séance de {frClock(start)}"
+									aria-label="Titre, description et badge de la séance de {plain(frClock(start))}"
 									title="Titre, description, badge"
 									class="inline-flex items-center gap-1 px-1.5 py-1.5 text-xs cursor-pointer {isBlankInfo(info)
 										? 'text-muted-foreground hover:text-foreground'
@@ -300,7 +300,7 @@
 							<button
 								type="button"
 								onclick={() => removeStart(start)}
-								aria-label="Retirer la séance de {frClock(start)}"
+								aria-label="Retirer la séance de {plain(frClock(start))}"
 								class="px-2 py-1.5 text-muted-foreground hover:text-red-600 cursor-pointer"
 							>
 								<X size={14} />
@@ -324,7 +324,7 @@
 					<div id="{idPrefix}-info" class="mt-3 rounded-lg border border-border-card bg-muted/40 p-3 space-y-3">
 						<div class="flex items-start justify-between gap-2">
 							<p class="text-sm font-semibold text-foreground">
-								Séance de {wholeHours(frClock(start))}
+								Séance de {frClock(start)}
 								{#if infoDiffers(start)}
 									<span class="ml-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
 										<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>personnalisée

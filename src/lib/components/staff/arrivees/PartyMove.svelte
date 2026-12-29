@@ -33,9 +33,6 @@
 	const name = $derived(party.guestName ?? 'cette réservation');
 	const hour = (seating: DayGuestSeating) => (timeZone ? seatingTime(seating, timeZone) : '');
 
-	/** An hour in a sentence: never cut between two lines. */
-	const whole = (time: string) => time.replaceAll(' ', '\u00a0');
-
 	let toId = $state<string | null>(null);
 	const to = $derived(targets.find((target) => target.id === toId));
 	let sending = $state(false);
@@ -97,7 +94,7 @@
 			<input type="hidden" name="reservationId" value={party.id} />
 			<input type="hidden" name="toSeatingId" value={to.id} />
 			<p class="text-sm font-medium text-foreground outline-none" tabindex="-1" {@attach focus}>
-				Déplacer {name} de {whole(from)} à {whole(hour(to))}&nbsp;?{party.hasEmail ? ' Un email lui sera envoyé.' : ''}
+				Déplacer {name} de {from} à {hour(to)}&nbsp;?{party.hasEmail ? ' Un email lui sera envoyé.' : ''}
 			</p>
 			<div class="mt-2 flex flex-wrap gap-2">
 				<button

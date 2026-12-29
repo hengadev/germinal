@@ -29,6 +29,7 @@
 	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
 	import PartyCard from './PartyCard.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { plain } from '#lib/utils/french-dates.ts';
 	import {
 		balanceDueCents,
 		capacityLabel,
@@ -113,7 +114,7 @@
 
 	/** The Seating the list is filtered to, kept in the address (`?heure=20h30`). */
 	const HOUR_PARAM = 'heure';
-	const hourKey = (time: string) => time.replace(' h ', 'h');
+	const hourKey = (time: string) => plain(time).replace(' h ', 'h');
 	// svelte-ignore state_referenced_locally
 	let filterId = $state<string | null>(
 		list.seatings.find((s) => hourKey(seatingTime(s, timeZone)) === address().searchParams.get(HOUR_PARAM))
@@ -357,7 +358,7 @@
 								onclick={() => filterTo(seating.id)}
 								aria-pressed={active}
 								aria-current={seating.id === currentId ? 'time' : undefined}
-								aria-label="{time} : {count} {count === 1
+								aria-label="{plain(time)} : {count} {count === 1
 									? 'réservation'
 									: 'réservations'}"
 								class="{CHIP} {active ? SELECTED : IDLE} {count === 0 && !active

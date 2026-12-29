@@ -20,7 +20,7 @@ const expectedAt = (id: string, hour: string) => isMealExpected(scanMeal(day, id
 
 describe('the meal of a scanned party', () => {
 	it('says the Service and the hour of its Seating', () => {
-		expect(scanMeal(day, 'dinner', 'Europe/Paris')).toMatchObject({ service: 'dinner', time: '20 h 00' });
+		expect(scanMeal(day, 'dinner', 'Europe/Paris')).toMatchObject({ service: 'dinner', time: '20\u00a0h\u00a000' });
 		expect(scanMeal(day, 'gone', 'UTC')).toBeNull();
 	});
 

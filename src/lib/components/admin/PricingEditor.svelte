@@ -258,7 +258,7 @@
 	import MenuCardEditor from '#lib/components/admin/MenuCardEditor.svelte';
 	import PaymentWayChoices from '#lib/components/admin/PaymentWayChoices.svelte';
 	import { EVENT_CURRENCIES, formatCurrency, getCurrencySymbol } from '#lib/utils/currency.ts';
-		import { clockText, longDay, wholeHours } from '#lib/utils/french-dates.ts';
+	import { clockText, longDay } from '#lib/utils/french-dates.ts';
 	import type { PricingPayload } from '#lib/types/pricing-editor.ts';
 	import {
 		MAX_FIXED_DEPOSIT,
@@ -1342,7 +1342,7 @@
 									qu’elle{service.legacySeatings.length > 1 ? 's avaient' : ' avait'} avant la mise en place des
 									prix par repas :
 									{service.legacySeatings
-										.map((seating) => `${wholeHours(clockText(seating.start))} (${formatCurrency(seating.priceAmount, seating.currency, 'fr-FR')})`)
+										.map((seating) => `${clockText(seating.start)} (${formatCurrency(seating.priceAmount, seating.currency, 'fr-FR')})`)
 										.join(', ')}.
 								</p>
 								<label class="flex items-center gap-2 text-xs text-amber-900">

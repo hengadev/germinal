@@ -22,7 +22,10 @@
 
 	let { onverify, children }: { onverify: () => void; children?: Snippet } = $props();
 
-	const copyLabel = $derived(onlineState.copyTakenAt ? hourOf(new Date(onlineState.copyTakenAt), PARIS) : null);
+	// On the Event's clock, as the hours of the door.
+	const copyLabel = $derived(
+		onlineState.copyTakenAt ? hourOf(new Date(onlineState.copyTakenAt), onlineState.copyTimeZone ?? PARIS) : null
+	);
 
 	const pending = $derived(queueState.pending);
 	const conflicts = $derived(queueState.conflicts.length);

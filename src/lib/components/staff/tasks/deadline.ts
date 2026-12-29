@@ -1,5 +1,5 @@
 import { dayOf } from '#lib/utils/event-time.ts';
-import { formatDay, hourOf, wholeHours } from '#lib/utils/french-dates.ts';
+import { capital, formatDay, hourOf } from '#lib/utils/french-dates.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,5 +29,5 @@ export function deadlineLabel(due: Date, done: boolean, timeZone: string, now: D
 						})}`;
 	const when = `${date} à ${hourOf(due, timeZone)}`;
 	const late = !done && due.getTime() < now.getTime();
-	return wholeHours(late ? `En retard · ${when}` : when.charAt(0).toUpperCase() + when.slice(1));
+	return late ? `En retard · ${when}` : capital(when);
 }

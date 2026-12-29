@@ -28,7 +28,7 @@ import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import { fly } from 'svelte/transition';
-import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+import { clearSnapshots, getSnapshot, knowZone, refreshSnapshot, showCopy } from '#lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
 import { settleSentArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -85,6 +85,7 @@ import {
 	// read again stays the same Event and Day, so the effects that follow them do not restart.
 	const eventId = $derived(data.event.id);
 	const day = $derived(data.access.day);
+	const zone = $derived(data.event.timeZone);
 	$effect.pre(() => {
 		const id = eventId;
 		const today = day;
@@ -194,8 +195,10 @@ import {
 		const id = eventId;
 		const today = day;
 		if (!canSnapshot || !today) return;
+		// An arrival kept without a network keeps the clock it is read on.
+		knowZone(id, zone);
 		getSnapshot(id).then((stored) => {
-			if (stored && stored.day === today) onlineState.copyTakenAt = stored.takenAt;
+			if (stored && stored.day === today) showCopy(stored);
 			// Another Day's copy must never answer a scan.
 			else if (stored) clearSnapshots();
 		});

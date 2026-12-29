@@ -24,13 +24,13 @@ describe('the forms of a date and of an hour', () => {
 	const evening = '2026-12-30T18:30:00Z';
 
 	it('writes « 19 h 30 », « mercredi 30 décembre 2026 », « 30 déc. 2026 » and both together', () => {
-		expect(hourOf(evening, PARIS)).toBe('19 h 30');
+		expect(plain(hourOf(evening, PARIS))).toBe('19 h 30');
 		expect(plain(longDate(evening, PARIS))).toBe('mercredi 30 décembre 2026');
 		expect(plain(shortDate(evening, PARIS))).toBe('30 déc. 2026');
 		expect(plain(dateTime(evening, PARIS))).toBe('30 déc. 2026 à 19 h 30');
 		expect(plain(longDay('2026-12-30'))).toBe('mercredi 30 décembre 2026');
 		expect(shortDay('2026-12-30', false)).toBe('30 déc.');
-		expect(clockText('09:05')).toBe('9 h 05');
+		expect(plain(clockText('09:05'))).toBe('9 h 05');
 	});
 
 	it('writes « 1er » for the first of a month, but not in figures', () => {
@@ -44,27 +44,31 @@ describe('the forms of a date and of an hour', () => {
 	it('never lets a line end inside an hour, nor between « 1er » and its month', () => {
 		expect(dateTime('2027-01-01T18:30:00Z', PARIS)).toBe('1er\u00a0janv. 2027 à 19\u00a0h\u00a030');
 		expect(longDay('2027-03-01')).toBe('lundi 1er\u00a0mars 2027');
+		// Shown as it comes, whole: nothing more to do on a screen.
+		expect(clockText('19:30')).toBe('19\u00a0h\u00a030');
+		expect(hourOf('2027-03-01T18:30:00Z', PARIS)).toBe('19\u00a0h\u00a030');
+		expect(plain(hourOf('2027-03-01T18:30:00Z', PARIS))).toBe('19 h 30');
 		expect(wholeHours('Le 1er mai à 9 h 05.')).toBe('Le 1er\u00a0mai à 9\u00a0h\u00a005.');
 	});
 
 	it('reads noon and midnight on the zone’s clock, with the Day that goes with it', () => {
-		expect(hourOf('2026-12-30T11:00:00Z', PARIS)).toBe('12 h 00');
-		expect(hourOf('2026-12-30T23:00:00Z', PARIS)).toBe('0 h 00');
+		expect(plain(hourOf('2026-12-30T11:00:00Z', PARIS))).toBe('12 h 00');
+		expect(plain(hourOf('2026-12-30T23:00:00Z', PARIS))).toBe('0 h 00');
 		expect(plain(dateTime('2026-12-31T23:00:00Z', PARIS))).toBe('1er janv. 2027 à 0 h 00');
 		expect(plain(dateTime('2026-12-31T23:00:00Z', LONDON))).toBe('31 déc. 2026 à 23 h 00');
 	});
 
 	it('follows the change of hour of March and of October', () => {
-		expect(hourOf('2027-03-28T00:59:00Z', PARIS)).toBe('1 h 59');
-		expect(hourOf('2027-03-28T01:00:00Z', PARIS)).toBe('3 h 00');
-		expect(hourOf('2027-10-31T00:30:00Z', PARIS)).toBe('2 h 30');
-		expect(hourOf('2027-10-31T01:30:00Z', PARIS)).toBe('2 h 30');
+		expect(plain(hourOf('2027-03-28T00:59:00Z', PARIS))).toBe('1 h 59');
+		expect(plain(hourOf('2027-03-28T01:00:00Z', PARIS))).toBe('3 h 00');
+		expect(plain(hourOf('2027-10-31T00:30:00Z', PARIS))).toBe('2 h 30');
+		expect(plain(hourOf('2027-10-31T01:30:00Z', PARIS))).toBe('2 h 30');
 		expect(plain(dateTime('2027-10-31T23:00:00Z', PARIS))).toBe('1er nov. 2027 à 0 h 00');
 	});
 
 	it('reads London in summer an hour behind Paris', () => {
-		expect(hourOf('2027-07-15T18:00:00Z', LONDON)).toBe('19 h 00');
-		expect(hourOf('2027-07-15T18:00:00Z', PARIS)).toBe('20 h 00');
+		expect(plain(hourOf('2027-07-15T18:00:00Z', LONDON))).toBe('19 h 00');
+		expect(plain(hourOf('2027-07-15T18:00:00Z', PARIS))).toBe('20 h 00');
 		expect(fileDateTime('2027-07-15T23:30:00Z', LONDON)).toBe('2027-07-16 00:30');
 		expect(fileDateTime('2027-07-15T23:30:00Z', 'America/New_York')).toBe('2027-07-15 19:30');
 	});

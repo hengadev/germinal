@@ -6,7 +6,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
-import { hourOf } from '../../src/lib/utils/french-dates.ts';
 import { closeInviteForm, inviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts';
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
@@ -58,7 +57,7 @@ beforeEach(() => {
 	network();
 	preloadData.mockResolvedValue({ type: 'loaded' });
 	onlineState.online = true;
-	onlineState.copyTakenAt = null;
+	Object.assign(onlineState, { copyTakenAt: null, copyTimeZone: null });
 	newPhone();
 	Object.assign(queueState, { pending: 0, others: { count: 0, names: [] }, sending: false, conflicts: [], verifying: false });
 });
@@ -280,6 +279,7 @@ describe('what stands under the name of the app', () => {
 	it.each([
 		['nothing, while all is well', {}, {}, ''],
 		['the age of the phone’s copy', { online: false, copyTakenAt: '2026-12-26T13:36:00Z' }, {}, 'Hors ligne · copie de 14 h 36'],
+		['the age of a copy of an Event in London, on its clock', { online: false, copyTakenAt: '2026-12-26T13:36:00Z', copyTimeZone: 'Europe/London' }, {}, 'Hors ligne · copie de 13 h 36'],
 		['the arrivals that wait', { online: false, copyTakenAt: '2026-12-26T13:36:00Z' }, { pending: 2 }, 'Hors ligne · 2 arrivées en attente'],
 		['one that waits although the network is there', {}, { pending: 1 }, '1 arrivée en attente'],
 		['those of somebody else after them', {}, { pending: 1, others: { count: 2, names: ['Sofiane'] } }, '1 arrivée en attente, 2 arrivées de Sofiane en attente'],
@@ -300,13 +300,15 @@ describe('what stands under the name of the app', () => {
 		flushSync(() => {
 			queueState.conflicts = [
 				{ clientId: 'c1', eventId: 'e1', reservationId: 'r1', guestName: 'Greta Olsen', guests: 2, method: 'manual', queuedAt: '2026-12-26T19:00:00Z', error: 'Cette réservation n’est pas confirmée.' },
+				{ clientId: 'c2', eventId: 'e2', reservationId: 'r2', guestName: 'Paul Martin', guests: 3, method: 'scan', queuedAt: '2026-12-26T19:00:00Z', timeZone: 'Europe/London', error: 'Il ne reste que 1 personne attendue.' },
 			];
 		});
-		await fireEvent.click(header(app).getByRole('button', { name: /1\sà vérifier/ }));
+		await fireEvent.click(header(app).getByRole('button', { name: /2\sà vérifier/ }));
 		expect(await screen.findByText('Greta Olsen')).toBeInTheDocument();
 		expect(screen.getByText('Cette réservation n’est pas confirmée.')).toBeInTheDocument();
-		const hour = hourOf('2026-12-26T19:00:00Z', 'Europe/Paris');
-		expect(screen.getByText(`2 personnes à ${hour}, à la main`)).toBeInTheDocument();
+		// Each on the clock of its Event; kept without one, by an earlier version: Paris.
+		expect(screen.getByText('2 personnes à 20 h 00, à la main')).toBeInTheDocument();
+		expect(screen.getByText('3 personnes à 19 h 00, par scan')).toBeInTheDocument();
 	});
 });
 

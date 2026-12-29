@@ -13,7 +13,7 @@
  * séances » edits whether a meal is served, its Seating start times,
  * duration and capacity; « Menus & tarifs » its Menu and price.
  */
-import { clockText, formatDay, wholeHours } from '#lib/utils/french-dates.ts';
+import { clockText, formatDay } from '#lib/utils/french-dates.ts';
 import type { ServiceKind } from '#lib/utils/seating-times.ts';
 import type { SeatingBadge } from '#lib/types/seatings-editor.ts';
 
@@ -409,7 +409,7 @@ export function mealLine(meal: MealPlan, kind: Kind, facet: Facet, words: Wordin
 	if (!meal.served) return `Pas de ${MEAL[kind].toLowerCase()}`;
 	if (facet === 'tarifs')
 		return [words.menuName(meal.menu), words.drinksName?.(meal.drinks), words.price(meal.price)].filter(Boolean).join(' · ');
-	return meal.starts.length === 0 ? 'Aucune séance' : wholeHours(meal.starts.map(frClock).join(' · '));
+	return meal.starts.length === 0 ? 'Aucune séance' : meal.starts.map(frClock).join(' · ');
 }
 
 /** What sets a Day apart, a few words per meal: « Dîner : 18 h 30 · 20 h 45, 40 places ». */
@@ -424,7 +424,7 @@ export function describeException(programme: Programme, date: string, words: Wor
 				case 'served':
 					return 'servi';
 				case 'starts':
-					return meal.starts.length ? wholeHours(meal.starts.map(frClock).join(' · ')) : 'aucune séance';
+					return meal.starts.length ? meal.starts.map(frClock).join(' · ') : 'aucune séance';
 				case 'duration':
 					return durationLabel(meal.duration);
 				case 'capacity':

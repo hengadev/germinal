@@ -5,6 +5,10 @@
  * The zone is always said: the Event's for a Seating, Paris for everything
  * else, never that of the computer or of the server (production runs in UTC).
  * The public site, the emails and the texts to Guests keep `event-time.ts`.
+ *
+ * Every text comes out as a screen shows it, so that showing it needs nothing
+ * more. `plain()` it for what is not read on a screen: the name of a button,
+ * an option of a list, an address, a file, a comparison.
  */
 import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE } from './event-time.ts';
 
@@ -15,24 +19,25 @@ type Instant = Date | string;
 
 /**
  * A text as a screen shows it: a line never ends in the middle of « 19 h 00 »,
- * nor between « 1er » and its month.
+ * nor between « 1er » and its month. For a text written elsewhere (a typed
+ * name, a sentence with its own hour): this module's already are.
  */
 export const wholeHours = (text: string): string =>
 	text.replace(/(\d) h (?=\d)/g, '$1\u00a0h\u00a0').replace(/\b1er /g, '1er\u00a0');
 
-/** With ordinary spaces again: for the name of a button, a list to search or a file. */
+/** With ordinary spaces again, for what is not read on a screen (see above). */
 export const plain = (text: string): string => text.replace(/\u00a0/g, ' ');
 
 /** A text that starts a line. */
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** `19:30` as « 19 h 30 », with ordinary spaces. */
+/** `19:30` as « 19 h 30 ». */
 export function clockText(clock: string): string {
 	const [hour, minute] = clock.split(':');
-	return `${Number(hour)} h ${minute}`;
+	return wholeHours(`${Number(hour)} h ${minute}`);
 }
 
-/** « 19 h 30 » on the clock of `zone`, with ordinary spaces (see `wholeHours`). */
+/** « 19 h 30 » on the clock of `zone`. */
 export const hourOf = (instant: Instant, zone: string): string => clockText(clockOf(instant, zone));
 
 const FULL: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
@@ -64,7 +69,7 @@ export const shortDate = (instant: Instant, zone: string): string => shortDay(da
 
 /** « 30 déc. 2026 à 19 h 30 », on the clock of `zone`. */
 export const dateTime = (instant: Instant, zone: string): string =>
-	wholeHours(`${shortDate(instant, zone)} à ${hourOf(instant, zone)}`);
+	`${shortDate(instant, zone)} à ${hourOf(instant, zone)}`;
 
 /** `2026-12-30 19:30`, which every spreadsheet reads as a date. */
 export const fileDateTime = (instant: Instant, zone: string): string =>

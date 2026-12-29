@@ -80,18 +80,24 @@ export function seatingTitle(
 	return stored ?? derivedSeatingTitle(seating.startTime, context, locale);
 }
 
+const ownTitle = (seating: Pick<TitledSeating, 'titleFr' | 'titleEn'>) =>
+	clean(seating.titleFr) ?? clean(seating.titleEn);
+
+/** Whether a Seating has a title of its own: without one, its name says its Day and hour. */
+export const hasOwnTitle = (seating: Pick<TitledSeating, 'titleFr' | 'titleEn'>): boolean => Boolean(ownTitle(seating));
+
 /**
  * A Seating's name in Admin, files included: its French title, else its English
  * one, else « Dîner, mercredi 30 décembre 2026, 19 h 30 ». The public site and
  * the messages to Guests keep {@link seatingTitle}.
  */
 export function adminSeatingTitle(seating: TitledSeating, context: SeatingLabelContext): string {
-	const stored = clean(seating.titleFr) ?? clean(seating.titleEn);
+	const stored = ownTitle(seating);
 	if (stored) return stored;
 	const { timeZone } = context;
 	const kind = context.serviceKind ?? serviceKindOf(seating.startTime, timeZone);
 	const day = context.dayDate ?? dayOf(seating.startTime, timeZone);
-	return `${kind === 'lunch' ? 'Déjeuner' : 'Dîner'}, ${plain(longDay(day))}, ${hourOf(seating.startTime, timeZone)}`;
+	return plain(`${kind === 'lunch' ? 'Déjeuner' : 'Dîner'}, ${longDay(day)}, ${hourOf(seating.startTime, timeZone)}`);
 }
 
 /**

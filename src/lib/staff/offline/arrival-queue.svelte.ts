@@ -6,7 +6,7 @@
  * An arrival leaves the phone only once the server has answered for it, or once somebody has
  * said so. What the phone cannot write (full, or its database closed) stays in memory.
  */
-import { CONFLICTS_STORE, QUEUE_STORE, withStores } from './snapshot-store';
+import { CONFLICTS_STORE, QUEUE_STORE, withStores, zoneOf } from './snapshot-store';
 import { countWaiting } from './pending-arrivals.svelte.ts';
 import type { ArrivalAccount, ArrivalConflict, ArrivalEntry } from './replay';
 import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
@@ -114,6 +114,8 @@ export async function keepArrival(
 ): Promise<void> {
 	const entry: ArrivalEntry = { ...arrival, queuedAt: new Date().toISOString() };
 	if (account) entry.account = account;
+	const zone = zoneOf(entry.eventId);
+	if (zone) entry.timeZone = zone;
 	if (!(await place(entry, QUEUE_STORE))) {
 		toast.warning('Le téléphone n’a pas pu garder cette arrivée', 'Ne fermez pas l’app avant son envoi.', 10_000);
 	}
@@ -138,7 +140,7 @@ export async function withWaiting<Party extends ScanParty>(party: Party, timeZon
 	return {
 		...party,
 		arrived: waiting.reduce((sum, { guests }) => sum + guests, party.arrived),
-		enteredAt: hourOf(new Date(last.queuedAt), timeZone ?? PARIS)
+		enteredAt: hourOf(new Date(last.queuedAt), last.timeZone ?? timeZone ?? PARIS)
 	};
 }
 

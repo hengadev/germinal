@@ -11,7 +11,7 @@ import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
 import { problemOf } from './sending.svelte.ts';
 import { dayOf } from './event-time';
-import { formatDay, hourOf, PARIS, wholeHours } from './french-dates.ts';
+import { formatDay, hourOf, PARIS } from './french-dates.ts';
 import type { ServiceKind } from './seating-times';
 
 /** A tab of the editor, as its labels name it. */
@@ -69,7 +69,7 @@ export function discardConsequence(tabs: readonly HeldTab[]): string {
 export function changedElsewhere(changedAt: string, now: Date | string): string {
 	const day = dayOf(changedAt, PARIS);
 	const on = day === dayOf(now, PARIS) ? '' : `le ${formatDay(day, { day: 'numeric', month: 'long' })} `;
-	return wholeHours(`Cet événement a été modifié sur un autre écran ${on}à ${hourOf(changedAt, PARIS)}.`);
+	return `Cet événement a été modifié sur un autre écran ${on}à ${hourOf(changedAt, PARIS)}.`;
 }
 
 /** « 1 onglet modifié », « 3 onglets modifiés ». */

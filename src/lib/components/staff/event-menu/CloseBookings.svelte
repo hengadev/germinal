@@ -12,7 +12,7 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { refreshPage } from '#lib/staff/offline/pages.ts';
-	import { formatDay, hourOf, wholeHours } from '#lib/utils/french-dates.ts';
+	import { formatDay, hourOf, plain } from '#lib/utils/french-dates.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { LoaderCircle, Lock, LockOpen, X } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -141,9 +141,8 @@
 		}
 	}
 
-	/** « 19 h 00 et 21 h 15 », chaque heure d'un seul tenant. */
-	const hoursOf = (list: StaffBookingSeating[]) =>
-		wholeHours(new Intl.ListFormat('fr-FR').format(list.map(timeLabel)));
+	/** « 19 h 00 et 21 h 15 ». */
+	const hoursOf = (list: StaffBookingSeating[]) => new Intl.ListFormat('fr-FR').format(list.map(timeLabel));
 	const mealWithArticle = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'le déjeuner' : 'le dîner');
 	const mealOfDay = (s: StaffBookingSeating) =>
 		`${kindLabel(s.serviceKind)} du ${formatDay(s.dayDate, { day: 'numeric', month: 'long' })}`;
@@ -276,7 +275,7 @@
 							class="min-h-11 w-full rounded-md border border-border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
 						>
 							{#each days as [d] (d)}
-								<option value={d}>{dayLabel(d)}</option>
+								<option value={d}>{plain(dayLabel(d))}</option>
 							{/each}
 						</select>
 					</div>

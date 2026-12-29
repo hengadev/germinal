@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { hourOf } from '#lib/utils/french-dates.ts';
 	/**
 	 * « Aujourd'hui » (issue 056) : le Jour en cours en chiffres — attendus,
 	 * arrivés, à venir, No-shows des séances terminées, Walk-ins, invitations
@@ -7,6 +6,7 @@
 	 * Aucune donnée nominative : des compteurs seulement. La page est relue
 	 * par le layout Staff, comme celles des autres onglets.
 	 */
+	import { hourOf } from '#lib/utils/french-dates.ts';
 	import type { Snippet } from 'svelte';
 
 	type Totals = {

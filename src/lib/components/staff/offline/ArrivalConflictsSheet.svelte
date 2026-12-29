@@ -10,7 +10,7 @@
 	import { AlertTriangle, Check, LoaderCircle, RotateCw, UserCheck } from '@lucide/svelte';
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { guests } from '#lib/components/staff/arrivees/helpers.ts';
-	import { hourOf, PARIS, wholeHours } from '#lib/utils/french-dates.ts';
+	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { queueState, dismissConflict } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { resendConflict } from '#lib/staff/offline/send-arrivals.ts';
@@ -100,7 +100,7 @@
 					</p>
 					<p class="mt-1 flex items-center gap-1.5 text-sm text-foreground-alt tabular-nums">
 						<UserCheck size={14} aria-hidden="true" />
-						{guests(conflict.guests)} à {wholeHours(hourOf(new Date(conflict.queuedAt), PARIS))},
+						{guests(conflict.guests)} à {hourOf(new Date(conflict.queuedAt), conflict.timeZone ?? PARIS)},
 						{conflict.method === 'scan' ? 'par scan' : 'à la main'}
 					</p>
 					<p class="mt-2 flex gap-2 rounded-md border border-foreground/80 px-3 py-2 text-sm text-foreground">

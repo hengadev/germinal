@@ -9,7 +9,7 @@
 	import QrScanner from '#lib/components/staff/QrScanner.svelte';
 	import { parseTicketToken } from '#lib/staff/ticket-qr.ts';
 	import { isAllIn, usedTicketMessage } from '#lib/components/staff/arrivees/helpers.ts';
-	import { hourOf, wholeHours } from '#lib/utils/french-dates.ts';
+	import { hourOf, PARIS, wholeHours } from '#lib/utils/french-dates.ts';
 	import ScanResult from './ScanResult.svelte';
 	import { closeScanOverlay } from './scan-overlay.svelte';
 	import { arrivalSentence } from '#lib/components/staff/arrivees/arrival-said.svelte.ts';
@@ -56,7 +56,7 @@
 				result = { party, offline: true };
 			} else if (copy) {
 				// Another Event, another day, cancelled, booked since: the copy cannot tell.
-				const taken = hourOf(new Date(copy.takenAt), copy.timeZone);
+				const taken = hourOf(new Date(copy.takenAt), copy.timeZone ?? PARIS);
 				refuse(`Billet introuvable dans la copie de ${taken}. Cherchez le nom dans la liste.`);
 			} else {
 				refuse(UNCHECKED);

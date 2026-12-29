@@ -221,7 +221,7 @@
 	}
 
 	function frClock(minutes: number): string {
-		return wholeHours(clockText(formatTimeOfDay(minutes)));
+		return clockText(formatTimeOfDay(minutes));
 	}
 
 	/** The end shown in a row: the override, else the one filled from the duration. */
@@ -312,7 +312,7 @@
 					? wholeHours('Une séance du déjeuner doit commencer avant 16 h 00.')
 					: wholeHours('Une séance du dîner doit commencer à partir de 16 h 00.');
 			case 'midnight':
-				return `Avec cette durée, la séance de ${starts[error.index]} dépasserait minuit.`;
+				return `Avec cette durée, la séance de ${clockText(starts[error.index])} dépasserait minuit.`;
 		}
 	}
 

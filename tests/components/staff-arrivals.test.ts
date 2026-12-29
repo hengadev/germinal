@@ -11,7 +11,7 @@ import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts'
 import { pendingArrivalsFor, settleSentArrivals } from '../../src/lib/staff/offline/pending-arrivals.svelte.ts';
 import type { ArrivalEntry } from '../../src/lib/staff/offline/replay.ts';
 import { signingOut, staySignedIn } from '../../src/lib/staff/offline/sign-out.svelte.ts';
-import { openCopyFor, refreshSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
+import { getSnapshot, openCopyFor, refreshSnapshot } from '../../src/lib/staff/offline/snapshot-store.ts';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
 import ChangePassword from '../../src/routes/(staff)/staff/change-password/+page.svelte';
 import { newPhone, phone, store, stored } from '../fixtures/phone-storage.ts';
@@ -301,8 +301,22 @@ describe('« Faire entrer » from the card', () => {
 		store('day-snapshots', copy(0));
 		answerWith({ type: 'success', status: 200, location: '/', data: { arrived: 4 } });
 		await admit();
-		expect(inTheCopy()).toMatchObject({ arrived: 4, enteredAt: '22 h 00' });
+		expect(inTheCopy()).toMatchObject({ arrived: 4, enteredAt: '22\u00a0h\u00a000' });
 		accept('');
+	});
+
+	it('keeps with it the clock of its Event, which the phone learns from the copy of the Day', async () => {
+		onlineState.online = false;
+		answers(noNetwork, noNetwork);
+		await openCopyFor('u1', [{ eventId: 'london', day: '2026-12-26' }]);
+		store('day-snapshots', { ...copy(0), eventId: 'london', timeZone: 'Europe/London' });
+		await getSnapshot('london');
+		page.params = { id: 'london' };
+		render(WithToasts, { component: PartyAdmit as never, party, expected: 4, onadmitted: () => {} });
+		await fireEvent.click(screen.getByRole('button', { name: /^Faire entrer/ }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+		await seconds(0);
+		expect(stored('arrival-queue')).toMatchObject([{ eventId: 'london', timeZone: 'Europe/London' }]);
 	});
 
 	it('is not lost by a copy that was on its way: it is asked for again', async () => {
