@@ -15,6 +15,8 @@
 		done?: (answer: Record<string, any>) => unknown;
 		/** Refused because what it said is no longer so: the question to ask in its place. */
 		again?: (answer: Record<string, any>) => Asked | undefined;
+		/** The page has words of its own for its `form`: it is read again without it, once `done` is over. */
+		onlyRead?: boolean;
 		/** Nothing is taken away: the button is not red. */
 		plain?: boolean;
 	} & (
@@ -36,6 +38,7 @@
 	 */
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { rowButton } from '#lib/actions/focus-back.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
@@ -54,15 +57,17 @@
 
 	function done(answer: Record<string, any>) {
 		const { message, success } = answer;
-		const { done: then, saved = '' } = asked!;
+		const { done: then, saved = '', onlyRead = false } = asked!;
 		const back = goBack;
 		isOpen = false;
 		toast.success('Succès', message ?? (typeof success === 'string' ? success : saved));
 		rest = async () => {
 			await then?.(answer);
+			if (onlyRead) await refreshAll();
 			await tick();
 			if (!isOpen) back();
 		};
+		return !onlyRead;
 	}
 
 	const send = sending({

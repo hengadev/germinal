@@ -218,6 +218,7 @@
 			doing: 'Retrait…',
 			action: '?/updatePublication',
 			fields: { ...fieldsOf(next), reservationsTold: String(count) },
+			onlyRead: true,
 			done: (answer) => {
 				reportOwnChange(publicationFormEl, { type: 'success', status: 200, location: '', data: answer });
 				shown = saved = next;

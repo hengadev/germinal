@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventPage from '../../src/routes/(admin)/admin/events/[id]/+page.svelte';
-import { accept, answerWith, received, refuse } from './app-forms.ts';
+import { accept, answerWith, received, refuse, update } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import WithToasts from './WithToasts.svelte';
+import { toastsShown } from './toasts.ts';
 
 type Visibility = 'draft' | 'private' | 'public';
 
@@ -71,6 +72,7 @@ beforeEach(() => {
 	rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
 	vi.stubGlobal('fetch', vi.fn(async () => Response.json([])));
 	received.length = 0;
+	update.mockClear();
 	accept('Publication enregistrée.');
 });
 afterEach(() => {
@@ -247,6 +249,15 @@ describe('taking an Event off the site', () => {
 		await press(within(await question()).getByRole('button', { name: 'Retirer du site' }));
 		await waitFor(() => expect(label('Brouillon')).toBeVisible());
 		expect(posted()).toEqual([{ visibility: 'draft', isSpotlight: 'false', isPortfolio: 'false', reservationsTold: '6' }]);
+	});
+
+	it('says it once: the editor would say it again above its tabs, and push them down', async () => {
+		open(saved('public', { booked: 3 }));
+		await chooseDraft();
+		await press(within(await question()).getByRole('button', { name: 'Retirer du site' }));
+		await waitFor(() => expect(refreshAll).toHaveBeenCalledTimes(1));
+		expect(update).not.toHaveBeenCalled();
+		expect(toastsShown()).toEqual([expect.stringContaining('Publication enregistrée.')]);
 	});
 
 	it('asks again with the number that the server gives when it has changed', async () => {
