@@ -115,6 +115,14 @@ describe('« Team » of an Event', () => {
 		await choose(/^Rôle$/, 'Bar');
 	}
 
+	it('marks who can no longer sign in, and nobody else', async () => {
+		team = [theo, { ...omar, role: 'user' }];
+		await open('Team');
+		const rowOf = ({ email }: Person) => screen.getByText(email).closest('tr')!;
+		expect(rowOf(omar)).toHaveTextContent('Omar Diallo Compte désactivé');
+		expect(rowOf(theo)).not.toHaveTextContent('Compte désactivé');
+	});
+
 	it('says before « Assigner » who will be told, and how', async () => {
 		await open('Team');
 		await press('Assigner du staff');
