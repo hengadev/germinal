@@ -277,33 +277,33 @@
  {:else}
  <!-- Table view for desktop -->
  <div
- class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block"
+ class="bg-background rounded-lg border border-border-card overflow-x-auto hidden lg:block"
  >
  <table class="w-full">
  <thead class="bg-muted border-b border-border-card">
  <tr>
  <th
- class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Événement
  </th>
  <th
- class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Date
  </th>
  <th
- class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Lieu
  </th>
  <th
- class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Visibilité
  </th>
  <th
- class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Actions
  </th>
@@ -313,17 +313,19 @@
  <tbody class="divide-y divide-border-card border-t border-border-card">
  {#if group.title}
  <tr>
- <th colspan="5" scope="colgroup" class="px-6 pt-5 pb-2 text-left">
+ <th colspan="5" scope="colgroup" class="px-4 pt-5 pb-2 text-left">
  <h2 class="text-base font-semibold text-foreground">{group.title}</h2>
  </th>
  </tr>
  {/if}
  {#each group.events as event (event.id)}
+ {@const firstDay = formatDate(event.startDate, event.timeZone)}
+ {@const lastDay = formatDate(event.endDate, event.timeZone)}
  <tr
  class="hover:bg-muted transition-colors cursor-pointer"
  onclick={(click) => openRow(click, event.id)}
  >
- <td class="px-6 py-4">
+ <td class="px-4 py-4">
  <div class="flex items-start gap-3">
  {#if event.coverMedia?.url}
  <img
@@ -337,30 +339,30 @@
  </div>
  {/if}
  <div class="min-w-0">
- <p class="font-medium text-foreground truncate">
+ <p class="font-medium text-foreground break-words">
  {adminEventTitle(event)}
  </p>
  {@render standing(event)}
  </div>
  </div>
  </td>
- <td class="px-6 py-4">
- <div class="text-sm">
+ <td class="px-4 py-4">
+ <div class="text-sm whitespace-nowrap">
  <p class="font-medium text-foreground">
- {formatDate(event.startDate, event.timeZone)}
+ {firstDay}
  </p>
- <p class="text-muted-foreground">
- {formatDate(event.endDate, event.timeZone)}
- </p>
+ {#if lastDay !== firstDay}
+ <p class="text-foreground-alt">{lastDay}</p>
+ {/if}
  </div>
  </td>
- <td class="px-6 py-4">
+ <td class="px-4 py-4">
  <div class="flex items-center gap-1 text-sm text-foreground-alt">
  <MapPin size={16} class="flex-shrink-0" />
- <span class="truncate">{event.locationFr ?? event.locationEn ?? "—"}</span>
+ <span class="min-w-0 break-words">{event.locationFr ?? event.locationEn ?? "—"}</span>
  </div>
  </td>
- <td class="px-6 py-4">
+ <td class="px-4 py-4">
  <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
@@ -397,7 +399,7 @@
  {/if}
  </div>
  </td>
- <td class="px-6 py-4">
+ <td class="px-4 py-4">
  <div class="flex items-center justify-end gap-2">
  <a
  href="/admin/events/{event.id}"
