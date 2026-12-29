@@ -139,7 +139,7 @@ describe('the sentence of a line of the Journal', () => {
 
 	it.each([
 		[{ field: 'maintenanceMode', enabled: true }, 'Site fermé au public'],
-		[{ field: 'maintenanceMode', enabled: false }, 'Site rouvert au public'],
+		[{ field: 'maintenanceMode', enabled: false }, 'Site ouvert au public'],
 		[{ field: 'giftCardsEnabled', enabled: false }, 'Vente de cartes cadeaux arrêtée'],
 		[{ field: 'senderEmail', before: 'a@x.fr', after: 'b@x.fr' }, 'Adresse expéditeur : a@x.fr → b@x.fr'],
 		[{ field: 'senderEmail' }, 'Adresse expéditeur modifiée'],

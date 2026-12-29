@@ -462,7 +462,7 @@ function setting(line: JournalLine): string {
 	switch (field) {
 		case 'maintenanceMode':
 			if (typeof enabled !== 'boolean') return 'Fermeture du site modifiée';
-			return enabled ? 'Site fermé au public' : 'Site rouvert au public';
+			return enabled ? 'Site fermé au public' : 'Site ouvert au public';
 		case 'giftCardsEnabled':
 			if (typeof enabled !== 'boolean') return 'Vente de cartes cadeaux modifiée';
 			return enabled ? 'Vente de cartes cadeaux reprise' : 'Vente de cartes cadeaux arrêtée';

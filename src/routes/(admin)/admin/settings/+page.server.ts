@@ -59,18 +59,21 @@ async function keepHero(request: Request, locals: App.Locals, siteRole: 'hero_im
 
     try {
         const { setHeroMedia } = await import('#lib/server/services/site-settings.ts');
-        if (!isUuid(mediaId) || !(await setHeroMedia(siteRole, mediaId))) {
+        const kept = isUuid(mediaId) ? await setHeroMedia(siteRole, mediaId) : null;
+        if (!kept) {
             return fail(400, { error: 'Ce fichier n’est plus là. Choisissez-le à nouveau.' });
         }
 
-        const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-        await recordAuditLog({
-            adminId: locals.user!.id,
-            action: 'settings.update',
-            entityType: 'settings',
-            entityId: 'site_settings',
-            metadata: { field: siteRole === 'hero_image' ? 'heroImage' : 'heroVideo' },
-        });
+        if (kept.changed) {
+            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+            await recordAuditLog({
+                adminId: locals.user!.id,
+                action: 'settings.update',
+                entityType: 'settings',
+                entityId: 'site_settings',
+                metadata: { field: siteRole === 'hero_image' ? 'heroImage' : 'heroVideo' },
+            });
+        }
 
         return { success: true };
     } catch (err) {
@@ -90,16 +93,16 @@ export const actions: Actions = {
 
         try {
             const { clearHeroImage } = await import('#lib/server/services/site-settings.ts');
-            await clearHeroImage();
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'heroImage', cleared: true },
-            });
+            if (await clearHeroImage()) {
+                const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+                await recordAuditLog({
+                    adminId: locals.user!.id,
+                    action: 'settings.update',
+                    entityType: 'settings',
+                    entityId: 'site_settings',
+                    metadata: { field: 'heroImage', cleared: true },
+                });
+            }
 
             return { success: true };
         } catch (err) {
@@ -114,16 +117,16 @@ export const actions: Actions = {
 
         try {
             const { clearHeroVideo } = await import('#lib/server/services/site-settings.ts');
-            await clearHeroVideo();
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'heroVideo', cleared: true },
-            });
+            if (await clearHeroVideo()) {
+                const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+                await recordAuditLog({
+                    adminId: locals.user!.id,
+                    action: 'settings.update',
+                    entityType: 'settings',
+                    entityId: 'site_settings',
+                    metadata: { field: 'heroVideo', cleared: true },
+                });
+            }
 
             return { success: true };
         } catch (err) {
@@ -197,16 +200,16 @@ export const actions: Actions = {
 
         try {
             const { setMaintenanceMode } = await import('#lib/server/services/site-settings.ts');
-            await setMaintenanceMode(enabled);
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'maintenanceMode', enabled },
-            });
+            if (await setMaintenanceMode(enabled)) {
+                const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+                await recordAuditLog({
+                    adminId: locals.user!.id,
+                    action: 'settings.update',
+                    entityType: 'settings',
+                    entityId: 'site_settings',
+                    metadata: { field: 'maintenanceMode', enabled },
+                });
+            }
 
             return { success: true };
         } catch (err) {
@@ -224,16 +227,16 @@ export const actions: Actions = {
 
         try {
             const { setGiftCardsEnabled } = await import('#lib/server/services/site-settings.ts');
-            await setGiftCardsEnabled(enabled);
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'giftCardsEnabled', enabled },
-            });
+            if (await setGiftCardsEnabled(enabled)) {
+                const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+                await recordAuditLog({
+                    adminId: locals.user!.id,
+                    action: 'settings.update',
+                    entityType: 'settings',
+                    entityId: 'site_settings',
+                    metadata: { field: 'giftCardsEnabled', enabled },
+                });
+            }
 
             return { success: true };
         } catch (err) {
