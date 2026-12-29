@@ -53,7 +53,10 @@
     });
 </script>
 
-<div class="min-h-screen flex flex-col">
+<!-- While the site is closed, only « Retrouver mon billet » is drawn here: its links ask the
+     server, which answers with the page of the visitors. The router alone would open the pages
+     that hold no data. -->
+<div class="min-h-screen flex flex-col" data-sveltekit-reload={data.siteClosed ? '' : 'off'}>
     <Navigation hasSpotlightEvent={data.hasSpotlightEvent} hasUpcomingEvents={data.hasUpcomingEvents} hasPublishedTalents={data.hasPublishedTalents} />
 
     <main class="flex-1">
