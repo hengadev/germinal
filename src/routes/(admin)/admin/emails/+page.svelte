@@ -6,7 +6,7 @@
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -15,6 +15,9 @@
 	const list = listAddress();
 	const filtered = $derived(Boolean(data.filters.status || data.filters.type));
 	const showAll = () => list.clear('status', 'type');
+
+	const selectClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 
 	// Modal state for viewing email content
 	let viewingEmail = $state<typeof data.emails[0] | null>(null);
@@ -94,40 +97,31 @@
 	<title>File d'Attente Email | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
-	<div class="mb-8">
+<div class="container mx-auto px-4 py-4 lg:py-12">
+	<div class="mb-4 lg:mb-8">
 		<h1 class="text-3xl lg:text-4xl font-bold mb-2">File d'Attente Email</h1>
-		<p class="text-muted-foreground">Surveiller et gérer l'envoi des emails</p>
+		<p class="text-muted-foreground text-sm lg:text-base">Suivi de l’envoi des emails</p>
 	</div>
 
-	<!-- Filters -->
-	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<div class="flex flex-col sm:flex-row gap-4">
-			<!-- Status Filter -->
-			<div class="flex-1">
-				<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
-				<select
-					id="statusFilter"
-					value={data.filters.status}
-					onchange={(event) => list.choose({ status: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				>
+	<ListFilters
+		active={[data.filters.status, data.filters.type].filter(Boolean).length}
+		results={data.emails.length}
+		{filtered}
+		onreset={showAll}
+	>
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
+				<select id="{id}-status" value={data.filters.status} onchange={(event) => list.choose({ status: event.currentTarget.value })} class={selectClass}>
 					<option value="">Tous les Statuts</option>
 					<option value="pending">En attente</option>
 					<option value="sent">Envoyé</option>
 					<option value="failed">Échoué</option>
 				</select>
 			</div>
-
-			<!-- Type Filter -->
-			<div class="flex-1">
-				<label for="typeFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Type</label>
-				<select
-					id="typeFilter"
-					value={data.filters.type}
-					onchange={(event) => list.choose({ type: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				>
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-type" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Type</label>
+				<select id="{id}-type" value={data.filters.type} onchange={(event) => list.choose({ type: event.currentTarget.value })} class={selectClass}>
 					<option value="">Tous les Types</option>
 					<option value="ticket_confirmation">Confirmation de Billet</option>
 					<option value="contact_notification">Notification de Contact</option>
@@ -135,15 +129,11 @@
 					<option value="dispute_alert">Alerte Litige</option>
 				</select>
 			</div>
-
-		</div>
-
-		<!-- Results count -->
-		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+		{/snippet}
+		{#snippet summary()}
 			<span>Affichage de {data.emails.length} emails</span>
-			<ResetFilters shown={filtered} onreset={showAll} />
-		</div>
-	</div>
+		{/snippet}
+	</ListFilters>
 
 	{#if data.emails.length === 0 && filtered}
 		<NoResult onreset={showAll} />

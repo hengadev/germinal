@@ -332,11 +332,12 @@
 						<User size={18} class="text-muted-foreground" />
 					</div>
 					<div class="flex-1 min-w-0">
-						<div class="flex items-start justify-between gap-2 mb-1">
-							<h2 class="font-semibold text-foreground truncate">
+						<!-- The name has its own line: the labels never take its place. -->
+						<div class="mb-1">
+							<h2 class="font-semibold text-foreground break-words">
 								{reservation.guestName}
 							</h2>
-							<div class="flex items-center gap-1 flex-shrink-0">
+							<div class="mt-1 flex flex-wrap items-center gap-1">
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
 									{#if statusBadge.icon}
 										<svelte:component this={statusBadge.icon} size={10} />

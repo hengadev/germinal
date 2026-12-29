@@ -48,6 +48,7 @@
 		data,
 		timeZone = data.event?.timeZone,
 		portfolioOnly = false,
+		reserved = {},
 	}: {
 		data: {
 			days?: PickedDay[];
@@ -64,6 +65,8 @@
 		timeZone?: string;
 		/** A Portfolio-only Event takes no bookings: no Booking Window. */
 		portfolioOnly?: boolean;
+		/** Confirmed Reservations to come, by Day. */
+		reserved?: Record<string, number>;
 	} = $props();
 
 	const toast = getToastContext();
@@ -439,7 +442,7 @@
 		</p>
 	{/if}
 
-	<ProgrammeEditor bind:this={schedule} {programme} {words} idPrefix="seatings-programme">
+	<ProgrammeEditor bind:this={schedule} {programme} {words} {reserved} idPrefix="seatings-programme">
 		{#snippet programmeExtra()}
 			<div class="flex flex-wrap items-end gap-x-4 gap-y-1">
 				<div>

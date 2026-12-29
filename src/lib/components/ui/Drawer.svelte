@@ -6,10 +6,12 @@
 
 	interface Props {
 		isOpen?: boolean;
+		/** What a screen reader calls the window. */
+		label?: string;
 		children?: import('svelte').Snippet;
 	}
 
-	let { children, isOpen = $bindable(false) }: Props = $props();
+	let { children, label, isOpen = $bindable(false) }: Props = $props();
 
 	// Layouts that use a scroll-jail (overflow on a container, not body) should set
 	// this context to false so we don't apply scroll locking at all.
@@ -90,8 +92,14 @@
 		if (scrollLocked) unlockScroll();
 	});
 
+	let height = $state(0);
+	/** Taller than the screen lets it be: a finger scrolls it. */
+	const scrolls = $derived.by(() => height > 0 && drawerEl !== null && drawerEl.scrollHeight > drawerEl.clientHeight);
+	/** Pulled down from its top, it closes; from lower, it goes back up. */
+	let fromTop = true;
+
 	const onSwipe = (direction: 'top' | 'bottom') => {
-		if (direction === 'bottom') isOpen = false;
+		if (direction === 'bottom' && fromTop) isOpen = false;
 	};
 
 	const closeSwipeAction = createVerticalSwipeHandler(onSwipe);
@@ -115,8 +123,12 @@
 	bind:this={drawerEl}
 	{@attach isOpen && trapTab}
 	class:visible={isOpen}
+	bind:clientHeight={height}
+	style:touch-action={scrolls ? 'pan-y' : 'none'}
+	ontouchstart={() => (fromTop = (drawerEl?.scrollTop ?? 0) <= 0)}
 	use:closeSwipeAction.action
 	role="dialog"
+	aria-label={label}
 	aria-modal={isOpen}
 	aria-hidden={!isOpen}
 	tabindex="-1"
@@ -153,6 +165,7 @@
 		width: 100%;
 		max-height: 90vh;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		padding: 1rem;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
 		border-top-left-radius: var(--border-top-radius);

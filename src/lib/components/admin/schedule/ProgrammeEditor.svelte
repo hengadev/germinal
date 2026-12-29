@@ -23,6 +23,7 @@
 		onnewmenu,
 		onnewdrinkscard,
 		menusOnly = false,
+		reserved,
 	}: {
 		programme: Programme;
 		words: Wording;
@@ -38,6 +39,8 @@
 		onnewdrinkscard?: (use: (key: string) => void) => void;
 		/** Menus-only mode (issue 082): the price per guest stays hidden. */
 		menusOnly?: boolean;
+		/** Confirmed Reservations to come, by Day, shown on the calendar. */
+		reserved?: Record<string, number>;
 	} = $props();
 
 	let selected: string[] = $state([]);
@@ -83,7 +86,7 @@
 			<p class="text-sm text-muted-foreground">{daysSummary(programme.days)}</p>
 		</header>
 		<div class="px-3 sm:px-5 pb-4">
-			<ProgrammeCalendar bind:this={calendar} {programme} bind:selected {editable} />
+			<ProgrammeCalendar bind:this={calendar} {programme} bind:selected {editable} {reserved} />
 			<p class="mt-3 text-xs text-muted-foreground">
 				{#if editable}
 					Touchez une date pour l’ajouter (elle se remplit), ou « Ajouter une période ».

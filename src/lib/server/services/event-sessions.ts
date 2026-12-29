@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { eventSessions, eventServices, eventDays, reservations, events } from '../db/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, gt, sql } from 'drizzle-orm';
 import type { CreateEventSessionInput, UpdateEventSessionInput } from '#lib/types/event-sessions.ts';
 import { resolveSeatingPrice } from '#lib/utils/seating-price.ts';
 import {
@@ -327,4 +327,14 @@ export async function deleteEventSession(id: string) {
 		if (!deleted) return;
 
 	});
+}
+
+/** The Event's confirmed Reservations for Seatings that have not started. */
+export async function countConfirmedToCome(eventId: string, now: Date = new Date()): Promise<number> {
+	const [row] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(reservations)
+		.innerJoin(eventSessions, eq(reservations.eventSessionId, eventSessions.id))
+		.where(and(eq(eventSessions.eventId, eventId), eq(reservations.status, 'confirmed'), gt(eventSessions.startTime, now)));
+	return row.count;
 }

@@ -625,6 +625,19 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(panel('dates-seances').getByLabelText('Séance de 22 h 00')).toBe(hour);
 	});
 
+	it('offers to save, on an Event online, an hour typed then « Enter »', async () => {
+		openKept(original);
+		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19 h 30');
+		hour.focus();
+		await key(hour, '20:00');
+		expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull();
+		await fireEvent.keyDown(hour, { key: 'Enter' });
+		await looked();
+		expect(times()).toEqual(['20:00']);
+		expect(await screen.findByRole('region', { name: 'Modifications en attente' })).toBeInTheDocument();
+	});
+
 	it('saves by itself, on a draft, an hour typed once its field is left', async () => {
 		openKept(copy);
 		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));

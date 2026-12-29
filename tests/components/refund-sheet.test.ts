@@ -167,7 +167,7 @@ describe('in the admin area', () => {
 			id, paymentStatus, status: 'confirmed', guestName: id, guestEmail: `${id}@example.com`, quantity: 2, totalAmount: 5000, depositAmount: 4000, balanceAmount: 1000,
 			currency: 'EUR', eventTitle: 'Dîner', sessionTitle: 'Dîner', sessionStartTime: '2099-01-22T18:30:00Z', timeZone: 'Europe/Paris', createdAt: '2099-01-01T10:00:00Z',
 		});
-		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], events: [], sessions: [], seatings: [] } } as never);
+		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], total: 4, found: 4, page: 1, pageCount: 1, balance: null, seatings: { upcoming: [], past: [] }, filters: { search: '', status: '', seating: '', sort: '' } } } as never);
 		// In the table of a computer, and in the card of a phone.
 		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun', 'Carte cadeau']) expect(screen.getAllByText(label)).toHaveLength(2);
 	});
