@@ -125,13 +125,13 @@ describe('the publication of an Event', () => {
 			{ before: 'public', after: 'draft' },
 			{ enabled: false },
 		]);
-		const page = await said();
-		expect(page.slice(0, 2)).toEqual([
+		expect(await said()).toEqual([
 			'Bal d’été mis à la une',
 			'Table d’hiver mis à la une, à la place de : Bal d’été',
+			// Two lines of one save, in the order of what was done.
+			'Table d’hiver : Public → Brouillon',
+			'Table d’hiver retiré de la une',
 		]);
-		// Two lines of one save, of the same instant: in either order.
-		expect(page.slice(2).sort()).toEqual(['Table d’hiver : Public → Brouillon', 'Table d’hiver retiré de la une']);
 	});
 
 	it('keeps the Portfolio', async () => {

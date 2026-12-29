@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { auditLog, users } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 /**
  * Known audit actions for the tracked destructive/sensitive admin operations.
@@ -68,6 +68,8 @@ async function write(on: typeof db, input: RecordAuditLogInput) {
 		entityType: input.entityType,
 		entityId: input.entityId ?? null,
 		metadata: input.metadata ?? null,
+		// Not the start of the transaction: two lines of one save stay in the order they were written.
+		createdAt: sql`clock_timestamp()`,
 	}).onConflictDoNothing();
 }
 
