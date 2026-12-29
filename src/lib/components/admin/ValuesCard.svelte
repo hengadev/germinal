@@ -37,7 +37,7 @@
 	let { title, href, level = 2, under, values = [], folded = [], actions }: Props = $props();
 
 	const id = $props.id();
-	const above = '[&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10';
+	const above = '[&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10';
 </script>
 
 {#snippet list(items: CardValue[])}
