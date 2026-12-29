@@ -199,7 +199,7 @@
                     <div class="flex items-center gap-2">
                         <a
                             href="/admin/talents/{talent.id}"
-                            class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+                            class="flex size-11 items-center justify-center text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
                             title="Modifier"
                         >
                             <Edit size={18} />
@@ -208,7 +208,7 @@
                             type="button"
                             data-asks="delete-talent"
                             onclick={(e) => askDelete(talent, e.currentTarget)}
-                            class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                            class="flex size-11 items-center justify-center text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                             title="Supprimer"
                         >
                             <Trash2 size={18} />
