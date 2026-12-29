@@ -3,8 +3,11 @@
     import { enhance } from "$app/forms";
     import { Loader2, CheckCircle2 } from "@lucide/svelte";
     import type { PageData } from "./$types";
-    import { handleTabResult } from "./editor-forms";
+    import { tabSaving } from "./editor-forms";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
     import type { StaffPermission } from "#lib/staff/permissions.ts";
 
     interface Props {
@@ -43,20 +46,16 @@
     let eventStaff = $state<EventStaff[]>([]);
     let loading = $state(true);
 
+    /** Nothing is known of the roles: not the same as nobody. */
+    let unread = $state(false);
+
     // The spinner only on the first load: a reload keeps the role fields
     // (keyed by role) and what the Admin is typing in them.
     async function loadData(quiet = false) {
-        try {
-            const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
-            if (staffResponse.ok) {
-                eventStaff = await staffResponse.json();
-            }
-        } catch (error) {
-            console.error('Failed to load staff data:', error);
-            if (!quiet) toast.error('Erreur', 'Échec du chargement des données du staff');
-        } finally {
-            loading = false;
-        }
+        const staff = await readList<EventStaff[]>(`/api/admin/events/${data.event.id}/staff`);
+        if (staff) eventStaff = staff;
+        if (staff || !quiet) unread = !staff;
+        loading = false;
     }
 
     // Each time the tab opens, so roles just assigned in Team appear.
@@ -81,7 +80,6 @@
     let parts = $state(savedParts());
     // The parts as they were before anything was typed, or as last saved from here.
     let before = $state.raw(savedParts());
-    let savingBrief = $state(false);
 
     // Only the parts that were changed are posted: the roles are read each time the
     // tab opens, and one that appears then must not count as a change.
@@ -89,15 +87,15 @@
         new Set(briefRoles.map(({ id }) => id).filter((id) => (parts[id] ?? '') !== (before[id] ?? '')))
     );
 
-    function saveEnhance() {
-        savingBrief = true;
-        const sent = Object.fromEntries([...changed].map((id) => [id, parts[id] ?? '']));
-        return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-            savingBrief = false;
-            if (result.type === 'success') before = { ...before, ...sent };
-            await handleTabResult(result, toast, 'Brief enregistré.', formElement);
-        };
-    }
+    let sent: Record<string, string> = {};
+    const save = tabSaving(toast, 'Brief enregistré.', {
+        before: () => {
+            sent = Object.fromEntries([...changed].map((id) => [id, parts[id] ?? '']));
+        },
+        saved: () => {
+            before = { ...before, ...sent };
+        },
+    });
 
     /** Back to the saved Brief, when a published Event's changes are dropped. */
     export function restore() {
@@ -113,7 +111,7 @@
         <p class="text-sm text-muted-foreground mb-4">
             Ce que le staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle assigné à l'événement.
         </p>
-        <form method="POST" action="?/saveBrief" use:enhance={saveEnhance} class="space-y-4">
+        <form method="POST" action="?/saveBrief" use:enhance={save.enhance} class="space-y-4">
             <div>
                 <label for="brief-general" class="block text-sm font-medium text-foreground mb-2">
                     Brief général
@@ -130,6 +128,8 @@
                 <div class="py-4">
                     <Loader2 size={24} class="animate-spin mx-auto text-muted-foreground" />
                 </div>
+            {:else if unread}
+                <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} />
             {:else if briefRoles.length === 0}
                 <p class="text-sm text-muted-foreground">
                     Assignez du staff dans l'onglet Team pour écrire une partie par rôle.
@@ -152,14 +152,12 @@
             {/if}
             <!-- Hidden on a Draft, which saves itself, and on a published Event, which saves through its bar. -->
             <div data-editor-save>
-                <button
-                    type="submit"
-                    disabled={savingBrief}
-                    class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors disabled:opacity-50"
+                <SendButton busy={save.busy} doing="Enregistrement…"
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
                 >
-                    {#if savingBrief}<Loader2 size={16} class="animate-spin" />{:else}<CheckCircle2 size={16} />{/if}
+                    <CheckCircle2 size={16} />
                     <span>Enregistrer le brief</span>
-                </button>
+                </SendButton>
             </div>
         </form>
     </div>

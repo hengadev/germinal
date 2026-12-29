@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { AlertCircle, Users } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import { enhance } from '$app/forms';
 	import { formatCurrency } from '#lib/utils/currency.ts';
@@ -18,8 +21,7 @@
 	let {
 		reservation,
 		party,
-		onsuccess,
-		onerror
+		onsuccess
 	}: {
 		/** The Reservation, as the Admin page loads it. */
 		reservation: {
@@ -52,17 +54,24 @@
 		};
 		/** What the server answered: the message, and whether money is still owed. */
 		onsuccess: (data: Record<string, unknown>) => void;
-		onerror: (error: string) => void;
 	} = $props();
 
 	let showPanel = $state(false);
-	let isSubmitting = $state(false);
+	// A Guest is told, and money may go back.
+	const change = sending({
+		says: 'once',
+		done: (answer) => {
+			showPanel = false;
+			onsuccess(answer);
+		}
+	});
 	let qty = $state<number | null>(0);
 	let error = $state('');
 
 	function open() {
 		qty = reservation.quantity;
 		error = '';
+		change.clear();
 		showPanel = true;
 	}
 
@@ -116,7 +125,6 @@
 	<button
 		type="button"
 		onclick={open}
-		disabled={isSubmitting}
 		class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 	>
 		<Users size={18} />
@@ -127,19 +135,7 @@
 		method="POST"
 		action="?/changeGuests"
 		class="border border-border-card rounded-lg p-4 space-y-3"
-		use:enhance={() => {
-			isSubmitting = true;
-			return async ({ result, update }) => {
-				isSubmitting = false;
-				if (result.type === 'success' && result.data) {
-					showPanel = false;
-					onsuccess(result.data);
-					await update();
-				} else if (result.type === 'failure' && result.data) {
-					onerror((result.data as { error?: string }).error || 'Action échouée');
-				}
-			};
-		}}
+		use:enhance={change.enhance}
 	>
 		<h3 class="text-sm font-semibold text-foreground">Modifier le nombre de personnes</h3>
 
@@ -223,18 +219,20 @@
 			<button
 				type="button"
 				onclick={() => { showPanel = false; }}
-				disabled={isSubmitting}
+				disabled={change.busy}
 				class="flex-1 px-3 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm disabled:opacity-50"
 			>
 				Retour
 			</button>
-			<button
-				type="submit"
-				disabled={isSubmitting || !changed || !quote.ok}
-				class="flex-1 px-3 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+			<SendButton
+				busy={change.busy}
+				doing="Enregistrement…"
+				disabled={!changed || !quote.ok}
+				class="flex-1 px-3 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
 			>
 				Confirmer
-			</button>
+			</SendButton>
 		</div>
+		<SendProblem problem={change.problem} place="-mt-1 -mb-4 min-h-15" />
 	</form>
 {/if}

@@ -6,7 +6,7 @@ import type { PageServerLoad } from './$types';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import { lastDays } from '#lib/utils/sales-days.ts';
-import { moneyAlertCounts, type MoneyAlertKind } from '#lib/server/services/money-alerts.ts';
+import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 
 interface RecentBooking {
 	id: string;
@@ -219,8 +219,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		? await getMockDashboardData()
 		: await getDbDashboardData();
 
-	// Issue 042: the alerts block shows only when there is at least one.
-	const moneyAlerts = await moneyAlertCounts().catch(() => ({ total: 0, byKind: {} as Partial<Record<MoneyAlertKind, number>> }));
+	// Issue 042: the alerts block shows only when there is at least one, or when nobody can tell.
+	const moneyAlerts = await moneyAlertCounts().catch(() => null);
 
 	return { ...dashboard, moneyAlerts };
 };

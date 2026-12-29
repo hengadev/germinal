@@ -116,7 +116,6 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 				seatingStart,
 			},
 			onsuccess: () => {},
-			onerror: () => {},
 		});
 		await press('Modifier le nombre');
 		await press('+');
@@ -157,7 +156,6 @@ describe('« Modifier le nombre », once a gift card paid the Deposit', () => {
 				},
 				party: { ...seats, totalCapacity: 20, ...deposit(lost) },
 				onsuccess: vi.fn(),
-				onerror: vi.fn(),
 			} as never);
 			await press('Modifier le nombre');
 		}
@@ -228,7 +226,6 @@ describe('« Modifier le nombre » says that an email leaves', () => {
 				seatingStart,
 			},
 			onsuccess: () => {},
-			onerror: () => {},
 		});
 		await press('Modifier le nombre');
 		expect(screen.queryByText(EMAIL) !== null && isAboveConfirm()).toBe(said);
@@ -251,7 +248,6 @@ describe('« Modifier le nombre » says that the Extras do not follow', () => {
 			},
 			party: { depositPaid: 0, checkedIn: 0, availableCapacity: 10, totalCapacity: 24, refundPolicy: { type: 'manual', textEn: null, textFr: null, tiers: [] }, seatingStart },
 			onsuccess: () => {},
-			onerror: () => {},
 		});
 	const staff = (bought: typeof extras) => {
 		render(WithToasts, { component: PartySizeSheet });

@@ -31,6 +31,7 @@ vi.mock('#lib/server/services/staff-portal.ts', async (importOriginal) => ({
 
 import { actions, load } from '../../../src/routes/(auth)/login/+page.server';
 import { POST as logout } from '../../../src/routes/(auth)/logout/+server';
+import * as moneyAlerts from '#lib/server/services/money-alerts.ts';
 import * as adminLayout from '../../../src/routes/(admin)/+layout.server';
 import * as adminPagesLayout from '../../../src/routes/(admin)/admin/+layout.server';
 import * as staffLayout from '../../../src/routes/(staff)/+layout.server';
@@ -148,6 +149,14 @@ describe('an app opened with an account it is not for', () => {
 		for (const domain of [ADMIN_DOMAIN, STAFF_DOMAIN]) {
 			expect(await openSignedInAs('user', { load }, domain)).toHaveProperty('showMockCredentials');
 		}
+	});
+});
+
+describe('the menu of the back office', () => {
+	it('says that a count is not known rather than zero, and opens', async () => {
+		const counted = vi.spyOn(moneyAlerts, 'moneyAlertCounts').mockRejectedValue(new Error('no database'));
+		expect(await openSignedInAs('admin', adminLayout, ADMIN_DOMAIN, '/admin')).toMatchObject({ moneyAlertsTotal: null, newDemandesCount: 0 });
+		counted.mockRestore();
 	});
 });
 

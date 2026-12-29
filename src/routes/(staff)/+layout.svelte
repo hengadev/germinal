@@ -4,6 +4,7 @@
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
+    import NavigationBar from "#lib/components/ui/NavigationBar.svelte";
     import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
@@ -20,6 +21,7 @@
     import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
     import { queueState, signedInAs } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
+    import { pageAsked } from "#lib/staff/offline/page-asked.svelte.ts";
     import { getReadyFirst, serverAnswers } from "#lib/staff/offline/pages.ts";
     import { keepSending } from "#lib/staff/offline/send-arrivals.ts";
     import { signOut } from "#lib/staff/offline/sign-out.svelte.ts";
@@ -140,6 +142,7 @@
 
 <div class="back-office contents">
     <SkipLink />
+    <NavigationBar asked={pageAsked.waiting} />
 
     <!-- La page est dessinée une seule fois ; ce qui l'entoure change à `lg`. En dessous, elle
          défile dans <main>, entre l'en-tête et la barre. Au-dessus, c'est la fenêtre qui défile :

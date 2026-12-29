@@ -15,9 +15,10 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { reportSave } from '#lib/utils/editor-save-form.ts';
 	import { adoptSavedDrinkCards, adoptSavedExtras, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
-	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
+	import { AUTOSAVE_ATTRIBUTE, tabSaving } from './editor-forms';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
 		EMPTY_MEAL,
@@ -66,7 +67,6 @@
 	let currency: string = $state(toDraftCurrency(data.pricing));
 	let extras: DraftExtra[] = $state(toDraftExtras(data.pricing));
 	let drinkCards: DraftDrinkCard[] = $state(toDraftDrinkCards(data.pricing));
-	let saving = $state(false);
 	let editor: ReturnType<typeof PricingEditor> | undefined = $state();
 	let extrasEditor: ReturnType<typeof ExtrasEditor> | undefined = $state();
 
@@ -176,46 +176,42 @@
 	let extrasAsked = $state(false);
 	const shownBlocking = $derived(refused ? (editor?.firstBlockingField() ?? extrasEditor?.firstBlockingField() ?? null) : null);
 
-	function savePricingEnhance({ cancel, formElement }: { cancel: () => void; formElement: HTMLFormElement }) {
+	/** What a save sends, as it is typed then. */
+	const held = () => ({
+		menus: $state.snapshot(menus),
+		drinkCards: $state.snapshot(drinkCards),
+		extras: $state.snapshot(extras),
+		refundTextEn: refund.textEn,
+		clearing: new Set(services.filter((service) => service.clearLegacyPrices).map((service) => service.serviceId)),
+	});
+	let sent: ReturnType<typeof held>;
+	function beforeSave({ formElement }: { formElement: HTMLFormElement }) {
 		const blocking = editor?.firstBlockingField() ?? extrasEditor?.firstBlockingField() ?? null;
 		if (blocking) {
-			cancel();
 			reportSave(formElement, { ok: false, reason: 'invalid', message: blocking.message });
 			extrasAsked = true;
 			if (formElement.closest(`[${AUTOSAVE_ATTRIBUTE}]`)) {
 				refused = true;
-				return;
+				return false;
 			}
 			toast.error('Erreur', blocking.message);
 			requestAnimationFrame(() => focusField(blocking.id));
-			return;
+			return false;
 		}
 		refused = false;
 		extrasAsked = false;
 		// Their Day could not be saved: their price waits with it.
 		if (unsavedMeals.length > 0) {
-			cancel();
 			reportSave(formElement, { ok: false, reason: 'cancelled', message: 'enregistrez d’abord « Dates & séances ».' });
-			return;
+			return false;
 		}
-		saving = true;
-		const sent = {
-			menus: $state.snapshot(menus),
-			drinkCards: $state.snapshot(drinkCards),
-			extras: $state.snapshot(extras),
-			refundTextEn: refund.textEn,
-			clearing: new Set(services.filter((service) => service.clearLegacyPrices).map((service) => service.serviceId)),
-		};
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			await handleTabResult(result, toast, menusOnly ? 'Menus enregistrés' : 'Menus et tarifs enregistrés', formElement, () => {
-				const menuIds = (result as { data?: { menuIds?: Record<string, string> } }).data?.menuIds;
-				const drinkCardIds = (result as { data?: { drinkCardIds?: Record<string, string> } }).data?.drinkCardIds;
-				const extraIds = (result as { data?: { extraIds?: Record<string, string> } }).data?.extraIds;
-				adoptSaved(sent, menuIds, drinkCardIds, extraIds);
-			});
-		};
+		sent = held();
 	}
+	// svelte-ignore state_referenced_locally (an Event does not become another kind of one)
+	const save = tabSaving(toast, menusOnly ? 'Menus enregistrés' : 'Menus et tarifs enregistrés', {
+		before: beforeSave,
+		refresh: ({ menuIds, drinkCardIds, extraIds }) => adoptSaved(sent, menuIds, drinkCardIds, extraIds),
+	});
 
 	/**
 	 * Take what a save made into the drafts, keeping what was typed since it
@@ -291,7 +287,7 @@
 	{/if}
 </div>
 
-<form data-editor-form="pricing" method="POST" action="?/savePricing" use:enhance={savePricingEnhance} novalidate class="space-y-8">
+<form data-editor-form="pricing" method="POST" action="?/savePricing" use:enhance={save.enhance} novalidate class="space-y-8">
 	<PricingEditor
 		bind:this={editor}
 		bind:menus
@@ -332,12 +328,10 @@
 	<!-- Hidden on a Draft, which saves itself (issue 019), and on a published
 	     Event, which saves through its bar (issue 020). -->
 	<div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-		<button
-			type="submit"
-			disabled={saving}
-			class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+		<SendButton busy={save.busy} doing="Enregistrement…"
+			class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 		>
-			{saving ? 'Enregistrement…' : menusOnly ? 'Enregistrer les menus' : 'Enregistrer les menus et tarifs'}
-		</button>
+			{menusOnly ? 'Enregistrer les menus' : 'Enregistrer les menus et tarifs'}
+		</SendButton>
 	</div>
 </form>

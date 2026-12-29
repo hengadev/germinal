@@ -202,11 +202,13 @@ describe('in Admin', () => {
 		open();
 		await fill();
 		await type(EMAIL, 'alice@example.com');
+		// Under the button, at a place kept for it.
+		const place = screen.getByRole('alert');
+		expect(place).toHaveTextContent('');
 		await create();
 
-		await waitFor(() => expect(toastsShown()).toEqual(['Cette séance a déjà commencé.']));
-		expect(screen.getByRole('listitem', { name: 'L’invitation n’est pas créée' })).toBeVisible();
-		expect(screen.queryByRole('alert')).toBeNull();
+		await waitFor(() => expect(place).toHaveTextContent('Cette séance a déjà commencé.'));
+		expect(toastsShown()).toEqual([]);
 		expect(field(EMAIL)).toHaveValue('alice@example.com');
 		expect(goto).not.toHaveBeenCalled();
 	});

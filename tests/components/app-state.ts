@@ -1,4 +1,6 @@
 /** Stands in for SvelteKit's `$app/state` in the component tests: the page that is open. */
+export { navigating } from './app-navigating.svelte.ts';
+
 export const page = {
 	url: new URL('http://localhost/'),
 	params: {} as Record<string, string>,

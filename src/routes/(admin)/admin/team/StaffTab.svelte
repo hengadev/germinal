@@ -16,6 +16,11 @@
     } from "@lucide/svelte";
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import PhoneField from "#lib/components/ui/PhoneField.svelte";
 
@@ -41,10 +46,10 @@
 
     let staffList = $state<StaffUser[]>([]);
     let loading = $state(true);
-    let error = $state<string | null>(null);
+    /** Nothing is known of the accounts: not the same as none. */
+    let unread = $state(false);
     let showCreateForm = $state(false);
     let createFormError = $state<string | null>(null);
-    let processingAction = $state<string | null>(null);
 
     // Deactivate confirmation modal state
     let deactivateModalOpen = $state(false);
@@ -60,40 +65,23 @@
     let showPassword = $state(false);
     let inviteMethod = $state<'email' | 'sms'>('email');
 
-    async function loadStaff() {
-        loading = true;
-        error = null;
-        try {
-            const response = await fetch('/api/admin/staff');
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data?.error ?? `Erreur ${response.status}`);
-            }
-            staffList = data;
-        } catch (err) {
-            error = err instanceof Error ? err.message : 'Échec du chargement du staff';
-            console.error('Error loading staff:', err);
-        } finally {
-            loading = false;
-        }
+    async function loadStaff(quiet = false) {
+        if (!quiet) loading = true;
+        const accounts = await readList<StaffUser[]>('/api/admin/staff');
+        if (accounts) staffList = accounts;
+        unread = !accounts;
+        loading = false;
     }
 
     onMount(() => {
         loadStaff();
     });
 
-    async function generatePassword() {
-        try {
-            const response = await fetch('/api/admin/team/staff/generate-password');
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error || 'Failed to generate password');
-            }
-            newStaffPassword = data.password;
-        } catch (err) {
-            toast.error('Erreur', err instanceof Error ? err.message : 'Échec de la génération du mot de passe');
-        }
-    }
+    const generate = sending({ says: 'button', toast });
+    const generatePassword = () =>
+        generate.request('/api/admin/team/staff/generate-password', {}, ({ password }) => {
+            newStaffPassword = password;
+        });
 
     function openCreateForm() {
         showCreateForm = true;
@@ -101,7 +89,12 @@
         generatePassword();
     }
 
+    // Whoever gets the account is told.
+    const create = sending({ says: 'once' });
+
     async function createStaff() {
+        create.clear();
+        createFormError = null;
         if (!newStaffFirstName || newStaffFirstName.length < 1 || newStaffFirstName.length > 100) {
             createFormError = 'Le prénom est requis (1-100 caractères)';
             return;
@@ -127,31 +120,17 @@
             return;
         }
 
-        createFormError = null;
         if (!phoneField?.check()) return;
 
-        processingAction = 'create';
+        const formData = new FormData();
+        formData.append('firstName', newStaffFirstName);
+        formData.append('lastName', newStaffLastName);
+        formData.append('email', newStaffEmail);
+        formData.append('phone', newStaffPhone);
+        formData.append('password', newStaffPassword);
+        formData.append('inviteMethod', inviteMethod);
 
-        try {
-            const formData = new FormData();
-            formData.append('firstName', newStaffFirstName);
-            formData.append('lastName', newStaffLastName);
-            formData.append('email', newStaffEmail);
-            formData.append('phone', newStaffPhone);
-            formData.append('password', newStaffPassword);
-            formData.append('inviteMethod', inviteMethod);
-
-            const response = await fetch('/api/admin/team/staff', {
-                method: 'POST',
-                body: formData,
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de la création du staff');
-            }
-
+        await create.request('/api/admin/team/staff', { method: 'POST', body: formData }, async (result) => {
             if (result.warning) {
                 toast.warning('Le SMS n’est pas parti', result.warning, 12_000);
             } else {
@@ -164,80 +143,42 @@
             newStaffPassword = '';
             showCreateForm = false;
             await loadStaff();
-        } catch (err) {
-            createFormError = err instanceof Error ? err.message : 'Échec de la création du staff';
-            toast.error('Erreur', createFormError);
-        } finally {
-            processingAction = null;
-        }
+        });
     }
+
+    // An email leaves.
+    const reset = sending({ says: 'once', toast });
+    let resetting = $state('');
 
     async function resetPassword(staffId: string, email: string) {
         if (!confirm(`Envoyer un email de réinitialisation du mot de passe à ${email} ?`)) {
             return;
         }
 
-        processingAction = `reset-${staffId}`;
-
-        try {
-            const response = await fetch('/api/admin/team/staff/reset-password', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ staffId }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de l\'envoi de l\'email de réinitialisation');
-            }
-
-            toast.success('Succès', result.success || 'Email de réinitialisation envoyé avec succès');
-        } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Échec de l\'envoi de l\'email de réinitialisation';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processingAction = null;
-        }
+        resetting = staffId;
+        const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId }) };
+        await reset.request('/api/admin/team/staff/reset-password', init, ({ success }) => {
+            toast.success('Succès', success || 'Email de réinitialisation envoyé avec succès');
+        });
     }
 
     function openDeactivateModal(staff: StaffUser) {
         staffToDeactivate = staff;
+        deactivate.clear();
         deactivateModalOpen = true;
     }
 
+    const deactivate = sending({ says: 'button' });
+
     async function confirmDeactivate() {
         if (!staffToDeactivate) return;
-
-        processingAction = `deactivate-${staffToDeactivate.id}`;
-        deactivateModalOpen = false;
-
-        try {
-            const formData = new FormData();
-            formData.append('staffId', staffToDeactivate.id);
-
-            const response = await fetch('/api/admin/team/staff/deactivate', {
-                method: 'POST',
-                body: formData,
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de la désactivation du staff');
-            }
-
-            toast.success('Succès', result.success || 'Staff désactivé avec succès');
+        const body = new FormData();
+        body.append('staffId', staffToDeactivate.id);
+        await deactivate.request('/api/admin/team/staff/deactivate', { method: 'POST', body }, async ({ success }) => {
+            deactivateModalOpen = false;
+            toast.success('Succès', success || 'Staff désactivé avec succès');
             await loadStaff();
-        } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : 'Échec de la désactivation du staff';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processingAction = null;
-            staffToDeactivate = null;
-        }
+        });
     }
 
     function formatDate(date: Date | string): string {
@@ -270,12 +211,6 @@
         <div class="bg-background border border-border-card rounded-lg p-6">
             <h3 class="text-lg font-semibold mb-4">Créer un nouveau compte staff</h3>
 
-            {#if createFormError}
-                <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
-                    <p class="text-sm font-medium">{createFormError}</p>
-                </div>
-            {/if}
-
             <div class="space-y-4">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -288,7 +223,7 @@
                             bind:value={newStaffFirstName}
                             placeholder="Jean"
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={processingAction === 'create'}
+                            disabled={create.busy}
                         />
                     </div>
                     <div>
@@ -301,7 +236,7 @@
                             bind:value={newStaffLastName}
                             placeholder="Dupont"
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={processingAction === 'create'}
+                            disabled={create.busy}
                         />
                     </div>
                 </div>
@@ -316,7 +251,7 @@
                         bind:value={newStaffEmail}
                         placeholder="staff@exemple.com"
                         class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={processingAction === 'create'}
+                        disabled={create.busy}
                     />
                 </div>
 
@@ -335,7 +270,7 @@
                         bind:value={newStaffPhone}
                         forTexts={inviteMethod === 'sms'}
                         class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={processingAction === 'create'}
+                        disabled={create.busy}
                     />
                 </div>
 
@@ -351,7 +286,7 @@
                                 bind:group={inviteMethod}
                                 value="email"
                                 class="w-4 h-4 text-primary border-border-input focus:ring-primary"
-                                disabled={processingAction === 'create'}
+                                disabled={create.busy}
                             />
                             <Mail size={16} class="text-muted-foreground" />
                             <span class="text-sm">Email</span>
@@ -362,7 +297,7 @@
                                 bind:group={inviteMethod}
                                 value="sms"
                                 class="w-4 h-4 text-primary border-border-input focus:ring-primary"
-                                disabled={processingAction === 'create'}
+                                disabled={create.busy}
                             />
                             <MessageSquare size={16} class="text-muted-foreground" />
                             <span class="text-sm">SMS</span>
@@ -383,7 +318,7 @@
                                 bind:value={newStaffPassword}
                                 placeholder="Génération..."
                                 class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary pr-10"
-                                disabled={processingAction === 'create'}
+                                disabled={create.busy}
                                 readonly
                             />
                             <button
@@ -399,15 +334,18 @@
                                 {/if}
                             </button>
                         </div>
-                        <button
+                        <SendButton
                             type="button"
+                            busy={generate.busy}
+                            doing="Création…"
+                            iconOnly
                             onclick={generatePassword}
                             class="inline-flex items-center gap-2 px-3 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
                             title="Régénérer le mot de passe"
-                            disabled={processingAction === 'create'}
+                            disabled={create.busy}
                         >
                             <RefreshCw size={16} />
-                        </button>
+                        </SendButton>
                     </div>
                     <p class="text-xs text-muted-foreground mt-1">
                         {#if inviteMethod === 'sms'}
@@ -419,23 +357,10 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    {#if processingAction === 'create'}
-                        <button
-                            disabled
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg opacity-50"
-                        >
-                            <Loader2 size={16} class="animate-spin" />
-                            <span>Création...</span>
-                        </button>
-                    {:else}
-                        <button
-                            onclick={createStaff}
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
-                        >
+                    <SendButton type="button" busy={create.busy} doing="Création…" onclick={createStaff} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
                             <CheckCircle2 size={16} />
                             <span>Créer le compte</span>
-                        </button>
-                    {/if}
+                        </SendButton>
                     <button
                         onclick={() => {
                             showCreateForm = false;
@@ -446,14 +371,16 @@
                             newStaffPassword = '';
                             inviteMethod = 'email';
                             createFormError = null;
+                            create.clear();
                         }}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
-                        disabled={processingAction === 'create'}
+                        disabled={create.busy}
                     >
                         <XCircle size={16} />
                         <span>Annuler</span>
                     </button>
                 </div>
+                <SendProblem problem={createFormError ? { text: createFormError } : create.problem} />
             </div>
         </div>
     {/if}
@@ -464,9 +391,9 @@
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
             <p class="text-muted-foreground mt-4">Chargement du staff...</p>
         </div>
-    {:else if error}
-        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
-            <p class="text-sm font-medium">{error}</p>
+    {:else if unread}
+        <div class="bg-background border border-border-card rounded-lg p-8">
+            <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadStaff(true)} class="justify-center" />
         </div>
     {:else if staffList.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -532,29 +459,24 @@
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="flex items-center justify-end gap-2">
-                                        <button
+                                        <SendButton
+                                            type="button"
+                                            busy={reset.busy && resetting === staff.id}
+                                            doing="Envoi…"
+                                            iconOnly
                                             onclick={() => resetPassword(staff.id, staff.email)}
                                             class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
                                             title="Réinitialiser le mot de passe"
-                                            disabled={processingAction === `reset-${staff.id}`}
+                                            disabled={reset.busy}
                                         >
-                                            {#if processingAction === `reset-${staff.id}`}
-                                                <Loader2 size={16} class="animate-spin" />
-                                            {:else}
-                                                <Key size={16} />
-                                            {/if}
-                                        </button>
+                                            <Key size={16} />
+                                        </SendButton>
                                         <button
                                             onclick={() => openDeactivateModal(staff)}
                                             class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                             title="Désactiver le staff"
-                                            disabled={processingAction === `deactivate-${staff.id}`}
                                         >
-                                            {#if processingAction === `deactivate-${staff.id}`}
-                                                <Loader2 size={16} class="animate-spin" />
-                                            {:else}
-                                                <UserX size={16} />
-                                            {/if}
+                                            <UserX size={16} />
                                         </button>
                                     </div>
                                 </td>
@@ -575,17 +497,20 @@
     <div class="flex justify-end gap-3 mt-6">
         <button
             type="button"
-            onclick={() => { deactivateModalOpen = false; staffToDeactivate = null; }}
+            onclick={() => { deactivateModalOpen = false; }}
             class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
         >
             Annuler
         </button>
-        <button
+        <SendButton
             type="button"
+            busy={deactivate.busy}
+            doing="Enregistrement…"
             onclick={confirmDeactivate}
             class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
         >
             Désactiver
-        </button>
+        </SendButton>
     </div>
+    <SendProblem problem={deactivate.problem} />
 </Modal>

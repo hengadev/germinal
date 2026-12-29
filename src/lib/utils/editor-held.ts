@@ -9,6 +9,7 @@
  */
 import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
+import { problemOf } from './sending.svelte.ts';
 import { clockOf, dayOf, formatDayKey } from './event-time';
 import type { ServiceKind } from './seating-times';
 
@@ -112,6 +113,8 @@ export function newMealLines(meals: readonly { date: string; kind: ServiceKind; 
 /** A tab whose save did not go through, and why when known. */
 export interface UnsavedTab extends HeldTab {
 	message?: string;
+	/** The session has ended: the message goes with a link to the login page. */
+	signIn?: boolean;
 }
 
 export interface SaveAllReport {
@@ -127,13 +130,15 @@ export interface SaveAllReport {
  * counts as not saved, without a message.
  */
 export function saveAllReport(results: readonly TabSaveResult[], tabs: readonly HeldTab[]): SaveAllReport {
-	const outcomes = new Map<string, { ok: boolean; messages: string[] }>();
+	const outcomes = new Map<string, { ok: boolean; messages: Set<string>; signIn?: boolean }>();
 	for (const { id, outcome } of results) {
 		const tabId = tabOfUnit(id);
-		const entry = outcomes.get(tabId) ?? { ok: true, messages: [] };
+		const entry = outcomes.get(tabId) ?? { ok: true, messages: new Set() };
 		if (!outcome.ok) {
 			entry.ok = false;
-			if (outcome.message) entry.messages.push(outcome.message);
+			// A tab with two forms may be told the same of both.
+			if (outcome.message) entry.messages.add(outcome.message);
+			if (outcome.signIn) entry.signIn = true;
 		}
 		outcomes.set(tabId, entry);
 	}
@@ -143,19 +148,26 @@ export function saveAllReport(results: readonly TabSaveResult[], tabs: readonly 
 		const entry = outcomes.get(tab.id);
 		if (!entry) continue;
 		if (entry.ok) saved.push(tab);
-		else unsaved.push(entry.messages.length > 0 ? { ...tab, message: entry.messages.join(' ') } : { ...tab });
+		else {
+			unsaved.push({
+				...tab,
+				...(entry.messages.size > 0 ? { message: [...entry.messages].join(' ') } : {}),
+				...(entry.signIn ? { signIn: true } : {}),
+			});
+		}
 	}
 	return { saved, unsaved };
 }
 
 /** The one toast reporting a save of every held tab. */
-export function saveAllToast(report: SaveAllReport): { level: 'success' | 'error'; title: string; message: string } {
+export function saveAllToast(report: SaveAllReport): { level: 'success' | 'error'; title: string; message: string; signIn?: boolean } {
 	if (report.unsaved.length === 0) {
 		const online = report.saved.some(isForStaff) ? '' : ' et visibles en ligne';
 		return { level: 'success', title: 'Succès', message: `Modifications enregistrées${online}.` };
 	}
 	const which = quoteList(report.unsaved.map((tab) => tab.title));
-	const kept = report.unsaved.length === 1 ? 'Ses modifications sont conservées.' : 'Leurs modifications sont conservées.';
+	const signIn = report.unsaved.some((tab) => tab.signIn);
+	const kept = signIn ? problemOf(401, 'text').text : report.unsaved.length === 1 ? 'Ses modifications sont conservées.' : 'Leurs modifications sont conservées.';
 	const savedToo = report.saved.length > 0 ? ` Enregistré : ${quoteList(report.saved.map((tab) => tab.title))}.` : '';
-	return { level: 'error', title: 'Erreur', message: `Non enregistré : ${which}. ${kept}${savedToo}` };
+	return { level: 'error', title: 'Erreur', message: `Non enregistré : ${which}. ${kept}${savedToo}`, ...(signIn ? { signIn } : {}) };
 }

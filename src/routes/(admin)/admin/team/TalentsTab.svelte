@@ -13,6 +13,9 @@
         X,
     } from "@lucide/svelte";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import TalentCategoriesTab from "#lib/components/admin/TalentCategoriesTab.svelte";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
@@ -82,20 +85,18 @@
     let deleteDialogOpen = $state(false);
     let selectedTalent: Talent | null = $state(null);
 
-    function deleteTalentEnhance() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                deleteDialogOpen = false;
-                toast.success("Succès", (result.data as { success?: string })?.success ?? 'Talent supprimé');
-            } else if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
-            }
-            await update({ reset: false });
-        };
-    }
+    const remove = sending({
+        says: 'button',
+        reset: false,
+        done: ({ success }) => {
+            deleteDialogOpen = false;
+            toast.success("Succès", success ?? 'Talent supprimé');
+        },
+    });
 
     function openDeleteDialog(talent: Talent) {
         selectedTalent = talent;
+        remove.clear();
         deleteDialogOpen = true;
     }
 </script>
@@ -310,18 +311,19 @@
             </p>
         </div>
         <div class="pt-4">
-            <form method="POST" action="?/deleteTalent" use:enhance={deleteTalentEnhance}>
+            <form method="POST" action="?/deleteTalent" use:enhance={remove.enhance}>
                 <input type="hidden" name="id" value={selectedTalent?.id} />
                 <div class="flex w-full justify-end gap-3">
                     <button type="button" onclick={() => (deleteDialogOpen = false)}
                         class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                         Annuler
                     </button>
-                    <button type="submit"
+                    <SendButton busy={remove.busy} doing="Suppression…"
                         class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
                         Supprimer
-                    </button>
+                    </SendButton>
                 </div>
+                <SendProblem problem={remove.problem} />
             </form>
         </div>
     </Drawer>
@@ -331,18 +333,19 @@
         title="Supprimer le Talent"
         description="Êtes-vous sûr de vouloir supprimer '{selectedTalent?.firstName} {selectedTalent?.lastName}' ? Cette action ne peut pas être annulée."
     >
-        <form method="POST" action="?/deleteTalent" use:enhance={deleteTalentEnhance} class="mt-6">
+        <form method="POST" action="?/deleteTalent" use:enhance={remove.enhance} class="mt-6">
             <input type="hidden" name="id" value={selectedTalent?.id} />
             <div class="flex w-full justify-end gap-3">
                 <button type="button" onclick={() => (deleteDialogOpen = false)}
                     class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
                     Annuler
                 </button>
-                <button type="submit"
+                <SendButton busy={remove.busy} doing="Suppression…"
                     class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">
                     Supprimer
-                </button>
+                </SendButton>
             </div>
+            <SendProblem problem={remove.problem} />
         </form>
     </Modal>
 {/if}

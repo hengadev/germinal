@@ -8,6 +8,8 @@
 	// 011), so reloading or following a link lands where the Admin left off.
 	import { ArrowLeft, ChevronRight, Copy, Eye, X } from '@lucide/svelte';
 	import { cn } from '#lib/utils/design-system.ts';
+	import SignIn from '#lib/components/admin/SignIn.svelte';
+	import { toastProblem } from '#lib/utils/sending.svelte.ts';
 	import { clearFieldErrors } from '#lib/utils/editor-field-errors.ts';
 	import { eventCompleteness, EVENT_EDITOR_TABS, portfolioOnlyWarnings, type EventWarning } from '#lib/utils/event-warnings.ts';
 	import { isPortfolioOnly } from '#lib/utils/event-access.ts';
@@ -528,7 +530,11 @@
 		try {
 			results = await saves.saveAll();
 		} finally {
-			await finishSaveBatch(root, results.some((result) => result.outcome.ok));
+			await finishSaveBatch(
+				root,
+				results.some(({ outcome }) => outcome.ok),
+				results.some(({ outcome }) => !outcome.ok && outcome.signIn)
+			);
 			savingAll = false;
 		}
 		const report = saveAllReport(results.filter(({ outcome }) => outcome.ok || outcome.reason !== 'outdated'), tabs);
@@ -539,6 +545,7 @@
 		}
 		const summary = saveAllToast(report);
 		if (summary.level === 'success') toast.success(summary.title, summary.message);
+		else if (summary.signIn) toastProblem(toast, { text: summary.message, signIn: true });
 		else toast.error(summary.title, summary.message);
 	}
 
@@ -972,6 +979,7 @@
 									class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer"
 								>« {tab.title} »</button>
 								non enregistré{tab.message ? ` : ${tab.message}` : ''}
+								{#if tab.signIn}<SignIn />{/if}
 							</li>
 						{/each}
 					</ul>

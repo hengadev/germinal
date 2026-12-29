@@ -4,7 +4,8 @@
 	// touches the fields posted here.
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import { tabSaving, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { MapPin } from '@lucide/svelte';
 	import TimeZoneField from '#lib/components/admin/TimeZoneField.svelte';
@@ -25,28 +26,26 @@
 	} = $props();
 
 	const toast = getToastContext();
-	let saving = $state(false);
 
 	// The English may have been generated from the French on save: it is
 	// taken back, unless edited since the save started (issue 018).
 	const english = () => ({ locationEn, venueNameEn, streetAddressEn, districtEn, cityEn, countryEn });
-	function saveEnhance() {
-		saving = true;
-		const sent = english();
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			await handleTabResult(result, toast, 'Modifications enregistrées', formElement, () => {
-				({ locationEn, venueNameEn, streetAddressEn, districtEn, cityEn, countryEn } = keepEdits(sent, english(), {
-					locationEn: event?.locationEn ?? '',
-					venueNameEn: event?.venueNameEn ?? '',
-					streetAddressEn: event?.streetAddressEn ?? '',
-					districtEn: event?.districtEn ?? '',
-					cityEn: event?.cityEn ?? '',
-					countryEn: event?.countryEn ?? '',
-				}));
-			});
-		};
-	}
+	let sent: ReturnType<typeof english>;
+	const save = tabSaving(toast, 'Modifications enregistrées', {
+		before: () => {
+			sent = english();
+		},
+		refresh: () => {
+			({ locationEn, venueNameEn, streetAddressEn, districtEn, cityEn, countryEn } = keepEdits(sent, english(), {
+				locationEn: event?.locationEn ?? '',
+				venueNameEn: event?.venueNameEn ?? '',
+				streetAddressEn: event?.streetAddressEn ?? '',
+				districtEn: event?.districtEn ?? '',
+				cityEn: event?.cityEn ?? '',
+				countryEn: event?.countryEn ?? '',
+			}));
+		},
+	});
 
 	let locationEn = $state(event?.locationEn ?? "");
 	let locationFr = $state(event?.locationFr ?? "");
@@ -89,7 +88,7 @@
 </script>
 
 <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-    <form method="POST" action="?/updateEvent" use:enhance={saveEnhance} class="space-y-6">
+    <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
         <div>
             <label for="locationFr" class="block text-sm font-medium text-foreground-alt mb-2">Lieu</label>
             <div class="relative">
@@ -172,13 +171,11 @@
 
         <!-- Hidden on a Draft, which saves itself (issue 018). -->
         <div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-            <button
-                type="submit"
-                disabled={saving}
-                class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+            <SendButton busy={save.busy} doing="Enregistrement…"
+                class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
             >
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
+                Enregistrer
+            </SendButton>
         </div>
     </form>
 </div>

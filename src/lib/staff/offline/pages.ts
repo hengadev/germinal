@@ -7,6 +7,7 @@ import { goto, preloadData, type BeforeNavigate } from '$app/navigation';
 import type { ToastState } from '#lib/components/toast/state.svelte.ts';
 import { readPage as readAgain } from '#lib/utils/read-page.ts';
 import { markOffline, markOnline } from './online-state.svelte.ts';
+import { pageAsked } from './page-asked.svelte.ts';
 
 let asking: Promise<boolean> | null = null;
 
@@ -37,22 +38,26 @@ export function sayNoNetwork(toast: ToastState) {
 /** Counts the pages asked for: when the answer for one comes late, another has been chosen. */
 let asked = 0;
 
-/** Whether the page asked for opens now, once it is known that it can. */
-async function opens(can: Promise<boolean>, toast: ToastState): Promise<boolean> {
+/** Opens the page asked for once it is known that it can, unless another was chosen meanwhile. */
+async function opens(can: Promise<boolean>, toast: ToastState, open: () => unknown): Promise<boolean> {
 	const turn = ++asked;
-	const answer = await can;
-	if (turn !== asked) return false;
-	if (!answer) sayNoNetwork(toast);
-	return answer;
+	pageAsked.waiting = true;
+	try {
+		const answer = await can;
+		if (turn !== asked) return false;
+		if (answer) await open();
+		else sayNoNetwork(toast);
+		return answer;
+	} finally {
+		if (turn === asked) pageAsked.waiting = false;
+	}
 }
 
 /** Opens a page of the app. False when it does not open, and the one on screen stays. */
 export async function openPage(href: string, toast: ToastState): Promise<boolean> {
 	// A page that the server refuses, or fails to draw, opens: it says why.
 	const ready = preloadData(href).then(({ type }) => type !== 'error' || serverAnswers());
-	if (!(await opens(ready, toast))) return false;
-	await goto(href, { replace: new URL(href, location.href).href === location.href });
-	return true;
+	return opens(ready, toast, () => goto(href, { replace: new URL(href, location.href).href === location.href }));
 }
 
 /** Reads the page on screen again, once the server has answered. False when its data does not come. */
@@ -77,12 +82,15 @@ export async function refreshPage(toast?: ToastState, keep?: () => boolean): Pro
 let going = false;
 
 async function go(delta: number, toast: ToastState) {
+	const moved = () => new Promise((resolve) => addEventListener('popstate', resolve, { once: true }));
 	// Cancelled, SvelteKit first returns to the page on screen.
-	const returned = new Promise((resolve) => addEventListener('popstate', resolve, { once: true }));
-	if (!(await opens(serverAnswers(), toast))) return;
-	await returned;
-	going = true;
-	history.go(delta);
+	const returned = moved();
+	await opens(serverAnswers(), toast, async () => {
+		await returned;
+		going = true;
+		history.go(delta);
+		await moved();
+	});
 }
 
 /** For `beforeNavigate`: a link, and Back, leave the page on screen once the next one can open. */

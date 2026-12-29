@@ -102,19 +102,23 @@
 		</div>
 	</div>
 
-	{#if data.moneyAlerts.total > 0}
+	{#if data.moneyAlerts?.total !== 0}
 		<!-- Issue 042 : argent à traiter -->
 		<div class="mb-8 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex items-center gap-3">
 					<AlertTriangle size={18} class="text-red-600 dark:text-red-400" />
 					<p class="text-sm font-medium text-foreground">
-						{data.moneyAlerts.total}
-						{data.moneyAlerts.total > 1 ? 'réservations à traiter' : 'réservation à traiter'}
-						— dont {Object.entries(data.moneyAlerts.byKind)
-							.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
-							.map(([k, n]) => alertKindLabels[k](n ?? 0))
-							.join(', ')}
+						{#if data.moneyAlerts}
+							{data.moneyAlerts.total}
+							{data.moneyAlerts.total > 1 ? 'réservations à traiter' : 'réservation à traiter'}
+							— dont {Object.entries(data.moneyAlerts.byKind)
+								.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
+								.map(([k, n]) => alertKindLabels[k](n ?? 0))
+								.join(', ')}
+						{:else}
+							Impossible de vérifier les réservations à traiter.
+						{/if}
 					</p>
 				</div>
 				<a

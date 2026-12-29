@@ -2,6 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { CalendarClock, Ban, ChevronLeft } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
@@ -59,7 +62,10 @@
 		extendValue = defaultExpiry;
 	});
 
+	const extend = sending({ says: 'button', reason: (answer) => answer.extendError, reset: false });
+
 	let cancelModalOpen = $state(false);
+	const cancel = sending({ says: 'button', reason: (answer) => answer.cancelError });
 </script>
 
 <svelte:head>
@@ -129,7 +135,7 @@
 					<form
 						action="?/extend"
 						method="post"
-						use:enhance={() => async ({ update }) => update({ reset: false })}
+						use:enhance={extend.enhance}
 						class="flex flex-col gap-2"
 					>
 						<input
@@ -140,38 +146,40 @@
 							class="w-full px-4 py-2.5 border border-border-input rounded-lg text-sm bg-background text-foreground"
 							aria-label="Nouvelle date d'expiration"
 						/>
-						<button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
+						<SendButton busy={extend.busy} doing="Enregistrement…" class="px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
 							<CalendarClock size={16} /> Prolonger
-						</button>
+						</SendButton>
 					</form>
-					{#if form?.extendError}
-						<p class="text-sm text-foreground">{form.extendError}</p>
-					{:else if form?.extendSuccess}
-						<p class="text-sm text-muted-foreground">Carte prolongée.</p>
-					{/if}
+					<!-- As high as a sentence on two lines: « Annuler » below does not move. -->
+					<div class="min-h-10">
+						{#if form?.extendSuccess && !extend.busy && !extend.problem}
+							<p role="status" class="text-sm text-muted-foreground">Carte prolongée.</p>
+						{/if}
+						<SendProblem problem={extend.problem} place="" />
+					</div>
 
 					<button
 						type="button"
 						class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-border-input text-foreground hover:bg-muted"
-						onclick={() => (cancelModalOpen = true)}
+						onclick={() => {
+							cancel.clear();
+							cancelModalOpen = true;
+						}}
 					>
 						<Ban size={16} /> Annuler
 					</button>
-					{#if form?.cancelError}
-						<p class="text-sm text-foreground">{form.cancelError}</p>
-					{/if}
-
 					<Modal bind:isOpen={cancelModalOpen} title="Annuler la carte">
 						<p class="text-sm text-foreground mb-4">
 							La carte ne pourra plus être utilisée ; son relevé est conservé. Le code n'apparaît
 							jamais en entier dans le journal d'audit (quatre derniers caractères seulement).
 						</p>
-						<form action="?/cancel" method="post" use:enhance>
+						<form action="?/cancel" method="post" use:enhance={cancel.enhance}>
 							<input type="hidden" name="confirm" value="1" />
 							<div class="flex justify-end gap-2">
 								<button type="button" class="px-4 py-2 rounded-lg text-sm border border-border-input text-foreground hover:bg-muted" onclick={() => (cancelModalOpen = false)}>Retour</button>
-								<button type="submit" class="px-4 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">Annuler la carte</button>
+								<SendButton busy={cancel.busy} doing="Enregistrement…" class="px-4 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">Annuler la carte</SendButton>
 							</div>
+							<SendProblem problem={cancel.problem} />
 						</form>
 					</Modal>
 				</div>

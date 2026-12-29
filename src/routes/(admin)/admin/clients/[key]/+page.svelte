@@ -2,6 +2,9 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
 	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
 	import { CheckCircle, ChevronLeft, Tag, Trash2 } from '@lucide/svelte';
@@ -46,11 +49,11 @@
 				note: form?.note ?? data.guest.notes?.note ?? '',
 				tags: (form?.tags ?? data.guest.tags ?? []).join(', ')
 			},
+			error: form?.error,
 			saved: !!form?.success
 		}))
 	);
 	const guard = guardForm(() => fields.dirty);
-	const refusal = $derived(fields.unanswered ?? form?.error ?? '');
 
 	const typedTags = $derived(fields.values.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean));
 	const unusedSuggestions = $derived(data.tagSuggestions.filter((t) => !typedTags.includes(t.toLowerCase())));
@@ -70,7 +73,14 @@
 
 	// RGPD erasure request (issue 055), behind a confirmation dialog.
 	let eraseModalOpen = $state(false);
-	let erasing = $state(false);
+	const erase = sending({
+		says: 'button',
+		reason: (answer) => answer.eraseError ?? answer.error,
+		// The page leaves with the client's data: a note left on it is not asked about.
+		leaving: (location) => {
+			if (!location.startsWith('/login')) fields.letGo();
+		}
+	});
 </script>
 
 <svelte:head>
@@ -147,7 +157,7 @@
 		<form
 			method="POST"
 			action="?/save"
-			use:enhance={fields.send}
+			use:enhance={fields.save.enhance}
 			oninput={fields.typing}
 			onkeydown={fields.typing}
 			class="space-y-4"
@@ -204,15 +214,14 @@
 						<span role="status" class="inline-flex w-24 shrink-0 items-center justify-end gap-1 whitespace-nowrap text-sm text-green-700 dark:text-green-300">
 							{#if fields.justSaved}<CheckCircle size={16} /> Enregistré{/if}
 						</span>
-						<button
-							type="submit"
+						<SendButton busy={fields.save.busy} doing="Enregistrement…"
 							class="px-4 py-2 rounded-lg bg-foreground text-background text-sm font-medium hover:opacity-90"
 						>
 							Enregistrer
-						</button>
+						</SendButton>
 					</div>
 				</div>
-				<p role="alert" class="mt-1 min-h-10 sm:min-h-5 text-sm text-red-700 dark:text-red-300">{refusal}</p>
+				<SendProblem problem={fields.save.problem} />
 			</div>
 		</form>
 	</div>
@@ -276,12 +285,12 @@
 		<p class="text-sm text-muted-foreground mb-4">
 			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa lettre d'information et ses inscriptions en liste d'attente. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
 		</p>
-		{#if form?.eraseError}
-			<p class="text-sm text-red-600 mb-4">{form.eraseError}</p>
-		{/if}
 		<button
 			type="button"
-			onclick={() => (eraseModalOpen = true)}
+			onclick={() => {
+				erase.clear();
+				eraseModalOpen = true;
+			}}
 			class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
 		>
 			<Trash2 size={16} /> Supprimer les données du client
@@ -297,16 +306,7 @@
 	<form
 		method="POST"
 		action="?/erase"
-		use:enhance={() => {
-			erasing = true;
-			return async ({ result, update }) => {
-				erasing = false;
-				// The page leaves with the client's data: a note left on it is not asked about.
-				if (result.type === 'redirect' && !result.location.startsWith('/login')) fields.letGo();
-				await update();
-				eraseModalOpen = false;
-			};
-		}}
+		use:enhance={erase.enhance}
 	>
 		<div class="flex justify-end gap-3 mt-6">
 			<button
@@ -316,14 +316,13 @@
 			>
 				Annuler
 			</button>
-			<button
-				type="submit"
-				disabled={erasing}
-				class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+			<SendButton busy={erase.busy} doing="Suppression…"
+				class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
 			>
-				{erasing ? 'Suppression…' : 'Supprimer définitivement'}
-			</button>
+				Supprimer définitivement
+			</SendButton>
 		</div>
+		<SendProblem problem={erase.problem} />
 	</form>
 </Modal>
 

@@ -9,6 +9,9 @@
         Link as LinkIcon,
         Tag,
     } from "@lucide/svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import MediaUpload from "#lib/components/MediaUpload.svelte";
     import type { ActionData } from "./$types";
     import type { PageData } from "./$types";
@@ -16,7 +19,7 @@
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import EnglishVersion, { setEnglishAuto } from "#lib/components/admin/EnglishVersion.svelte";
 
-    let { data, form }: { data: PageData; form: ActionData } = $props();
+    let { data }: { data: PageData; form: ActionData } = $props();
 
     const toast = getToastContext();
 
@@ -29,16 +32,15 @@
 
     const englishAuto = data.englishAuto ?? false;
 
-    function createTalentEnhance() {
-        return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-            if (result.type === 'success') {
-                toast.success('Succès', (result.data as { success?: string })?.success ?? 'Talent créé');
-                goto('/admin/team');
-            } else if (result.type === 'failure') {
-                toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
- }
- };
- }
+    const create = sending({
+        // This page holds only the form: read again, it would be empty and say nothing.
+        says: { then: 'Regardez dans «\u00a0Équipe\u00a0» si le talent est créé avant de réessayer.' },
+        done: async ({ success }) => {
+            toast.success('Succès', success ?? 'Talent créé');
+            await goto('/admin/team');
+            return false;
+        },
+    });
 
  let firstName = $state("");
  let lastName = $state("");
@@ -96,7 +98,7 @@
  </div>
 
  <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
- <form method="POST" use:enhance={createTalentEnhance} class="space-y-6">
+ <form method="POST" use:enhance={create.enhance} class="space-y-6">
  <!-- Photo de Profil Section -->
  <div class="form-section">
  <label class="block text-sm font-medium text-foreground-alt mb-2">
@@ -579,14 +581,15 @@
                 <div
                     class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border-card"
                 >
-                    <button
-                        type="submit"
+                    <SendButton
+                        busy={create.busy}
+                        doing="Création…"
                         name="action"
                         value="create"
                         class="flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
                     >
                         Ajouter le Talent
-                    </button>
+                    </SendButton>
                     <a
                         href="/admin/team"
                         class="flex-1 px-6 py-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium text-center"
@@ -594,6 +597,7 @@
                         Annuler
                     </a>
                 </div>
+                <SendProblem problem={create.problem} place="-mt-4 -mb-4 min-h-15 sm:min-h-10" />
             </form>
         </div>
 </div>

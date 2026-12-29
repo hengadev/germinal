@@ -6,7 +6,7 @@
 	 * (refundWithoutCancelling).
 	 */
 	import { onDestroy } from 'svelte';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { RotateCcw } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
@@ -14,9 +14,11 @@
 	import KeptSentence from '#lib/components/KeptSentence.svelte';
 	import { refundNoticeFr, refundNoticesFr, type GuestReach } from '#lib/utils/guest-notice.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { again, sending } from '#lib/utils/sending.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { heldTotal, refundSharesFr, type DepositHeld } from '#lib/utils/deposit-refund.ts';
+	import SendButton from './SendButton.svelte';
+	import SignIn from './SignIn.svelte';
 	import { closeRefundPanel, forgetRefund, openRefundPanel, refundPanel } from './refund-panel.svelte.ts';
 
 	let {
@@ -74,42 +76,38 @@
 	const open = () =>
 		openRefundPanel({ reservationId: reservation.id, status: reservation.status, refundable, owed: owed?.amount ?? null });
 
-	const send: SubmitFunction = () => {
-		refundPanel.submitting = true;
-		refundPanel.error = null;
-		return async ({ result, update }) => {
-			const answer =
-				'data' in result
-					? (result.data as { message?: string; error?: string; refundable?: number; missing?: number } | undefined)
-					: undefined;
-			const failure =
-				requestFailure(result, 'Réessayez avec le même montant : il ne partira pas deux fois.') ??
-				(result.type === 'failure' ? (answer?.error ?? 'Le remboursement n’a pas abouti.') : null);
-			if (!failure) {
-				await update();
-				if (result.type === 'success') {
-					forgetRefund();
-					toast.success('Remboursement', answer?.message ?? '');
-				}
-			} else {
-				if (result.type === 'failure') await refreshAll();
-				if (answer?.refundable !== undefined) {
-					// Nothing leaves again without a new choice: what is still owed, or nothing.
-					const rest = answer.missing ?? owed?.amount ?? null;
-					refundPanel.refundable = answer.refundable;
-					refundPanel.amount = rest === null ? null : Math.min(rest, answer.refundable) / 100;
-				}
-				if (offered && isOpen) {
-					refundPanel.error = failure;
-				} else {
-					// The panel goes away with what it was about: said elsewhere.
-					forgetRefund();
-					toast.warning('Remboursement', failure, 10_000);
-				}
+	const refund = sending({
+		says: again('Réessayez avec le même montant : il ne partira pas deux fois.'),
+		refusal: 'Le remboursement n’a pas abouti.',
+		before: () => {
+			refundPanel.submitting = true;
+			refundPanel.problem = null;
+		},
+		after: ({ message }) => {
+			forgetRefund();
+			toast.success('Remboursement', message ?? '');
+		},
+		failed: async (problem, answer) => {
+			if (answer) await refreshAll();
+			if (answer?.refundable !== undefined) {
+				// Nothing leaves again without a new choice: what is still owed, or nothing.
+				const rest = answer.missing ?? owed?.amount ?? null;
+				refundPanel.refundable = answer.refundable;
+				refundPanel.amount = rest === null ? null : Math.min(rest, answer.refundable) / 100;
 			}
+			if (offered && isOpen) {
+				refundPanel.problem = problem;
+			} else {
+				// The panel goes away with what it was about: said elsewhere.
+				forgetRefund();
+				toast.warning('Remboursement', problem.text, 10_000);
+			}
+			return true;
+		},
+		settled: () => {
 			refundPanel.submitting = false;
-		};
-	};
+		}
+	});
 
 	onDestroy(closeRefundPanel);
 
@@ -142,7 +140,7 @@
 		Traiter le remboursement
 	</button>
 {:else if offered}
-	<form method="POST" action="?/refund" class="rounded-lg border border-border-input p-4" use:enhance={send}>
+	<form method="POST" action="?/refund" class="rounded-lg border border-border-input p-4" use:enhance={refund.enhance}>
 		<!-- min-w-0: a fieldset is never narrower than its content, and the column can be. -->
 		<fieldset disabled={refundPanel.submitting} class="min-w-0 space-y-2">
 			<input type="hidden" name="refundableShown" value={refundPanel.refundable} />
@@ -169,17 +167,18 @@
 			<GiftCardOwed {held} amount={refundPanel.amount} currency={reservation.currency} />
 
 			<!-- A refusal takes the place of what the button does: nothing moves. -->
-			<p class="min-h-20 text-sm leading-5 {refundPanel.error ? 'font-medium text-red-700 dark:text-red-300' : 'text-foreground-alt'}" aria-live="polite">
-				<KeptSentence text={refundPanel.error ?? consequence} wordings={refundNoticesFr(stays)} />
+			<p class="min-h-20 text-sm leading-5 {refundPanel.problem ? 'font-medium text-red-700 dark:text-red-300' : 'text-foreground-alt'}" aria-live="polite">
+				<KeptSentence text={refundPanel.problem?.text ?? consequence} wordings={refundNoticesFr(stays)} />
+				{#if refundPanel.problem?.signIn}<SignIn />{/if}
 			</p>
 
 			<div class="flex flex-wrap gap-2">
 				<button type="button" onclick={closeRefundPanel} class="{BTN} border border-border-input text-foreground-alt hover:bg-muted">
 					Retour
 				</button>
-				<button type="submit" class="{BTN} flex-1 bg-foreground text-background hover:opacity-90">
+				<SendButton busy={refundPanel.submitting} doing="Envoi…" class="{BTN} flex-1 bg-foreground text-background hover:opacity-90">
 					Rembourser {cents > 0 ? money(cents) : ''}
-				</button>
+				</SendButton>
 			</div>
 		</fieldset>
 	</form>

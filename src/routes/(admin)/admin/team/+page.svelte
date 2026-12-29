@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { enhance } from "$app/forms";
+    import { refreshAll } from "$app/navigation";
+    import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import { ROLES_NOT_LOADED } from "#lib/utils/read-list.ts";
     import type { ActionData, PageData } from "./$types";
     import Tabs from "#lib/components/ui/bits-components/Tabs.svelte";
     import TabsList from "#lib/components/ui/bits-components/TabsList.svelte";
@@ -60,7 +62,13 @@
             <AdminTab {form} currentUserId={data.currentUserId} />
         </TabsContent>
         <TabsContent value="roles" class="p-6">
-            <RolesTab {form} roles={data.staffRoles} />
+            {#if data.staffRoles}
+                <RolesTab {form} roles={data.staffRoles} />
+            {:else}
+                <div class="bg-background border border-border-card rounded-lg p-8">
+                    <ListNotLoaded text={ROLES_NOT_LOADED} retry={() => refreshAll()} class="justify-center" />
+                </div>
+            {/if}
         </TabsContent>
     </Tabs>
 </div>

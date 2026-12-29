@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { goto, refreshAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
@@ -10,7 +13,7 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import EnglishVersion, { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData; form: ActionData } = $props();
 
 	const toast = getToastContext();
 
@@ -23,18 +26,19 @@
 
 	const englishAuto = data.englishAuto ?? false;
 
-	function updateTalentEnhance() {
-		const sent = entered();
-		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			if (result.type === 'success') {
-				saved = sent;
-				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Talent mis à jour');
-				goto('/admin/team');
-			} else if (result.type === 'failure') {
-				toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
-			}
-		};
-	}
+	let sent = '';
+	const save = sending({
+		says: 'text',
+		before: () => {
+			sent = entered();
+		},
+		done: async ({ success }) => {
+			saved = sent;
+			toast.success('Succès', success ?? 'Talent mis à jour');
+			await goto('/admin/team');
+			return false;
+		}
+	});
 
 	let firstName = $state(data.talent.firstName);
 	let lastName = $state(data.talent.lastName);
@@ -123,7 +127,7 @@
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form
 				method="POST"
-				use:enhance={updateTalentEnhance}
+				use:enhance={save.enhance}
 				onkeyup={({ key, target }) => key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
 				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
 			>
@@ -561,14 +565,22 @@
 				</div>
 
 				<!-- Submit Buttons: on a phone, the save stays at the bottom of the screen. -->
-				<div class="contents lg:flex lg:gap-3 lg:pt-4 lg:border-t lg:border-border-card">
+				<div class="contents lg:flex lg:flex-wrap lg:gap-x-3 lg:gap-y-2 lg:pt-4 lg:border-t lg:border-border-card">
 					<div class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
-						<button
-							type="submit"
-							class="w-full lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
+						<SendButton
+							busy={save.busy}
+							doing="Enregistrement…"
+							class="w-full lg:w-auto lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 						>
 							Mettre à jour le Talent
-						</button>
+						</SendButton>
+						<!-- On a phone, over the form: under a button that stays at the bottom of the screen, there is no room. -->
+						<SendProblem
+							problem={save.problem}
+							place="max-lg:absolute max-lg:inset-x-0 max-lg:bottom-full lg:order-last lg:-mb-4 lg:min-h-10 lg:basis-full {save.problem
+								? 'max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-2'
+								: ''}"
+						/>
 					</div>
 					<a
 						href="/admin/team"

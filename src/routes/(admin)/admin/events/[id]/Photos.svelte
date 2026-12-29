@@ -2,10 +2,12 @@
 	import { enhance } from '$app/forms';
 	import { deserialize } from '$app/forms';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { Media } from '#lib/types/media.ts';
-	import { handleTabResult, reportOwnChange } from './editor-forms';
+	import { tabSaving } from './editor-forms';
+	import DeletePhoto from './DeletePhoto.svelte';
 	import { reportChange } from '#lib/utils/editor-save-form.ts';
 	import { visualsOf } from '#lib/utils/event-photos.ts';
 	import type { VisualsValues } from '#lib/utils/event-warnings-live.ts';
@@ -78,47 +80,10 @@
 	let coverMediaId = $state(event.coverMediaId ?? null);
 	let galleryMediaIds = $state(existingGalleryMedia.map((m: Media) => m.id));
 
-	// Delete confirmation modal state
-	let pendingDeleteId: string | null = $state(null);
-	let resolveDelete: ((ok: boolean) => void) | null = null;
-	let showDeleteModal = $derived(pendingDeleteId !== null);
+	const save = tabSaving(toast, 'Photos mises à jour');
 
-	async function beforeRemove(mediaId: string): Promise<boolean> {
-		pendingDeleteId = mediaId;
-		return new Promise((resolve) => {
-			resolveDelete = resolve;
-		});
-	}
-
-	async function confirmDelete() {
-		const mediaId = pendingDeleteId!;
-		pendingDeleteId = null;
-		const fd = new FormData();
-		fd.set('mediaId', mediaId);
-		try {
-			const res = await fetch('?/deletePhoto', { method: 'POST', body: fd });
-			const result = deserialize(await res.text());
-			reportOwnChange(formEl, result);
-			if (result.type === 'success') {
-				toast.success('Succès', 'Photo supprimée');
-				resolveDelete?.(true);
-			} else {
-				const errData = (result as { data?: { error?: string } }).data;
-				toast.error('Erreur', errData?.error ?? 'Échec de la suppression');
-				resolveDelete?.(false);
-			}
-		} catch {
-			toast.error('Erreur', 'Échec de la suppression');
-			resolveDelete?.(false);
-		}
-		resolveDelete = null;
-	}
-
-	function closeDeleteModal() {
-		resolveDelete?.(false);
-		pendingDeleteId = null;
-		resolveDelete = null;
-	}
+	let deletion: DeletePhoto;
+	const beforeRemove = (mediaId: string) => deletion.ask(mediaId);
 
 	function handleCoverUpload(uploaded: Media[]) {
 		if (uploaded.length > 0) {
@@ -175,11 +140,7 @@
 </script>
 
 <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-	<form bind:this={formEl} method="POST" action="?/updateMedia" use:enhance={() => {
-		return async ({ result, formElement }) => {
-			await handleTabResult(result, toast, 'Photos mises à jour', formElement);
-		};
-	}} class="space-y-8">
+	<form bind:this={formEl} method="POST" action="?/updateMedia" use:enhance={save.enhance} class="space-y-8">
 
 		<!-- Cover Photo -->
 		<div>
@@ -284,31 +245,13 @@
 
 		<!-- Hidden on a Draft, which saves itself (issue 018). -->
 		<div data-editor-save class="pt-4 border-t border-border-card">
-			<button
-				type="submit"
+			<SendButton busy={save.busy} doing="Enregistrement…"
 				class="px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 			>
 				Enregistrer les photos
-			</button>
+			</SendButton>
 		</div>
 	</form>
 </div>
 
-<Modal bind:isOpen={showDeleteModal} title="Supprimer la photo" description="Cette action est irréversible. La photo sera définitivement supprimée.">
-	<div class="flex justify-end gap-3 mt-4">
-		<button
-			type="button"
-			onclick={closeDeleteModal}
-			class="px-4 py-2 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors"
-		>
-			Annuler
-		</button>
-		<button
-			type="button"
-			onclick={confirmDelete}
-			class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-		>
-			Supprimer
-		</button>
-	</div>
-</Modal>
+<DeletePhoto bind:this={deletion} form={formEl} />

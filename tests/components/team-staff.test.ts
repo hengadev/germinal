@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
+import { alertsShown } from './alerts.ts';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
@@ -48,11 +49,11 @@ describe('Équipe, Staff', () => {
 		await openForm(true);
 		await fireEvent.click(screen.getByRole('radio', { name: 'SMS' }));
 		await create();
-		expect(screen.getByRole('alert')).toHaveTextContent('Il faut un numéro de mobile pour envoyer un SMS.');
+		expect(alertsShown()).toEqual(['Il faut un numéro de mobile pour envoyer un SMS.']);
 
 		await fireEvent.input(phone(), { target: { value: '01 42 68 53 00' } });
 		await create();
-		expect(screen.getByRole('alert')).toHaveTextContent('Un fixe ne reçoit pas de SMS : il faut un mobile.');
+		expect(alertsShown()).toEqual(['Un fixe ne reçoit pas de SMS : il faut un mobile.']);
 		expect(phone()).toHaveFocus();
 		expect(asked()).toEqual([]);
 	});

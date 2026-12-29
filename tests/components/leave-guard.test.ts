@@ -140,7 +140,7 @@ describe.each([
 		await write('Devis signé');
 		await press('Enregistrer');
 
-		await waitFor(() => expect(screen.getByText('Pas de réseau. Réessayez dans un instant.')).toBeVisible());
+		await waitFor(() => expect(screen.getByText('Pas de réponse du serveur. Votre texte est toujours là : réessayez.')).toBeVisible());
 		expect(update).not.toHaveBeenCalled();
 		expect(note()).toHaveValue('Devis signé');
 		expect(await leave('/admin/events')).toBe(false);
@@ -278,7 +278,7 @@ describe('the page of a talent', () => {
 		await fireEvent.input(bio(), { target: { value: 'Nouvelle biographie.' } });
 		answerWith({ type: 'failure', location: '/', status: 400, data: { error: 'Non' } });
 		await press('Mettre à jour le Talent');
-		await waitFor(() => expect(screen.getByRole('listitem', { name: 'Erreur' })).toBeInTheDocument());
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Non'));
 		expect(await leave('/admin/bilan')).toBe(false);
 		await press('Rester');
 

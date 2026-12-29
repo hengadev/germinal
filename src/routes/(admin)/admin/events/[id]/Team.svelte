@@ -10,6 +10,11 @@
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
     import type { EventStaffWithUser as EventStaff } from "#lib/server/services/event-staff.ts";
+    import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { readList, ROLES_NOT_LOADED, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import TellPerson, { whatWasSent } from "./TellPerson.svelte";
     import {
@@ -49,7 +54,6 @@
     let staffRoles = $state<StaffRole[]>([]);
     let loading = $state(true);
     let showAddForm = $state(false);
-    let processing = $state(false);
 
     let selectedStaffId = $state('');
     let selectedRoleId = $state('');
@@ -59,38 +63,45 @@
 
     function closeAddForm() {
         showAddForm = false;
+        assign.clear();
         selectedStaffId = '';
         selectedRoleId = '';
         notify = true;
     }
 
+    /** Nothing is known of these lists: not the same as nobody. */
+    let unread = $state({ team: false, staff: false, roles: false });
+
     async function loadData(quiet = false) {
         if (!quiet) loading = true;
-        try {
-            // Load staff for this event
-            const staffResponse = await fetch(`/api/admin/events/${data.event.id}/staff`);
-            if (staffResponse.ok) {
-                eventStaff = await staffResponse.json();
-            }
-
-            // Load all available staff
-            const allStaffResponse = await fetch('/api/admin/staff');
-            if (allStaffResponse.ok) {
-                allStaff = await allStaffResponse.json();
-            }
-
-            // Load the non-archived Staff Roles for the picker
-            const rolesResponse = await fetch('/api/admin/staff-roles?assignable=1');
-            if (rolesResponse.ok) {
-                staffRoles = await rolesResponse.json();
-            }
-        } catch (error) {
-            console.error('Failed to load staff data:', error);
-            if (!quiet) toast.error('Erreur', 'Échec du chargement des données du staff');
-        } finally {
-            loading = false;
-        }
+        const [team, staff, roles] = await Promise.all([
+            readList<EventStaff[]>(staffUrl),
+            readList<StaffMember[]>('/api/admin/staff'),
+            // The non-archived Staff Roles, for the picker
+            readList<StaffRole[]>('/api/admin/staff-roles?assignable=1'),
+        ]);
+        if (team) eventStaff = team;
+        if (staff) allStaff = staff;
+        if (roles) staffRoles = roles;
+        if (team || !quiet) unread.team = !team;
+        if (staff || !quiet) unread.staff = !staff;
+        if (roles || !quiet) unread.roles = !roles;
+        loading = false;
     }
+
+    const staffUrl = $derived(`/api/admin/events/${data.event.id}/staff`);
+    const withBody = (method: string, body: unknown): RequestInit => ({
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    // Whoever is assigned is told.
+    const assign = sending({ says: 'once' });
+    const adjust = sending({ says: 'button' });
+    /** What is done from a line of the list. */
+    const row = sending({ says: 'button', toast });
+    const processing = $derived(assign.busy || adjust.busy || row.busy);
+    let removing = $state('');
 
     onMount(() => {
         loadData();
@@ -110,57 +121,24 @@
             return;
         }
 
-        processing = true;
-
-        try {
-            const response = await fetch(`/api/admin/events/${data.event.id}/staff`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    userId: person.id,
-                    staffRoleId: selectedRoleId,
-                    notify,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de l\'assignation du staff');
-            }
-
+        const init = withBody('POST', { userId: person.id, staffRoleId: selectedRoleId, notify });
+        await assign.request(staffUrl, init, async () => {
             toast.success('Équipe mise à jour', whatWasSent(person, data.textMessages, notify));
             closeAddForm();
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec de l\'assignation du staff';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
+        });
     }
 
-    async function changeRole(staffUserId: string, staffRoleId: string) {
-        processing = true;
-        try {
-            const response = await fetch(`/api/admin/events/${data.event.id}/staff`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: staffUserId, staffRoleId }),
-            });
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec du changement de rôle');
-            }
+    async function changeRole(staff: EventStaff, list: HTMLSelectElement) {
+        const init = withBody('PATCH', { userId: staff.userId, staffRoleId: list.value });
+        let done = false;
+        await row.request(staffUrl, init, async () => {
+            done = true;
             toast.success('Succès', 'Rôle mis à jour');
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec du changement de rôle';
-            toast.error('Erreur', errorMsg);
-            await loadData();
-        } finally {
-            processing = false;
-        }
+        });
+        // Not done: the list shows the role that they still have.
+        if (!done) list.value = staff.staffRole.id;
     }
 
     // Permission adjustments (issue 014): which Assignment's checklist is
@@ -180,6 +158,7 @@
         ]);
         for (const p of staff.withdrawnPermissions) ticked.delete(p);
         adjustingUserId = staff.userId;
+        adjust.clear();
         adjustPermissions = STAFF_PERMISSIONS.filter((p) => ticked.has(p));
     }
 
@@ -207,55 +186,24 @@
         }
     }
 
-    async function saveAdjust(staffUserId: string) {
-        processing = true;
-        try {
-            const response = await fetch(`/api/admin/events/${data.event.id}/staff`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: staffUserId, permissions: adjustPermissions }),
-            });
-            const result = await response.json();
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de l\u2019ajustement des permissions');
-            }
+    const saveAdjust = (userId: string) =>
+        adjust.request(staffUrl, withBody('PATCH', { userId, permissions: adjustPermissions }), async () => {
             toast.success('Succès', 'Permissions ajustées');
             adjustingUserId = null;
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec de l\u2019ajustement des permissions';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
-    }
+        });
 
     async function removeStaff(staffUserId: string, firstName: string, lastName: string) {
         if (!confirm(`Retirer ${firstName} ${lastName} de cet événement ?`)) {
             return;
         }
 
-        processing = true;
-
-        try {
-            const response = await fetch(`/api/admin/events/${data.event.id}/staff/${staffUserId}`, {
-                method: 'DELETE',
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec du retrait du staff');
-            }
-
+        removing = staffUserId;
+        await row.request(`${staffUrl}/${staffUserId}`, { method: 'DELETE' }, async () => {
             toast.success('Succès', 'Staff retiré avec succès');
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec du retrait du staff';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
+        });
+        removing = '';
     }
 
     function getAssignedStaffIds(): Set<string> {
@@ -279,7 +227,11 @@
         <div>
             <h2 class="text-lg font-semibold text-foreground mb-1">Équipe de l'événement</h2>
             <p class="text-sm text-muted-foreground">
-                {eventStaff.length} membre{eventStaff.length !== 1 ? 's' : ''} du staff assigné{eventStaff.length !== 1 ? 's' : ''}
+                {#if unread.team}
+                    &nbsp;
+                {:else}
+                    {eventStaff.length} membre{eventStaff.length !== 1 ? 's' : ''} du staff assigné{eventStaff.length !== 1 ? 's' : ''}
+                {/if}
             </p>
         </div>
         <button
@@ -302,34 +254,42 @@
                     <label for="staff-select" class="block text-sm font-medium text-foreground mb-2">
                         Membre du staff
                     </label>
-                    <select
-                        id="staff-select"
-                        bind:value={selectedStaffId}
-                        class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={processing}
-                    >
-                        <option value="">Sélectionner un membre du staff...</option>
-                        {#each allStaff.filter(s => !assignedStaffIds.has(s.id)) as staff}
-                            <option value={staff.id}>{staff.firstName} {staff.lastName} ({staff.email})</option>
-                        {/each}
-                    </select>
+                    {#if unread.staff}
+                        <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} />
+                    {:else}
+                        <select
+                            id="staff-select"
+                            bind:value={selectedStaffId}
+                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                            disabled={processing}
+                        >
+                            <option value="">Sélectionner un membre du staff...</option>
+                            {#each allStaff.filter(s => !assignedStaffIds.has(s.id)) as staff}
+                                <option value={staff.id}>{staff.firstName} {staff.lastName} ({staff.email})</option>
+                            {/each}
+                        </select>
+                    {/if}
                 </div>
 
                 <div>
                     <label for="role-select" class="block text-sm font-medium text-foreground mb-2">
                         Rôle
                     </label>
-                    <select
-                        id="role-select"
-                        bind:value={selectedRoleId}
-                        class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={processing}
-                    >
-                        <option value="">Sélectionner un rôle...</option>
-                        {#each staffRoles as role (role.id)}
-                            <option value={role.id}>{role.name}</option>
-                        {/each}
-                    </select>
+                    {#if unread.roles}
+                        <ListNotLoaded text={ROLES_NOT_LOADED} retry={() => loadData(true)} />
+                    {:else}
+                        <select
+                            id="role-select"
+                            bind:value={selectedRoleId}
+                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                            disabled={processing}
+                        >
+                            <option value="">Sélectionner un rôle...</option>
+                            {#each staffRoles as role (role.id)}
+                                <option value={role.id}>{role.name}</option>
+                            {/each}
+                        </select>
+                    {/if}
                     <p class="text-xs text-muted-foreground mt-1">
                         Le rôle détermine les permissions du membre du staff pour cet événement
                     </p>
@@ -338,23 +298,11 @@
                 <TellPerson person={selectedStaff} textMessages={data.textMessages} bind:notify disabled={processing} />
 
                 <div class="flex items-center gap-3">
-                    {#if processing}
-                        <button
-                            disabled
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg opacity-50"
-                        >
-                            <Loader2 size={16} class="animate-spin" />
-                            <span>Assignation...</span>
-                        </button>
-                    {:else}
-                        <button
-                            onclick={assignStaff}
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
-                        >
-                            <CheckCircle2 size={16} />
-                            <span>Assigner</span>
-                        </button>
-                    {/if}
+                    <SendButton type="button" busy={assign.busy} disabled={processing} doing="Enregistrement…"
+                        onclick={assignStaff} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
+                        <CheckCircle2 size={16} />
+                        <span>Assigner</span>
+                    </SendButton>
                     <button
                         onclick={closeAddForm}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
@@ -364,6 +312,7 @@
                         <span>Annuler</span>
                     </button>
                 </div>
+                <SendProblem problem={assign.problem} />
             </div>
         </div>
     {/if}
@@ -373,6 +322,10 @@
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
             <p class="text-muted-foreground mt-4">Chargement des assignations du staff...</p>
+        </div>
+    {:else if unread.team}
+        <div class="bg-background border border-border-card rounded-lg p-8">
+            <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} class="justify-center" />
         </div>
     {:else if eventStaff.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -423,7 +376,7 @@
                                         class="px-2 py-1 border border-border-input rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                                         value={staff.staffRole.id}
                                         disabled={processing}
-                                        onchange={(e) => changeRole(staff.userId, e.currentTarget.value)}
+                                        onchange={(e) => changeRole(staff, e.currentTarget)}
                                     >
                                         {#each allRolesForChange(staff.staffRole.id) as role (role.id)}
                                             <option value={role.id}>{role.name}</option>
@@ -461,14 +414,18 @@
                                             <SlidersHorizontal size={16} />
                                             <span>Ajuster</span>
                                         </button>
-                                        <button
+                                        <SendButton
+                                            type="button"
+                                            busy={removing === staff.userId}
+                                            doing="Suppression…"
+                                            iconOnly
                                             onclick={() => removeStaff(staff.userId, staff.user.firstName, staff.user.lastName)}
                                             class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                             title="Retirer de l'événement"
                                             disabled={processing}
                                         >
                                             <UserMinus size={16} />
-                                        </button>
+                                        </SendButton>
                                     </div>
                                 </td>
                             </tr>
@@ -494,14 +451,17 @@
                                             Cocher une permission agissant sur les groupes coche aussi la liste des invités.
                                         </p>
                                         <div class="flex items-center gap-2 mt-3">
-                                            <button
-                                                onclick={() => saveAdjust(staff.userId)}
+                                            <SendButton
+                                                type="button"
+                                                busy={adjust.busy}
                                                 disabled={processing}
-                                                class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 transition-colors disabled:opacity-50"
+                                                doing="Enregistrement…"
+                                                onclick={() => saveAdjust(staff.userId)}
+                                                class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 transition-colors"
                                             >
-                                                {#if processing}<Loader2 size={14} class="animate-spin" />{:else}<CheckCircle2 size={14} />{/if}
+                                                <CheckCircle2 size={14} />
                                                 <span>Enregistrer</span>
-                                            </button>
+                                            </SendButton>
                                             <button
                                                 onclick={() => (adjustingUserId = null)}
                                                 class="inline-flex items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted transition-colors"
@@ -511,6 +471,7 @@
                                                 <span>Annuler</span>
                                             </button>
                                         </div>
+                                        <SendProblem problem={adjust.problem} />
                                     </td>
                                 </tr>
                             {/if}

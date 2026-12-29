@@ -17,6 +17,9 @@
     import type { PageData, ActionData } from "./$types";
     import { browser } from "$app/env";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import DuplicateEventDialog from "#lib/components/admin/DuplicateEventDialog.svelte";
     import NewEventDialog from "#lib/components/admin/NewEventDialog.svelte";
@@ -86,17 +89,14 @@
     // « Nouvel événement » asks how the guests pay: the answer creates it.
     let creating = $state(false);
 
-    function deleteEventEnhance() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                deleteDialogOpen = false;
-                toast.success("Succès", (result.data as { success?: string })?.success ?? 'Événement supprimé');
-            } else if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
- }
- await update({ reset: false });
- };
- }
+    const remove = sending({
+        says: "button",
+        reset: false,
+        done: ({ success }) => {
+            deleteDialogOpen = false;
+            toast.success("Succès", success ?? "Événement supprimé");
+        },
+    });
 
  // « Dupliquer » (issue 046): asks for the copy's Days first.
  let duplicateDialogOpen = $state(false);
@@ -108,6 +108,7 @@
 
  function openDeleteDialog(event: Event) {
  selectedEvent = event;
+ remove.clear();
  deleteDialogOpen = true;
  }
 
@@ -523,7 +524,7 @@
         </div>
 
         <div class="pt-4">
-            <form method="POST" action="?/deleteEvent" use:enhance={deleteEventEnhance}>
+            <form method="POST" action="?/deleteEvent" use:enhance={remove.enhance}>
                 <input type="hidden" name="id" value={selectedEvent?.id} />
 
                 <div class="flex w-full justify-end gap-3">
@@ -534,13 +535,13 @@
                     >
                         Annuler
                     </button>
-                    <button
-                        type="submit"
+                    <SendButton busy={remove.busy} doing="Suppression…"
                         class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm"
                     >
                         Supprimer
-                    </button>
+                    </SendButton>
                 </div>
+             <SendProblem problem={remove.problem} />
             </form>
         </div>
     </Drawer>
@@ -550,7 +551,7 @@
         title="Supprimer l'Événement"
  description="Êtes-vous sûr de vouloir supprimer '{selectedEvent ? adminEventTitle(selectedEvent) : ""}' ? Cette action ne peut pas être annulée."
     >
-        <form method="POST" action="?/deleteEvent" use:enhance={deleteEventEnhance} class="mt-6">
+        <form method="POST" action="?/deleteEvent" use:enhance={remove.enhance} class="mt-6">
             <input type="hidden" name="id" value={selectedEvent?.id} />
 
             <div class="flex w-full justify-end gap-3">
@@ -561,13 +562,13 @@
                 >
                     Annuler
                 </button>
-                <button
-                    type="submit"
+                <SendButton busy={remove.busy} doing="Suppression…"
                     class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
                 >
                     Supprimer
-                </button>
+                </SendButton>
             </div>
+         <SendProblem problem={remove.problem} />
         </form>
     </Modal>
 {/if}

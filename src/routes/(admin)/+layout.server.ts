@@ -14,10 +14,11 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest }) => 
 		csrfToken: locals.csrfToken,
 		staffPortalUrl: getStaffUrl(url.hostname) + '/staff',
 		// Issue 042: open money alerts, for the « À traiter » badge. Best-effort:
-		// a failure must not take the whole back office down.
+		// a failure must not take the whole back office down. The badge then says that nothing is
+		// known: without one, there would seem to be nothing to deal with.
 		moneyAlertsTotal: await moneyAlertCounts()
 			.then((counts) => counts.total)
-			.catch(() => 0),
+			.catch(() => null),
 		// Issue 069: « nouvelle » demandes, for the Demandes badge. Best-effort.
 		newDemandesCount: await countNewDemandes().catch(() => 0),
 		// The logo, then a fade, when the app opens (not during a Day).

@@ -6,50 +6,40 @@
 	// form, saved or not.
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import { sending } from '#lib/utils/sending.svelte.ts';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import { tabSaving, type EditorEvent } from './editor-forms';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
 	let { event }: { event: EditorEvent } = $props();
 
 	const toast = getToastContext();
-	let saving = $state(false);
 	let previewFr = $state<string | null>(null);
 	let previewEn = $state<string | null>(null);
-	let testing = $state(false);
 
-	function saveEnhance() {
-		saving = true;
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			await handleTabResult(result, toast, 'Modifications enregistrées', formElement);
-		};
-	}
+	const save = tabSaving(toast, 'Modifications enregistrées');
 
 	// The preview and the test post the same fields; only their answer
 	// differs, so they never reload the page data.
-	function previewEnhance() {
-		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			if (result.type === 'success') {
-				const data = result.data as { previewFr?: string; previewEn?: string };
-				previewFr = data.previewFr ?? null;
-				previewEn = data.previewEn ?? null;
-			} else if (result.type === 'failure') {
-				toast.error('Erreur', (result.data as { error?: string } | undefined)?.error ?? 'Aperçu impossible.');
-			}
-		};
-	}
-
-	function testEnhance() {
-		testing = true;
-		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			testing = false;
-			if (result.type === 'success') {
-				toast.success('Test envoyé', (result.data as { success?: string } | undefined)?.success ?? 'E-mail de test mis en file d’attente.');
-			} else if (result.type === 'failure') {
-				toast.error('Erreur', (result.data as { error?: string } | undefined)?.error ?? 'Envoi impossible.');
-			}
-		};
-	}
+	const preview = sending({
+		says: 'button',
+		toast,
+		refusal: 'Aperçu impossible.',
+		done: (answer) => {
+			previewFr = answer.previewFr ?? null;
+			previewEn = answer.previewEn ?? null;
+			return false;
+		},
+	});
+	const test = sending({
+		says: 'button',
+		toast,
+		refusal: 'Envoi impossible.',
+		done: ({ success }) => {
+			toast.success('Test envoyé', success ?? 'E-mail de test mis en file d’attente.');
+			return false;
+		},
+	});
 
 	let thankYouEnabled = $state(event?.thankYouEnabled ?? false);
 	let thankYouMessageFr = $state(event?.thankYouMessageFr ?? '');
@@ -70,7 +60,7 @@
 </script>
 
 <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-	<form method="POST" action="?/updateEvent" use:enhance={saveEnhance} class="space-y-6">
+	<form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
 		<div>
 			<h2 class="text-lg font-semibold text-foreground mb-1">Après l'événement</h2>
 			<p class="text-xs text-muted-foreground">
@@ -185,47 +175,42 @@
 
 		<!-- Hidden on a Draft, which saves itself (issue 018). -->
 		<div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-			<button
-				type="submit"
-				disabled={saving}
-				class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+			<SendButton busy={save.busy} doing="Enregistrement…"
+				class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 			>
-				{saving ? 'Enregistrement…' : 'Enregistrer'}
-			</button>
+				Enregistrer
+			</SendButton>
 		</div>
 	</form>
 
 	<!-- Aperçu et test : mêmes champs, actions propres. `data-editor-skip`:
 	     never an editor save unit, so « Enregistrer » never sends a test. -->
 	<div class="flex flex-wrap gap-3 pt-6">
-		<form method="POST" action="?/previewThankYou" use:enhance={previewEnhance} data-editor-skip>
+		<form method="POST" action="?/previewThankYou" use:enhance={preview.enhance} data-editor-skip>
 			<input type="hidden" name="thankYouEnabled" value={thankYouEnabled ? 'true' : 'false'} />
 			<input type="hidden" name="thankYouMessageFr" value={thankYouMessageFr} />
 			<input type="hidden" name="thankYouMessageEn" value={thankYouMessageEn} />
 			<input type="hidden" name="thankYouLinkUrl" value={thankYouLinkUrl} />
 			<input type="hidden" name="thankYouLinkLabelFr" value={thankYouLinkLabelFr} />
 			<input type="hidden" name="thankYouLinkLabelEn" value={thankYouLinkLabelEn} />
-			<button
-				type="submit"
+			<SendButton busy={preview.busy} doing="Chargement…"
 				class="px-4 py-2 border border-border-input rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground transition-colors text-sm font-medium"
 			>
 				Aperçu de l'e-mail
-			</button>
+			</SendButton>
 		</form>
-		<form method="POST" action="?/testThankYou" use:enhance={testEnhance} data-editor-skip>
+		<form method="POST" action="?/testThankYou" use:enhance={test.enhance} data-editor-skip>
 			<input type="hidden" name="thankYouEnabled" value={thankYouEnabled ? 'true' : 'false'} />
 			<input type="hidden" name="thankYouMessageFr" value={thankYouMessageFr} />
 			<input type="hidden" name="thankYouMessageEn" value={thankYouMessageEn} />
 			<input type="hidden" name="thankYouLinkUrl" value={thankYouLinkUrl} />
 			<input type="hidden" name="thankYouLinkLabelFr" value={thankYouLinkLabelFr} />
 			<input type="hidden" name="thankYouLinkLabelEn" value={thankYouLinkLabelEn} />
-			<button
-				type="submit"
-				disabled={testing}
-				class="px-4 py-2 border border-border-input rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground transition-colors text-sm font-medium disabled:opacity-60"
+			<SendButton busy={test.busy} doing="Envoi…"
+				class="px-4 py-2 border border-border-input rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground transition-colors text-sm font-medium"
 			>
-				{testing ? 'Envoi…' : "M'envoyer un test"}
-			</button>
+				M'envoyer un test
+			</SendButton>
 		</form>
 	</div>
 

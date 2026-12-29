@@ -9,7 +9,8 @@
 	// lives in the editor's header (issue 077).
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import { tabSaving, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { Type, FileText, Lock } from '@lucide/svelte';
@@ -18,25 +19,23 @@
 	let { event, portfolioOnly = false }: { event: EditorEvent; portfolioOnly?: boolean } = $props();
 
 	const toast = getToastContext();
-	let saving = $state(false);
 
 	// The English may have been generated from the French on save: it is
 	// taken back, unless edited since the save started (issue 018).
 	const english = () => ({ titleEn, subtitleEn, descriptionEn });
-	function saveEnhance() {
-		saving = true;
-		const sent = english();
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			await handleTabResult(result, toast, 'Modifications enregistrées', formElement, () => {
-				({ titleEn, subtitleEn, descriptionEn } = keepEdits(sent, english(), {
-					titleEn: event?.titleEn ?? '',
-					subtitleEn: event?.subtitleEn ?? '',
-					descriptionEn: event?.descriptionEn ?? '',
-				}));
-			});
-		};
-	}
+	let sent: ReturnType<typeof english>;
+	const save = tabSaving(toast, 'Modifications enregistrées', {
+		before: () => {
+			sent = english();
+		},
+		refresh: () => {
+			({ titleEn, subtitleEn, descriptionEn } = keepEdits(sent, english(), {
+				titleEn: event?.titleEn ?? '',
+				subtitleEn: event?.subtitleEn ?? '',
+				descriptionEn: event?.descriptionEn ?? '',
+			}));
+		},
+	});
 
 	let titleEn = $state(event?.titleEn ?? "");
 	let titleFr = $state(event?.titleFr ?? "");
@@ -67,7 +66,7 @@
 
 <div class="space-y-6">
 	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-		<form method="POST" action="?/updateEvent" use:enhance={saveEnhance} class="space-y-6">
+		<form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
 			<div>
 				<label for="titleFr" class="block text-sm font-medium text-foreground-alt mb-2">Titre</label>
 				<div class="relative">
@@ -147,13 +146,11 @@
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-				<button
-					type="submit"
-					disabled={saving}
-					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+				<SendButton busy={save.busy} doing="Enregistrement…"
+					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 				>
-					{saving ? 'Enregistrement…' : 'Enregistrer'}
-				</button>
+					Enregistrer
+				</SendButton>
 			</div>
 		</form>
 	</div>

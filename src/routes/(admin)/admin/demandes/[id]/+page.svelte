@@ -4,6 +4,9 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { again } from '#lib/utils/sending.svelte.ts';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
 	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
@@ -33,26 +36,26 @@
 	const fields = typedFields(
 		() => data.demande.id,
 		() => ({ status: demande.status as string, adminNote: demande.adminNote ?? '' }),
-		{ saved: untrack(() => !!form?.success) }
+		untrack(() => ({ error: form?.error, saved: !!form?.success }))
 	);
 	const guard = guardForm(() => fields.dirty);
-	const refusal = $derived(fields.unanswered ?? form?.error ?? '');
 	let saveButton = $state<HTMLButtonElement>();
 
 	/** The window of « Créer l’événement », and whether its answer is on its way. */
 	let paying = $state(false);
 	let sending = $state(false);
 
-	const send: SubmitFunction = (submission) => {
-		const answer = fields.send(submission) as Exclude<Awaited<ReturnType<SubmitFunction>>, void>;
-		// « Enregistrer » is answered here too, and leaves alone a window opened since.
-		if (!submission.action.search.startsWith('?/createEvent')) return answer;
-		return async (answered) => {
-			await answer(answered);
-			// Refused or unanswered: the page says it, behind the window.
+	const create = fields.sends({
+		says: again(),
+		refused: untrack(() => form?.createError),
+		reason: (answer) => answer.createError,
+		// Said by the page, not behind the window.
+		failed: () => {
 			paying = sending = false;
-		};
-	};
+		}
+	});
+	const send: SubmitFunction = (submission) =>
+		(submission.action.search.startsWith('?/createEvent') ? create : fields.save).enhance(submission);
 
 	function formatDate(date: Date): string {
 		return new Date(date).toLocaleDateString('fr-FR', {
@@ -136,7 +139,7 @@
 						>
 							<CalendarPlus size={14} /> Créer l’événement
 						</button>
-						<p role="alert" class="mt-1 min-h-10 sm:min-h-5 text-sm text-red-700 dark:text-red-300">{form?.createError ?? ''}</p>
+						<SendProblem problem={create.problem} />
 						<!-- Its answers are buttons of the note's form: what is typed there is saved with them, first. -->
 						<NewEventDialog bind:isOpen={paying} bind:sending form="{uid}-demande" formaction="?/createEvent" />
 					{/if}
@@ -188,18 +191,19 @@
 				</div>
 				<div>
 					<div class="flex items-center gap-2">
-						<button
-							bind:this={saveButton}
-							type="submit"
+						<SendButton
+							bind:element={saveButton}
+							busy={fields.save.busy}
+							doing="Enregistrement…"
 							class="shrink-0 px-4 py-2 bg-foreground text-background rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
 						>
 							Enregistrer
-						</button>
+						</SendButton>
 						<span role="status" class="inline-flex items-center gap-1 whitespace-nowrap text-sm text-green-700 dark:text-green-300">
 							{#if fields.justSaved}<CheckCircle size={16} /> Enregistré{/if}
 						</span>
 					</div>
-					<p role="alert" class="mt-1 min-h-10 text-sm text-red-700 dark:text-red-300">{refusal}</p>
+					<SendProblem problem={fields.save.problem} place="mt-2 -mb-4 min-h-15" />
 				</div>
 			</form>
 		</div>

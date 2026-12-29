@@ -2,6 +2,8 @@
 	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import GiftCardOwed from '#lib/components/GiftCardOwed.svelte';
 	import OnSiteMoney from '#lib/components/OnSiteMoney.svelte';
 	import { cancellationNoticeFr } from '#lib/utils/guest-notice.ts';
@@ -10,7 +12,7 @@
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
 	import ReservationExtras from '#lib/components/admin/ReservationExtras.svelte';
 	import { refundPanel } from '#lib/components/admin/refund-panel.svelte.ts';
-	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { again, sending, type Problem } from '#lib/utils/sending.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { reservationAmounts, balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
@@ -18,7 +20,7 @@
 	import { formatSeatingDate } from '#lib/utils/event-time.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { PUBLIC_URL } from '$app/env/public';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -29,7 +31,6 @@
 		success?: string;
 		/** Done, but money is still owed. */
 		unfinished?: string;
-		error?: string;
 	} | undefined>();
 
 	const toast = getToastContext();
@@ -55,15 +56,6 @@
 		const { message, unfinished } = data as { message: string; unfinished?: boolean };
 		return unfinished ? { unfinished: message } : { success: message };
 	}
-
-	$effect(() => {
-		if (form?.error) {
-			toast.error("Erreur", form.error);
-			form = undefined;
-		}
-	});
-
-	let isSubmitting = $state(false);
 
 	let qrCodeUrl = $state<string | null>(null);
 
@@ -156,33 +148,49 @@
 	);
 
 	/** Why the last « comme réglé » did nothing. */
-	let settleRefusal = $state<{ reservationId: string; error: string } | null>(null);
+	let settleRefusal = $state<{ reservationId: string; problem: Problem } | null>(null);
 
-	const settle: SubmitFunction = () => {
-		isSubmitting = true;
-		settleRefusal = null;
-		return async ({ result, update }) => {
-			const refused =
-				requestFailure(result) ??
-				(result.type === 'failure'
-					? ((result.data as { error?: string } | undefined)?.error ?? 'Échec du règlement du solde')
-					: null);
-			if (!refused) {
-				await update();
-				if (result.type === 'success') form = { success: (result.data as { message: string }).message };
+	const settle = sending({
+		says: again(),
+		refusal: 'Échec du règlement du solde',
+		before: () => {
+			settleRefusal = null;
+		},
+		after: ({ message }) => {
+			form = { success: message };
+		},
+		failed: async (problem, answer) => {
+			// The amount on the button is read again: it may be why.
+			if (answer) await refreshAll();
+			if (balanceDue && !data.reservation.balanceSettledAt) {
+				settleRefusal = { reservationId: data.reservation.id, problem };
 			} else {
-				// The amount on the button is read again: it may be why.
-				if (result.type === 'failure') await refreshAll();
-				if (balanceDue && !data.reservation.balanceSettledAt) {
-					settleRefusal = { reservationId: data.reservation.id, error: refused };
-				} else {
-					// The button is gone with what it was about: said elsewhere.
-					toast.warning('Solde', refused, 10_000);
-				}
+				// The button is gone with what it was about: said elsewhere.
+				toast.warning('Solde', problem.text, 10_000);
 			}
-			isSubmitting = false;
-		};
-	};
+			return true;
+		}
+	});
+
+	const remind = sending({
+		says: 'once',
+		toast,
+		done: ({ message }) => {
+			form = { success: message };
+			return false;
+		}
+	});
+
+	// The Guest is told, and money may go back.
+	const cancelBooking = sending({
+		says: 'once',
+		before: () => validateCancelAmount(),
+		done: (answer) => {
+			showCancelPanel = false;
+			form = told(answer);
+		}
+	});
+	const working = $derived(settle.busy || remind.busy || cancelBooking.busy);
 
 	// --- Cancel screen (issue 028) ---
 	// Pre-filled from the Event's Refund Policy: the suggested refund for a
@@ -202,6 +210,7 @@
 		cancelAmountInput =
 			cancellation && cancellation.suggestedAmount !== null ? cancellation.suggestedAmount / 100 : null;
 		cancelAmountError = '';
+		cancelBooking.clear();
 		showCancelPanel = true;
 	}
 
@@ -500,20 +509,19 @@ END:VCALENDAR`;
 						{:else}
 							<div class="font-medium text-foreground">Solde non réglé : {money(balanceDue)}</div>
 							{#if data.reservation.status === 'confirmed'}
-								<form method="POST" action="?/settleBalance" use:enhance={settle}>
+								<form method="POST" action="?/settleBalance" use:enhance={settle.enhance}>
 									<input type="hidden" name="amount" value={balanceDue} />
-									<button
-										type="submit"
-										disabled={isSubmitting}
-										class="mt-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+									<SendButton busy={settle.busy} doing="Enregistrement…" disabled={working}
+										class="mt-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-opacity text-sm font-medium"
 									>
 										<BadgeCheck size={16} aria-hidden="true" />
 										Marquer {money(balanceDue)} comme réglé
-									</button>
+									</SendButton>
 									<!-- Its place is kept: a refusal moves nothing. -->
-									<p class="mt-2 min-h-10 text-sm leading-5 font-medium text-red-700 dark:text-red-300" role="alert">
-										{settleRefusal?.reservationId === data.reservation.id ? settleRefusal.error : ''}
-									</p>
+									<SendProblem
+										problem={settleRefusal?.reservationId === data.reservation.id ? settleRefusal.problem : null}
+										place="mt-2 min-h-15 font-medium sm:min-h-10"
+									/>
 								</form>
 							{/if}
 						{/if}
@@ -727,32 +735,20 @@ END:VCALENDAR`;
 
 					<!-- Admin Actions -->
 					{#if data.reservation.status === 'confirmed'}
-						<form method="POST" action="?/reminder" use:enhance={({ formElement }) => {
-							isSubmitting = true;
-							return async ({ result }) => {
-								isSubmitting = false;
-								if (result.type === 'success' && result.data) {
-									form = { success: (result.data as { message: string }).message };
-								} else if (result.type === 'failure' && result.data) {
-									form = { error: (result.data as { error?: string }).error || 'Action failed' };
-								}
-							};
-						}}>
-							<button
-								type="submit"
-								disabled={isSubmitting}
-								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+						<form method="POST" action="?/reminder" use:enhance={remind.enhance}>
+							<SendButton busy={remind.busy} doing="Envoi…" disabled={working}
+								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
 							>
 								<MailCheck size={18} />
 								Envoyer un Rappel
-							</button>
+							</SendButton>
 						</form>
 
 						{#if !showCancelPanel}
 							<button
 								type="button"
 								onclick={openCancelPanel}
-								disabled={isSubmitting}
+								disabled={working}
 								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								<XCircle size={18} />
@@ -763,23 +759,7 @@ END:VCALENDAR`;
 								method="POST"
 								action="?/cancel"
 								class="border border-red-200 rounded-lg p-4 space-y-3"
-								use:enhance={({ cancel }) => {
-									if (!validateCancelAmount()) {
-										cancel();
-										return;
-									}
-									isSubmitting = true;
-									return async ({ result, update }) => {
-										isSubmitting = false;
-										if (result.type === 'success' && result.data) {
-											showCancelPanel = false;
-											form = told(result.data);
-											await update();
-										} else if (result.type === 'failure' && result.data) {
-											form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-										}
-									};
-								}}
+								use:enhance={cancelBooking.enhance}
 							>
 								<h3 class="text-sm font-semibold text-foreground">Annuler la réservation</h3>
 
@@ -856,20 +836,19 @@ END:VCALENDAR`;
 									<button
 										type="button"
 										onclick={() => { showCancelPanel = false; }}
-										disabled={isSubmitting}
+										disabled={working}
 										class="flex-1 px-3 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm disabled:opacity-50"
 									>
 										Retour
 									</button>
-									<button
-										type="submit"
-										disabled={isSubmitting}
-										class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+									<SendButton busy={cancelBooking.busy} doing="Enregistrement…" disabled={working}
+										class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm"
 									>
 										<XCircle size={16} />
 										Confirmer l’annulation
-									</button>
+									</SendButton>
 								</div>
+								<SendProblem problem={cancelBooking.problem} place="-mt-1 -mb-4 min-h-15" />
 							</form>
 						{/if}
 					{/if}
@@ -885,7 +864,6 @@ END:VCALENDAR`;
 							reservation={data.reservation}
 							party={data.party}
 							onsuccess={(data) => { form = told(data); }}
-							onerror={(error) => { form = { error }; }}
 						/>
 					{/if}
 

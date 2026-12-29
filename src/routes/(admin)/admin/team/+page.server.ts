@@ -63,7 +63,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 	]);
 
 	const { listStaffRoles } = await import('#lib/server/services/staff-roles.ts');
-	const staffRoles = await listStaffRoles();
+	// Without its roles, the page still has the talents and the accounts.
+	const staffRoles = await listStaffRoles().catch((err) => {
+		logger.error({ err }, 'Staff roles could not be read');
+		return null;
+	});
 
 	return {
 		talents: result.data as TalentWithMedia[],

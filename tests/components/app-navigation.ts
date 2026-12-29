@@ -2,6 +2,7 @@
 import { onMount } from 'svelte';
 import { vi } from 'vitest';
 import type { AfterNavigate, BeforeNavigate } from '$app/navigation';
+import { start } from './app-navigating.svelte.ts';
 
 export const refreshAll = vi.fn(async () => {});
 export const invalidate = vi.fn(async (_what: string) => {});
@@ -69,4 +70,12 @@ export function leaveFor(path: string, type: 'link' | 'popstate' | 'leave' = 'li
 	};
 	for (const tell of [...told]) tell(navigation as unknown as BeforeNavigate);
 	return !kept;
+}
+
+/** A change of page that nothing stops is under way, until `settle`. */
+export function changePage(path: string, { type = 'goto', shallow = false, willUnload = false } = {}) {
+	const from = new URL(location.href), to = new URL(path, from);
+	const navigation = { type, shallow, willUnload, from: { url: from }, to: { url: to }, cancel: () => {} };
+	for (const tell of [...told]) tell(navigation as unknown as BeforeNavigate);
+	start(to, type, willUnload);
 }
