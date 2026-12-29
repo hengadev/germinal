@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
+import GiftCardPage from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 import ClientPage from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
@@ -134,5 +135,38 @@ describe('a client', () => {
 		await press('Supprimer les données du client');
 		await press('Supprimer définitivement');
 		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Une réservation est à venir.'));
+	});
+});
+
+describe('a gift card', () => {
+	const card = {
+		id: 'c1', code: 'GERM2222AAAA', status: 'active', origin: 'admin', initialAmount: 10000, balance: 10000,
+		createdAt: '2027-01-02T10:00:00Z', expiresAt: '2099-06-01T10:00:00Z',
+	};
+	const page = (form: unknown = null) => ({ data: { card, ledger: [] } as never, form: form as never });
+
+	it('« Prolonger » without an answer keeps the date chosen, then works', async () => {
+		answerWith(SILENCE);
+		const { rerender } = render(GiftCardPage, page());
+		await type('Nouvelle date d\'expiration', '2101-01-01');
+		await press('Prolonger');
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Réessayez.'));
+		expect(screen.getByLabelText('Nouvelle date d\'expiration')).toHaveValue('2101-01-01');
+		expect(update).not.toHaveBeenCalled();
+
+		answerWith({ type: 'success', status: 200, location: '/', data: { extendSuccess: true } });
+		update.mockImplementationOnce(() => rerender(page({ extendSuccess: true })));
+		await press('Prolonger');
+		expect(await screen.findByText('Carte prolongée.')).toBeVisible();
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
+		expect(received.map((form) => form.get('expiresAt'))).toEqual(['2101-01-01', '2101-01-01']);
+	});
+
+	it('says in the window why it was not cancelled', async () => {
+		answerWith({ type: 'failure', status: 400, location: '/', data: { cancelError: 'Carte déjà utilisée.' } });
+		render(GiftCardPage, page());
+		await press('Annuler');
+		await press('Annuler la carte');
+		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Carte déjà utilisée.'));
 	});
 });

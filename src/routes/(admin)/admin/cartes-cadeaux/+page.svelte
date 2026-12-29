@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { refreshAll, goto } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ActionData, PageData } from './$types';
@@ -43,8 +46,6 @@
 
 	// « Émettre une carte » : a modal, like the other « create » actions.
 	let issueOpen = $state(false);
-	let issuing = $state(false);
-	let issueError = $state<string | null>(null);
 
 	// Kept when the window is closed by accident: a personal message is not typed twice.
 	const DRAFT = 'gift-card:new';
@@ -59,7 +60,7 @@
 	}));
 
 	function openIssue() {
-		issueError = null;
+		issue.clear();
 		issueOpen = true;
 	}
 
@@ -68,24 +69,15 @@
 		issueOpen = false;
 	}
 
-	const issueEnhance = () => {
-		issuing = true;
-		issueError = null;
-		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			issuing = false;
-			if (result.type === 'success') {
-				const code = (result.data as { issuedCode?: string } | undefined)?.issuedCode;
-				issueOpen = false;
-				emptyKeptText(DRAFT);
-				toast.success('Carte émise', code ? `Carte ${code} : l'email de la carte a été mis en file d'attente.` : "L'email de la carte a été mis en file d'attente.");
-				await refreshAll();
-			} else if (result.type === 'failure') {
-				issueError = (result.data as { issueError?: string } | undefined)?.issueError ?? 'Une erreur est survenue.';
-			} else {
-				issueError = 'Une erreur est survenue.';
-			}
-		};
-	};
+	const issue = sending({
+		says: 'once',
+		reason: (answer) => answer.issueError,
+		done: ({ issuedCode: code }) => {
+			issueOpen = false;
+			emptyKeptText(DRAFT);
+			toast.success('Carte émise', code ? `Carte ${code} : l'email de la carte a été mis en file d'attente.` : "L'email de la carte a été mis en file d'attente.");
+		}
+	});
 </script>
 
 <svelte:head>
@@ -205,10 +197,7 @@
 </div>
 
 <Modal bind:isOpen={issueOpen} title="Émettre une carte" description="L'email de la carte part au destinataire dès l'émission." wide>
-	<form action="?/issue" method="post" use:enhance={issueEnhance}>
-		{#if issueError}
-			<p class="mb-3 rounded-lg border border-border-card bg-muted/50 px-4 py-3 text-sm text-foreground" role="alert">{issueError}</p>
-		{/if}
+	<form action="?/issue" method="post" use:enhance={issue.enhance}>
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<div>
 				<label for="{uid}-amount" class="block text-sm font-medium text-foreground-alt mb-1">Montant (€)</label>
@@ -273,13 +262,12 @@
 			>
 				Annuler
 			</button>
-			<button
-				type="submit"
-				disabled={issuing}
-				class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium disabled:opacity-50"
+			<SendButton busy={issue.busy} doing="Création…"
+				class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium"
 			>
 				Émettre la carte
-			</button>
+			</SendButton>
 		</div>
+		<SendProblem problem={issue.problem} />
 	</form>
 </Modal>
