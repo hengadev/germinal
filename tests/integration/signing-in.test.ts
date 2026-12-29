@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { isRedirect } from '@sveltejs/kit';
 import { eq, like, sql } from 'drizzle-orm';
 import { users } from '../../src/lib/server/db/schema';
+import { FakeRedis } from '../unit/helpers/fake-redis';
 import { closeTestDatabase, getTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -18,13 +19,11 @@ const mail = vi.hoisted(() => ({
 	sendAdminPasswordResetEmail: vi.fn(),
 }));
 vi.mock('../../src/lib/server/services/email', () => mail);
-vi.mock('../../src/lib/server/rate-limit', () => ({
-	checkRateLimit: vi.fn().mockResolvedValue({ status: 'allowed' }),
-	resetLoginRateLimit: vi.fn(),
-	loginWaitSeconds: vi.fn().mockResolvedValue(0),
-}));
+// The limit is the real one, counted in memory.
+vi.mock('ioredis', async () => ({ default: (await import('../unit/helpers/fake-redis')).FakeRedis }));
 vi.mock('../../src/lib/server/env', () => ({
 	env: { DATABASE_URL: TEST_DATABASE_URL, USE_MOCK_DATA: false },
+	config: { rateLimit: {} },
 	isDevelopment: () => true,
 }));
 vi.mock('../../src/lib/server/db', () => ({ db: testDb, runMigrations: vi.fn() }));
@@ -43,6 +42,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
 	vi.clearAllMocks();
+	FakeRedis.instance?.store.clear();
+	FakeRedis.instance?.ttls.clear();
 	await clean();
 });
 afterAll(async () => {
@@ -160,5 +161,61 @@ describe('two accounts that differ by a capital only, left as they are', () => {
 		await sendForgottenLink(` ${at('nora')}`, 'staff');
 
 		expect(mail.sendStaffPasswordResetEmail).toHaveBeenCalledOnce();
+	});
+});
+
+describe('past five attempts', () => {
+	/** How long the login page says is left, asked as it asks. */
+	async function wait() {
+		const { GET } = await import('../../src/routes/(auth)/login/wait/+server');
+		const response: Response = await GET({ locals: { isAdminDomain: true }, getClientAddress: () => '198.51.100.9' } as any);
+		expect(response.headers.get('cache-control')).toBe('no-store');
+		return (await response.json()).seconds as number;
+	}
+
+	it('refuses the sixth, right password or not, and says how many minutes are left', async () => {
+		const nora = await seed(at('nora'));
+		for (let attempt = 1; attempt <= 5; attempt++) {
+			expect(await wait(), `before attempt ${attempt}`).toBe(0);
+			expect(await signIn(at('nora'), 'not-the-one')).toMatchObject(WRONG);
+		}
+		expect(await wait()).toBe(900);
+
+		expect(await signIn(at('nora'))).toMatchObject({
+			status: 429,
+			userId: null,
+			data: { error: 'Trop de tentatives. Réessayez dans 15 minutes.', retryAfterSeconds: 900 },
+		});
+		// Ten minutes and a half later.
+		FakeRedis.instance!.ttls.set('ratelimit:login:198.51.100.9', 270);
+		expect(await wait()).toBe(270);
+		expect(await signIn(at('nora'))).toMatchObject({ data: { error: 'Trop de tentatives. Réessayez dans 5 minutes.' } });
+		FakeRedis.instance!.ttls.set('ratelimit:login:198.51.100.9', 12);
+		expect(await signIn(at('nora'))).toMatchObject({ data: { error: 'Trop de tentatives. Réessayez dans 1 minute.' } });
+
+		// The wait is over: Redis forgets the count.
+		FakeRedis.instance!.store.clear();
+		expect(await wait()).toBe(0);
+		expect((await signIn(at('nora'))).userId).toBe(nora.id);
+	});
+
+	it('gives the wait to the page that is loaded again', async () => {
+		for (let attempt = 1; attempt <= 6; attempt++) await signIn(at('nobody'), 'not-the-one');
+		const { load } = await import('../../src/routes/(auth)/login/+page.server');
+
+		const loaded = await load({
+			locals: { isAdminDomain: true, isStaffDomain: true, user: null },
+			url: new URL('http://localhost/login'),
+			cookies: { get: vi.fn() },
+			getClientAddress: () => '198.51.100.9',
+		} as any);
+
+		expect(loaded).toMatchObject({ wait: 900 });
+	});
+
+	it('leaves the button free when the count cannot be read', async () => {
+		FakeRedis.instance!.unavailable = true;
+		expect(await wait()).toBe(0);
+		FakeRedis.instance!.unavailable = false;
 	});
 });

@@ -15,6 +15,7 @@ vi.mock('#lib/server/env.ts', () => ({ env: { USE_MOCK_DATA: false } }));
 vi.mock('#lib/server/rate-limit.ts', () => ({
 	checkRateLimit: vi.fn().mockResolvedValue({ status: 'allowed' }),
 	resetLoginRateLimit: vi.fn(),
+	loginWaitSeconds: vi.fn().mockResolvedValue(0),
 }));
 const createSession = vi.hoisted(() => vi.fn(async () => ({ id: 's1' })));
 vi.mock('#lib/server/session.ts', async (importOriginal) => ({
@@ -79,7 +80,7 @@ function loginAs(role: string, domain: typeof STAFF_DOMAIN, loginPage = '/login'
 /** Opens a page: the login page, or one of an app, through its layout or its own `load`. */
 function open(user: { role: string } | null, page: { load: unknown }, domain: typeof STAFF_DOMAIN, path: string) {
 	const url = new URL(path, `https://${domain.host}`);
-	return outcome(() => (page.load as (event: any) => unknown)({ locals: { ...domain.locals, user }, url, cookies, params: { id: 'e1' } }));
+	return outcome(() => (page.load as (event: any) => unknown)({ locals: { ...domain.locals, user }, url, cookies, params: { id: 'e1' }, getClientAddress: () => '198.51.100.9' }));
 }
 const openSignedInAs = (role: string, page: { load: unknown }, domain: typeof STAFF_DOMAIN, path = '/login') => open({ role }, page, domain, path);
 

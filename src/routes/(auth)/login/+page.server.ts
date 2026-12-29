@@ -5,6 +5,7 @@ import { env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
 import {
 	checkRateLimit,
+	loginWaitSeconds,
 	resetLoginRateLimit
 } from '#lib/server/rate-limit.ts';
 import { getCookieDomain, getSessionCookieName } from '#lib/server/hostname.ts';
@@ -12,6 +13,7 @@ import { homeOf, redirectHome } from '#lib/server/auth-guards.ts';
 import { pageToReturnTo } from '#lib/server/login-return.ts';
 import { accountToSignIn } from '#lib/server/services/team-accounts.ts';
 import { normaliseEmail } from '#lib/utils/guest-email.ts';
+import { tooManyAttempts } from '#lib/utils/login-refusals.ts';
 import type { StaffPortalUser } from '#lib/server/services/staff-portal.ts';
 import type { PageServerLoad } from './$types';
 
@@ -26,7 +28,7 @@ async function letIn(user: StaffPortalUser, url: URL): Promise<never> {
 }
 
 // Let people in if already logged in
-export const load: PageServerLoad = async ({ locals, url, cookies }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies, getClientAddress }) => {
 	// SECURITY: Login only accessible from admin or staff subdomain
 	if (!locals.isAdminDomain && !locals.isStaffDomain) {
 		throw error(404, 'Not Found');
@@ -48,6 +50,8 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 		notSaved: url.searchParams.has('a-refaire'),
 		// Signing out removes the cookie: one is left here only when its session has ended.
 		sessionExpired: !locals.user && Boolean(cookies.get(getSessionCookieName(url.hostname))),
+		// The wait of this connection, for a page that is loaded again or opened beside another.
+		wait: await loginWaitSeconds(getClientAddress()),
 		csrfToken: locals.csrfToken
 	};
 };
@@ -74,10 +78,8 @@ export const actions: Actions = {
 			});
 		}
 		if (decision.status === 'denied') {
-			return fail(429, {
-				error: `Trop de tentatives de connexion. Réessayez dans ${decision.retryAfterSeconds} secondes.`,
-				rateLimited: true
-			});
+			const { retryAfterSeconds } = decision;
+			return fail(429, { error: tooManyAttempts(retryAfterSeconds), retryAfterSeconds });
 		}
 
 		const formData = await request.formData();
