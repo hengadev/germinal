@@ -2,7 +2,8 @@ import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	requireAdmin(locals);
@@ -50,6 +51,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				columns: {
 					id: true,
 					titleEn: true,
+					titleFr: true,
 					startTime: true,
 					eventId: true
 				},
@@ -58,6 +60,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 						columns: {
 							id: true,
 							titleEn: true,
+							titleFr: true,
 							timeZone: true
 						}
 					}
@@ -72,12 +75,14 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		columns: {
 			id: true,
 			titleEn: true,
+			titleFr: true,
 			startTime: true
 		},
 		with: {
 			event: {
 				columns: {
 					titleEn: true,
+					titleFr: true,
 					timeZone: true
 				}
 			}
@@ -98,15 +103,17 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			createdAt: entry.createdAt.toISOString(),
 			session: {
 				id: entry.eventSession.id,
-				title: seatingTitle(entry.eventSession, 'en', { timeZone: entry.eventSession.event.timeZone }),
+				title: adminSeatingTitle(entry.eventSession, { timeZone: entry.eventSession.event.timeZone }),
+				titled: hasOwnTitle(entry.eventSession),
 				startTime: entry.eventSession.startTime.toISOString(),
-				eventTitle: entry.eventSession.event?.titleEn || '',
+				timeZone: entry.eventSession.event.timeZone,
+				eventTitle: adminEventTitle(entry.eventSession.event),
 				eventId: entry.eventSession.eventId
 			}
 		})),
 		sessions: allSessions.map((s: typeof allSessions[number]) => ({
 			id: s.id,
-			title: `${s.event?.titleEn || ''}: ${seatingTitle(s, 'en', { timeZone: s.event.timeZone })}`,
+			title: `${adminEventTitle(s.event)} — ${adminSeatingTitle(s, { timeZone: s.event.timeZone })}`,
 			startTime: s.startTime.toISOString()
 		})),
 		filters: {

@@ -3,10 +3,9 @@ import {
 	DEFAULT_BOOKING_WINDOW,
 	type BookingWindow,
 } from './booking-window';
+import { dateTime, longDay } from './french-dates.ts';
 import {
 	DEFAULT_EVENT_TIME_ZONE,
-	formatDayKey,
-	formatSeatingDateTime,
 	wallClockToInstant,
 } from './event-time';
 import type { ServiceKind } from './event-time';
@@ -171,7 +170,7 @@ function kindLabel(kind: ServiceKind): string {
 
 /** `le déjeuner du jeudi 16 juillet 2026` — how a Service is named. */
 function serviceLabel(service: WarningService): string {
-	return `${kindLabel(service.kind)} du ${formatDayKey(service.date, 'fr')}`;
+	return `${kindLabel(service.kind)} du ${longDay(service.date)}`;
 }
 
 /**
@@ -291,9 +290,10 @@ export function eventWarnings(input: EventWarningsInput): EventWarning[] {
 			.filter((seating) => window.opensAt!.getTime() >= bookingClosesAt(window, seating.startTime).getTime())
 			.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
 		if (unreachable.length > 0) {
-			const opens = formatSeatingDateTime(window.opensAt, zone, 'fr');
+			// The booking window is typed on the Event's clock.
+			const opens = dateTime(window.opensAt, zone);
 			const closed = unreachable
-				.map((seating) => formatSeatingDateTime(bookingClosesAt(window, seating.startTime), zone, 'fr'))
+				.map((seating) => dateTime(bookingClosesAt(window, seating.startTime), zone))
 				.join(', ');
 			const one = unreachable.length === 1;
 			warnings.push({

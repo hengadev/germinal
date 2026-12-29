@@ -38,8 +38,7 @@ describe('an Event paid online', () => {
 		// One header, and one card each.
 		expect(column()).toBe(4);
 		await oneSeating();
-		// The amounts of this list are still written the English way.
-		expect(total()).toHaveTextContent('€200.00');
+		expect(total()).toHaveTextContent('200,00 €');
 	});
 
 	it('once that guest has paid, or is cancelled: neither again', () => {

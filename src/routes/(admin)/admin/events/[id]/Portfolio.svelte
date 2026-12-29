@@ -16,6 +16,7 @@
 	import { projectPhotosOf, projectVideosOf } from '#lib/utils/event-photos.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { canJoinPortfolio } from '#lib/utils/event-access.ts';
+	import { longDate, PARIS } from '#lib/utils/french-dates.ts';
 	import { tabSaving, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { reportChange } from '#lib/utils/editor-save-form.ts';
@@ -144,7 +145,7 @@
 		<p class="text-sm text-muted-foreground mt-2">
 			{#if lastSeatingStart}
 				Le récap et les photos de l’événement s’ajoutent après sa dernière séance, prévue le
-				{new Date(lastSeatingStart).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.
+				{longDate(lastSeatingStart, event?.timeZone ?? PARIS)}.
 			{:else}
 				Le récap et les photos de l’événement s’ajoutent après sa dernière séance ; renseignez d’abord ses
 				dates dans « Dates & séances ». Pour un événement passé, saisissez ses vraies dates : l’onglet s’ouvre aussitôt.

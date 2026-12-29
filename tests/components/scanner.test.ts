@@ -175,7 +175,7 @@ describe('an arrival recorded with a network', () => {
 		await pictures(2);
 		await fireEvent.click(enter()!);
 		await vi.waitFor(() =>
-			expect(stored('day-snapshots')).toMatchObject([{ seatings: [{ parties: [{ arrived: 3, enteredAt: '20 h 30' }] }] }])
+			expect(stored('day-snapshots')).toMatchObject([{ seatings: [{ parties: [{ arrived: 3, enteredAt: '20\u00a0h\u00a030' }] }] }])
 		);
 	});
 });

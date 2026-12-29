@@ -118,7 +118,7 @@ describe('eventWarnings', () => {
 		const [warning] = eventWarnings(input);
 		expect(warning.tab).toBe('dates-seances');
 		// Placed on the Event's clock (Paris, UTC+1 in March).
-		expect(warning.message).toContain('20:00');
+		expect(warning.message).toContain('20\u00a0h\u00a000');
 	});
 
 	it('does not warn when the window opens before the Seating closes', () => {

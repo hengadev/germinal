@@ -10,18 +10,16 @@
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
 	import { again, sending } from '#lib/utils/sending.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { backOnDoorCardFr } from '#lib/utils/deposit-refund.ts';
-	import { formatSeatingDate } from '#lib/utils/event-time.ts';
+	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 
 	let {
 		settledAt,
 		settledByName,
 		undoes,
-		currency,
-		timeZone
+		currency
 	}: {
 		settledAt: string;
 		settledByName: string | null;
@@ -29,15 +27,13 @@
 		 * door. Null when it can no longer be undone: the booking is cancelled. */
 		undoes: { collected: number; giftCard: number } | null;
 		currency: string;
-		timeZone: string;
 	} = $props();
 
 	const toast = getToastContext();
 	let isOpen = $state(false);
 
-	const when = $derived(
-		`${formatSeatingDate(settledAt, timeZone, 'fr', { day: 'numeric', month: 'long' })} à ${settleTimeLabel(new Date(settledAt), timeZone)}`
-	);
+	// A payment: Paris time, whatever the computer.
+	const when = $derived(dateTime(settledAt, PARIS));
 	const money = (cents: number) => formatCurrency(cents, currency, 'fr-FR');
 
 	const undo = sending({

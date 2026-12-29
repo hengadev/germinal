@@ -15,7 +15,6 @@ import {
 	dayEnd,
 	dayOf,
 	dayStart,
-	formatDayKey,
 	isValidTimeZone,
 	LUNCH_DINNER_CUTOFF_HOUR,
 	reconvertInstants,
@@ -24,6 +23,7 @@ import {
 	wallClockToInstant,
 	type ServiceKind,
 } from '#lib/utils/event-time.ts';
+import { clockText, longDay, wholeHours } from '#lib/utils/french-dates.ts';
 import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { resolveSeatingPrice, type SeatingPrice } from '#lib/utils/seating-price.ts';
 
@@ -368,7 +368,7 @@ export class ScheduleRemovalRefusedError extends ScheduleSaveRefusedError {
 }
 
 function blockerDateLabel(date: string): string {
-	return formatDayKey(date, 'fr');
+	return longDay(date);
 }
 
 function formatRemovalRefusal(blockers: ScheduleRemovalBlocker[]): string {
@@ -843,14 +843,10 @@ export function findPlannedSeatingOverlaps(
 	return warnings;
 }
 
-function frClock(time: string): string {
-	return time.replace(':', 'h');
-}
-
 /** French admin copy for reported overlaps (a warning, not a refusal). */
 export function formatSeatingOverlapWarning(warnings: PlannedSeatingOverlapWarning[]): string {
 	const parts = warnings.map((warning) =>
-		`la séance de ${frClock(warning.start)} commence avant la fin de la précédente (${frClock(warning.previousEnd)})`
+		`la séance de ${clockText(warning.start)} commence avant la fin de la précédente (${clockText(warning.previousEnd)})`
 	);
 	return `Chevauchement de séances dans un même repas : ${parts.join(' ; ')}.`;
 }
@@ -918,7 +914,7 @@ function formatSeatingRemovalRefusal(blockers: SeatingRemovalBlocker[]): string 
 		const which = blocker.liveCount > 0
 			? `${count} réservation${plural} en cours`
 			: `${count} réservation${plural} passée${plural}`;
-		return `la séance de ${frClock(blocker.start)} du ${meal} du ${blockerDateLabel(blocker.date)} (${which})`;
+		return `la séance de ${clockText(blocker.start)} du ${meal} du ${blockerDateLabel(blocker.date)} (${which})`;
 	});
 	return `Impossible de supprimer ${parts.join(' ; ')}. Les séances concernées doivent être conservées.`;
 }
@@ -944,9 +940,9 @@ function formatSeatingServiceMismatch(mismatches: SeatingServiceMismatch[]): str
 	const parts = mismatches.map((mismatch) => {
 		const meal = mismatch.kind === 'lunch' ? 'déjeuner' : 'dîner';
 		const window = mismatch.kind === 'lunch'
-			? 'avant 16h00'
-			: 'à partir de 16h00';
-		return `la séance de ${frClock(mismatch.start)} du ${meal} du ${blockerDateLabel(mismatch.date)} doit commencer ${window}`;
+			? wholeHours('avant 16 h 00')
+			: wholeHours('à partir de 16 h 00');
+		return `la séance de ${clockText(mismatch.start)} du ${meal} du ${blockerDateLabel(mismatch.date)} doit commencer ${window}`;
 	});
 	return `Un horaire ne correspond pas à son repas : ${parts.join(' ; ')}.`;
 }
@@ -975,7 +971,7 @@ function formatSeatingCapacityRefusal(blockers: SeatingCapacityBlocker[]): strin
 	const parts = blockers.map((blocker) => {
 		const meal = blocker.kind === 'lunch' ? 'déjeuner' : 'dîner';
 		const requested = blocker.inherited ? 'capacité du lieu demandée' : 'capacité demandée';
-		return `la séance de ${frClock(blocker.start)} du ${meal} du ${blockerDateLabel(blocker.date)} (${blocker.soldCount} place${blocker.soldCount > 1 ? 's' : ''} déjà réservée${blocker.soldCount > 1 ? 's' : ''}, ${requested} : ${blocker.requestedCapacity})`;
+		return `la séance de ${clockText(blocker.start)} du ${meal} du ${blockerDateLabel(blocker.date)} (${blocker.soldCount} place${blocker.soldCount > 1 ? 's' : ''} déjà réservée${blocker.soldCount > 1 ? 's' : ''}, ${requested} : ${blocker.requestedCapacity})`;
 	});
 	return `Impossible de réduire la capacité : ${parts.join(' ; ')}.`;
 }

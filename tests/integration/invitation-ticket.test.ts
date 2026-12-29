@@ -276,11 +276,11 @@ describe('the list of Seatings', () => {
 		await addSeating('2027-01-05T19:00');
 
 		expect((await load()).sessions.map(({ label }) => label)).toEqual([
-			'ven. 22 janv., 19:30 — Table d’hiver, dîner · 10 places',
-			'sam. 23 janv., 12:00 — Table d’hiver, déjeuner · 1 place',
-			'sam. 23 janv., 19:00 — Table d’hiver, Second service · complet',
-			'dim. 24 janv., 19:00 — Table d’hiver, Chef’s table · sans limite',
-			'sam. 22 janv. 2028, 19:30 — Table d’hiver, dîner · 2 places',
+			'ven. 22 janv., 19 h 30 (heure de Tokyo) — Table d’hiver, dîner · 10 places',
+			'sam. 23 janv., 12 h 00 (heure de Tokyo) — Table d’hiver, déjeuner · 1 place',
+			'sam. 23 janv., 19 h 00 (heure de Tokyo) — Table d’hiver, Second service · complet',
+			'dim. 24 janv., 19 h 00 (heure de Tokyo) — Table d’hiver, Chef’s table · sans limite',
+			'sam. 22 janv. 2028, 19 h 30 (heure de Tokyo) — Table d’hiver, dîner · 2 places',
 		]);
 	});
 

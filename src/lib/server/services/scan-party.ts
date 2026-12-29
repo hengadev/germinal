@@ -1,4 +1,5 @@
-import { balanceDue, scanMeal, settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import { balanceDue, scanMeal } from '#lib/components/staff/arrivees/helpers.ts';
+import { hourOf } from '#lib/utils/french-dates.ts';
 import type { DayGuestParty, DayGuestSeating } from './day-guest-list';
 
 /**
@@ -20,7 +21,7 @@ export function scanParty(
 		isComp: party.isComp ?? false,
 		dietaryRequirements: party.dietaryRequirements ?? null,
 		dietaryDeclared: party.dietaryDeclared ?? false,
-		enteredAt: party.lastCheckInAt ? settleTimeLabel(party.lastCheckInAt, door.timeZone) : null,
+		enteredAt: party.lastCheckInAt ? hourOf(party.lastCheckInAt, door.timeZone) : null,
 		meal: scanMeal(door.seatings, door.seatingId, door.timeZone),
 	};
 }

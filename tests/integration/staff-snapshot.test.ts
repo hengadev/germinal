@@ -182,7 +182,7 @@ describe('the Day snapshot endpoint', () => {
 		expect(snapshot.timeZone).toBe(ZONE);
 		expect(party.meal).toMatchObject({
 			service: 'dinner',
-			time: clockOf(new Date(`${s.today}T19:00:00Z`), ZONE).replace(':', ' h '),
+			time: clockOf(new Date(`${s.today}T19:00:00Z`), ZONE).replace(':', '\u00a0h\u00a0'),
 		});
 		expect(party.enteredAt).toBeNull();
 	});

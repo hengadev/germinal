@@ -1,5 +1,5 @@
-import { wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
-import { clockOf, dayOf, formatDayKey } from '#lib/utils/event-time.ts';
+import { dayOf } from '#lib/utils/event-time.ts';
+import { capital, formatDay, hourOf } from '#lib/utils/french-dates.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,12 +22,12 @@ export function deadlineLabel(due: Date, done: boolean, timeZone: string, now: D
 				? 'hier'
 				: day === shift(today, 1)
 					? 'demain'
-					: `le ${formatDayKey(day, 'fr', {
+					: `le ${formatDay(day, {
 							day: 'numeric',
 							month: 'long',
 							...(day.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' as const })
 						})}`;
-	const when = `${date} à ${clockOf(due, timeZone).replace(':', ' h ')}`;
+	const when = `${date} à ${hourOf(due, timeZone)}`;
 	const late = !done && due.getTime() < now.getTime();
-	return wholeHours(late ? `En retard · ${when}` : when.charAt(0).toUpperCase() + when.slice(1));
+	return late ? `En retard · ${when}` : capital(when);
 }

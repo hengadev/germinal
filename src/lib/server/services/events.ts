@@ -441,8 +441,10 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
   });
 }
 
+/** Gives back the names of the Event that has gone. */
 export async function deleteEvent(id: string) {
-  await db.delete(events).where(eq(events.id, id));
+  const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ titleFr: events.titleFr, titleEn: events.titleEn });
+  return gone;
 }
 
 export async function setEventCoverMedia(eventId: string, mediaId: string) {

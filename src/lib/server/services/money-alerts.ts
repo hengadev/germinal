@@ -19,7 +19,8 @@ import {
 import { env } from '../env';
 import { balanceToCollect } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
-import { formatSeatingDateTime, wallClockToInstant } from '#lib/utils/event-time.ts';
+import { wallClockToInstant } from '#lib/utils/event-time.ts';
+import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 import { heldTotal, owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 import { depositsPaid, OWED_OTHERWISE_ACTION } from './deposit';
 import { REFUND_FAILED, readRefundFailure, refundFailureFr, stillOwed, type RefundFailure } from './refund-failure';
@@ -40,6 +41,8 @@ export interface MoneyAlert {
 	guestName: string;
 	eventTitle: string;
 	seatingStart: Date;
+	/** The Event's clock, which the Seating is read on. */
+	timeZone: string;
 	/** Minor units of the amount still owed to the Guest. */
 	amount: number;
 	currency: string;
@@ -77,6 +80,7 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 		eventTitle: string | null;
 		eventTitleEn: string | null;
 		seatingStart: Date;
+		timeZone: string;
 		status: string;
 		depositAmount: number;
 		amount: number;
@@ -92,6 +96,7 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			status: reservations.status,
 			depositAmount: reservations.depositAmount,
 			amount: payments.amount,
@@ -129,6 +134,7 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 			// The back office is French (CONTEXT.md); fall back to English.
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
+			timeZone: row.timeZone,
 			amount: owedOn(row, failure),
 			currency: row.currency,
 			detail: said.reason,
@@ -167,6 +173,7 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
 		eventTitle: string | null;
 		eventTitleEn: string | null;
 		seatingStart: Date;
+		timeZone: string;
 		currency: string;
 	};
 	const rows: Row[] = await db
@@ -176,6 +183,7 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			currency: reservations.currency
 		})
 		.from(reservations)
@@ -194,6 +202,7 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
 				guestName: row.guestName,
 				eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 				seatingStart: row.seatingStart,
+				timeZone: row.timeZone,
 				amount: owedOtherwise,
 				currency: row.currency,
 				detail: owedOtherwiseFr(held.giftCardRefusal, owedOtherwise, row.currency),
@@ -221,8 +230,8 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 		guestName: string;
 		eventTitle: string | null;
 		eventTitleEn: string | null;
-		timeZone: string;
 		seatingStart: Date;
+		timeZone: string;
 		currency: string;
 		paidAt: Date | null;
 		createdAt: Date;
@@ -233,8 +242,8 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 			guestName: reservations.guestName,
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
-			timeZone: events.timeZone,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			currency: payments.currency,
 			paidAt: payments.webhookProcessedAt,
 			createdAt: payments.createdAt
@@ -278,10 +287,11 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
+			timeZone: row.timeZone,
 			// A gift card's share that never went back is owed too.
 			amount: heldTotal(deposits.get(row.reservationId)!.held),
 			currency: row.currency,
-			detail: `Payé le ${formatSeatingDateTime(row.paidAt ?? row.createdAt, row.timeZone, 'fr')}`,
+			detail: `Payé le ${dateTime(row.paidAt ?? row.createdAt, PARIS)}`,
 			href: `/admin/reservations/${row.reservationId}`
 		}))
 		.sort((a: MoneyAlert, b: MoneyAlert) => a.seatingStart.getTime() - b.seatingStart.getTime());
@@ -348,6 +358,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 		eventTitle: string | null;
 		eventTitleEn: string | null;
 		seatingStart: Date;
+		timeZone: string;
 		refundedAmount: number;
 		currency: string;
 	};
@@ -358,6 +369,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			refundedAmount: payments.refundedAmount,
 			currency: payments.currency
 		})
@@ -382,6 +394,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
+			timeZone: row.timeZone,
 			amount: row.refundedAmount,
 			currency: row.currency,
 			detail: `Remboursé : ${formatCurrency(row.refundedAmount, row.currency, 'fr-FR')}`,
@@ -419,8 +432,8 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 		guestName: string;
 		eventTitle: string | null;
 		eventTitleEn: string | null;
-		timeZone: string;
 		seatingStart: Date;
+		timeZone: string;
 		amount: number;
 		currency: string;
 		reason: string | null;
@@ -433,8 +446,8 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 			guestName: reservations.guestName,
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
-			timeZone: events.timeZone,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			amount: disputes.amount,
 			currency: disputes.currency,
 			reason: disputes.reason,
@@ -451,7 +464,7 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 
 	return rows.map((row) => {
 		const deadline = row.evidenceDueBy
-			? ` — réponse attendue avant le ${formatSeatingDateTime(row.evidenceDueBy, row.timeZone, 'fr')}`
+			? ` — réponse attendue avant le ${dateTime(row.evidenceDueBy, PARIS)}`
 			: '';
 		return {
 			kind: 'dispute_open' as const,
@@ -459,6 +472,7 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
+			timeZone: row.timeZone,
 			amount: row.amount,
 			currency: row.currency,
 			detail: `${row.reason ? (DISPUTE_REASONS_FR[row.reason] ?? row.reason) : 'litige'}${deadline}`,
@@ -502,6 +516,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			eventTitle: events.titleFr,
 			eventTitleEn: events.titleEn,
 			seatingStart: eventSessions.startTime,
+			timeZone: events.timeZone,
 			status: reservations.status,
 			isComp: reservations.isComp,
 			balanceAmount: reservations.balanceAmount,
@@ -509,7 +524,6 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			giftCardPaidAtDoor,
 			quantity: reservations.quantity,
 			currency: reservations.currency,
-			timeZone: events.timeZone,
 			day: eventDays.date
 		})
 		.from(reservations)
@@ -564,6 +578,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 			guestName: row.guestName,
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
+			timeZone: row.timeZone,
 			amount: row.due,
 			currency: row.currency,
 			detail: `${arrivedByReservation.get(row.reservationId)} / ${row.quantity} arrivés`,

@@ -246,7 +246,7 @@ describe('Seatings in the Event’s Time Zone', () => {
 		if (!parsed.ok) throw new Error(parsed.reason);
 		const refusal = await saveServiceSeatings(event.id, parsed.services).catch((error: Error) => error);
 		expect(refusal).toBeInstanceOf(Error);
-		expect((refusal as Error).message).toContain('doit commencer avant 16h00');
+		expect((refusal as Error).message).toContain('doit commencer avant 16\u00a0h\u00a000');
 		expect((refusal as Error).message).not.toContain('UTC');
 	});
 

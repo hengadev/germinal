@@ -25,7 +25,8 @@
 	import { noTicketLabel, ROW_BUTTON, type PartyAction } from './party-actions.ts';
 	import { answered } from './party-answer.ts';
 	import { visitOrdinalFr } from '#lib/utils/visit-ordinal.ts';
-	import { balanceDue, balanceDueCents, partlyPaid, settleTimeLabel, type ArriveesFields } from './helpers';
+	import { balanceDue, balanceDueCents, partlyPaid, type ArriveesFields } from './helpers';
+	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 	import { refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
@@ -418,7 +419,7 @@
 
 	{#if party.lastMovedAt !== undefined && party.lastMovedAt}
 		<p class="mt-2 text-xs text-foreground-alt">
-			Déplacé par {party.lastMovedByName ?? '—'} à {settleTimeLabel(party.lastMovedAt, timeZone)}
+			Déplacé par {party.lastMovedByName ?? '—'} à {hourOf(party.lastMovedAt, timeZone ?? PARIS)}
 		</p>
 	{/if}
 

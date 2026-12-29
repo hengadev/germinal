@@ -177,7 +177,7 @@ describe('scan check-in', () => {
 		await testDb.update(checkIns).set({ checkedInAt: new Date(`${s.today}T10:21:00Z`) });
 		const third = (await a.scan(ctx(s.actor, s.event.id, { token: party.accessToken }))) as any;
 		expect(isActionFailure(third)).toBe(true);
-		const hour = clockOf(new Date(`${s.today}T10:21:00Z`), ZONE).replace(':', ' h ');
+		const hour = clockOf(new Date(`${s.today}T10:21:00Z`), ZONE).replace(':', '\u00a0h\u00a0');
 		expect(third.data.scanRefusal).toBe(`Alice Martin, 4 personnes : déjà entrées à ${hour}.`);
 	});
 
@@ -190,7 +190,7 @@ describe('scan check-in', () => {
 		const start = new Date(`${s.today}T19:00:00Z`);
 		expect(scanned.scan.party.meal).toEqual({
 			service: 'dinner',
-			time: clockOf(start, ZONE).replace(':', ' h '),
+			time: clockOf(start, ZONE).replace(':', '\u00a0h\u00a0'),
 			expectedFrom: null,
 			expectedUntil: new Date(`${s.today}T21:00:00Z`).toISOString(),
 		});

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
@@ -65,15 +66,7 @@
 		return `${guestName}, ${quantity} ${quantity === 1 ? 'personne' : 'personnes'}`;
 	}
 
-	function formatDateTime(dateString: string): string {
-		return new Date(dateString).toLocaleString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
 </script>
 
 <svelte:head>

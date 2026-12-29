@@ -21,6 +21,8 @@
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
     import { VISIBILITY_LABELS } from "#lib/utils/event-access.ts";
     import { adminEventTitle } from "#lib/utils/event-text.ts";
+    import { dayOf } from "#lib/utils/event-time.ts";
+    import { formatDay, plain, shortDate } from "#lib/utils/french-dates.ts";
     import type { EventCompleteness } from "#lib/utils/event-warnings.ts";
     import { DEFAULT_EVENT_LIST_SORT, EVENT_LIST_SORTS } from "#lib/utils/event-list-sort.ts";
 
@@ -40,8 +42,11 @@
             event.titleEn,
             event.locationFr,
             event.locationEn,
+            // As shown, then in figures: « 30/12/2026 ».
             ...[event.startDate, event.endDate].flatMap((date) =>
-                date ? [formatDate(date), new Date(date).toLocaleDateString("fr-FR")] : []
+                date
+                    ? [plain(formatDate(date, event.timeZone)), formatDay(dayOf(date, event.timeZone), { day: "2-digit", month: "2-digit", year: "numeric" })]
+                    : []
             ),
         ])
     );
@@ -89,14 +94,9 @@
  );
  }
 
- // A Draft may have no Days, hence no dates (issue 036).
- function formatDate(date: Date | string | null): string {
- if (!date) return "—";
- return new Date(date).toLocaleDateString("fr-FR", {
- year: "numeric",
- month: "short",
- day: "numeric",
- });
+ // A Draft may have no Days, hence no dates (issue 036). Its Days are on the Event's clock.
+ function formatDate(date: Date | string | null, timeZone: string): string {
+ return date ? shortDate(date, timeZone) : "—";
  }
 
  // The filter, the order and the search share the URL: changing one keeps the others.
@@ -265,10 +265,10 @@
  <td class="px-6 py-4">
  <div class="text-sm">
  <p class="font-medium text-foreground">
- {formatDate(event.startDate)}
+ {formatDate(event.startDate, event.timeZone)}
  </p>
  <p class="text-muted-foreground">
- {formatDate(event.endDate)}
+ {formatDate(event.endDate, event.timeZone)}
  </p>
  </div>
  </td>
@@ -428,7 +428,7 @@
  class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
  >
  <Calendar size={12} />
- {formatDate(event.startDate)}
+ {formatDate(event.startDate, event.timeZone)}
  </span>
  {#if event.visibility === 'draft' && data.completeness[event.id]}
  {@const completeness = data.completeness[event.id]}

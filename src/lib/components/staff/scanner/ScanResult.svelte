@@ -11,7 +11,8 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import type { ScanParty } from './types';
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
-	import { isMealExpected, serviceLabel, wholeHours } from '#lib/components/staff/arrivees/helpers.ts';
+	import { isMealExpected, serviceLabel } from '#lib/components/staff/arrivees/helpers.ts';
+	import { wholeHours } from '#lib/utils/french-dates.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { countInSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { keepArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';

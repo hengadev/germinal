@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import Question from '#lib/components/admin/Question.svelte';
@@ -28,26 +29,9 @@
 		return `?${params.toString()}`;
 	});
 
-	// Format date and time
-	function formatDateTime(dateString: string): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function formatDate(dateString: string): string {
-		if (!dateString) return '-';
-		return new Date(dateString).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric'
-		});
-	}
+	// Paris time: when somebody signed up, was told, or loses the place.
+	const formatDateTime = (dateString: string) => (dateString ? dateTime(dateString, PARIS) : '-');
+	const formatDate = (dateString: string) => (dateString ? shortDate(dateString, PARIS) : '-');
 
 	// Check if entry is expired
 	function isExpired(expiresAt: string): boolean {
@@ -304,10 +288,12 @@
 							<td class="px-6 py-4">
 								<div class="text-sm">
 									<div class="font-medium text-foreground">{entry.session.eventTitle}</div>
-									<div class="text-muted-foreground">{entry.session.title}</div>
-									<div class="text-muted-foreground text-xs mt-1">
-										{formatDate(entry.session.startTime)}
-									</div>
+									<div class="text-muted-foreground">{wholeHours(entry.session.title)}</div>
+									{#if entry.session.titled}
+										<div class="text-muted-foreground text-xs mt-1">
+											{shortDate(entry.session.startTime, entry.session.timeZone)}
+										</div>
+									{/if}
 								</div>
 							</td>
 							<td class="px-6 py-4">

@@ -22,6 +22,7 @@
         roleEn: string;
         roleFr?: string;
         bioEn: string;
+        bioFr?: string;
         category?: { displayNameFr: string; displayNameEn: string } | null;
         published: boolean;
         profileMedia?: { url: string } | null;
@@ -180,11 +181,11 @@
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-2 text-sm text-foreground-alt">
                                     <Briefcase size={16} />
-                                    <span class="truncate max-w-[200px]">{talent.roleEn}</span>
+                                    <span class="truncate max-w-[200px]">{talent.roleFr || talent.roleEn}</span>
                                 </div>
                             </td>
                             <td class="px-6 py-4">
-                                <p class="text-sm text-muted-foreground line-clamp-2 max-w-[300px]">{talent.bioEn}</p>
+                                <p class="text-sm text-muted-foreground line-clamp-2 max-w-[300px]">{talent.bioFr || talent.bioEn}</p>
                             </td>
                             <td class="px-6 py-4">
                                 {#if talent.published}
@@ -243,9 +244,9 @@
                             <h2 class="font-semibold text-foreground truncate">{talent.firstName} {talent.lastName}</h2>
                             <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
                                 <Briefcase size={14} />
-                                <span class="truncate">{talent.roleEn}</span>
+                                <span class="truncate">{talent.roleFr || talent.roleEn}</span>
                             </div>
-                            <p class="text-sm text-muted-foreground line-clamp-2 mt-1">{talent.bioEn}</p>
+                            <p class="text-sm text-muted-foreground line-clamp-2 mt-1">{talent.bioFr || talent.bioEn}</p>
                         </div>
                     </div>
                     <div class="flex items-center justify-between pt-3 border-t border-border-card">

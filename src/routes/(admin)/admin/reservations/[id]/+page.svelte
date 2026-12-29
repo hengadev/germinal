@@ -17,7 +17,7 @@
 	import { reservationAmounts, balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
-	import { formatSeatingDate } from '#lib/utils/event-time.ts';
+	import { dateTime, hourOf, PARIS, shortDate, wholeHours, zoneNote } from '#lib/utils/french-dates.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
 	import QRCode from 'qrcode';
 	import { enhance } from '$app/forms';
@@ -231,32 +231,24 @@
 		return true;
 	}
 
-	// Format date and time
-	function formatDateTime(dateString: string): string {
-		return new Date(dateString).toLocaleString('en-US', {
-			weekday: 'long',
-			month: 'long',
-			day: 'numeric',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	// Paris time: when the booking was made, paid, changed, or its party came in.
+	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
 
-	function formatDate(dateString: string): string {
-		return new Date(dateString).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric'
-		});
-	}
+	// The Seating, on the Event's clock; where that is not Paris's, said once, after the hours.
+	const seating = $derived.by(() => {
+		const { startTime, endTime, event } = data.reservation.session;
+		const note = zoneNote(startTime, event.timeZone);
+		const hours = `${hourOf(startTime, event.timeZone)} – ${hourOf(endTime, event.timeZone)}`;
+		return {
+			day: shortDate(startTime, event.timeZone),
+			hours: note ? `${hours} (${note})` : hours,
+		};
+	});
 
-	function formatTime(dateString: string): string {
-		return new Date(dateString).toLocaleTimeString('en-US', {
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	// The French address, the English one only where there is none; empty without any.
+	const place = $derived(
+		data.reservation.session.event.locationFr || data.reservation.session.event.locationEn || ''
+	);
 
 	// Download calendar file
 	function downloadCalendar() {
@@ -268,6 +260,9 @@
 			return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 		};
 
+		// A comma or a semicolon ends a value in this format, unless said otherwise.
+		const icsText = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+
 		const icsContent = `BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Germinal//Ticket//EN
@@ -276,9 +271,9 @@ UID:${data.reservation.id}@germinalstudio.co
 DTSTAMP:${formatICSDate(new Date())}
 DTSTART:${formatICSDate(startDate)}
 DTEND:${formatICSDate(endDate)}
-SUMMARY:${event.event.titleEn} - ${event.titleEn}
-DESCRIPTION:Your ticket for ${event.event.titleEn}\\nQuantity: ${data.reservation.quantity}\\nConfirmation: ${data.reservation.id}
-LOCATION:${event.event.locationEn}
+SUMMARY:${icsText(`${event.eventName} - ${event.name}`)}
+DESCRIPTION:${icsText(`Votre billet pour ${event.eventName}\nPersonnes : ${data.reservation.quantity}\nConfirmation : ${data.reservation.id}`)}
+LOCATION:${icsText(place)}
 STATUS:CONFIRMED
 END:VEVENT
 END:VCALENDAR`;
@@ -406,7 +401,7 @@ END:VCALENDAR`;
 								<div class="font-medium text-foreground whitespace-pre-line">{data.reservation.dietaryRequirements}</div>
 								{#if data.reservation.dietaryConsentAt}
 									<div class="text-xs text-muted-foreground mt-1">
-										Consentement donné le {new Date(data.reservation.dietaryConsentAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })} — effacé 30 jours après la séance.
+										Consentement donné le {dateTime(data.reservation.dietaryConsentAt, PARIS)} — effacé 30 jours après la séance.
 									</div>
 								{/if}
 							</div>
@@ -421,15 +416,15 @@ END:VCALENDAR`;
 				<div class="space-y-4">
 					<div>
 						<div class="text-sm text-muted-foreground mb-1">Événement</div>
-						<div class="font-semibold text-foreground text-lg">{data.reservation.session.event.titleEn}</div>
-						<div class="text-foreground-alt">{data.reservation.session.titleEn}</div>
+						<div class="font-semibold text-foreground text-lg">{data.reservation.session.eventName}</div>
+						<div class="text-foreground-alt">{wholeHours(data.reservation.session.name)}</div>
 					</div>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="flex items-center gap-3">
 							<Calendar size={18} class="text-muted-foreground" />
 							<div>
 								<div class="text-sm text-muted-foreground">Date</div>
-								<div class="font-medium text-foreground">{formatDate(data.reservation.session.startTime)}</div>
+								<div class="font-medium text-foreground">{seating.day}</div>
 							</div>
 						</div>
 						<div class="flex items-center gap-3">
@@ -437,7 +432,7 @@ END:VCALENDAR`;
 							<div>
 								<div class="text-sm text-muted-foreground">Heure</div>
 								<div class="font-medium text-foreground">
-									{formatTime(data.reservation.session.startTime)} - {formatTime(data.reservation.session.endTime)}
+									{seating.hours}
 								</div>
 							</div>
 						</div>
@@ -446,7 +441,7 @@ END:VCALENDAR`;
 						<MapPin size={18} class="text-muted-foreground" />
 						<div>
 							<div class="text-sm text-muted-foreground">Lieu</div>
-							<div class="font-medium text-foreground">{data.reservation.session.event.locationEn}</div>
+							<div class="font-medium text-foreground">{place}</div>
 						</div>
 					</div>
 				</div>
@@ -502,7 +497,6 @@ END:VCALENDAR`;
 								settledByName={data.reservation.balanceSettledByName}
 								undoes={data.reservation.status === 'confirmed' ? data.reservation.lastSettlement : null}
 								currency={data.reservation.currency}
-								timeZone={data.reservation.session.event.timeZone}
 							/>
 						{:else if !balanceDue}
 							<div class="text-foreground-alt">Rien à régler sur place</div>
@@ -541,7 +535,7 @@ END:VCALENDAR`;
 							{#each data.reservation.giftCardDoorRedemptions as redemption}
 								<li class="flex flex-wrap items-center justify-between gap-x-3 text-sm">
 									<span class="text-foreground-alt">
-										{new Date(redemption.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · {redemption.maskedCode}
+										{dateTime(redemption.createdAt, PARIS)} · {redemption.maskedCode}
 									</span>
 									<!-- Negative: used at the door. Positive: credited back by an undo. -->
 									<span class="font-medium text-foreground tabular-nums">{redemption.amount < 0 ? '−' : '+'}{formatCurrency(Math.abs(redemption.amount), 'EUR', 'fr-FR')}{redemption.amount > 0 ? ' (recrédité)' : ''}</span>
@@ -581,7 +575,7 @@ END:VCALENDAR`;
 						{/if}
 						{#each data.reservation.givenOtherwise as given (given.at)}
 							<p class="text-foreground">
-								{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {formatSeatingDate(given.at, data.reservation.session.event.timeZone, 'fr', { day: 'numeric', month: 'long', year: 'numeric' })}
+								{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {shortDate(given.at, PARIS)}
 							</p>
 						{/each}
 						{#if data.reservation.payment}

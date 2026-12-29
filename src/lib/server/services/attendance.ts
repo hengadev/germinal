@@ -304,6 +304,8 @@ export interface PastEventBilan {
 	// Missing on an Event published unfinished (ADR 0008).
 	titleFr: string | null;
 	titleEn: string | null;
+	/** The Event's clock, which its Days are read on. */
+	timeZone: string;
 	/** The Event's last Seating end: when it became « over ». */
 	lastSeatingEnd: Date;
 	seatings: BilanSeatingRow[];
@@ -355,6 +357,7 @@ export async function getPastEventsBilan(
 			eventId: events.id,
 			titleFr: events.titleFr,
 			titleEn: events.titleEn,
+			timeZone: events.timeZone,
 			date: eventDays.date,
 			kind: eventServices.kind,
 			totalCapacity: eventSessions.totalCapacity,
@@ -376,7 +379,7 @@ export async function getPastEventsBilan(
 			)
 		)
 		.where(inArray(events.id, [...pastIds.keys()]))
-		.groupBy(events.id, events.titleFr, events.titleEn, eventSessions.id, eventDays.date, eventServices.kind, eventSessions.totalCapacity)
+		.groupBy(events.id, events.titleFr, events.titleEn, events.timeZone, eventSessions.id, eventDays.date, eventServices.kind, eventSessions.totalCapacity)
 		.orderBy(eventDays.date, eventSessions.startTime);
 
 	const byEvent = new Map<string, PastEventBilan>();
@@ -389,6 +392,7 @@ export async function getPastEventsBilan(
 				id: row.eventId,
 				titleFr: row.titleFr,
 				titleEn: row.titleEn,
+				timeZone: row.timeZone,
 				lastSeatingEnd: lastSeatingEnd,
 				seatings: [],
 				money: []

@@ -213,7 +213,7 @@ describe('sent', () => {
 });
 
 describe('on the page of the Reservation', () => {
-	const seating = { titleEn: 'Dinner', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
+	const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
 	const booking = {
 		...reservation, accessToken: 'token', isComp: false, quantity: 4, guestName: 'Elio Conti', guestPhone: null, createdAt: '2026-12-08T10:00:00Z',
 		totalAmount: 14000, depositAmount: 10000, balanceAmount: 4000, balanceSettledAmount: 2500, giftCardPaidAtDoor: 1500,
@@ -262,7 +262,7 @@ describe('on the page of the Reservation', () => {
 
 	it('says who settled the Balance and when, on the Event’s clock', () => {
 		page();
-		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 26 décembre à 20 h 05 par Camille Roussel · Annuler');
+		expect(plain(screen.getByText(/^Solde réglé le/))).toBe('Solde réglé le 26 déc. 2026 à 20 h 05 par Camille Roussel · Annuler');
 	});
 
 	it('« Annuler » asks once, says what comes back, and sends which settlement it is', async () => {

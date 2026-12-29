@@ -64,7 +64,7 @@
 		<div>
 			<h2 class="text-lg font-semibold text-foreground mb-1">Après l'événement</h2>
 			<p class="text-xs text-muted-foreground">
-				Le lendemain de chaque journée, dès 10 h 00 (heure de l'événement), un e-mail de
+				Le lendemain de chaque journée, dès 10&nbsp;h&nbsp;00 (heure de l'événement), un e-mail de
 				remerciement est envoyé aux invités confirmés qui sont venus (au moins un enregistrement
 				d'arrivée) — une seule fois par réservation, et jusqu'à 3 jours après la fin de la journée.
 			</p>

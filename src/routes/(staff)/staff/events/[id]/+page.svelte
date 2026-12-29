@@ -5,7 +5,7 @@ import Aujourdhui from '#lib/components/staff/aujourdhui/Aujourdhui.svelte';
 import NotesCuisine from '#lib/components/staff/arrivees/NotesCuisine.svelte';
 import UpToDate from '#lib/components/staff/UpToDate.svelte';
 import EventAbout from '#lib/components/staff/EventAbout.svelte';
-import { formatDayKey } from '#lib/utils/event-time.ts';
+import { formatDay, longDay } from '#lib/utils/french-dates.ts';
 import {
 	address,
 	eventView,
@@ -28,7 +28,7 @@ import PartySizeSheet from '#lib/components/staff/arrivees/PartySizeSheet.svelte
 import GiftCardSheet from '#lib/components/staff/arrivees/GiftCardSheet.svelte';
 import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 import { fly } from 'svelte/transition';
-import { clearSnapshots, getSnapshot, refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
+import { clearSnapshots, getSnapshot, knowZone, refreshSnapshot, showCopy } from '#lib/staff/offline/snapshot-store.ts';
 import { onlineState } from '#lib/staff/offline/online-state.svelte.ts';
 import { settleSentArrivals } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 import { motion, cubicOut } from '#lib/components/staff/motion.ts';
@@ -85,6 +85,7 @@ import {
 	// read again stays the same Event and Day, so the effects that follow them do not restart.
 	const eventId = $derived(data.event.id);
 	const day = $derived(data.access.day);
+	const zone = $derived(data.event.timeZone);
 	$effect.pre(() => {
 		const id = eventId;
 		const today = day;
@@ -194,8 +195,10 @@ import {
 		const id = eventId;
 		const today = day;
 		if (!canSnapshot || !today) return;
+		// An arrival kept without a network keeps the clock it is read on.
+		knowZone(id, zone);
 		getSnapshot(id).then((stored) => {
-			if (stored && stored.day === today) onlineState.copyTakenAt = stored.takenAt;
+			if (stored && stored.day === today) showCopy(stored);
 			// Another Day's copy must never answer a scan.
 			else if (stored) clearSnapshots();
 		});
@@ -223,7 +226,7 @@ import {
 	// Once the last Day is over, the page says when it was.
 	const endedOn = $derived(
 		data.about.moment === 'after'
-			? formatDayKey(data.about.days[data.about.days.length - 1].date, 'fr', { day: 'numeric', month: 'long' })
+			? formatDay(data.about.days[data.about.days.length - 1].date, { day: 'numeric', month: 'long' })
 			: null
 	);
 
@@ -233,17 +236,7 @@ import {
 			(data.access.permissions.includes('guest_list') || data.access.permissions.includes('dietary'))
 	);
 
-	const dayLabel = $derived(
-		data.access.day
-			? new Intl.DateTimeFormat('fr-FR', {
-				weekday: 'long',
-				day: 'numeric',
-				month: 'long',
-				year: 'numeric',
-				timeZone: 'UTC',
-			}).format(new Date(`${data.access.day}T12:00:00Z`))
-			: null
-	);
+	const dayLabel = $derived(data.access.day ? longDay(data.access.day) : null);
 </script>
 
 <svelte:head>
@@ -277,7 +270,7 @@ import {
 					<span class="font-medium">Rôle :</span> {data.staffRoleName}{dayLabel ? ' —' : ''}
 				{/if}
 				{#if dayLabel}
-					Jour en cours : <span class="font-medium capitalize">{dayLabel}</span>
+					Jour en cours : <span class="font-medium">{dayLabel}</span>
 				{/if}
 			</p>
 		{/if}

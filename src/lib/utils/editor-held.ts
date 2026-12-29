@@ -10,7 +10,8 @@
 import { formatCurrency } from './currency';
 import type { TabSaveResult, TabSaveState } from './editor-save';
 import { problemOf } from './sending.svelte.ts';
-import { clockOf, dayOf, formatDayKey } from './event-time';
+import { dayOf } from './event-time';
+import { formatDay, hourOf, PARIS } from './french-dates.ts';
 import type { ServiceKind } from './seating-times';
 
 /** A tab of the editor, as its labels name it. */
@@ -63,13 +64,12 @@ export function discardConsequence(tabs: readonly HeldTab[]): string {
 	return `${tabs.map((tab) => tab.title).join(', ')} ${tabs.length === 1 ? 'revient' : 'reviennent'} ${version}.`;
 }
 
-/** « Cet événement a été modifié sur un autre écran à 17 h 47. », on the Event's clock; « le
+/** « Cet événement a été modifié sur un autre écran à 17 h 47. », in Paris time; « le
  * 9 janvier à 17 h 47 » when that was another day: a page can stay open for long. */
-export function changedElsewhere(changedAt: string, timeZone: string, now: Date | string): string {
-	const time = clockOf(changedAt, timeZone).replace(/^0/, '').replace(':', ' h ');
-	const day = dayOf(changedAt, timeZone);
-	const on = day === dayOf(now, timeZone) ? '' : `le ${formatDayKey(day, 'fr', { day: 'numeric', month: 'long' })} `;
-	return `Cet événement a été modifié sur un autre écran ${on}à ${time}.`;
+export function changedElsewhere(changedAt: string, now: Date | string): string {
+	const day = dayOf(changedAt, PARIS);
+	const on = day === dayOf(now, PARIS) ? '' : `le ${formatDay(day, { day: 'numeric', month: 'long' })} `;
+	return `Cet événement a été modifié sur un autre écran ${on}à ${hourOf(changedAt, PARIS)}.`;
 }
 
 /** « 1 onglet modifié », « 3 onglets modifiés ». */
@@ -101,7 +101,7 @@ export function newMealLines(meals: readonly { date: string; kind: ServiceKind; 
 		const name = kind === 'lunch' ? 'déjeuner' : 'dîner';
 		const which = several
 			? `${group.length} ${name}s ajoutés`
-			: `${name === 'dîner' ? 'Dîner' : 'Déjeuner'} du ${formatDayKey(date, 'fr', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+			: `${name === 'dîner' ? 'Dîner' : 'Déjeuner'} du ${formatDay(date, { weekday: 'long', day: 'numeric', month: 'long' })}`;
 		const cost =
 			price === null || Number.isNaN(price) ? `sans prix, donc pas réservable${several ? 's' : ''}`
 			: price === 0 ? `gratuit${several ? 's' : ''}`

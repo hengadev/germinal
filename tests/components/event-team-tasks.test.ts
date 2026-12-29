@@ -230,7 +230,7 @@ describe('« Tasks » of an Event', () => {
 		await open('Tasks');
 		const row = within(document.getElementById('panel-tasks')!);
 		expect(row.getByText(/Théo Marchand/)).toBeVisible();
-		expect(row.getByText(/20 mars.*17:00/)).toBeVisible();
+		expect(row.getByText(/20 mars.*17\sh\s00/)).toBeVisible();
 	});
 
 	describe.each([

@@ -20,6 +20,7 @@
 		canJoinPortfolio,
 		type Visibility,
 	} from '#lib/utils/event-access.ts';
+	import { longDate, PARIS } from '#lib/utils/french-dates.ts';
 	import type { EventWarning } from '#lib/utils/event-warnings.ts';
 
 	let {
@@ -313,7 +314,7 @@
 					{VISIBILITY_HINTS[visibility]}
 					{#if !portfolioJoinable}
 						{#if lastSeatingStart}
-							Un événement ne rejoint le Portfolio qu’une fois sa dernière séance commencée, prévue le {new Date(lastSeatingStart).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.
+							Un événement ne rejoint le Portfolio qu’une fois sa dernière séance commencée, prévue le {longDate(lastSeatingStart, event?.timeZone ?? PARIS)}.
 						{:else}
 							Un événement ne rejoint le Portfolio qu’une fois sa dernière séance commencée ; celui-ci n’a pas encore de séance.
 						{/if}
