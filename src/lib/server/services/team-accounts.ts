@@ -19,7 +19,9 @@ import { revokeUserSessions } from '#lib/server/session.ts';
 import { generateResetToken, hashResetToken } from '#lib/server/utils/password.ts';
 import { senderEmailSchema } from '#lib/server/validators/site-settings.ts';
 import { activeDay } from '#lib/staff/access.ts';
-import { addDays, dayOf, DEFAULT_EVENT_TIME_ZONE, formatDayKey } from '#lib/utils/event-time.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
+import { addDays, dayOf } from '#lib/utils/event-time.ts';
+import { formatDay, PARIS } from '#lib/utils/french-dates.ts';
 import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { LINK_LASTS, type PasswordLink } from '#lib/utils/password-links.ts';
 import { phoneProblem, readablePhone, textablePhone } from '#lib/utils/phone.ts';
@@ -59,8 +61,8 @@ export function nameOfError(error: unknown): string {
 	return cause?.code ?? code ?? name ?? 'unknown';
 }
 
-/** « 25 décembre », the 1st as it is said. */
-const dayInWords = (day: string) => formatDayKey(day, 'fr', { day: 'numeric', month: 'long' }).replace(/^1 /, '1er ');
+/** « 25 décembre »: a year away at most, its own goes without saying. */
+const dayInWords = (day: string) => formatDay(day, { day: 'numeric', month: 'long' });
 
 // ---------------------------------------------------------------------------
 // The two lists
@@ -145,7 +147,7 @@ async function eventsToCome(userIds: string[], now: Date): Promise<Map<string, s
 		// A dinner that ends after midnight is still tonight's.
 		const next = activeDay(days, timeZone, now) ?? days.find((day) => day > today);
 		if (days.length > 0 && !next) return [];
-		const title = titleFr || titleEn || 'Sans titre';
+		const title = adminEventTitle({ titleFr, titleEn });
 		if (!next) return [{ userId, next: '9999', line: title }];
 		const kinds = assignment.filter(({ date }) => date === next).map(({ kind }) => kind);
 		return [{ userId, next, line: `${title}, ${whenInWords(next, today, kinds)}` }];
@@ -251,7 +253,7 @@ async function checkAddressIsFree(tx: Tx, email: string, exceptId?: string) {
 	if (exceptId) throw new TeamAccountError('Un compte désactivé a déjà cet email.', 409, 'email');
 
 	const { id, firstName, lastName, formerRole } = sleeping;
-	const day = dayInWords(dayOf(sleeping.deactivatedAt ?? sleeping.updatedAt, DEFAULT_EVENT_TIME_ZONE));
+	const day = dayInWords(dayOf(sleeping.deactivatedAt ?? sleeping.updatedAt, PARIS));
 	throw new TeamAccountError(`Cette personne a déjà un compte, désactivé le ${day}. Le réactiver ?`, 409, 'email', {
 		id,
 		firstName,

@@ -5,6 +5,8 @@
 	import { rowButton } from '#lib/actions/focus-back.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { dayOf } from '#lib/utils/event-time.ts';
+	import { formatDay, PARIS } from '#lib/utils/french-dates.ts';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { TeamAccount, TeamList } from '#lib/utils/team-account.ts';
 	import { reactivateName, reactivation } from './team-asks.ts';
@@ -27,9 +29,8 @@
 		});
 	}
 
-	/** « 25 décembre », in Paris: the list goes back one year at most. */
-	const dayOf = (date: Date | string) =>
-		new Date(date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }).replace(/^1 /, '1er ');
+	/** « 25 décembre »: the list goes back one year at most. */
+	const dayInWords = (date: Date | string) => formatDay(dayOf(date, PARIS), { day: 'numeric', month: 'long' });
 </script>
 
 {#if accounts.length > 0}
@@ -44,7 +45,7 @@
 					<div class="min-w-0">
 						<p class="text-sm font-medium text-foreground">{account.firstName} {account.lastName}</p>
 						<p class="text-xs text-foreground-alt break-all">{account.email}</p>
-						<p class="text-xs text-foreground-alt">Désactivé le {dayOf(account.deactivatedAt!)}</p>
+						<p class="text-xs text-foreground-alt">Désactivé le {dayInWords(account.deactivatedAt!)}</p>
 					</div>
 					<SendButton
 						type="button"
