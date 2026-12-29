@@ -26,7 +26,8 @@
 		held,
 		owed,
 		guestReach,
-		heading = 'h3'
+		heading = 'h3',
+		onGivenBack
 	}: {
 		reservation: { id: string; status: string; currency: string };
 		/** How the Guest would be told. */
@@ -44,6 +45,8 @@
 		} | null;
 		/** Under the title of the page, it is a block of its own; among the actions, a part of one. */
 		heading?: 'h2' | 'h3';
+		/** « C’est rendu », for a refused refund that can be closed by hand. */
+		onGivenBack?: () => void;
 	} = $props();
 
 	const toast = getToastContext();
@@ -182,4 +185,10 @@
 			</div>
 		</fieldset>
 	</form>
+{/if}
+
+{#if alert && onGivenBack && !(offered && isOpen)}
+	<button type="button" onclick={onGivenBack} class="{BTN} w-full border border-border-input text-foreground hover:bg-muted">
+		C’est rendu
+	</button>
 {/if}

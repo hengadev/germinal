@@ -11,6 +11,7 @@ import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svel
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import { closeCancelRefund, openCancelRefund } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
 import { answerWith, received, update } from './app-forms.ts';
+import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -128,6 +129,116 @@ describe('« C’est rendu »', () => {
 	});
 });
 
+describe('« C’est rendu » on a refused refund', () => {
+	const refused = () => toDo({ refusedUpTo: 3500 });
+	const open = async () => {
+		await fireEvent.click(screen.getByRole('button', { name: 'C’est rendu' }));
+		const dialog = await screen.findByRole('dialog');
+		await waitFor(() => expect(within(dialog).getByRole('heading')).toBeVisible());
+		return within(dialog);
+	};
+
+	it('is next to « Ouvrir », and not there for a request without an answer', () => {
+		refused();
+		expect(screen.getByRole('button', { name: 'C’est rendu' }).parentElement).toContainElement(screen.getByRole('link', { name: 'Ouvrir' }));
+		cleanup();
+		toDo({ unanswered: true });
+		expect(screen.queryByRole('button', { name: 'C’est rendu' })).toBeNull();
+	});
+
+	it('names the amount and the Guest, has two answers, and « Retour » writes nothing', async () => {
+		refused();
+		const dialog = await open();
+		expect(plain(dialog.getByRole('heading'))).toBe('35,00 € à rendre à Elio Conti : comment est-ce réglé ?');
+		expect(dialog.getAllByRole('button').map(plain)).toEqual(['Retour', 'Plus rien à rendre', 'Rendu par un autre moyen']);
+		expect(received).toEqual([]);
+		await fireEvent.click(dialog.getByRole('button', { name: 'Retour' }));
+		expect(received).toEqual([]);
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+
+	it.each([
+		['Rendu par un autre moyen', 'otherwise', 'C’est rendu'],
+		['Plus rien à rendre', 'nothing', 'C’est noté'],
+	])('sends « %s » with which amount it is, then says it in a toast', async (name, how, title) => {
+		answerWith({ type: 'success', status: 200, location: '/', data: { message: 'noté' } });
+		refused();
+		await fireEvent.click((await open()).getByRole('button', { name }));
+		await waitFor(() => expect(toastsShown()).toEqual(['noté']));
+		expect(screen.getByRole('listitem', { name: title })).toBeInTheDocument();
+		expect(received.map((form) => Object.fromEntries(form))).toEqual([{ reservationId: 'r1', upTo: '3500', how }]);
+		expect(update).toHaveBeenCalledOnce();
+	});
+
+	it('says a refusal in the window, and reads the row again', async () => {
+		answerWith({ type: 'failure', status: 400, data: { error: 'Le montant à rendre a changé : vérifiez avant de recommencer.' } } as never);
+		refused();
+		const dialog = await open();
+		await fireEvent.click(dialog.getByRole('button', { name: 'Rendu par un autre moyen' }));
+		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('Le montant à rendre a changé : vérifiez avant de recommencer.'));
+		expect(refreshAll).toHaveBeenCalledOnce();
+		expect(dialog.getByRole('button', { name: 'Plus rien à rendre' })).toBeEnabled();
+	});
+
+	it('says a refusal in a toast when its row is gone', async () => {
+		const error = 'Il n’y a plus rien à rendre sur ce remboursement.';
+		answerWith({ type: 'failure', status: 400, data: { error } } as never);
+		const { rerender } = refused();
+		refreshAll.mockImplementationOnce(async () => rerender({ component: ToDo, data: { alerts: [] } }));
+		await fireEvent.click((await open()).getByRole('button', { name: 'Plus rien à rendre' }));
+		await waitFor(() => expect(toastsShown()).toEqual([error]));
+	});
+
+	it('keeps the page and the window when nothing comes back', async () => {
+		answerWith({ type: 'error', error: new Error('Failed to fetch') } as never);
+		refused();
+		const dialog = await open();
+		await fireEvent.click(dialog.getByRole('button', { name: 'Plus rien à rendre' }));
+		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('Pas de réseau. Réessayez : ce ne sera compté qu’une fois.'));
+		expect(update).not.toHaveBeenCalled();
+		expect(refreshAll).not.toHaveBeenCalled();
+		expect(dialog.getByRole('button', { name: 'Rendu par un autre moyen' })).toBeEnabled();
+	});
+
+	it('is next to « Traiter le remboursement » on the page of the booking, which then says how it ended', async () => {
+		const seating = { name: 'Dinner', eventName: 'Winter table', startTime: '2026-12-20T18:30:00Z', endTime: '2026-12-20T21:30:00Z', event: { titleEn: 'Winter table', locationEn: 'Paris', timeZone: 'Europe/Paris' } };
+		const reservation = {
+			id: 'r1', accessToken: 'token', status: 'confirmed', isComp: false, quantity: 4, currency: 'EUR',
+			guestName: 'Elio Conti', guestEmail: 'elio@example.com', guestPhone: null, createdAt: '2026-12-08T10:00:00Z',
+			totalAmount: 10000, depositAmount: 10000, balanceAmount: 0, balanceSettledAmount: 0, giftCardPaidAtDoor: 0,
+			giftCardAmount: 0, giftCardRefunded: 0, giftCardOwedOtherwise: 0, giftCardOwedUpTo: 0, givenOtherwise: [], refusedClosed: [] as object[],
+			extras: [], checkIns: [], giftCardDoorRedemptions: [], session: seating,
+			payment: { status: 'succeeded', amount: 10000, currency: 'EUR', stripePaymentIntentId: 'pi_1', receiptUrl: null, refundedAmount: 0 },
+		};
+		const party = {
+			depositPaid: 10000, depositHeld: { giftCard: 0, bankCard: 10000, lost: 0, giftCardRefusal: null },
+			checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime, guestReach: 'email',
+		};
+		const refundOwed = { kind: 'refund_failed', amount: 3500, detail: 'Carte bancaire du client fermée', stripeSays: null, guestWasTold: false, unanswered: false, upTo: 3500 };
+		const show = (changes: object, owed: object | null) =>
+			render(WithToasts, { component: Booking, data: { reservation: { ...reservation, ...changes }, party, refundOwed: owed, cancellation: null } });
+
+		show({}, refundOwed);
+		// The panel may be there twice, one for each width; the window is there once.
+		const buttons = screen.getAllByRole('button', { name: 'C’est rendu' });
+		expect(screen.getAllByRole('button', { name: 'Traiter le remboursement' })).toHaveLength(buttons.length);
+		await fireEvent.click(buttons[0]);
+		const dialog = within(await screen.findByRole('dialog'));
+		await waitFor(() => expect(plain(dialog.getByRole('heading'))).toBe('35,00 € à rendre à Elio Conti : comment est-ce réglé ?'));
+		expect(screen.getAllByRole('dialog')).toHaveLength(1);
+		cleanup();
+
+		show({}, { ...refundOwed, unanswered: true, upTo: null });
+		expect(screen.queryByRole('button', { name: 'C’est rendu' })).toBeNull();
+		cleanup();
+
+		const at = '2026-12-25T23:30:00Z';
+		show({ refusedClosed: [{ amount: 3500, otherwise: true, at }, { amount: 2000, otherwise: false, at: '2026-12-28T10:00:00Z' }] }, null);
+		expect(plain(screen.getByText(/rendus autrement le/))).toBe('35,00 € rendus autrement le 26 déc. 2026');
+		expect(plain(screen.getByText(/noté le/))).toBe('20,00 € : plus rien à rendre, noté le 28 déc. 2026');
+	});
+});
+
 describe('elsewhere', () => {
 	it('the Journal names who acted without an account', () => {
 		const line = (id: string, action: string, metadata: object | null) => ({ id, action, metadata, entityType: 'reservation', entityId: 'r1', admin: null, createdAt: '2026-12-22T18:30:00Z' });
@@ -135,9 +246,11 @@ describe('elsewhere', () => {
 			line('1', 'reservation.refund_failed', { by: 'stripe' }),
 			line('2', 'reservation.refund_failed', { by: 'guest' }),
 			line('3', 'reservation.given_otherwise', { amount: 3500 }),
+			{ ...line('4', 'reservation.refund_dropped', { amount: 4320, currency: 'EUR' }), admin: { id: 'a1', email: 'camille@example.com' } },
 		] } } as never);
 		// In the table of a computer, and in the card of a phone.
-		for (const text of ['Stripe', 'Client', 'Administrateur supprimé', 'Rendu autrement']) expect(screen.getAllByText(text)).toHaveLength(2);
+		for (const text of ['Stripe', 'Client', 'Administrateur supprimé', 'Rendu autrement', 'Plus rien à rendre']) expect(screen.getAllByText(text)).toHaveLength(2);
+		expect(screen.getAllByText('43,20 €')).toHaveLength(2);
 	});
 
 	it('the staff app closes the sheet of an evening that is cancelled, and says what is left to do', async () => {
