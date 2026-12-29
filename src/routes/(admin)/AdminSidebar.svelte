@@ -1,5 +1,6 @@
 <script lang="ts">
     import { page } from "$app/state";
+    import { DropdownMenu } from "bits-ui";
 
     import { ExternalLink, KeyRound, LogOut, EllipsisVertical } from "@lucide/svelte";
     import { ADMIN_NAV_GROUPS, isAdminNavActive } from "./admin-nav";
@@ -32,15 +33,19 @@
         isCollapsed = !isCollapsed;
     }
 
-    // User menu state
-    let userMenuOpen = $state(false);
+    // The account and its button: the menu is placed against them.
+    let account = $state<HTMLElement | null>(null);
+    // Signing out sends a form: outside the menu, which is gone once it closes.
+    let logoutForm = $state<HTMLFormElement | null>(null);
 
-    function toggleUserMenu() {
-        userMenuOpen = !userMenuOpen;
-    }
+    const ITEM =
+        
+        "flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm outline-none -outline-offset-2 select-none transition-colors";
+    const PLAIN = `${ITEM} text-foreground-alt data-highlighted:text-foreground data-highlighted:bg-muted`;
 
-    function closeUserMenu() {
-        userMenuOpen = false;
+    // Tab does not leave the open menu: arrows move in it, Escape closes it.
+    function holdInMenu(event: KeyboardEvent) {
+        if (event.key === "Tab") event.preventDefault();
     }
 
     const badgeOf = (key: "moneyAlertsTotal" | "newDemandesCount" | undefined): number | null =>
@@ -153,117 +158,101 @@
     </nav>
 
     <!-- Sidebar Footer: the same account menu, expanded or collapsed -->
-    {#snippet accountMenu(placement: string)}
-        <!-- Backdrop -->
-        <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-        <div class="fixed inset-0 z-10" onclick={closeUserMenu}></div>
-        <div
-            class="absolute z-20 bg-background border border-border-card rounded-lg shadow-popover py-1 overflow-hidden {placement}"
-            role="menu"
-        >
-            {#if isCollapsed}
-                <div class="px-3 py-2 border-b border-border-card mb-1">
-                    <p class="text-sm font-medium text-foreground truncate tracking-tight">{data.user.email}</p>
-                    <p class="text-xs text-muted-foreground capitalize">{data.user.role}</p>
-                </div>
-            {/if}
-            <a
-                href="https://germinalstudio.co"
-                target="_blank"
-                rel="noopener noreferrer"
-                onclick={closeUserMenu}
-                role="menuitem"
-                class="flex items-center gap-2.5 px-3 py-2 text-sm text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-            >
-                <ExternalLink size={15} />
-                <span>Voir le site</span>
-            </a>
-            <a
-                href={data.staffPortalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onclick={closeUserMenu}
-                role="menuitem"
-                class="flex items-center gap-2.5 px-3 py-2 text-sm text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-            >
-                <ExternalLink size={15} />
-                <span>Portail Staff</span>
-            </a>
-            <a
-                href="/admin/change-password"
-                onclick={closeUserMenu}
-                role="menuitem"
-                class="flex items-center gap-2.5 px-3 py-2 text-sm text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-            >
-                <KeyRound size={15} />
-                <span>Changer le mot de passe</span>
-            </a>
-            <div class="my-1 border-t border-border-card"></div>
-            <form method="POST" action="/logout">
-                <button
-                    type="submit"
-                    role="menuitem"
-                    class="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-700 dark:text-red-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
-                >
-                    <LogOut size={15} />
-                    <span>Déconnexion</span>
-                </button>
-            </form>
-        </div>
-    {/snippet}
-
     <div
         class="py-5 border-t border-border-card {isCollapsed ? 'px-3' : 'px-6'}"
     >
-        <div class="relative">
-            {#if userMenuOpen}
-                {@render accountMenu(isCollapsed
-                    ? 'left-full bottom-0 ml-3 w-60'
-                    : 'bottom-full left-0 right-0 mb-2')}
-            {/if}
-            {#if !isCollapsed}
-                <div class="flex items-center gap-3">
-                    <div
-                        class="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center bg-muted border border-border-card"
+        <div bind:this={account}>
+            <DropdownMenu.Root>
+                {#if !isCollapsed}
+                    <div class="flex items-center gap-3">
+                        <div
+                            class="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center bg-muted border border-border-card"
+                        >
+                            <span class="text-xs font-semibold text-foreground-alt uppercase">
+                                {data.user.email[0].toUpperCase()}
+                            </span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-foreground truncate tracking-tight">
+                                {data.user.email}
+                            </p>
+                            <p class="text-xs text-muted-foreground capitalize">
+                                {data.user.role}
+                            </p>
+                        </div>
+                        <DropdownMenu.Trigger
+                            class="flex-shrink-0 p-1.5 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted data-[state=open]:bg-muted data-[state=open]:text-foreground transition-colors"
+                            aria-label="Options utilisateur"
+                            title="Options"
+                        >
+                            <EllipsisVertical size={16} />
+                        </DropdownMenu.Trigger>
+                    </div>
+                {:else}
+                    <!-- Collapsed: the avatar opens the same menu, beside the sidebar. -->
+                    <DropdownMenu.Trigger
+                        class="mx-auto flex w-9 h-9 rounded-full items-center justify-center bg-muted border border-border-card hover:border-foreground-alt transition-colors"
+                        aria-label="Options utilisateur"
+                        title={data.user.email}
                     >
                         <span class="text-xs font-semibold text-foreground-alt uppercase">
                             {data.user.email[0].toUpperCase()}
                         </span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm font-medium text-foreground truncate tracking-tight">
-                            {data.user.email}
-                        </p>
-                        <p class="text-xs text-muted-foreground capitalize">
-                            {data.user.role}
-                        </p>
-                    </div>
-                    <button
-                        onclick={toggleUserMenu}
-                        class="flex-shrink-0 p-1.5 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-                        aria-label="Options utilisateur"
-                        aria-haspopup="menu"
-                        aria-expanded={userMenuOpen}
-                        title="Options"
+                    </DropdownMenu.Trigger>
+                {/if}
+                <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                        customAnchor={account}
+                        side={isCollapsed ? "right" : "top"}
+                        align={isCollapsed ? "end" : "start"}
+                        sideOffset={isCollapsed ? 12 : 8}
+                        onkeydown={holdInMenu}
+                        class="back-office focus-override z-50 overflow-hidden rounded-lg border border-border-card bg-background py-1 text-foreground shadow-popover outline-none {isCollapsed
+                            ? 'w-60'
+                            : 'w-[var(--bits-dropdown-menu-anchor-width)]'}"
                     >
-                        <EllipsisVertical size={16} />
-                    </button>
-                </div>
-            {:else}
-                <!-- Collapsed: the avatar opens the same menu, beside the sidebar. -->
-                <button
-                    onclick={toggleUserMenu}
-                    class="mx-auto flex w-9 h-9 rounded-full items-center justify-center bg-muted border border-border-card hover:border-foreground-alt transition-colors"
-                    aria-label="Options utilisateur"
-                    aria-haspopup="menu"
-                    aria-expanded={userMenuOpen}
-                    title={data.user.email}
-                >
-                    <span class="text-xs font-semibold text-foreground-alt uppercase">
-                        {data.user.email[0].toUpperCase()}
-                    </span>
-                </button>
-            {/if}
+                        {#if isCollapsed}
+                            <div class="px-3 py-2 border-b border-border-card mb-1">
+                                <p class="text-sm font-medium text-foreground truncate tracking-tight">{data.user.email}</p>
+                                <p class="text-xs text-muted-foreground capitalize">{data.user.role}</p>
+                            </div>
+                        {/if}
+                        <DropdownMenu.Item>
+                            {#snippet child({ props })}
+                                <a {...props} href="https://germinalstudio.co" target="_blank" rel="noopener noreferrer" class={PLAIN}>
+                                    <ExternalLink size={15} aria-hidden="true" />
+                                    <span>Voir le site</span>
+                                </a>
+                            {/snippet}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item>
+                            {#snippet child({ props })}
+                                <a {...props} href={data.staffPortalUrl} target="_blank" rel="noopener noreferrer" class={PLAIN}>
+                                    <ExternalLink size={15} aria-hidden="true" />
+                                    <span>Portail Staff</span>
+                                </a>
+                            {/snippet}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item>
+                            {#snippet child({ props })}
+                                <a {...props} href="/admin/change-password" class={PLAIN}>
+                                    <KeyRound size={15} aria-hidden="true" />
+                                    <span>Changer le mot de passe</span>
+                                </a>
+                            {/snippet}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Separator class="my-1 border-t border-border-card" />
+                        <DropdownMenu.Item
+                            class="{ITEM} text-red-700 dark:text-red-300 data-highlighted:bg-red-50 dark:data-highlighted:bg-red-950/20"
+                            onSelect={() => logoutForm?.requestSubmit()}
+                        >
+                            <LogOut size={15} aria-hidden="true" />
+                            <span>Déconnexion</span>
+                        </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+            <form method="POST" action="/logout" bind:this={logoutForm} hidden></form>
         </div>
     </div>
 </aside>
