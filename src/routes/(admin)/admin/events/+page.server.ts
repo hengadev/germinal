@@ -16,6 +16,7 @@ import type { EventCompleteness } from '#lib/utils/event-warnings.ts';
 import { parseEventListSort, sortEventList } from '#lib/utils/event-list-sort.ts';
 import { withProjectCover } from '#lib/utils/event-photos.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
+import { eventStanding, type Standing } from '#lib/utils/event-standing.ts';
 
 /** The list's filter: one Visibility, the Portfolio, or every Event. */
 export type EventListFilter = 'all' | 'draft' | 'private' | 'public' | 'portfolio';
@@ -40,8 +41,12 @@ export const load: PageServerLoad = async ({ url, locals }) => {
             filter === 'all' ? true : filter === 'portfolio' ? e.isPortfolio : e.visibility === filter
         );
 
+        const mockEvents = sortEventList(filteredEvents as unknown as EventWithMedia[], sort);
         return {
-            events: sortEventList(filteredEvents as unknown as EventWithMedia[], sort),
+            events: mockEvents,
+            // Mock mode has no Seatings nor Reservations.
+            standings: Object.fromEntries(mockEvents.map((event) => [event.id, eventStanding(event, [])])) as Record<string, Standing>,
+            reservationCounts: {} as Record<string, number>,
             servedKinds: {} as Record<string, ServiceKind[]>,
             // Mock mode has no Services or Seatings to grade a Draft with.
             completeness: {} as Record<string, EventCompleteness>,
@@ -51,7 +56,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     }
 
     // Database mode - import and use actual database functions
-    const { getAllEvents } = await import('#lib/server/services/events.ts');
+    const { getAllEvents, countReservationsOfEvents } = await import('#lib/server/services/events.ts');
     const { getServedKindsByEventIds } = await import('#lib/server/services/event-duplicate.ts');
     // The list has no pagination: every Event shows, whatever the filter.
     const result = await getAllEvents({
@@ -73,8 +78,19 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     // Draft completeness (issue 013, ADR 0010): each Draft's « 3/5 ».
     const { draftCompleteness } = await import('#lib/server/services/event-completeness.ts');
 
+    // Each in one query for the whole list.
+    const { getSeatingFigures } = await import('#lib/server/services/attendance.ts');
+    const ids = eventsData.map((event) => event.id);
+    const [figures, reservationCounts] = await Promise.all([getSeatingFigures(ids), countReservationsOfEvents(ids)]);
+    const seatings = Map.groupBy(figures, (seating) => seating.eventId);
+    const now = new Date();
+
     return {
         events: eventsData,
+        standings: Object.fromEntries(
+            eventsData.map((event) => [event.id, eventStanding(event, seatings.get(event.id) ?? [], now)])
+        ),
+        reservationCounts,
         // The meals each Event serves: « Dupliquer » pre-ticks them (issue 046).
         servedKinds: await getServedKindsByEventIds(eventsData.map((event) => event.id)),
         completeness: await draftCompleteness(eventsData),
@@ -139,7 +155,7 @@ export const actions: Actions = {
         const id = formData.get('id');
 
         if (!id || typeof id !== 'string') {
-            return fail(400, { error: 'Event ID is required' });
+            return fail(400, { error: 'Choisissez l’événement à supprimer.' });
         }
 
         if (env.USE_MOCK_DATA) {
@@ -147,7 +163,7 @@ export const actions: Actions = {
             const eventIndex = MOCK_EVENTS.findIndex((e) => e.id === id);
 
             if (eventIndex === -1) {
-                return fail(404, { error: 'Event not found' });
+                return fail(404, { error: 'Cet événement n’existe plus.' });
             }
 
             const event = MOCK_EVENTS[eventIndex];
@@ -157,10 +173,11 @@ export const actions: Actions = {
         }
 
         // Database mode - use actual database functions
-        const { deleteEvent } = await import('#lib/server/services/events.ts');
+        const { deleteEvent, EventHasReservationsError } = await import('#lib/server/services/events.ts');
 
         try {
             const gone = await deleteEvent(id);
+            if (!gone) return fail(404, { error: 'Cet événement n’existe plus.' });
 
             const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
@@ -170,10 +187,13 @@ export const actions: Actions = {
                 entityId: id,
             });
 
-            return { success: deleted(gone ?? {}) };
+            return { success: deleted(gone) };
         } catch (error) {
+            if (error instanceof EventHasReservationsError) {
+                return fail(409, { error: error.message, reservations: error.reservations });
+            }
             logger.error({ err: error }, 'Error deleting event');
-            return fail(500, { error: 'Failed to delete event' });
+            return fail(500, { error: 'La suppression de l’événement a échoué.' });
         }
     },
 
