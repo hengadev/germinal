@@ -16,8 +16,8 @@
     import HeaderActions from "#lib/components/staff/nav/HeaderActions.svelte";
     import EventPicker from "#lib/components/staff/nav/EventPicker.svelte";
     import ScanOverlay from "#lib/components/staff/scanner/ScanOverlay.svelte";
-    import InstallCard from "#lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { initInstall } from "#lib/components/install/install-prompt.svelte.ts";
     import { markAppOpened } from "#lib/components/launch/session.ts";
     import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
     import { queueState, signedInAs } from "#lib/staff/offline/arrival-queue.svelte.ts";
@@ -134,6 +134,9 @@
 
     // The launch screen plays once per opening of the app (root layout).
     onMount(markAppOpened);
+
+    // Started here: ⋮ offers the installation on every page.
+    onMount(initInstall);
 
     // Apply dark mode class to html element only when in staff routes
     $effect(() => {
@@ -309,13 +312,7 @@
 <!-- La question avant de se déconnecter avec des arrivées non envoyées. -->
 <SignOutSheet />
 
-<!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la
-     barre mobile (et de son bouton Scanner) ou en bas à droite sur bureau. -->
-{#if data.user}
-    <InstallCard app="staff" bottomOffset={aboveBottomBar} />
-{/if}
-
-<!-- La feuille iOS de l'offre d'installation (issue 062). -->
+<!-- La feuille iOS de l'offre d'installation, demandée depuis ⋮ ou la première page. -->
 {#if data.user}
     <IOSInstallSheet app="staff" />
 {/if}
