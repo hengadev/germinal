@@ -5,6 +5,7 @@
     import { onMount, setContext } from "svelte";
     import { afterNavigate } from "$app/navigation";
     import AdminSidebar from "./AdminSidebar.svelte";
+    import NavBadge from "./NavBadge.svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import Drawer from "#lib/components/ui/Drawer.svelte";
@@ -45,7 +46,7 @@
     const menuGroups = ADMIN_NAV_GROUPS
         .map((group) => ({ ...group, items: group.items.filter((item) => !ADMIN_MOBILE_BAR.includes(item.href)) }))
         .filter((group) => group.items.length > 0);
-    const badgeOf = (item: AdminNavItem): number => (item.badge ? data[item.badge] : 0);
+    const badgeOf = (item: AdminNavItem): number | null => (item.badge ? data[item.badge] : 0);
 
     // Above the bottom bar of a phone
     const aboveBottomBar = "calc(5.25rem + env(safe-area-inset-bottom))";
@@ -159,12 +160,7 @@
                 >
                     <item.icon size={20} strokeWidth={2} />
                     <span class="text-[10px] font-medium">{item.shortLabel ?? item.label}</span>
-                    {#if badge > 0}
-                        <span
-                            class="absolute top-1.5 left-1/2 ml-2 rounded-full bg-red-600 text-white text-[10px] font-semibold px-1 min-w-4 text-center leading-4"
-                            aria-label="{badge} à voir"
-                        >{badge}</span>
-                    {/if}
+                    <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-[10px] px-1 min-w-4 leading-4" />
                 </a>
             {/each}
         </div>
@@ -212,9 +208,7 @@
                     >
                         <item.icon size={20} strokeWidth={1.5} />
                         <span class="text-sm font-medium">{item.label}</span>
-                        {#if badge > 0}
-                            <span class="ml-auto rounded-full bg-red-600 text-white text-xs font-semibold px-2 py-0.5 min-w-5 text-center">{badge}</span>
-                        {/if}
+                        <NavBadge count={badge} class="ml-auto text-xs px-2 py-0.5 min-w-5" />
                     </a>
                 {/each}
             </div>

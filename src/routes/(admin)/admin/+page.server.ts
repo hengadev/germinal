@@ -4,7 +4,7 @@ import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS, MOCK_PAYMENTS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
-import { moneyAlertCounts, type MoneyAlertKind } from '#lib/server/services/money-alerts.ts';
+import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 
 interface RecentBooking {
 	id: string;
@@ -211,8 +211,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		? await getMockDashboardData()
 		: await getDbDashboardData();
 
-	// Issue 042: the alerts block shows only when there is at least one.
-	const moneyAlerts = await moneyAlertCounts().catch(() => ({ total: 0, byKind: {} as Partial<Record<MoneyAlertKind, number>> }));
+	// Issue 042: the alerts block shows only when there is at least one, or when nobody can tell.
+	const moneyAlerts = await moneyAlertCounts().catch(() => null);
 
 	return { ...dashboard, moneyAlerts };
 };

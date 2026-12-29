@@ -3,6 +3,7 @@
 
     import { ExternalLink, KeyRound, LogOut, EllipsisVertical } from "@lucide/svelte";
     import { ADMIN_NAV_GROUPS, isAdminNavActive } from "./admin-nav";
+    import NavBadge from "./NavBadge.svelte";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
 
     interface SidebarProps {
@@ -14,7 +15,7 @@
                 createdAt: Date;
             };
             staffPortalUrl: string;
-            moneyAlertsTotal: number;
+            moneyAlertsTotal: number | null;
             newDemandesCount: number;
         };
     }
@@ -39,7 +40,7 @@
         userMenuOpen = false;
     }
 
-    const badgeOf = (key: "moneyAlertsTotal" | "newDemandesCount" | undefined): number =>
+    const badgeOf = (key: "moneyAlertsTotal" | "newDemandesCount" | undefined): number | null =>
         key ? data[key] : 0;
 </script>
 
@@ -140,16 +141,9 @@
                             <item.icon size={20} strokeWidth={active ? 2 : 1.5} />
                             {#if !isCollapsed}
                                 <span class="tracking-tight">{item.label}</span>
-                                {#if badge > 0}
-                                    <span
-                                        class="ml-auto rounded-full bg-red-600 text-white text-xs font-semibold px-2 py-0.5 min-w-5 text-center"
-                                    >{badge}</span>
-                                {/if}
-                            {:else if badge > 0}
-                                <span
-                                    class="absolute top-1.5 right-1.5 rounded-full bg-red-600 text-white text-[10px] font-semibold px-1 min-w-4 text-center leading-4"
-                                    aria-label="{badge} à voir"
-                                >{badge}</span>
+                                <NavBadge count={badge} class="ml-auto text-xs px-2 py-0.5 min-w-5" />
+                            {:else}
+                                <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 right-1.5 text-[10px] px-1 min-w-4 leading-4" />
                             {/if}
                         </a>
                     </li>
