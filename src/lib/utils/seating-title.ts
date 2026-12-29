@@ -18,6 +18,7 @@ import {
 	serviceKindOf,
 	type ServiceKind,
 } from './event-time';
+import { hourOf, longDay, plain } from './french-dates.ts';
 
 export type SeatingLocale = 'en' | 'fr';
 
@@ -77,6 +78,20 @@ export function seatingTitle(
 ): string {
 	const stored = clean(locale === 'en' ? seating.titleEn : seating.titleFr);
 	return stored ?? derivedSeatingTitle(seating.startTime, context, locale);
+}
+
+/**
+ * A Seating's name in Admin, files included: its French title, else its English
+ * one, else « Dîner, mercredi 30 décembre 2026, 19 h 30 ». The public site and
+ * the messages to Guests keep {@link seatingTitle}.
+ */
+export function adminSeatingTitle(seating: TitledSeating, context: SeatingLabelContext): string {
+	const stored = clean(seating.titleFr) ?? clean(seating.titleEn);
+	if (stored) return stored;
+	const { timeZone } = context;
+	const kind = context.serviceKind ?? serviceKindOf(seating.startTime, timeZone);
+	const day = context.dayDate ?? dayOf(seating.startTime, timeZone);
+	return `${kind === 'lunch' ? 'Déjeuner' : 'Dîner'}, ${plain(longDay(day))}, ${hourOf(seating.startTime, timeZone)}`;
 }
 
 /**
