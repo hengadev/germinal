@@ -108,6 +108,13 @@ export function getCsrfCookieName(hostname: string): string {
 }
 
 /**
+ * Return the name of the cookie that says who is signed in (see `signed-in-mark.ts`).
+ */
+export function getSignedInCookieName(hostname: string): string {
+	return isStagingHost(hostname) ? 'signed_in_staging' : 'signed_in';
+}
+
+/**
  * Get the admin URL for the current domain environment
  * Used for redirects, links, etc.
  */
