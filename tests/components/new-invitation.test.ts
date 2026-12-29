@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
+import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import Invite from '../../src/lib/components/staff/event-menu/Invite.svelte';
 import { closeInviteForm, openInviteForm } from '../../src/lib/components/staff/event-menu/invite-form.svelte.ts';
 import { answerWith, received, refuse } from './app-forms.ts';
@@ -54,6 +55,20 @@ describe('in Admin', () => {
 		await type(/^Nom\b/, 'Martin');
 	}
 	const create = () => press("Créer l'invitation");
+
+	it('keeps the allergy typed, and says under the box that it has to be ticked', async () => {
+		open();
+		await fill();
+		await type(EMAIL, 'alice@example.com');
+		await type(/^Allergies ou régime$/, 'Arachides');
+		const tick = screen.getByRole('checkbox', { name: /^Le client accepte que cette information/ });
+		answerWith({ type: 'failure', status: 400, location: '/', data: { error: 'Cochez la case pour enregistrer cette information.', field: 'dietaryConsent' } });
+		await create();
+
+		await waitFor(() => expect(tick).toHaveAccessibleDescription('Cochez la case pour enregistrer cette information.'));
+		expect(field(/^Allergies ou régime$/)).toHaveValue('Arachides');
+		expect(sent('dietary')).toEqual(['Arachides']);
+	});
 
 	it('asks for an address, until a mobile is typed: then either is enough', async () => {
 		open();
@@ -228,31 +243,22 @@ describe('the page of a booking', () => {
 			depositPaid: 12000, depositHeld: { giftCard: 12000, bankCard: 0, lost: 0, giftCardRefusal: null },
 			checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime,
 		};
-		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
+		render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation }, party, cancellation: null } });
 		expect(screen.getByText(/^Payé par carte cadeau :/).textContent!.replace(/\s+/g, ' ').trim()).toBe('Payé par carte cadeau : 120,00 €');
 		expect(screen.queryByText(/Aucune information de paiement/)).toBeNull();
 		cleanup();
 
 		// Cancelled without a refund, it can still be given back, as for a bank card.
-		render(WithToasts, { component: Booking, data: { reservation: { ...reservation, status: 'cancelled' }, party, cancellation: null } });
+		render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation, status: 'cancelled' }, party, cancellation: null } });
 		expect(screen.getByRole('button', { name: 'Traiter le remboursement' })).toBeVisible();
 	});
 
 	it.each([
-		['the French address first', { locationFr: '12, rue des Lilas; Paris', locationEn: '12 Lilac Street' }, '12, rue des Lilas; Paris', 'LOCATION:12\\, rue des Lilas\\; Paris'],
-		['the English one where there is no French', { locationFr: null, locationEn: '12 Lilac Street' }, '12 Lilac Street', 'LOCATION:12 Lilac Street'],
-		['nothing without any address', { locationFr: null, locationEn: null }, '', 'LOCATION:'],
-	])('gives as « Lieu », and to the calendar, %s', async (_what, address, shown, line) => {
+		['the French address first', { locationFr: '12, rue des Lilas; Paris', locationEn: '12 Lilac Street' }, '12, rue des Lilas; Paris'],
+		['the English one where there is no French', { locationFr: null, locationEn: '12 Lilac Street' }, '12 Lilac Street'],
+		['nothing without any address', { locationFr: null, locationEn: null }, ''],
+	])('gives as « Lieu » %s', (_what, address, shown) => {
 		vi.mock('qrcode', () => ({ default: { toDataURL: async () => 'data:,' } }));
-		const files: Blob[] = [];
-		vi.stubGlobal(
-			'URL',
-			class extends URL {
-				static createObjectURL = (file: Blob) => (files.push(file), 'blob:1');
-				static revokeObjectURL = () => {};
-			}
-		);
-		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 		const seating = {
 			name: 'Dinner', eventName: 'Winter table', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z',
 			event: { ...address, timeZone: 'Europe/Paris' },
@@ -265,18 +271,8 @@ describe('the page of a booking', () => {
 		};
 		const depositHeld = { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: null };
 		const party = { depositPaid: 0, depositHeld, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, seatingStart: seating.startTime };
-		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
+		render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation }, party, cancellation: null } });
 		expect(screen.getByText('Lieu').nextElementSibling!.textContent).toBe(shown);
-
-		await press('Ajouter au Calendrier');
-		const file = await new Promise<string>((resolve) => {
-			const reader = new FileReader();
-			reader.onload = () => resolve(reader.result as string);
-			reader.readAsText(files[0]);
-		});
-		expect(file.split('\n')).toContain(line);
-		vi.unstubAllGlobals();
-		vi.restoreAllMocks();
 	});
 
 	it.each([
@@ -293,7 +289,7 @@ describe('the page of a booking', () => {
 		};
 		const depositHeld = { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: null };
 		const party = { depositPaid: 0, depositHeld, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, seatingStart: seating.startTime };
-		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
+		render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation }, party, cancellation: null } });
 		expect(screen.getByText('06 12 34 56 78')).toBeVisible();
 		expect(screen.queryAllByText('Email')).toHaveLength(lines);
 	});

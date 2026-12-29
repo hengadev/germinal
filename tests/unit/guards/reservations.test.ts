@@ -79,6 +79,19 @@ describe('reservation admin actions — auth guard', () => {
 		);
 	});
 
+	it.each([
+		['unauthenticated', null, 401],
+		['non-admin (staff)', staffUser, 403],
+	])('correcting a client rejects a %s request — it writes health data', async (_who, user, status) => {
+		const { actions } = await import(
+			'../../../src/routes/(admin)/admin/reservations/[id]/+page.server'
+		);
+		await expectRejectedWith(
+			actions.correct!({ locals: { user }, request: new Request('http://x', { method: 'POST' }), params: { id: 'r1' } } as any),
+			status
+		);
+	});
+
 	it('reminder rejects unauthenticated request', async () => {
 		const { actions } = await import(
 			'../../../src/routes/(admin)/admin/reservations/[id]/+page.server'

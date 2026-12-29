@@ -27,6 +27,7 @@
 	import { visitOrdinalFr } from '#lib/utils/visit-ordinal.ts';
 	import { balanceDue, balanceDueCents, partlyPaid, type ArriveesFields } from './helpers';
 	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
+	import { phoneLink } from '#lib/utils/phone.ts';
 	import { callAction } from '#lib/staff/call-action.ts';
 	import { pendingArrivalsFor } from '#lib/staff/offline/pending-arrivals.svelte.ts';
 	import { refreshSnapshot } from '#lib/staff/offline/snapshot-store.ts';
@@ -219,7 +220,7 @@
 				label: 'Appeler',
 				fullLabel: `Appeler ${party.guestName} au ${phone}`,
 				icon: Phone,
-				href: `tel:${phone.replace(/[^\d+]/g, '')}`
+				href: phoneLink(phone)
 			});
 		}
 		if (removes) {

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
 import Journal from '../../src/routes/(admin)/admin/audit-log/+page.svelte';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
+import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import CancelRefundSheet from '../../src/lib/components/staff/arrivees/CancelRefundSheet.svelte';
 import { closeCancelRefund, openCancelRefund } from '../../src/lib/components/staff/arrivees/cancel-refund.svelte.ts';
 import { answerWith, received, update } from './app-forms.ts';
@@ -117,7 +118,7 @@ describe('« C’est rendu »', () => {
 			depositPaid: 0, depositHeld: { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: 'cancelled' },
 			checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime,
 		};
-		const show = (changes: object) => render(WithToasts, { component: Booking, data: { reservation: { ...reservation, ...changes }, party, cancellation: null } });
+		const show = (changes: object) => render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation, ...changes }, party, cancellation: null } });
 		show({});
 		expect(plain((await open()).getByRole('heading'))).toBe('35,00 € rendus à Elio Conti autrement que sur sa carte cadeau ?');
 		cleanup();
@@ -216,7 +217,7 @@ describe('« C’est rendu » on a refused refund', () => {
 		};
 		const refundOwed = { kind: 'refund_failed', amount: 3500, detail: 'Carte bancaire du client fermée', stripeSays: null, guestWasTold: false, unanswered: false, upTo: 3500 };
 		const show = (changes: object, owed: object | null) =>
-			render(WithToasts, { component: Booking, data: { reservation: { ...reservation, ...changes }, party, refundOwed: owed, cancellation: null } });
+			render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation, ...changes }, party, refundOwed: owed, cancellation: null } });
 
 		show({}, refundOwed);
 		// The panel may be there twice, one for each width; the window is there once.

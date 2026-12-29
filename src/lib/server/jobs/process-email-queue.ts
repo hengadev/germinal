@@ -15,6 +15,33 @@ function calculateRetryTime(attempts: number): Date {
 	return retryTime;
 }
 
+/** The sender email is configurable from the admin settings page; fall back to the
+ * env-configured default when no override has been set. */
+async function senderEmail(): Promise<string> {
+	try {
+		const settings = await getCachedSiteSettings();
+		if (settings?.senderEmail) return settings.senderEmail;
+	} catch (err) {
+		emailLogger.warn({ err }, '[Email Queue] Failed to read sender email setting, falling back to env default');
+	}
+	return env.SMTP_FROM_EMAIL;
+}
+
+async function handToBrevo(
+	sender: string,
+	email: { recipient: string; subject: string; textBody: string; htmlBody: string }
+) {
+	// Replies go to the contact inbox: the sender (noreply@) has no mailbox.
+	await sendBrevoEmail(env.BREVO_API_KEY, {
+		sender: { email: sender, name: env.SMTP_FROM_NAME },
+		to: [{ email: email.recipient }],
+		replyTo: { email: env.CONTACT_EMAIL, name: env.SMTP_FROM_NAME },
+		subject: email.subject,
+		textContent: email.textBody,
+		htmlContent: email.htmlBody,
+	});
+}
+
 /**
  * Process pending emails in the queue with exponential backoff retry
  */
@@ -51,29 +78,11 @@ export async function processEmailQueue() {
 	let sentCount = 0;
 	let failedCount = 0;
 
-	// The sender/contact email is configurable from the admin settings page; fall back to the
-	// env-configured default when no override has been set.
-	let senderEmail: string = env.SMTP_FROM_EMAIL;
-	try {
-		const settings = await getCachedSiteSettings();
-		if (settings?.senderEmail) {
-			senderEmail = settings.senderEmail;
-		}
-	} catch (err) {
-		emailLogger.warn({ err }, '[Email Queue] Failed to read sender email setting, falling back to env default');
-	}
+	const sender = await senderEmail();
 
 	for (const email of pendingEmails) {
 		try {
-			// Replies go to the contact inbox: the sender (noreply@) has no mailbox.
-			await sendBrevoEmail(env.BREVO_API_KEY, {
-				sender: { email: senderEmail, name: env.SMTP_FROM_NAME },
-				to: [{ email: email.recipient }],
-				replyTo: { email: env.CONTACT_EMAIL, name: env.SMTP_FROM_NAME },
-				subject: email.subject,
-				textContent: email.textBody,
-				htmlContent: email.htmlBody,
-			});
+			await handToBrevo(sender, email);
 
 			// Mark as sent
 			await db.update(emailQueue)
@@ -137,4 +146,36 @@ export async function queueEmail(data: {
 	});
 
 	emailLogger.info({ type: data.type, recipient: data.recipient }, '[Email Queue] Email queued');
+}
+
+/**
+ * Send while whoever asks waits, and throw when Brevo does not take it. The email is kept in the
+ * queue's list as sent or failed, never as pending: whoever was told that it did not leave must
+ * not see it leave later.
+ */
+export async function sendEmailNow(data: Parameters<typeof queueEmail>[0]) {
+	const keep = async (outcome: { status: 'sent' | 'failed'; lastError?: string }) => {
+		try {
+			await db.insert(emailQueue).values({
+				...data,
+				metadata: data.metadata ? JSON.stringify(data.metadata) : null,
+				attempts: 1,
+				maxAttempts: 1,
+				lastAttemptAt: new Date(),
+				sentAt: outcome.status === 'sent' ? new Date() : null,
+				...outcome,
+			});
+		} catch (err) {
+			// What Brevo answered stands, whether it could be noted or not.
+			emailLogger.error({ err, type: data.type }, '[Email Queue] Failed to note an email sent at once');
+		}
+	};
+
+	try {
+		await handToBrevo(await senderEmail(), data);
+	} catch (error) {
+		await keep({ status: 'failed', lastError: error instanceof Error ? error.message : 'Unknown error' });
+		throw error;
+	}
+	await keep({ status: 'sent' });
 }
