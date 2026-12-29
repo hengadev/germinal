@@ -177,7 +177,7 @@ describe('an Admin moves a Guest', () => {
 
 		const result = await move(party.id, late);
 		expect(result).toMatchObject({ success: true, email: 'sent', seatsLeft: 2 });
-		expect(plain(result.message)).toBe('Paul Martin est attendu à 21 h 15.');
+		expect(plain(result.message)).toBe('On attend Paul Martin à 21 h 15.');
 
 		expect(await rowOf(party.id)).toEqual({
 			...before,
@@ -231,7 +231,7 @@ describe('an Admin moves a Guest', () => {
 		expect((await choices(party.id))?.times.map((time) => time.seatsLeft)).toEqual([8, 0]);
 
 		const result = await move(party.id, late);
-		expect(plain(result.message)).toBe('Paul Martin est attendu à 21 h 15. Complet, 2 personnes de trop.');
+		expect(plain(result.message)).toBe('On attend Paul Martin à 21 h 15. Complet, 2 personnes de trop.');
 		expect(result.seatsLeft).toBe(-2);
 		expect(await free(late)).toBe(0);
 	});
@@ -249,7 +249,7 @@ describe('an Admin moves a Guest', () => {
 		const results = await Promise.all([move(party.id, late), move(party.id, late)]);
 		expect(results.filter((result) => result.success)).toHaveLength(1);
 		const refused = results.find((result) => !result.success)!;
-		expect(plain(refused.data.error)).toBe('Cette réservation a déjà été déplacée : Paul Martin est attendu à 21 h 15.');
+		expect(plain(refused.data.error)).toBe('Cette réservation a déjà été déplacée : on attend Paul Martin à 21 h 15.');
 		expect(queueEmail).toHaveBeenCalledTimes(1);
 		expect(await journal()).toHaveLength(1);
 		expect([await free(early), await free(late)]).toEqual([10, 2]);
@@ -282,7 +282,7 @@ describe('the Guest', () => {
 		const party = await booked({ guestEmail: null, guestPhone: '+33612345678' });
 		const result = await move(party.id, late);
 		expect(result).toMatchObject({ success: true, email: null });
-		expect(plain(result.message)).toBe('Paul Martin est attendu à 21 h 15.');
+		expect(plain(result.message)).toBe('On attend Paul Martin à 21 h 15.');
 		expect(queueEmail).not.toHaveBeenCalled();
 	});
 
@@ -294,7 +294,7 @@ describe('the Guest', () => {
 		fails();
 		const result = await move(party.id, late);
 		expect(result).toMatchObject({ success: true, email: 'failed' });
-		expect(plain(result.message)).toBe('Paul Martin est attendu à 21 h 15. L’email n’est pas parti.');
+		expect(plain(result.message)).toBe('On attend Paul Martin à 21 h 15. L’email n’est pas parti.');
 		expect((await rowOf(party.id)).eventSessionId).toBe(late);
 	});
 
@@ -341,7 +341,7 @@ describe('is refused, and nothing changes', () => {
 		const party = await booked();
 		await expectRefused(party.id, lunch, /autre repas/);
 		await expectRefused(party.id, nextDay, /pas le même jour/);
-		await expectRefused(party.id, early, 'Paul Martin est déjà attendu à 19 h 00.');
+		await expectRefused(party.id, early, 'On attend déjà Paul Martin à 19 h 00.');
 	});
 
 	it('a time removed meanwhile, or that has ended', async () => {
@@ -355,7 +355,7 @@ describe('is refused, and nothing changes', () => {
 
 	it('a page that shows an hour the Guest no longer has', async () => {
 		const party = await booked({ eventSessionId: late });
-		await expectRefused(party.id, early, 'Cette réservation a déjà été déplacée : Paul Martin est attendu à 21 h 15.');
+		await expectRefused(party.id, early, 'Cette réservation a déjà été déplacée : on attend Paul Martin à 21 h 15.');
 	});
 
 	it('a request without a time, or written by hand', async () => {

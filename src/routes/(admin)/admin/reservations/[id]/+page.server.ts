@@ -638,7 +638,7 @@ export const actions: Actions = {
 			// The places as they are now, which may not be what the panel showed.
 			const exceeded = result.seatsLeft !== null && result.seatsLeft < 0;
 			const message = [
-				`${result.guestName} est attendu à ${result.hour}.`,
+				`On attend ${result.guestName} à ${result.hour}.`,
 				exceeded && `${placesLeftFr(result.seatsLeft)}.`,
 				result.email === 'failed' && 'L’email n’est pas parti.',
 			].filter(Boolean).join(' ');

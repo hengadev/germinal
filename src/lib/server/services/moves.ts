@@ -261,11 +261,11 @@ export async function moveReservationAsAdmin(input: MoveInput & { fromSeatingId:
 		if (status !== 'confirmed') return 'Cette réservation n’est pas confirmée.';
 		const hour = hourOf(from.startTime, from.timeZone);
 		if (from.id !== input.fromSeatingId) {
-			return `Cette réservation a déjà été déplacée : ${guestName} est attendu à ${hour}.`;
+			return `Cette réservation a déjà été déplacée : on attend ${guestName} à ${hour}.`;
 		}
 		if (mealIsOver(meal, now)) return 'Ce repas est terminé : la réservation ne peut plus être déplacée.';
 		if (!to) return 'Cet horaire n’existe plus. Choisissez-en un autre.';
-		if (to.id === from.id) return `${guestName} est déjà attendu à ${hour}.`;
+		if (to.id === from.id) return `On attend déjà ${guestName} à ${hour}.`;
 		if (to.eventId !== from.eventId || String(to.day) !== String(from.day)) {
 			return 'Cet horaire n’est pas le même jour. Choisissez-en un autre.';
 		}
