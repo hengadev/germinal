@@ -457,7 +457,7 @@
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle
                             </th>
-                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider xl:whitespace-nowrap">
                                 Assigné le
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
@@ -487,7 +487,7 @@
                                 <td class="px-4 xl:px-6 py-4">
                                     {@render roleOf(staff, "px-2 py-1")}
                                 </td>
-                                <td class="px-4 xl:px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4 xl:whitespace-nowrap">
                                     <p class="text-sm text-muted-foreground">
                                         {shortDate(new Date(staff.createdAt), PARIS)}
                                     </p>

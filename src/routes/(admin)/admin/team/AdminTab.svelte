@@ -147,7 +147,7 @@
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle
                             </th>
-                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">
                                 Créé le
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
@@ -190,7 +190,7 @@
                                         {admin.role}
                                     </span>
                                 </td>
-                                <td class="px-4 xl:px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4 whitespace-nowrap">
                                     <p class="text-sm text-muted-foreground">{formatDate(admin.createdAt)}</p>
                                 </td>
                                 <td class="px-4 xl:px-6 py-4">
