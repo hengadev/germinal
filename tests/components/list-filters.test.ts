@@ -14,7 +14,7 @@ import WithToasts from './WithToasts.svelte';
 import Emails from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import Waitlist from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
 import EventBookings from '../../src/routes/(admin)/admin/events/[id]/Reservations.svelte';
-import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
+import TalentsTab from '../../src/routes/(admin)/admin/talents/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
 
@@ -158,15 +158,15 @@ describe('the talents', () => {
 	const talents = [{ id: 't1', firstName: 'Nora', lastName: 'Bel', roleEn: 'Chef', bioEn: '', published: true }];
 
 	it('keeps the search in the address, beside the tab', async () => {
-		goTo('/admin/team?onglet=talents&q=nora');
-		render(TalentsTab, { talents, categories: [] });
+		goTo('/admin/talents?onglet=talents&q=nora');
+		render(TalentsTab, { talents });
 		expect(value('Rechercher un talent')).toBe('nora');
 		await type('Rechercher un talent', 'zzz');
 		await after();
-		expect(shown()).toBe('/admin/team?onglet=talents&q=zzz');
+		expect(shown()).toBe('/admin/talents?onglet=talents&q=zzz');
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
 		await after();
-		expect(shown()).toBe('/admin/team?onglet=talents');
+		expect(shown()).toBe('/admin/talents?onglet=talents');
 		expect(screen.getAllByText('Nora Bel').length).toBeGreaterThan(0);
 	});
 });
