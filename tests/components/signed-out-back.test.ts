@@ -19,14 +19,15 @@ const INES = 'signed_in=ines';
 const reload = vi.fn();
 let listeners: [string, EventListener, boolean?][] = [];
 
-/** What the browser does with the script of a page it opens. */
-function runScript() {
-	new Function('location', 'addEventListener', script)(
+/** What the browser does with the script of a page it opens, and how it came to it. */
+function runScript(cameBy = 'navigate') {
+	new Function('location', 'addEventListener', 'performance', script)(
 		{ reload },
 		(type: string, listener: EventListener, capture?: boolean) => {
 			listeners.push([type, listener, capture]);
 			window.addEventListener(type, listener, capture);
-		}
+		},
+		{ getEntriesByType: () => [{ type: cameBy }] }
 	);
 }
 
@@ -91,6 +92,18 @@ describe('a page given back by the browser', () => {
 
 		expect(hidden()).toBe(true);
 		expect(reload).toHaveBeenCalledOnce();
+	});
+
+	it('is not read again for ever where the browser refuses the cookie', () => {
+		draw(INES);
+		signOut();
+		runScript('reload');
+
+		expect(hidden()).toBe(false);
+		expect(reload).not.toHaveBeenCalled();
+
+		givenBack();
+		expect(hidden()).toBe(true);
 	});
 
 	it('is left alone when it was not given back', () => {

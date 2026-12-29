@@ -64,7 +64,9 @@
 					location.reload();
 				};
 				addEventListener('pageshow', (event) => event.persisted && check());
-				check();
+				// Just read again, it comes from the server: where the browser refuses the cookie,
+				// the page must not be read again for ever.
+				if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') check();
 			})();
 		</script>
 	</head>
