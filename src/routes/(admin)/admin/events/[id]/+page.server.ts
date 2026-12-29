@@ -506,6 +506,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}
 };
 
+async function setBookingsClosedFromEditor(formData: FormData, eventId: string, adminId: string, closed: boolean) {
+	const seatingId = formData.get('seatingId');
+	if (typeof seatingId !== 'string' || !seatingId) return fail(400, { error: 'Aucune séance choisie.' });
+	const { setSeatingClosedByAdmin } = await import('#lib/server/services/admin-seating-closing.ts');
+	const result = await setSeatingClosedByAdmin({ eventId, seatingId, closed, adminId });
+	if (!result.ok) return fail(422, { error: result.error });
+	return { success: result.message };
+}
+
 const editorActions: Actions = {
 	// Save the staff Brief (issue 032): the general part plus one part
 	// per Staff role assigned on the Event, written in the Équipe tab.
@@ -1044,6 +1053,17 @@ const editorActions: Actions = {
 			logger.error({ err }, 'Save seatings error');
 			return fail(500, { error: 'Échec de l’enregistrement des séances.' });
 		}
+	},
+
+	// « Fermer aux réservations » and « Rouvrir » act at once, apart from any save of the tab.
+	closeBookings: async ({ request, params, locals }) => {
+		requireAdmin(locals);
+		return setBookingsClosedFromEditor(await request.formData(), params.id, locals.user!.id, true);
+	},
+
+	reopenBookings: async ({ request, params, locals }) => {
+		requireAdmin(locals);
+		return setBookingsClosedFromEditor(await request.formData(), params.id, locals.user!.id, false);
 	},
 
 	// Save the « Menus & tarifs » tab (issue 022): the Event's Menus and,

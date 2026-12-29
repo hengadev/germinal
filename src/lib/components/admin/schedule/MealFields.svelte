@@ -6,6 +6,8 @@
 	import { Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
+	import SeatingClosings from './SeatingClosings.svelte';
+	import { getSeatingClosing } from './seating-closing.svelte.ts';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
 	import { plain } from '#lib/utils/french-dates.ts';
 	import {
@@ -78,6 +80,15 @@
 		/** Menus-only mode (issue 082): the price per guest stays hidden. */
 		menusOnly?: boolean;
 	} = $props();
+
+	const closing = getSeatingClosing();
+	// « En vente » alone would say that a closed time is on sale.
+	const closedNote = $derived.by(() => {
+		const rows = closing?.rows(dates, kind) ?? [];
+		const closed = rows.filter((row) => row.closedAt).length;
+		if (closed === 0) return '';
+		return closed === rows.length ? 'Mais les réservations sont fermées.' : 'Sauf pour les séances fermées aux réservations.';
+	});
 
 	// A mention, not a check: an open capacity is a choice.
 	const unlimited = $derived(value.capacity === null && words.venueCapacity == null && !mixed('capacity'));
@@ -323,6 +334,7 @@
 						Séance
 					</button>
 				</div>
+				<SeatingClosings {kind} {dates} />
 				{#if openStart && onsetinfo}
 					{@const start = openStart}
 					{@const info = infoAt(value, start)}
@@ -567,6 +579,9 @@
 							{#if option.help && !value[option.field]}
 								<span class="basis-full pl-6 text-xs text-muted-foreground">{option.help}</span>
 							{/if}
+							{#if option.field === 'published' && value.published && closedNote}
+								<span class="basis-full pl-6 text-xs text-foreground-alt">{closedNote}</span>
+							{/if}
 						</div>
 					{/if}
 				{/each}
@@ -577,5 +592,6 @@
 			Pas de {MEAL[kind].toLowerCase()}{base ? (base.served ? ' ces jours-là' : '') : ''}.{#if !shows('served')}
 				Il se règle dans « Dates &amp; séances ».{/if}
 		</p>
+		<SeatingClosings {kind} {dates} />
 	{/if}
 </div>
