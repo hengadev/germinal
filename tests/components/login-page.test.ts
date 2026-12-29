@@ -110,7 +110,7 @@ describe('what the login page says', () => {
 	});
 
 	it('does not bring back an older refusal while the try after a failure is on its way', async () => {
-		answerWith({ type: 'error', error: { message: 'Failed to fetch' } });
+		answerWith({ type: 'error', error: { message: 'Failed to fetch' } } as never);
 		render(LoginPage, { data, form: { error: WRONG } });
 		const form = screen.getByLabelText<HTMLInputElement>('Adresse email').form!;
 		await fireEvent.submit(form);
