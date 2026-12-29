@@ -4,8 +4,7 @@
  * and a form without an answer keeps the page.
  */
 import { untrack } from 'svelte';
-import type { SubmitFunction } from '$app/forms';
-import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+import { sending, type Options } from './sending.svelte.ts';
 
 /** The server trims what it stores, and a textarea has its own ends of line. */
 const same = (a: string, b: string) => a.replace(/\r\n/g, '\n').trim() === b.replace(/\r\n/g, '\n').trim();
@@ -14,14 +13,13 @@ export function typedFields<T extends Record<string, string>>(
 	/** Whose fields they are: another one starts again from what is saved. */
 	key: () => string,
 	saved: () => T,
-	/** What the server gave back with a refusal, and whether it has just saved. */
-	answered: { typed?: Partial<T>; saved?: boolean } = {}
+	/** What the server gave back with a refusal, and why, and whether it has just saved. */
+	answered: { typed?: Partial<T>; error?: string; saved?: boolean } = {}
 ) {
 	let shown = untrack(key);
 	const values = $state<T>({ ...untrack(saved), ...answered.typed });
 	let base = $state.raw<T>(untrack(saved));
 	let taken = $state(answered.saved ?? false);
-	let unanswered = $state<string | null>(null);
 	const names = Object.keys(values) as (keyof T)[];
 
 	$effect.pre(() => {
@@ -34,7 +32,7 @@ export function typedFields<T extends Record<string, string>>(
 			}
 			if (other) {
 				taken = false;
-				unanswered = null;
+				save.clear();
 			}
 			base = next;
 			shown = whose;
@@ -51,26 +49,36 @@ export function typedFields<T extends Record<string, string>>(
 		base = stored;
 	}
 
-	const send: SubmitFunction = () => {
-		const sent = { ...$state.snapshot(values) } as T;
-		taken = false;
-		unanswered = null;
-		return async ({ result, update }) => {
-			unanswered = requestFailure(result);
-			if (result.type === 'error') return;
+	/** A button that sends the fields: « Enregistrer », or one that saves them on its way elsewhere. */
+	function sends(options: Partial<Options> = {}) {
+		let sent = values as T;
+		return sending({
+			says: 'text',
+			reset: false,
+			inPage: true,
+			...options,
+			before: () => {
+				sent = { ...$state.snapshot(values) } as T;
+				taken = false;
+			},
+			after: () => {
+				accept(sent, saved());
+				taken = true;
+			},
 			// The answer leads to another page, with what was sent saved: nothing left to ask
 			// about. Not so when the session has ended, and the login page opens.
-			if (result.type === 'redirect' && !result.location.startsWith('/login')) accept(sent, sent);
-			await update({ reset: false });
-			if (result.type !== 'success') return;
-			accept(sent, saved());
-			taken = true;
-		};
-	};
+			leaving: (location) => {
+				if (!location.startsWith('/login')) accept(sent, sent);
+			}
+		});
+	}
+	const save = sends({ refused: answered.error });
 
 	return {
 		values,
-		send,
+		/** « Enregistrer ». */
+		save,
+		sends,
 		/** Leaving now loses nothing that is wanted: the page itself is being erased. */
 		letGo: () => accept(values, { ...values }),
 		get dirty() {
@@ -79,9 +87,6 @@ export function typedFields<T extends Record<string, string>>(
 		/** « Enregistré », until the next key. */
 		get justSaved() {
 			return taken && !dirty();
-		},
-		get unanswered() {
-			return unanswered;
 		},
 		typing() {
 			taken = false;

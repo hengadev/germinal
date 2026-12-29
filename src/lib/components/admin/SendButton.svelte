@@ -12,6 +12,7 @@
 		doing,
 		iconOnly = false,
 		disabled = false,
+		element = $bindable(),
 		type = 'submit',
 		class: look = '',
 		children,
@@ -23,11 +24,13 @@
 		/** The name of the button is an icon: what it does is only for a screen reader. */
 		iconOnly?: boolean;
 		class?: string;
+		/** The button itself, for a form that names it. */
+		element?: HTMLButtonElement;
 		children: Snippet;
 	} = $props();
 </script>
 
-<button {...rest} {type} disabled={busy || disabled} aria-busy={busy} class="{look} disabled:cursor-not-allowed disabled:opacity-50">
+<button bind:this={element} {...rest} {type} disabled={busy || disabled} aria-busy={busy} class="{look} disabled:cursor-not-allowed disabled:opacity-50">
 	<span class="inline-grid items-center justify-items-center *:[grid-area:1/1]">
 		<span class="inline-flex items-center justify-center gap-2 {busy ? 'invisible' : ''}" aria-hidden={busy || undefined}>
 			{@render children()}

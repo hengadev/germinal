@@ -70,7 +70,7 @@ export function toastProblem(toast: Pick<ToastState, 'error'>, { text, signIn }:
 type Answer = Record<string, any>;
 type Submission = Parameters<SubmitFunction>[0];
 
-interface Options {
+export interface Options {
 	says: Says;
 	/** For an action without fields: said by an error toast, not in the page. */
 	toast?: Pick<ToastState, 'error'>;
@@ -88,13 +88,18 @@ interface Options {
 	leaving?: (location: string) => void;
 	/** Not done. `answer`: only when the server has refused. `true`: said there already. */
 	failed?: (problem: Problem, answer?: Answer) => unknown;
+	/** The page takes something of a refusal too, from its `form`. */
+	inPage?: boolean;
+	/** Refused without JavaScript: the page opens with the reason. */
+	refused?: string;
 	/** As SvelteKit's: `false` leaves the fields as they are after a success. */
 	reset?: boolean;
 }
 
-export function sending({ says, toast, refusal = 'Une erreur est survenue.', reason, before, done, after, leaving, failed, reset }: Options) {
+export function sending(options: Options) {
+	const { says, toast, refusal = 'Une erreur est survenue.', reason, before, done, after, leaving, failed, reset } = options;
 	let busy = $state(false);
-	let problem = $state.raw<Problem | null>(null);
+	let problem = $state.raw<Problem | null>(options.refused ? { text: options.refused } : null);
 
 	async function fail(what: Problem, answer?: Answer) {
 		if (failed && (await failed(what, answer)) === true) return;
@@ -130,6 +135,7 @@ export function sending({ says, toast, refusal = 'Une erreur est survenue.', rea
 				} else if (result.type === 'failure') {
 					const answer: Answer = result.data ?? {};
 					const text = (reason ? reason(answer, result.status) : answer.error) || refusal;
+					if (options.inPage) await update({ navigate: false });
 					await fail({ text, field: answer.field }, answer);
 				} else {
 					await fail(problemOf(statusOf(result), says));

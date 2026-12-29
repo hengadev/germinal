@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
+import ClientPage from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
@@ -97,5 +98,41 @@ describe('a category', () => {
 		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Ce slug existe déjà.'));
 		expect(screen.getByLabelText('Nom d\'affichage')).toHaveValue('Danse');
 		expect(update).not.toHaveBeenCalled();
+	});
+});
+
+describe('a client', () => {
+	const open = () => render(ClientPage, {
+		data: {
+			guest: {
+				name: 'Greta Olsen', email: 'greta@example.com', tags: [], notes: null, reservations: [], visits: 0, guestsArrived: 0, noShows: 0,
+				amounts: [], newsletter: { subscribed: false, since: null }, upcoming: 0, lastVisit: null,
+			},
+			tagSuggestions: [],
+		} as never,
+		form: null,
+	});
+
+	it('keeps the note when the session has ended, and saves it with the same button', async () => {
+		answerWith(ENDED);
+		open();
+		await type('Note privée', 'Allergique aux noix');
+		await press('Enregistrer');
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(SESSION));
+		expect(screen.getByLabelText('Note privée')).toHaveValue('Allergique aux noix');
+		expect(update).not.toHaveBeenCalled();
+
+		answerWith({ type: 'success', status: 200, location: '/', data: { success: true } });
+		await press('Enregistrer');
+		expect(await screen.findByText('Enregistré')).toBeVisible();
+		expect(received.map((form) => form.get('note'))).toEqual(['Allergique aux noix', 'Allergique aux noix']);
+	});
+
+	it('says in the window why the data was not erased', async () => {
+		answerWith({ type: 'failure', status: 409, location: '/', data: { eraseError: 'Une réservation est à venir.' } });
+		open();
+		await press('Supprimer les données du client');
+		await press('Supprimer définitivement');
+		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Une réservation est à venir.'));
 	});
 });
