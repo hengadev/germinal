@@ -58,7 +58,7 @@ describe('exportReservationsToCSV', () => {
 							endTime: new Date('2026-01-02T23:00:00Z'),
 							event: {
 								titleEn: 'Summer Festival',
-								titleFr: "Festival d'été",
+								titleFr: "Festival d'été", timeZone: 'Europe/Paris',
 							},
 						},
 					},
@@ -82,7 +82,7 @@ describe('exportReservationsToCSV', () => {
 							endTime: new Date('2026-01-03T23:00:00Z'),
 							event: {
 								titleEn: 'Winter Gala',
-								titleFr: "Gala d'hiver",
+								titleFr: "Gala d'hiver", timeZone: 'Europe/Paris',
 							},
 						},
 					},
@@ -97,9 +97,10 @@ describe('exportReservationsToCSV', () => {
 		// non-existent `.title` field instead of `.titleEn`/`.titleFr`.
 		const csv = await exportReservationsToCSV({ search: 'festival' });
 
-		expect(csv).toContain('Summer Festival');
-		expect(csv).toContain('Opening Night');
-		expect(csv).not.toContain('Winter Gala');
+		// Found by the English name, written with the French one.
+		expect(csv).toContain("Festival d'été");
+		expect(csv).toContain("Soirée d'ouverture");
+		expect(csv).not.toContain("Gala d'hiver");
 	});
 	it('exports the Dietary Requirements and their consent instant (issue 041)', async () => {
 		findManyMock.mockReturnValue(
@@ -124,7 +125,7 @@ describe('exportReservationsToCSV', () => {
 						titleFr: "Soirée d'ouverture",
 						startTime: new Date('2026-01-02T20:00:00Z'),
 						endTime: new Date('2026-01-02T23:00:00Z'),
-						event: { titleEn: 'Summer Festival', titleFr: "Festival d'été" },
+						event: { titleEn: 'Summer Festival', titleFr: "Festival d'été", timeZone: 'Europe/Paris' },
 					},
 				},
 			]),
@@ -137,7 +138,7 @@ describe('exportReservationsToCSV', () => {
 		expect(columns).toContain('Dietary Requirements');
 		expect(columns).toContain('Dietary Consent At');
 		expect(row).toContain('"Allergie aux noix, végétarienne"');
-		expect(row).toContain('2026-01-01 10:00:00');
+		expect(row).toContain('2026-01-01 11:00');
 	});
 });
 
@@ -161,7 +162,7 @@ describe('arrayToCSV — formula neutralisation', () => {
 			[{ Amount: -12.5, At: new Date('2026-01-02T03:04:05Z'), Plain: 'Vegetarian' }],
 			['Amount', 'At', 'Plain']
 		);
-		expect(csv.split('\n')[1]).toBe('-12.5,2026-01-02 03:04:05,Vegetarian');
+		expect(csv.split('\n')[1]).toBe('-12.5,2026-01-02 04:04,Vegetarian');
 	});
 
 	it('still quotes commas, quotes and newlines after neutralising', async () => {
