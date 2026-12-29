@@ -94,7 +94,7 @@
 
 	let height = $state(0);
 	/** Taller than the screen lets it be: a finger scrolls it. */
-	const scrolls = $derived(height > 0 && drawerEl !== null && drawerEl.scrollHeight > drawerEl.clientHeight);
+	const scrolls = $derived.by(() => height > 0 && drawerEl !== null && drawerEl.scrollHeight > drawerEl.clientHeight);
 	/** Pulled down from its top, it closes; from lower, it goes back up. */
 	let fromTop = true;
 
