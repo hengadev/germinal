@@ -12,6 +12,7 @@ import { runMigrations } from '#lib/server/db/index.ts';
 import { initMonitoring, captureException } from '#lib/server/monitoring.ts';
 import { logger } from '#lib/server/logger.ts';
 import { redactUrl } from '#lib/utils/redaction.ts';
+import { fixedLang } from '#lib/utils/page-lang.ts';
 import { trackHttpRequest } from '#lib/server/metrics.ts';
 import { generateToken } from '#lib/server/csrf.ts';
 import { getMaintenanceState, isMaintenanceBypassPath, maintenanceResponse } from '#lib/server/maintenance.ts';
@@ -121,8 +122,13 @@ const handleRequest: Handle = async ({ event, resolve }) => {
 
 	// The icons, colours and install links of the site and environment served
 	const site = siteOf(hostname, event.route.id);
+	// app.html says French, the language the server draws in: only a page in English says otherwise.
+	const inEnglish = fixedLang(event.route.id, event.url) === 'en';
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => withSiteHead(html, site, hostname)
+		transformPageChunk: ({ html }) => {
+			const page = withSiteHead(html, site, hostname);
+			return inEnglish ? page.replace('<html lang="fr">', '<html lang="en">') : page;
+		}
 	});
 
 	return response;

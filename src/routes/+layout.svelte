@@ -9,17 +9,25 @@
     import Logo from '#lib/components/Logo.svelte';
     import LaunchScreen from '#lib/components/launch/LaunchScreen.svelte';
     import { reloadIfReady, versionReady } from '#lib/pwa/new-version.svelte.ts';
+    import { fixedLang } from '#lib/utils/page-lang.ts';
 
     let { children } = $props();
 
     setupI18n();
 
-    // Update HTML lang attribute when locale changes
+    // The language that the page shows: the visitor's on the public site, the page's own elsewhere.
+    const lang = $derived(fixedLang(page.route.id, page.url));
     $effect(() => {
-        if (browser && $locale) {
-            document.documentElement.lang = $locale;
+        // Read on every page: svelte-i18n writes its own locale there each time it changes.
+        const visitors = $locale;
+        const shown = lang ?? visitors;
+        if (browser && shown) {
+            document.documentElement.lang = shown;
         }
     });
+
+    // The login and the password pages hold no translated text: they do not wait for any.
+    const waits = $derived($isLoading && !page.route.id?.startsWith('/(auth)/'));
 
     // The service worker: it keeps the site's files in the browser, and the page that says "Pas de
     // réseau" ready. A new version takes over at once (`autoUpdate`), in every open tab; the page
@@ -43,7 +51,7 @@
     {/if}
 </svelte:head>
 
-{#if $isLoading}
+{#if waits}
     <div class="flex items-center justify-center min-h-screen">
         <Logo class="block h-6 w-auto animate-fade-pulse" />
     </div>
