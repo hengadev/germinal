@@ -5,7 +5,7 @@
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { untrack } from 'svelte';
 
@@ -25,6 +25,9 @@
 		filterKey;
 		untrack(() => (selectedEntries = new Set()));
 	});
+
+	const selectClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 
 	// Get status badge
 	function getNotifiedBadge(notified: boolean) {
@@ -100,54 +103,41 @@
 	<title>Liste d'Attente | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
-	<div class="mb-8">
+<div class="container mx-auto px-4 py-4 lg:py-12">
+	<div class="mb-4 lg:mb-8">
 		<h1 class="text-3xl lg:text-4xl font-bold mb-2">Gestion de la Liste d'Attente</h1>
-		<p class="text-muted-foreground">Gérer les entrées de la liste d'attente et les notifications</p>
+		<p class="text-muted-foreground text-sm lg:text-base">Inscriptions et notifications</p>
 	</div>
 
-	<!-- Filters -->
-	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<div class="flex flex-col sm:flex-row gap-4">
-			<!-- Session Filter -->
-			<div class="flex-1">
-				<label for="sessionFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Session</label>
-				<select
-					id="sessionFilter"
-					value={data.filters.session}
-					onchange={(event) => list.choose({ session: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				>
+	<ListFilters
+		active={[data.filters.session, data.filters.notified].filter(Boolean).length}
+		results={data.waitlistEntries.length}
+		{filtered}
+		onreset={showAll}
+	>
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-session" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Session</label>
+				<select id="{id}-session" value={data.filters.session} onchange={(event) => list.choose({ session: event.currentTarget.value })} class={selectClass}>
 					<option value="">Toutes les Sessions</option>
 					{#each data.sessions as session}
 						<option value={session.id}>{session.title}</option>
 					{/each}
 				</select>
 			</div>
-
-			<!-- Notified Filter -->
-			<div class="flex-1">
-				<label for="notifiedFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
-				<select
-					id="notifiedFilter"
-					value={data.filters.notified}
-					onchange={(event) => list.choose({ notified: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				>
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-notified" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
+				<select id="{id}-notified" value={data.filters.notified} onchange={(event) => list.choose({ notified: event.currentTarget.value })} class={selectClass}>
 					<option value="">Tous les Statuts</option>
 					<option value="pending">En attente de notification</option>
 					<option value="notified">Déjà notifié</option>
 				</select>
 			</div>
-
-		</div>
-
-		<!-- Results count -->
-		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+		{/snippet}
+		{#snippet summary()}
 			<span>Affichage de {data.waitlistEntries.length} entrées</span>
-			<ResetFilters shown={filtered} onreset={showAll} />
-		</div>
-	</div>
+		{/snippet}
+	</ListFilters>
 
 	{#if data.waitlistEntries.length === 0 && filtered}
 		<NoResult onreset={showAll} />
@@ -340,17 +330,14 @@
 							class="w-4 h-4 mt-1 rounded border-border-input flex-shrink-0"
 						/>
 						<div class="flex-1 min-w-0">
-							<div class="flex items-start justify-between gap-2 mb-1">
-								<h2 class="font-semibold text-foreground truncate">
-									{entry.name}
-								</h2>
-								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {notifiedBadge.class} rounded-full flex-shrink-0">
-									{#if notifiedBadge.icon}
-										<svelte:component this={notifiedBadge.icon} size={10} />
-									{/if}
-									{notifiedBadge.text}
-								</span>
-							</div>
+							<!-- The name has its own line: the label never takes its place. -->
+							<h2 class="font-semibold text-foreground break-words">{entry.name}</h2>
+							<span class="my-1 inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {notifiedBadge.class} rounded-full">
+								{#if notifiedBadge.icon}
+									<svelte:component this={notifiedBadge.icon} size={10} />
+								{/if}
+								{notifiedBadge.text}
+							</span>
 							<p class="text-sm text-muted-foreground truncate">{entry.email}</p>
 							{#if entry.phone}
 								<p class="text-sm text-muted-foreground flex items-center gap-1">

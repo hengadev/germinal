@@ -1,6 +1,6 @@
 import { logger } from '#lib/server/logger.ts';
-import { exportReservationsToCSV, exportPaymentsToCSV, exportWaitlistToCSV, exportAnalyticsToCSV } from '#lib/server/services/export.ts';
-import { env } from '#lib/server/env.ts';
+import { csvResponse } from '#lib/server/csv-response.ts';
+import { reservationsFile } from '#lib/server/services/export.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { RequestHandler } from './$types';
 
@@ -10,7 +10,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ url, locals }) => {
 	requireAdmin(locals);
 	const status = url.searchParams.get('status');
-	const limit = parseInt(url.searchParams.get('limit') || '1000');
+	const sort = url.searchParams.get('sort') || undefined;
 	const search = url.searchParams.get('search') || undefined;
 	const seatingId = url.searchParams.get('seating') || undefined;
 	if (seatingId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seatingId)) {
@@ -18,19 +18,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	}
 
 	try {
-		const csv = await exportReservationsToCSV({
-			limit,
-			status: status || undefined,
-			search,
-			seatingId,
-		});
-
-		return new Response(csv, {
-			headers: {
-				'Content-Type': 'text/csv',
-				'Content-Disposition': `attachment; filename="reservations-${Date.now()}.csv"`,
-			},
-		});
+		return await csvResponse(reservationsFile({ status: status || undefined, search, seatingId, sort }), 'reservations');
 	} catch (error) {
 		logger.error({ err: error }, 'Export reservations error');
 		return new Response('Failed to export reservations', { status: 500 });

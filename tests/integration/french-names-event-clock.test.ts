@@ -9,7 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { events, eventSessions, payments, reservations, waitlist } from '../../src/lib/server/db/schema';
-import { filterReservations } from '../../src/lib/utils/balance-due';
 import WithToasts from '../components/WithToasts.svelte';
 import { closeTestDatabase, getTestDatabase, seedServiceForSession, setupTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
@@ -106,7 +105,7 @@ const show = (component: unknown, data: unknown) =>
 
 const load = {
 	dashboard: async () => (await import('../../src/routes/(admin)/admin/+page.server')).load(asAdmin('/admin')) as Promise<any>,
-	reservations: async () => (await import('../../src/routes/(admin)/admin/reservations/+page.server')).load(asAdmin('/admin/reservations')) as Promise<any>,
+	reservations: async (address = '') => (await import('../../src/routes/(admin)/admin/reservations/+page.server')).load(asAdmin(`/admin/reservations${address}`)) as Promise<any>,
 	booking: async (id: string) =>
 		(await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server')).load(asAdmin(`/admin/reservations/${id}`, { id })) as Promise<any>,
 	invitation: async () => (await import('../../src/routes/(admin)/admin/reservations/new/+page.server')).load(asAdmin('/admin/reservations/new')) as Promise<any>,
@@ -208,9 +207,9 @@ describe('the names', () => {
 	it('are found in the search of Réservations in French and in English', async () => {
 		await booked();
 		await booked({ titleFr: 'Braises', titleEn: 'Embers' }, new Date('2099-03-12T18:00:00Z'));
-		const { reservations: rows } = await load.reservations();
 		for (const search of ['hiver', 'winter']) {
-			expect(filterReservations<any>(rows, { search }).map((r) => r.eventTitle), search).toEqual(['Table d’hiver']);
+			const { reservations: rows } = await load.reservations(`?q=${search}`);
+			expect(rows.map((r: any) => r.eventTitle), search).toEqual(['Table d’hiver']);
 		}
 	});
 });
@@ -229,16 +228,20 @@ describe('the Day of a Seating, after its name', () => {
 		await booked({}, new Date('2099-02-11T18:00:00Z'));
 		const { dashboard, reservations, waitlist } = await pages();
 		const name = 'Dîner, mercredi 11 février 2099, 19 h 00';
-		for (const page of [dashboard, reservations, waitlist]) expect(page).toContain(name);
+		for (const page of [dashboard, waitlist]) expect(page).toContain(name);
 		expect(dashboard).not.toContain(`${name} ·`);
-		for (const page of [reservations, waitlist]) expect(page).not.toContain(`${name} 11 févr. 2099`);
+		expect(waitlist).not.toContain(`${name} 11 févr. 2099`);
+		// The list of Réservations says the Day and hour of every meal, and no name made of them.
+		expect(reservations).toContain('Table d’hiver mer. 11 févr. 2099 · 19 h 00 2 ·');
+		expect(reservations).not.toContain(name);
 	});
 
 	it('follows a title of its own', async () => {
 		const { eventId } = await booked({}, new Date('2099-02-11T18:00:00Z'), 'Second service');
 		const { dashboard, reservations, waitlist } = await pages();
 		expect(dashboard).toContain('Second service · 11 févr. 2099 à 19 h 00');
-		for (const page of [reservations, waitlist]) expect(page).toContain('Second service 11 févr. 2099');
+		expect(waitlist).toContain('Second service 11 févr. 2099');
+		expect(reservations).toContain('mer. 11 févr. 2099 · 19 h 00 · Second service');
 		// The same bookings, in the Event's own page.
 		expect((await load.event(eventId)).reservations).toMatchObject([{ sessionTitle: 'Second service', titled: true }]);
 	});

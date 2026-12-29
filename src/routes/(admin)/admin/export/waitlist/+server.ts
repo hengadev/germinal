@@ -1,26 +1,17 @@
 import { logger } from '#lib/server/logger.ts';
-import { exportWaitlistToCSV } from '#lib/server/services/export.ts';
+import { csvResponse } from '#lib/server/csv-response.ts';
+import { waitlistFile } from '#lib/server/services/export.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { RequestHandler } from './$types';
 
 /**
  * Export waitlist to CSV
  */
-export const GET: RequestHandler = async ({ url, locals }) => {
+export const GET: RequestHandler = async ({ locals }) => {
 	requireAdmin(locals);
-	const limit = parseInt(url.searchParams.get('limit') || '1000');
 
 	try {
-		const csv = await exportWaitlistToCSV({
-			limit,
-		});
-
-		return new Response(csv, {
-			headers: {
-				'Content-Type': 'text/csv',
-				'Content-Disposition': `attachment; filename="waitlist-${Date.now()}.csv"`,
-			},
-		});
+		return await csvResponse(waitlistFile(), 'waitlist');
 	} catch (error) {
 		logger.error({ err: error }, 'Export waitlist error');
 		return new Response('Failed to export waitlist', { status: 500 });

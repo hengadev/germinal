@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { reservations, payments, eventSessions, events, waitlist, users, subscribers } from '../db/schema';
-import { eq, and, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
+import { eq, and, asc, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { arrivedByReservation } from './check-ins';
 import { giftCardPaidAtDoor } from './door-payments';
 import { env } from '../env';
@@ -8,8 +8,9 @@ import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { dayOf } from '#lib/utils/event-time.ts';
 import { fileDateTime, PARIS } from '#lib/utils/french-dates.ts';
-import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
-import { reservationAmounts, balanceToCollect, reservationSearchable } from '#lib/utils/balance-due.ts';
+import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+import { arrangeReservations } from '#lib/utils/reservation-arrange.ts';
+import { reservationsInOrder, reservationsToArrange } from './reservation-list';
 import { analyticsFigures, RANGE_DAYS, type DateRange } from '#lib/utils/analytics.ts';
 import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
 import { getAnalytics } from './analytics';
@@ -24,15 +25,39 @@ export function arrayToCSV(data: Record<string, unknown>[], headers: string[]): 
 	csvRows.push(headers.map(h => escapeCSV(h)).join(','));
 
 	// Add data rows
-	for (const row of data) {
-		const values = headers.map(header => {
-			const value = row[header];
-			return escapeCSV(formatCellValue(value));
-		});
-		csvRows.push(values.join(','));
-	}
+	for (const row of data) csvRows.push(csvLine(row, headers));
 
 	return csvRows.join('\n');
+}
+
+function csvLine(row: Record<string, unknown>, headers: string[]): string {
+	return headers.map((header) => escapeCSV(formatCellValue(row[header]))).join(',');
+}
+
+/** Rows read at once: a file holds every row that matches, whatever their number. */
+export const EXPORT_BATCH = 1000;
+
+/**
+ * A file, a batch at a time. The ids are read once, in the order of the file: what comes in
+ * while it is being sent moves no row from one batch to another.
+ */
+async function* csvFile(
+	headers: string[],
+	ids: string[],
+	read: (batch: string[]) => Promise<Record<string, unknown>[]>,
+	bom = ''
+): AsyncGenerator<string> {
+	for (let from = 0; from === 0 || from < ids.length; from += EXPORT_BATCH) {
+		const rows = from < ids.length ? await read(ids.slice(from, from + EXPORT_BATCH)) : [];
+		const head = from === 0 ? bom + headers.map((h) => escapeCSV(h)).join(',') : '';
+		yield head + rows.map((row) => `\n${csvLine(row, headers)}`).join('');
+	}
+}
+
+async function collect(chunks: AsyncGenerator<string>): Promise<string> {
+	let text = '';
+	for await (const chunk of chunks) text += chunk;
+	return text;
 }
 
 /**
@@ -68,63 +93,71 @@ function formatCellValue(value: unknown): string {
 	return FORMULA_TRIGGER.test(text) ? `'${text}` : text;
 }
 
-/**
- * Export all reservations to CSV
- */
-export async function exportReservationsToCSV(options: {
-	limit?: number;
+const RESERVATION_HEADERS = [
+	'Reservation ID',
+	'Guest Name',
+	'Guest Email',
+	'Guest Phone',
+	'Notification Preference',
+	'Quantity',
+	'Total Amount',
+	'Deposit Paid',
+	'Balance',
+	'Balance Due',
+	'Currency',
+	'Status',
+	'Is Comp',
+	'Event',
+	'Session',
+	'Session Start (Event time zone)',
+	'Session End (Event time zone)',
+	'Event Time Zone',
+	'Payment Status',
+	'Payment Method',
+	'Dietary Requirements',
+	'Dietary Consent At',
+	'Guests Arrived',
+	'No-shows',
+	'Balance Settled',
+	'Balance Settled At',
+	'Balance Settled By',
+	'Origin',
+	'Confirmed At',
+	'Created At',
+];
+
+export interface ReservationFileQuery {
 	status?: string;
 	search?: string;
 	/** Only this Seating's (event_sessions.id) Reservations. */
 	seatingId?: string;
-	startDate?: Date;
-	endDate?: Date;
-} = {}) {
-	const { limit = 1000, status, search, seatingId, startDate, endDate } = options;
+	/** The order of the list: see `RESERVATION_SORTS`. */
+	sort?: string;
+}
 
-	const conditions = [
-		status ? eq(reservations.status, status as typeof reservations.status.enumValues[number]) : undefined,
-		seatingId ? eq(reservations.eventSessionId, seatingId) : undefined,
-	].filter((c) => c !== undefined);
-
-	const reservations_data = await db.query.reservations.findMany({
-		where: conditions.length > 0 ? and(...conditions) : undefined,
-		with: {
-			eventSession: {
-				with: {
-					event: true,
-				},
-			},
-			payment: true,
-		},
-		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
-		orderBy: [desc(reservations.createdAt)],
-		// A search reads every Reservation, as the page does: the file is cut afterwards.
-		limit: search?.trim() ? undefined : limit,
+/** Every Reservation that the list shows for the same filters, in its order. */
+export async function* reservationsFile(query: ReservationFileQuery = {}): AsyncGenerator<string> {
+	const { matched, filters } = arrangeReservations(await reservationsToArrange(), {
+		status: query.status,
+		search: query.search,
+		seating: query.seatingId,
+		sort: query.sort
 	});
+	// A Seating that nobody has booked has an empty file, not that of all the others.
+	const known = !query.seatingId || filters.seating === query.seatingId;
+	yield* csvFile(RESERVATION_HEADERS, known ? matched.map((r) => r.id) : [], reservationCells);
+}
 
-	// The same search as the page, on the same names: the file holds the rows on screen.
-	const filtered = search?.trim()
-		? fuzzyFilter(reservations_data, search, (r: typeof reservations_data[number]) =>
-				reservationSearchable({
-					id: r.id,
-					guestName: r.guestName,
-					guestEmail: r.guestEmail,
-					guestPhone: r.guestPhone,
-					// Titles are missing on an Event published unfinished (ADR 0008).
-					eventTitle: adminEventTitle(r.eventSession.event),
-					sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
-					searchAlso: [r.eventSession.event.titleEn, r.eventSession.titleEn],
-				})
-			).slice(0, limit)
-		: reservations_data;
+export const exportReservationsToCSV = (query: ReservationFileQuery = {}) => collect(reservationsFile(query));
+
+async function reservationCells(batch: string[]): Promise<Record<string, unknown>[]> {
+	const rows = await reservationsInOrder(batch);
 
 	// Arrivals (issue 023): guests already in (undone Check-ins excluded),
 	// and who settled each Balance, both fetched in one query each.
-	const ids = filtered.map((r: typeof filtered[number]) => r.id);
-	const arrived = await arrivedByReservation(ids);
+	const arrived = await arrivedByReservation(rows.map((r: (typeof rows)[number]) => r.id));
 	const settledSet = new Set<string>();
-	for (const r of filtered) {
+	for (const r of rows) {
 		const id = r.balanceSettledBy as string | null;
 		if (id !== null) settledSet.add(id);
 	}
@@ -138,7 +171,7 @@ export async function exportReservationsToCSV(options: {
 	const settlers = new Map(settlerRows.map((row: { id: string; name: string }) => [row.id, row.name]));
 	const now = new Date();
 
-	const csvData = filtered.map((r: typeof filtered[number]) => {
+	return rows.map((r: (typeof rows)[number]) => {
 		const amounts = reservationAmounts(r);
 		const balanceDue = balanceToCollect(r);
 		const guestsArrived = arrived.get(r.id) ?? 0;
@@ -181,164 +214,127 @@ export async function exportReservationsToCSV(options: {
 			'Created At': r.createdAt,
 		};
 	});
-
-	const headers = [
-		'Reservation ID',
-		'Guest Name',
-		'Guest Email',
-		'Guest Phone',
-		'Notification Preference',
-		'Quantity',
-		'Total Amount',
-		'Deposit Paid',
-		'Balance',
-		'Balance Due',
-		'Currency',
-		'Status',
-		'Is Comp',
-		'Event',
-		'Session',
-		'Session Start (Event time zone)',
-		'Session End (Event time zone)',
-		'Event Time Zone',
-		'Payment Status',
-		'Payment Method',
-		'Dietary Requirements',
-		'Dietary Consent At',
-		'Guests Arrived',
-		'No-shows',
-		'Balance Settled',
-		'Balance Settled At',
-		'Balance Settled By',
-		'Origin',
-		'Confirmed At',
-		'Created At',
-	];
-
-	return arrayToCSV(csvData, headers);
 }
+
+const PAYMENT_HEADERS = [
+	'Payment ID',
+	'Reservation ID',
+	'Guest Email',
+	'Guest Name',
+	'Amount',
+	'Currency',
+	'Status',
+	'Refunded Amount',
+	'Stripe Payment Intent ID',
+	'Stripe Charge ID',
+	'Receipt URL',
+	'Created At',
+	'Webhook Processed At',
+];
 
 /**
  * Export all payments to CSV
  */
-export async function exportPaymentsToCSV(options: {
-	limit?: number;
-	status?: string;
-	startDate?: Date;
-	endDate?: Date;
-} = {}) {
-	const { limit = 1000, status } = options;
+export async function* paymentsFile(options: { status?: string } = {}): AsyncGenerator<string> {
+	const order = [desc(payments.createdAt), asc(payments.id)];
+	const ids = await db
+		.select({ id: payments.id })
+		.from(payments)
+		.where(options.status ? eq(payments.status, options.status as typeof payments.status.enumValues[number]) : undefined)
+		.orderBy(...order);
 
-	// A relational query takes its limit as an option: findMany() has no
-	// .limit() to chain.
-	const payments_data = await db.query.payments.findMany({
-		where: status
-			? eq(payments.status, status as typeof payments.status.enumValues[number])
-			: undefined,
-		with: {
-			reservation: {
-				with: {
-					eventSession: {
-						with: {
-							event: true,
+	yield* csvFile(PAYMENT_HEADERS, ids.map((row: { id: string }) => row.id), async (batch) => {
+		const payments_data = await db.query.payments.findMany({
+			where: inArray(payments.id, batch),
+			with: {
+				reservation: {
+					with: {
+						eventSession: {
+							with: {
+								event: true,
+							},
 						},
 					},
 				},
 			},
-		},
-		orderBy: [desc(payments.createdAt)],
-		limit,
+			orderBy: order,
+		});
+		return payments_data.map((p: typeof payments_data[number]) => ({
+			'Payment ID': p.id,
+			'Reservation ID': p.reservationId,
+			'Guest Email': p.reservation.guestEmail ?? '',
+			'Guest Name': p.reservation.guestName,
+			'Amount': p.amount / 100,
+			'Currency': p.currency,
+			'Status': p.status,
+			'Refunded Amount': p.refundedAmount / 100,
+			'Stripe Payment Intent ID': p.stripePaymentIntentId,
+			'Stripe Charge ID': p.stripeChargeId || '',
+			'Receipt URL': p.receiptUrl || '',
+			'Created At': p.createdAt,
+			'Webhook Processed At': p.webhookProcessedAt,
+		}));
 	});
-
-	const csvData = payments_data.map((p: typeof payments_data[number]) => ({
-		'Payment ID': p.id,
-		'Reservation ID': p.reservationId,
-		'Guest Email': p.reservation.guestEmail ?? '',
-		'Guest Name': p.reservation.guestName,
-		'Amount': p.amount / 100,
-		'Currency': p.currency,
-		'Status': p.status,
-		'Refunded Amount': p.refundedAmount / 100,
-		'Stripe Payment Intent ID': p.stripePaymentIntentId,
-		'Stripe Charge ID': p.stripeChargeId || '',
-		'Receipt URL': p.receiptUrl || '',
-		'Created At': p.createdAt,
-		'Webhook Processed At': p.webhookProcessedAt,
-	}));
-
-	const headers = [
-		'Payment ID',
-		'Reservation ID',
-		'Guest Email',
-		'Guest Name',
-		'Amount',
-		'Currency',
-		'Status',
-		'Refunded Amount',
-		'Stripe Payment Intent ID',
-		'Stripe Charge ID',
-		'Receipt URL',
-		'Created At',
-		'Webhook Processed At',
-	];
-
-	return arrayToCSV(csvData, headers);
 }
+
+export const exportPaymentsToCSV = (options: { status?: string } = {}) => collect(paymentsFile(options));
+
+const WAITLIST_HEADERS = [
+	'Entry ID',
+	'Name',
+	'Email',
+	'Phone',
+	'Notification Preference',
+	'Quantity',
+	'Notified',
+	'Notified At',
+	'Expires At',
+	'Event',
+	'Session',
+	'Session Start (Event time zone)',
+	'Event Time Zone',
+	'Created At',
+];
 
 /**
  * Export waitlist to CSV
  */
-export async function exportWaitlistToCSV(options: { limit?: number } = {}) {
-	const { limit = 1000 } = options;
+export async function* waitlistFile(): AsyncGenerator<string> {
+	const order = [desc(waitlist.createdAt), asc(waitlist.id)];
+	const ids = await db.select({ id: waitlist.id }).from(waitlist).orderBy(...order);
 
-	const waitlist_data = await db.query.waitlist.findMany({
-		with: {
-			eventSession: {
-				with: {
-					event: true,
+	yield* csvFile(WAITLIST_HEADERS, ids.map((row: { id: string }) => row.id), async (batch) => {
+		const waitlist_data = await db.query.waitlist.findMany({
+			where: inArray(waitlist.id, batch),
+			with: {
+				eventSession: {
+					with: {
+						event: true,
+					},
 				},
 			},
-		},
-		orderBy: [desc(waitlist.createdAt)],
-		limit,
+			orderBy: order,
+		});
+		return waitlist_data.map((w: typeof waitlist_data[number]) => ({
+			'Entry ID': w.id,
+			'Name': w.name,
+			'Email': w.email,
+			'Phone': w.phone || '',
+			'Notification Preference': w.notificationPreference,
+			'Quantity': w.quantity,
+			'Notified': w.notified,
+			'Notified At': w.notifiedAt,
+			'Expires At': w.expiresAt,
+			'Event': adminEventTitle(w.eventSession.event),
+			'Session': adminSeatingTitle(w.eventSession, { timeZone: w.eventSession.event.timeZone }),
+			'Session Start (Event time zone)': fileDateTime(w.eventSession.startTime, w.eventSession.event.timeZone),
+			'Event Time Zone': w.eventSession.event.timeZone,
+			'Created At': w.createdAt,
+		}));
 	});
-
-	const csvData = waitlist_data.map((w: typeof waitlist_data[number]) => ({
-		'Entry ID': w.id,
-		'Name': w.name,
-		'Email': w.email,
-		'Phone': w.phone || '',
-		'Notification Preference': w.notificationPreference,
-		'Quantity': w.quantity,
-		'Notified': w.notified,
-		'Notified At': w.notifiedAt,
-		'Expires At': w.expiresAt,
-		'Event': adminEventTitle(w.eventSession.event),
-		'Session': adminSeatingTitle(w.eventSession, { timeZone: w.eventSession.event.timeZone }),
-		'Session Start (Event time zone)': fileDateTime(w.eventSession.startTime, w.eventSession.event.timeZone),
-		'Event Time Zone': w.eventSession.event.timeZone,
-		'Created At': w.createdAt,
-	}));
-
-	const headers = [
-		'Entry ID',
-		'Name',
-		'Email',
-		'Phone',
-		'Notification Preference',
-		'Quantity',
-		'Notified',
-		'Notified At',
-		'Expires At',
-		'Event',
-		'Session',
-		'Session Start (Event time zone)',
-		'Event Time Zone',
-		'Created At',
-	];
-
-	return arrayToCSV(csvData, headers);
 }
+
+export const exportWaitlistToCSV = () => collect(waitlistFile());
 
 /** So that Excel opens a file as UTF-8, its accents with it. */
 const BOM = '\ufeff';
@@ -387,31 +383,30 @@ export async function exportAnalyticsToCSV(range: DateRange) {
  * rows only — never unsubscribed ones. UTF-8 with BOM, like the other
  * exports the Admin downloads.
  */
-export async function exportSubscribersToCSV(options: { limit?: number } = {}) {
-	const { limit = 5000 } = options;
-
-	const rows = await db
-		.select()
-		.from(subscribers)
-		.where(and(isNotNull(subscribers.confirmedAt), isNull(subscribers.unsubscribedAt)))
-		.orderBy(desc(subscribers.createdAt))
-		.limit(limit);
-
-	const csvData = rows.map((s: typeof rows[number]) => ({
-		'Email': s.email,
-		'Name': s.name ?? '',
-		'Language': s.locale ?? '',
-		'Source': s.source,
-		'Consent Date': s.consentAt,
-		'Confirmation Date': s.confirmedAt,
-		// For the sending tool: every news email links to it (one click).
-		'Unsubscribe URL': `${env.PUBLIC_URL}/unsubscribe?token=${s.unsubscribeToken}`,
-	}));
-
+export async function* subscribersFile(): AsyncGenerator<string> {
+	const listed = and(isNotNull(subscribers.confirmedAt), isNull(subscribers.unsubscribedAt));
+	const order = [desc(subscribers.createdAt), asc(subscribers.id)];
+	const ids = await db.select({ id: subscribers.id }).from(subscribers).where(listed).orderBy(...order);
 	const headers = ['Email', 'Name', 'Language', 'Source', 'Consent Date', 'Confirmation Date', 'Unsubscribe URL'];
 
-	return BOM + arrayToCSV(csvData, headers);
+	const cells = async (batch: string[]) => {
+		// Asked again: one who has left since is not written.
+		const rows = await db.select().from(subscribers).where(and(listed, inArray(subscribers.id, batch))).orderBy(...order);
+		return rows.map((s: typeof rows[number]) => ({
+			'Email': s.email,
+			'Name': s.name ?? '',
+			'Language': s.locale ?? '',
+			'Source': s.source,
+			'Consent Date': s.consentAt,
+			'Confirmation Date': s.confirmedAt,
+			// For the sending tool: every news email links to it (one click).
+			'Unsubscribe URL': `${env.PUBLIC_URL}/unsubscribe?token=${s.unsubscribeToken}`,
+		}));
+	};
+	yield* csvFile(headers, ids.map((row: { id: string }) => row.id), cells, BOM);
 }
+
+export const exportSubscribersToCSV = () => collect(subscribersFile());
 
 /**
  * Export the Admin Bilan page's filtered table to CSV (issue 058): one

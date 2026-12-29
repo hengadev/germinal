@@ -44,7 +44,7 @@
 				value = '';
 			}
 		}}
-		class="w-full h-9 pl-9 pr-16 text-sm rounded-lg border border-border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground [&::-webkit-search-cancel-button]:hidden"
+		class="w-full h-11 lg:h-9 pl-9 pr-16 text-sm rounded-lg border border-border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground [&::-webkit-search-cancel-button]:hidden"
 	/>
 	{#if value}
 		<button
