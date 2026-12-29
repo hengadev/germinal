@@ -76,3 +76,14 @@ describe('an Event with something to pay on the spot', () => {
 		expect(column()).toBe(3);
 	});
 });
+
+describe('the Seatings that someone waits for', () => {
+	it('are named with their places, and lead to their line', () => {
+		render(Reservations, {
+			data: { event: { id: 'e1' }, reservations: [], waited: [{ id: 's1', day: 'ven. 22 janv.', meal: 'Dîner de 19 h 00', seats: '12 places, aucune libre', waiting: 3 }] },
+		});
+		const list = screen.getByRole('list', { name: 'Liste d’attente' });
+		expect(list).toHaveTextContent('ven. 22 janv. · Dîner de 19 h 00 · 12 places, aucune libre 3 en attente');
+		expect(screen.getByRole('link', { name: '3 en attente' })).toHaveAttribute('href', '/admin/waitlist?session=s1');
+	});
+});

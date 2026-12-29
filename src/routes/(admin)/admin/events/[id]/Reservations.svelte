@@ -11,16 +11,20 @@
 	} from '#lib/utils/balance-due.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import WaitingLink from '#lib/components/admin/WaitingLink.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { oneOf } from '#lib/utils/one-of.ts';
+	import type { WaitedSeating } from '#lib/utils/waitlist-line.ts';
 	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
 
 	interface Props {
 		data: {
 			event: any;
 			reservations: any[];
+			/** The Seatings that someone waits for. */
+			waited?: WaitedSeating[];
 		};
 	}
 
@@ -100,6 +104,17 @@
 	const th = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
 	const td = 'px-2 first:pl-4 last:pr-4 py-1.5';
 </script>
+
+{#if data.waited?.length}
+	<ul aria-label="Liste d’attente" class="bg-background rounded-lg border border-border-card divide-y divide-border-card mb-6 text-sm">
+		{#each data.waited as seating (seating.id)}
+			<li class="flex flex-wrap items-center gap-x-3 px-4 py-1 lg:py-2.5">
+				<span class="text-foreground">{seating.day} · {seating.meal} · {seating.seats}</span>
+				<WaitingLink seatingId={seating.id} waiting={seating.waiting} />
+			</li>
+		{/each}
+	</ul>
+{/if}
 
 <!-- Filters and Search -->
 <div class="bg-background rounded-lg border border-border-card p-4 mb-6">

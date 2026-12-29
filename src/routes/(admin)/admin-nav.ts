@@ -15,6 +15,7 @@ import {
 	Contact,
 	Gift,
 	Inbox,
+	ListOrdered,
 	Mic,
 	type LucideIcon
 } from '@lucide/svelte';
@@ -48,6 +49,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
 		items: [
 			{ href: '/admin/events', label: 'Événements', icon: Calendar },
 			{ href: '/admin/reservations', label: 'Réservations', icon: Ticket },
+			{ href: '/admin/waitlist', label: 'Liste d’attente', icon: ListOrdered },
 			{ href: '/admin/clients', label: 'Clients', icon: Contact },
 			{ href: '/admin/talents', label: 'Talents', icon: Mic },
 			{ href: '/admin/cartes-cadeaux', label: 'Cartes cadeaux', icon: Gift }

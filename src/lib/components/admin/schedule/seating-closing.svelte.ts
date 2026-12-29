@@ -20,6 +20,8 @@ export interface ClosingRow {
 	closedAt: Date | string | null;
 	closedBy: string | null;
 	ended: boolean;
+	/** How many requests wait for it. */
+	waiting: number;
 }
 
 /** « Fermée aux réservations par Camille Roussel, le 25 déc. à 18 h 40 », in Paris time. */

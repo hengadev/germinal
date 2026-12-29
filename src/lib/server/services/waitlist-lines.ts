@@ -1,12 +1,12 @@
 import { asc } from 'drizzle-orm';
 import { db } from '../db';
 import { waitlist } from '../db/schema';
-import { seatingsWaitedFor, type SeatingWaitedFor } from './waitlist';
+import { countWaiting, seatingsWaitedFor, type SeatingWaitedFor } from './waitlist';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { dayOf } from '#lib/utils/event-time.ts';
 import { formatDay, hourOf, zoneNote } from '#lib/utils/french-dates.ts';
 import { hasOwnTitle, adminSeatingTitle } from '#lib/utils/seating-title.ts';
-import { freeFr, REFUSAL_FR, seatsFr, whenFr, type LineState, type WaitingLine, type WaitingPerson } from '#lib/utils/waitlist-line.ts';
+import { freeFr, REFUSAL_FR, seatsFr, whenFr, type LineState, type WaitedSeating, type WaitingLine, type WaitingPerson } from '#lib/utils/waitlist-line.ts';
 import { mealName, whoFits } from '#lib/utils/waitlist-words.ts';
 
 type Entry = typeof waitlist.$inferSelect;
@@ -34,6 +34,29 @@ function mealOf(seating: SeatingWaitedFor): string {
 	return `${mealName(seating.kind, 'fr')} de ${hourOf(startTime, event.timeZone)}${more.length ? ` (${more.join(', ')})` : ''}`;
 }
 
+const isOver = (seating: SeatingWaitedFor, now: Date) => seating.startTime <= now;
+
+/** The day of a Seating, its meal and its places, as every page says them. */
+function namesOf(seating: SeatingWaitedFor, now: Date) {
+	const near = !isOver(seating, now) && seating.startTime.getTime() - now.getTime() < YEAR_GOES_WITHOUT_SAYING;
+	const day = dayOf(seating.startTime, seating.event.timeZone);
+	return {
+		day: formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', ...(near ? {} : { year: 'numeric' }) }),
+		meal: mealOf(seating),
+		seats: seatsFr(seating.totalCapacity, seating.free)
+	};
+}
+
+/** Of these Seatings, those that someone waits for, by date. */
+export async function waitedAmong(seatingIds: string[]): Promise<WaitedSeating[]> {
+	const now = new Date();
+	const counts = await countWaiting(seatingIds);
+	const seatings = await seatingsWaitedFor([...counts.keys()]);
+	return seatings
+		.sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
+		.map((seating) => ({ id: seating.id, ...namesOf(seating, now), waiting: counts.get(seating.id) ?? 0 }));
+}
+
 /**
  * The Waitlist, Seating by Seating: those to come first, the nearest one at the top, then those
  * that are over. In each, whoever waits in the order they asked, then the others. `asked`: a
@@ -45,10 +68,10 @@ export async function waitingLines(asked?: string): Promise<WaitingLine[]> {
 	const bySeating = Map.groupBy(entries, (entry) => entry.eventSessionId);
 	const seatings = await seatingsWaitedFor([...new Set([...bySeating.keys(), ...(asked ? [asked] : [])])]);
 
-	const isOver = (seating: SeatingWaitedFor) => seating.startTime <= now;
 	seatings.sort((a, b) => {
-		if (isOver(a) !== isOver(b)) return isOver(a) ? 1 : -1;
-		return (a.startTime.getTime() - b.startTime.getTime()) * (isOver(a) ? -1 : 1);
+		const over = isOver(a, now);
+		if (over !== isOver(b, now)) return over ? 1 : -1;
+		return (a.startTime.getTime() - b.startTime.getTime()) * (over ? -1 : 1);
 	});
 
 	return seatings.map((seating) => {
@@ -79,14 +102,10 @@ export async function waitingLines(asked?: string): Promise<WaitingLine[]> {
 			hasRoom: free === null || entry.quantity <= free
 		}));
 
-		const day = dayOf(seating.startTime, seating.event.timeZone);
-		const near = !isOver(seating) && seating.startTime.getTime() - now.getTime() < YEAR_GOES_WITHOUT_SAYING;
 		return {
 			id: seating.id,
 			event: adminEventTitle(seating.event),
-			day: formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', ...(near ? {} : { year: 'numeric' }) }),
-			meal: mealOf(seating),
-			seats: seatsFr(seating.totalCapacity, free),
+			...namesOf(seating, now),
 			free,
 			waiting: waiting.length,
 			off,

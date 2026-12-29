@@ -62,6 +62,8 @@
 				bookingOpensAt?: Date | string | null;
 				bookingClosesHoursBefore?: number | null;
 			} | null;
+			/** The Seatings that someone waits for. */
+			waited?: { id: string; waiting: number }[];
 		};
 		/** Clock the Seatings are typed on: the Event's saved Time Zone. */
 		timeZone?: string;
@@ -240,6 +242,7 @@
 	const programme = new Programme(source, 'seances');
 
 	// What is closed is what the server says, never what the drafts hold.
+	const waiting = $derived(new Map((data.waited ?? []).map((seating) => [seating.id, seating.waiting])));
 	const savedSeatings = $derived(
 		new Map((data.schedule ?? []).flatMap((service) => service.seatings.map((seating) => [seating.id, seating] as const)))
 	);
@@ -261,6 +264,7 @@
 							closedAt: saved.bookingsClosedAt ?? null,
 							closedBy: saved.bookingsClosedByName ?? null,
 							ended: saved.ended ?? false,
+							waiting: waiting.get(saved.id) ?? 0,
 						};
 					})
 				)

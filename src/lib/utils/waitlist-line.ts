@@ -59,6 +59,15 @@ export interface WaitingPerson {
 	hasRoom: boolean;
 }
 
+/** A Seating that someone waits for, where the Event shows its Seatings. */
+export interface WaitedSeating {
+	id: string;
+	day: string;
+	meal: string;
+	seats: string;
+	waiting: number;
+}
+
 /** A Seating and its line. */
 export interface WaitingLine {
 	id: string;

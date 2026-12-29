@@ -200,8 +200,8 @@ describe('the names', () => {
 		expect(sorted(list.reservations.map((r: any) => r.eventTitle))).toEqual(names);
 
 		const waiting = await load.waitlist();
-		expect(sorted(waiting.waitlistEntries.map((e: any) => e.session.eventTitle))).toEqual(names);
-		expect(waiting.sessions.map((s: any) => s.title)).toContain('Sans titre — Dîner, vendredi 13 février 2099, 19 h 00');
+		expect(sorted(waiting.lines.map((line: any) => line.event))).toEqual(names);
+		expect(waiting.seatings.map((s: any) => s.title)).toContain('Sans titre · ven. 13 févr. 2099 · Dîner de 19 h 00');
 	});
 
 	it('are found in the search of Réservations in French and in English', async () => {
@@ -218,19 +218,18 @@ describe('the Day of a Seating, after its name', () => {
 	const pages = async () => ({
 		dashboard: show((await import('../../src/routes/(admin)/admin/+page.svelte')).default, await load.dashboard()),
 		reservations: show((await import('../../src/routes/(admin)/admin/reservations/+page.svelte')).default, await load.reservations()),
-		waitlist: show((await import('../../src/routes/(admin)/admin/waitlist/+page.svelte')).default, {
-			...(await load.waitlist()),
-			stats: { total: 1, notified: 0, pending: 1 },
-		}),
+		waitlist: show((await import('../../src/routes/(admin)/admin/waitlist/+page.svelte')).default, await load.waitlist()),
 	});
 
 	it('is not said again where the name is made of it', async () => {
 		await booked({}, new Date('2099-02-11T18:00:00Z'));
 		const { dashboard, reservations, waitlist } = await pages();
 		const name = 'Dîner, mercredi 11 février 2099, 19 h 00';
-		for (const page of [dashboard, waitlist]) expect(page).toContain(name);
+		expect(dashboard).toContain(name);
 		expect(dashboard).not.toContain(`${name} ·`);
-		expect(waitlist).not.toContain(`${name} 11 févr. 2099`);
+		// Like the list of Réservations, the Waitlist says the Day and the hour of every meal.
+		expect(waitlist).toContain('Table d’hiver · mer. 11 févr. 2099 · Dîner de 19 h 00 ·');
+		expect(waitlist).not.toContain(name);
 		// The list of Réservations says the Day and hour of every meal, and no name made of them.
 		expect(reservations).toContain('Table d’hiver mer. 11 févr. 2099 · 19 h 00 2 ·');
 		expect(reservations).not.toContain(name);
@@ -240,7 +239,7 @@ describe('the Day of a Seating, after its name', () => {
 		const { eventId } = await booked({}, new Date('2099-02-11T18:00:00Z'), 'Second service');
 		const { dashboard, reservations, waitlist } = await pages();
 		expect(dashboard).toContain('Second service · 11 févr. 2099 à 19 h 00');
-		expect(waitlist).toContain('Second service 11 févr. 2099');
+		expect(waitlist).toContain('mer. 11 févr. 2099 · Dîner de 19 h 00 (Second service)');
 		expect(reservations).toContain('mer. 11 févr. 2099 · 19 h 00 · Second service');
 		// The same bookings, in the Event's own page.
 		expect((await load.event(eventId)).reservations).toMatchObject([{ sessionTitle: 'Second service', titled: true }]);

@@ -39,6 +39,11 @@ afterEach(() => {
 describe('the menu', () => {
 	const items = ADMIN_NAV_GROUPS.flatMap((group) => group.items);
 
+	it('has « Liste d’attente » under « Activité », after « Réservations »', () => {
+		const labels = ADMIN_NAV_GROUPS.find((group) => group.label === 'Activité')!.items.map((item) => item.label);
+		expect(labels.slice(1, 4)).toEqual(['Réservations', 'Liste d’attente', 'Clients']);
+	});
+
 	it('has « Talents » under « Activité »', () => {
 		expect(ADMIN_NAV_GROUPS.find((group) => group.label === 'Activité')?.items.map((item) => item.label)).toContain('Talents');
 	});

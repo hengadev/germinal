@@ -54,7 +54,8 @@ vi.mock('../../src/lib/server/services/sms', () => ({
 	isTwilioEnabled: () => false,
 }));
 
-vi.mock('../../src/lib/server/services/waitlist', () => ({
+vi.mock('../../src/lib/server/services/waitlist', async (original) => ({
+	...(await original<typeof import('../../src/lib/server/services/waitlist')>()),
 	notifyWaitlist: vi.fn().mockResolvedValue(undefined),
 }));
 

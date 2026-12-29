@@ -43,7 +43,7 @@ vi.mock('../../src/lib/server/db', () => ({
 
 import { BrevoError } from '../../src/lib/server/services/brevo';
 import { countWaiting, notifyWaitlist, tellNext, tellOne } from '../../src/lib/server/services/waitlist';
-import { waitingLines } from '../../src/lib/server/services/waitlist-lines';
+import { waitedAmong, waitingLines } from '../../src/lib/server/services/waitlist-lines';
 import { processEmailQueue } from '../../src/lib/server/jobs/process-email-queue';
 
 const refused = () => new BrevoError('Brevo answered 400: invalid_parameter', { status: 400 });
@@ -272,6 +272,8 @@ describe('the page of the Waitlist', () => {
 		const second = await wait(soon.id, 'Second', 1, { createdAt: new Date(Date.now() - 1000) });
 		await wait(soon.id, 'First', 2, { createdAt: new Date(Date.now() - 5000) });
 		await wait(soon.id, 'Told', 1, { notified: true, notifiedAt: new Date(), createdAt: new Date(Date.now() - 9000) });
+
+		expect((await waitedAmong([past.id, later.id, soon.id])).map(({ id, waiting }) => [id, waiting])).toEqual([[soon.id, 2], [later.id, 1]]);
 
 		const lines = await waitingLines();
 		expect(lines.map(({ id }) => id)).toEqual([soon.id, later.id, past.id]);
