@@ -61,6 +61,10 @@
 }
 
 .dark {
+	/* The browser then draws its own icons (date and time fields), lists and scroll bars for
+	   a dark page. Only the two apps ever carry this class (app.html). */
+	color-scheme: dark;
+
 	/* Colors */
 	--background: hsl(0 0% 5%);
 	--background-alt: hsl(0 0% 8%);
@@ -106,6 +110,20 @@
 	--shadow-btn: 0px 1px 0px 1px rgba(0, 0, 0, 0.2);
 	--shadow-card: 0px 2px 0px 1px rgba(0, 0, 0, 0.4);
 	--shadow-date-field-focus: 0px 0px 0px 3px rgba(244, 244, 245, 0.1);
+}
+
+/* The two apps, and their sign-in pages, write their secondary text darker than the public
+   site: it is read on white, on the pale grey of the blocks and on a chosen row. Pale is left
+   to what is not available. Every rule here is held by `.back-office`: the public site has its
+   own greys. */
+.back-office {
+	--muted-foreground: hsla(0 0% 9% / 0.62);
+}
+
+.dark .back-office {
+	--muted-foreground: hsla(0 0% 100% / 0.6);
+	/* Under the pale `--accent-foreground` of the dark theme, a hovered tab needs a dark ground. */
+	--accent: hsl(204 40% 18%);
 }
 
 @theme inline {
@@ -344,6 +362,11 @@
 	   nothing (`hsla()` around a whole colour), and the public site stays flat. */
 	.back-office:not(.dark *) {
 		--shadow-popover: 0 7px 12px 3px var(--dark-10);
+	}
+
+	/* The example in an empty field of the two apps is read too. */
+	.back-office ::placeholder {
+		color: color-mix(in oklab, currentcolor 62%, transparent);
 	}
 
 	button,
