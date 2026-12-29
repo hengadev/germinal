@@ -183,7 +183,7 @@
 
 					<ol class="divide-y divide-border-card">
 						{#each line.people as person (person.id)}
-							<li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-3 p-4 xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-center">
+							<li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-3 p-4 xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_21rem] xl:items-center">
 								<span class="font-semibold tabular-nums text-foreground">{person.rank ?? ''}</span>
 								<div class="min-w-0">
 									<h3 class="font-medium text-foreground break-words">{person.name}</h3>

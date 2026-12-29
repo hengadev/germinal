@@ -41,7 +41,8 @@ function namesOf(seating: SeatingWaitedFor, now: Date) {
 	const near = !isOver(seating, now) && seating.startTime.getTime() - now.getTime() < YEAR_GOES_WITHOUT_SAYING;
 	const day = dayOf(seating.startTime, seating.event.timeZone);
 	return {
-		day: formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', ...(near ? {} : { year: 'numeric' }) }),
+		// It never breaks at the end of a line.
+		day: formatDay(day, { weekday: 'short', day: 'numeric', month: 'short', ...(near ? {} : { year: 'numeric' }) }).replaceAll(' ', '\u00a0'),
 		meal: mealOf(seating),
 		seats: seatsFr(seating.totalCapacity, seating.free)
 	};
