@@ -99,7 +99,7 @@ describe('findUsable', () => {
 
 		const expired = await svc.issueGiftCard({
 			amount: 1000,
-			expiresAt: new Date(Date.now() - 1000)
+			expiresAt: new Date(Date.now() - 2 * 86_400_000)
 		});
 		expect(await svc.findUsableGiftCard(expired.code)).toEqual({ ok: false, reason: 'expired' });
 

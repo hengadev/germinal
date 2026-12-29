@@ -4,6 +4,8 @@
  * glyph (no 0/O, no 1/I), shown in groups like GERM-XXXX-XXXX and
  * matched case-insensitively after stripping spaces and dashes.
  */
+import { dayOf, dayStart } from './event-time.ts';
+import { PARIS } from './french-dates.ts';
 
 // No 0/O (zero/oh) and no 1/I (one/eye): both pairs look alike in print.
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -67,4 +69,28 @@ export function computeGiftCardBalance(initialAmount: number, movements: number[
 export function maskGiftCardCode(code: string): string {
 	const normalised = normaliseGiftCardCode(code);
 	return `GERM…${normalised.slice(-4)}`;
+}
+
+/**
+ * A card ending before this instant no longer pays. The last day counts whole, in Paris: the hour
+ * stored with `expiresAt` says nothing, only its day does. The lists ask the database with it.
+ */
+export function giftCardCutoff(now: Date = new Date()): Date {
+	return dayStart(dayOf(now, PARIS), PARIS);
+}
+
+/** The one rule of « does this card's date still let it pay ». */
+export function giftCardStillPays(expiresAt: Date | string, now: Date = new Date()): boolean {
+	return new Date(expiresAt).getTime() >= giftCardCutoff(now).getTime();
+}
+
+export type GiftCardState = 'cancelled' | 'expired' | 'used_up' | 'active';
+
+export function giftCardState(
+	card: { status: string; expiresAt: Date | string; balance: number },
+	now: Date = new Date()
+): GiftCardState {
+	if (card.status === 'cancelled') return 'cancelled';
+	if (!giftCardStillPays(card.expiresAt, now)) return 'expired';
+	return card.balance <= 0 ? 'used_up' : 'active';
 }

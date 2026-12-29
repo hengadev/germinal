@@ -16,6 +16,8 @@
 			day: "numeric",
 			month: "long",
 			year: "numeric",
+			// The day the card stops paying is Paris's, wherever it is read from.
+			timeZone: "Europe/Paris",
 		});
 	}
 </script>

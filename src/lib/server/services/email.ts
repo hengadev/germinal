@@ -1517,7 +1517,7 @@ ${intro}
 Voici votre carte cadeau d'une valeur de ${formatCurrency(data.amount, 'EUR', 'fr-FR')}.
 
 Code : ${data.code}
-Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.
+Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })}.
 ${data.printUrl ? `Carte imprimable : ${data.printUrl}\n` : ''}${message ? `\n${message}\n` : ''}
 Présentez ce code lors de vos réservations pour l'utiliser.
 
@@ -1547,7 +1547,7 @@ function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
     <p style="margin: 0 0 16px 0; color: #212529;">${data.recipientName ? escapeHtml(`Bonjour ${data.recipientName},`) : 'Bonjour,'}</p>
     <p style="margin: 0 0 16px 0; color: #212529;">Voici votre carte cadeau d'une valeur de <strong>${formatCurrency(data.amount, 'EUR', 'fr-FR')}</strong>.</p>
     <p style="margin: 24px 0; padding: 16px; background-color: #f8f9fa; border-radius: 8px; text-align: center; font-size: 20px; letter-spacing: 2px; color: #212529;"><strong>${escapeHtml(data.code)}</strong></p>
-    <p style="margin: 0 0 16px 0; color: #212529;">Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
+    <p style="margin: 0 0 16px 0; color: #212529;">Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })}.</p>
     ${data.printUrl ? `<p style="margin: 0 0 16px 0;"><a href="${data.printUrl}" style="color: #212529;">Imprimer la carte</a></p>` : ''}
     ${message}
     <p style="margin: 0 0 16px 0; color: #212529;">Présentez ce code lors de vos réservations pour l'utiliser.</p>

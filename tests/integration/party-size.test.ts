@@ -600,7 +600,7 @@ describe('changeGuests after a payment on site', () => {
 
 	it('a gift card that cannot be credited refuses the change, and nothing moves', async () => {
 		const p = await party(4);
-		await p.settleWithCard(new Date(Date.now() - 1000));
+		await p.settleWithCard(new Date(Date.now() - 2 * 86_400_000));
 		expect(await p.change(2)).toEqual({ ok: false, error: expect.stringContaining('Carte expirée') });
 		expect(await p.read()).toMatchObject({ quantity: 4, balanceAmount: 34000 });
 		const [seating] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, p.seating.id));

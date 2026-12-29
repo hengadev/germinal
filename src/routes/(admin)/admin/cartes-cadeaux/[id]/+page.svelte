@@ -11,7 +11,7 @@
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
+	import { formatGiftCardCode, giftCardState } from '#lib/utils/gift-card.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();
@@ -32,13 +32,7 @@
 	const signedAmount = (cents: number) => `${cents < 0 ? '−' : '+'}${formatCurrency(Math.abs(cents), 'EUR', 'fr-FR')}`;
 
 	const statusLabel = $derived(
-		card.status === 'cancelled'
-			? 'Annulée'
-			: new Date(card.expiresAt).getTime() <= Date.now()
-				? 'Expirée'
-				: card.balance <= 0
-					? 'Épuisée'
-					: 'Active'
+		{ cancelled: 'Annulée', expired: 'Expirée', used_up: 'Épuisée', active: 'Active' }[giftCardState(card)]
 	);
 
 	// « Prolonger » : one more year after the current expiry (or after

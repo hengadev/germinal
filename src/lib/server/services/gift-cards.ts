@@ -4,7 +4,7 @@
  * and every movement locks the card row before writing, so two
  * concurrent redemptions can never overspend (like check-ins).
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { giftCardLedger, giftCards, reservations, users } from '../db/schema';
 import { recordAuditLog } from './audit-log';
@@ -14,6 +14,8 @@ import { sendGiftCardEmail, sendGiftCardReceiptEmail } from './email';
 import {
 	formatGiftCardCode,
 	generateGiftCardCode,
+	giftCardCutoff,
+	giftCardStillPays,
 	maskGiftCardCode,
 	normaliseGiftCardCode
 } from '#lib/utils/gift-card.ts';
@@ -129,7 +131,7 @@ export async function findUsableGiftCard(
 		.limit(1);
 	if (!card) return { ok: false, reason: 'unknown' };
 	if (card.status === 'cancelled') return { ok: false, reason: 'cancelled' };
-	if (card.expiresAt.getTime() <= Date.now()) return { ok: false, reason: 'expired' };
+	if (!giftCardStillPays(card.expiresAt)) return { ok: false, reason: 'expired' };
 	if (card.balance <= 0) return { ok: false, reason: 'empty' };
 	return { ok: true, card };
 }
@@ -196,7 +198,7 @@ async function moveBalance(
 		if (!card) return { ok: false, error: 'Carte inconnue.' };
 		if (card.status === 'cancelled')
 			return { ok: false, error: 'Carte annulée.' };
-		if (card.expiresAt.getTime() <= Date.now())
+		if (!giftCardStillPays(card.expiresAt))
 			return { ok: false, error: 'Carte expirée.' };
 
 		const next = card.balance + input.amount;
@@ -302,7 +304,8 @@ export async function listGiftCards(options: {
 	switch (options.status) {
 		case 'active':
 			conditions.push(
-				sql`${giftCards.status} = 'active' AND ${giftCards.balance} > 0 AND ${giftCards.expiresAt} > now()`
+				sql`${giftCards.status} = 'active' AND ${giftCards.balance} > 0`,
+				gte(giftCards.expiresAt, giftCardCutoff())
 			);
 			break;
 		case 'used_up':
@@ -312,7 +315,8 @@ export async function listGiftCards(options: {
 			break;
 		case 'expired':
 			conditions.push(
-				sql`${giftCards.status} = 'active' AND ${giftCards.expiresAt} <= now()`
+				sql`${giftCards.status} = 'active'`,
+				lt(giftCards.expiresAt, giftCardCutoff())
 			);
 			break;
 		case 'cancelled':

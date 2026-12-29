@@ -50,6 +50,6 @@ export async function payDepositBy(db: ReturnType<typeof getTestDatabase>, reser
 			return now?.refundedAmount ?? 0;
 		},
 		cancelCard: () => db.update(giftCards).set({ status: 'cancelled' }).where(eq(giftCards.id, card.id)),
-		expireCard: () => db.update(giftCards).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(giftCards.id, card.id)),
+		expireCard: () => db.update(giftCards).set({ expiresAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(giftCards.id, card.id)),
 	};
 }

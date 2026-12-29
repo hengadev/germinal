@@ -14,7 +14,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
+	import { formatGiftCardCode, giftCardState } from '#lib/utils/gift-card.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -37,13 +37,11 @@
 	const originOf = (card: PageData['cards'][number]) => (card.origin === 'admin' ? 'Émise à la main' : 'Achat en ligne');
 
 	function cardStatus(card: PageData['cards'][number]): { label: string; classes: string } {
-		if (card.status === 'cancelled')
-			return { label: 'Annulée', classes: 'bg-muted text-muted-foreground' };
-		if (card.expiresAt && new Date(card.expiresAt).getTime() <= Date.now())
-			return { label: 'Expirée', classes: 'bg-muted text-muted-foreground' };
-		if (card.balance <= 0)
-			return { label: 'Épuisée', classes: 'bg-muted text-muted-foreground' };
-		return { label: 'Active', classes: 'bg-foreground/10 text-foreground' };
+		const state = giftCardState(card);
+		return {
+			label: { cancelled: 'Annulée', expired: 'Expirée', used_up: 'Épuisée', active: 'Active' }[state],
+			classes: state === 'active' ? 'bg-foreground/10 text-foreground' : 'bg-muted text-muted-foreground'
+		};
 	}
 
 	// The search and the status are in the address, and the server answers them.
