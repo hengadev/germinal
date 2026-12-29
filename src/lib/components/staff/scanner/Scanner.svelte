@@ -22,7 +22,20 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { ScanParty } from './types';
 
-	let { eventId }: { eventId: string } = $props();
+	let {
+		eventId,
+		copyOnly = false,
+		onsearch,
+		busy = $bindable(false)
+	}: {
+		eventId: string;
+		/** On the page that opens without a network, no server is asked: the phone's copy answers. */
+		copyOnly?: boolean;
+		/** What « Chercher un nom » does on that page. */
+		onsearch?: () => void;
+		/** A Ticket is being read, or its party is on screen. */
+		busy?: boolean;
+	} = $props();
 
 	const toast = getToastContext();
 
@@ -34,6 +47,10 @@
 	let scanning = $state(false);
 	let simulate = $state('');
 	let flashTimer: ReturnType<typeof setTimeout> | null = null;
+
+	$effect.pre(() => {
+		busy = scanning || result !== null;
+	});
 
 	/** How long the server has to answer before the phone's copy does. */
 	const PATIENCE_MS = 5000;
@@ -102,7 +119,7 @@
 		notice = null;
 		scanning = true;
 		try {
-			if (onlineState.online) await handleOnlineScan(token);
+			if (onlineState.online && !copyOnly) await handleOnlineScan(token);
 			else await handleOfflineScan(token);
 		} finally {
 			scanning = false;
@@ -127,6 +144,7 @@
 	async function searchByName() {
 		result = null;
 		notice = null;
+		if (copyOnly) return onsearch?.();
 		// Without a network, the scanner stays: it reads the phone's copy of the Day.
 		if (!(await withoutReload(() => openPage(`/staff/events/${eventId}?onglet=arrivees`, toast)))) return;
 		closeScanOverlay();
@@ -173,14 +191,17 @@
 	{/if}
 
 	<div class="mt-4 flex flex-col gap-3">
-		<button
-			type="button"
-			onclick={searchByName}
-			class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-card bg-background px-4 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
-		>
-			<Search size={16} aria-hidden="true" />
-			Chercher un nom
-		</button>
+		{#if !copyOnly || onsearch}
+			<button
+				data-scanner-search
+				type="button"
+				onclick={searchByName}
+				class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border-card bg-background px-4 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
+			>
+				<Search size={16} aria-hidden="true" />
+				Chercher un nom
+			</button>
+		{/if}
 
 		{#if import.meta.env.DEV}
 			<!-- Développement seulement : essayer un scan sans caméra ni billet imprimé. -->
