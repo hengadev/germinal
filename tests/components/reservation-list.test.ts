@@ -21,7 +21,11 @@ const total = () => screen.queryByText(/Reste à encaisser sur place/);
 const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par Séance'), { target: { value: 's1' } });
 const PAID = [booking('a', 'Alice Fontaine', 0), booking('b', 'Bruno Petit', 0)];
 
-afterEach(cleanup);
+// The filters are in the address: each list starts from a bare one.
+afterEach(() => {
+	cleanup();
+	history.replaceState(null, '', '/');
+});
 
 describe('an Event paid online', () => {
 	it('with nothing due: neither the column nor the total, on a computer and on a phone', async () => {

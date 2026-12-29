@@ -5,6 +5,7 @@
     import { ADMIN_NAV_GROUPS, isAdminNavActive } from "./admin-nav";
     import NavBadge from "./NavBadge.svelte";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
+    import AppName from "#lib/components/AppName.svelte";
 
     interface SidebarProps {
         data: {
@@ -96,14 +97,7 @@
  : 'px-6'}"
  >
  {#if !isCollapsed}
- <div>
- <p
- class="text-sm font-semibold tracking-tight text-foreground uppercase"
- >
- Germinal
- </p>
- <p class="text-xs text-muted-foreground">Panneau d'Administration</p>
-            </div>
+ <AppName app="admin" />
             <ThemeToggle />
         {:else}
             <div class="mx-auto flex flex-col items-center gap-2">

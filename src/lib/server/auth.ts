@@ -1,6 +1,7 @@
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
 import { env } from './env';
+import { normaliseEmail } from '#lib/utils/guest-email.ts';
 import { generateSecurePassword } from './utils/password.ts';
 
 /**
@@ -60,10 +61,12 @@ export async function verifyPasswordForUnknownUser(password: string): Promise<fa
  * Returns the matched role or null if credentials don't match.
  */
 export async function verifyPasswordMock(email: string, password: string): Promise<'admin' | 'staff' | null> {
-	if (env.MOCK_ADMIN_EMAIL && email === env.MOCK_ADMIN_EMAIL && password === env.MOCK_ADMIN_PASSWORD) {
+	// As for the accounts of the database, capitals and spaces around do not matter.
+	const is = (stored: string | undefined) => Boolean(stored) && normaliseEmail(stored) === normaliseEmail(email);
+	if (is(env.MOCK_ADMIN_EMAIL) && password === env.MOCK_ADMIN_PASSWORD) {
 		return 'admin';
 	}
-	if (env.MOCK_STAFF_EMAIL && email === env.MOCK_STAFF_EMAIL && password === env.MOCK_STAFF_PASSWORD) {
+	if (is(env.MOCK_STAFF_EMAIL) && password === env.MOCK_STAFF_PASSWORD) {
 		return 'staff';
 	}
 	return null;

@@ -714,28 +714,6 @@
     "stillNothing": "Still no answer."
   },
   "admin": {
-    "login": {
-      "pageTitle": "Login | Germinal",
-      "title": "Sign In",
-      "description": "Enter your credentials to access your dashboard",
-      "email": "Email address",
-      "password": "Password",
-      "signIn": "Sign In",
-      "rateLimited": "Rate Limited",
-      "invalidCredentials": "Invalid email or password",
-      "notSaved": "Your session had expired: your last action was not saved. Sign in, then do it again.",
-      "sessionExpired": "Your session has expired. Sign in to continue.",
-      "errors": {
-        "rateLimit": "Too many login attempts. Try again in {seconds} seconds.",
-        "emailRequired": "Email is required",
-        "passwordRequired": "Password is required"
-      },
-      "showPassword": "Show password",
-      "hidePassword": "Hide password",
-      "mockCredentials": "For development, use:",
-      "mockPasswordHint": "(your password)",
-      "metaDescription": "Sign in to your Germinal account"
-    },
     "dashboard": {
       "title": "Dashboard",
       "welcome": "Welcome back! Here's an overview of your Germinal content.",
