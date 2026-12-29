@@ -24,6 +24,7 @@
 	import { owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 	import { dateTime, hourOf, PARIS, shortDate, wholeHours, zoneNote } from '#lib/utils/french-dates.ts';
 	import PartySizeChange from '#lib/components/admin/PartySizeChange.svelte';
+	import MoveBooking from '#lib/components/admin/MoveBooking.svelte';
 	import QRCode from 'qrcode';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
@@ -156,6 +157,10 @@
 	// a panel that the width of the screen hides would hide it too.
 	let closingFor = $state<string | null>(null);
 	let openClosing = $derived(data.refundOwed?.upTo ? () => (closingFor = data.reservation.id) : undefined);
+
+	// The Reservation whose « Déplacer » is open. Its panel stays with its refusal, even once the
+	// Reservation is cancelled.
+	let movingFor = $state<string | null>(null);
 
 	/** Why the last « comme réglé » did nothing. */
 	let settleRefusal = $state<{ reservationId: string; problem: Problem } | null>(null);
@@ -653,6 +658,7 @@
 			<div
 				class="bg-background rounded-lg border border-border-card p-6 [&:not(:has(button,a,form,p,h3))]:hidden {refundOnTop &&
 				data.reservation.status !== 'confirmed' &&
+				movingFor !== data.reservation.id &&
 				!data.extraChoices?.length
 					? 'max-lg:hidden'
 					: ''}"
@@ -811,6 +817,17 @@
 							onsuccess={(data) => { form = told(data); }}
 						/>
 					{/if}
+
+					<!-- Not under « confirmed »: it decides itself, and keeps a refusal on screen. -->
+					<MoveBooking
+						choices={data.move ?? null}
+						guestName={data.reservation.guestName}
+						quantity={data.reservation.quantity}
+						reach={data.party.guestReach}
+						disabled={working}
+						bind:open={() => movingFor === data.reservation.id, (open) => (movingFor = open ? data.reservation.id : null)}
+						onsuccess={(answer) => { form = told({ ...answer, unfinished: answer.email === 'failed' }); }}
+					/>
 
 				</div>
 			</div>

@@ -274,6 +274,25 @@ export async function removeReservationTransition(tx: typeof db, reservationId: 
 }
 
 /**
+ * The seats held on each Seating, a booking being paid for included. Unlike the counter of free
+ * seats, floored at 0, it tells by how many a Seating is exceeded.
+ */
+export async function seatsHeld(tx: typeof db, eventSessionIds: string[]): Promise<Map<string, number>> {
+	const rows: { id: string; held: number }[] = await tx
+		.select({
+			id: reservations.eventSessionId,
+			held: sql<number>`coalesce(sum(${reservations.quantity}), 0)::int`,
+		})
+		.from(reservations)
+		.where(and(
+			inArray(reservations.eventSessionId, eventSessionIds),
+			inArray(reservations.status, ['pending', 'processing', 'confirmed'])
+		))
+		.groupBy(reservations.eventSessionId);
+	return new Map(rows.map(({ id, held }) => [id, held]));
+}
+
+/**
  * Give a released Reservation's seats back to its Seating, under the
  * Seating's row lock, never above its total. Winner-only: callers run it
  * inside the transaction whose conditional update they won, after the
@@ -292,13 +311,7 @@ export async function restoreCapacity(tx: typeof db, eventSessionId: string, qua
 
 	// A Seating without a limit (ADR 0009) counts no seats to give back.
 	if (seating && seating.availableCapacity !== null && seating.totalCapacity !== null) {
-		const [{ held }] = await tx
-			.select({ held: sql<number>`coalesce(sum(${reservations.quantity}), 0)::int` })
-			.from(reservations)
-			.where(and(
-				eq(reservations.eventSessionId, eventSessionId),
-				inArray(reservations.status, ['pending', 'processing', 'confirmed'])
-			));
+		const held = (await seatsHeld(tx, [eventSessionId])).get(eventSessionId) ?? 0;
 		await tx.update(eventSessions)
 			.set({
 				availableCapacity: Math.min(
