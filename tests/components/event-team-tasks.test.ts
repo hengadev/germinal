@@ -241,6 +241,21 @@ describe('« Tâches » of an Event', () => {
 		expect(row.getByText(/20 mars.*17\sh\s00/)).toBeVisible();
 	});
 
+	it('keeps the buttons of a task in sight on a phone, with the reason of a failure', async () => {
+		vi.stubGlobal('innerWidth', 390);
+		team = [theo, ines];
+		tasks = [task(theo)];
+		await open('Tâches');
+		await fireEvent.click(await screen.findByRole('button', { name: 'Modifier la tâche' }));
+		const drawer = await screen.findByRole('dialog', { name: 'Modifier la tâche' });
+		const end = drawer.querySelector<HTMLElement>('[data-drawer-end]')!;
+		expect(end.parentElement?.lastElementChild).toBe(end);
+		const save = within(end).getByRole('button', { name: 'Enregistrer' });
+		expect(within(end).getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+		// Above them: when it comes, they do not move.
+		expect(within(end).getByRole('alert').compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+	});
+
 	describe.each([
 		['the window', 1280],
 		['the drawer of a phone', 390],
