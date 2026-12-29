@@ -4,6 +4,7 @@
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
+    import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
@@ -138,6 +139,8 @@
 <svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
+    <SkipLink />
+
     <!-- La page est dessinée une seule fois ; ce qui l'entoure change à `lg`. En dessous, elle
          défile dans <main>, entre l'en-tête et la barre. Au-dessus, c'est la fenêtre qui défile :
          rien autour de la page ne doit avoir d'overflow, sinon ce qui est `sticky` ne colle plus
@@ -240,9 +243,10 @@
         </header>
 
         <main
+            id="contenu"
             bind:this={mainEl}
             {@attach keepHeight}
-            class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+            class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
         >
             {@render children()}
         </main>

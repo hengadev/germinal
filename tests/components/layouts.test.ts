@@ -12,6 +12,7 @@ import { newPhone } from '../fixtures/phone-storage.ts';
 import { arriveAt } from './app-navigation.ts';
 import { page } from './app-state.ts';
 import InLayout from './InLayout.svelte';
+import { pressTab } from './tab-key.ts';
 
 vi.mock('#lib/staff/ticket-reader.ts', () => ({ ticketReader: async () => {} }));
 
@@ -89,6 +90,37 @@ describe.each([
 		expect(menus).toHaveLength(2);
 		for (const menu of menus) expect(menu).toHaveAccessibleName('Menu principal');
 		expect(screen.getByRole('complementary')).toHaveAccessibleName('Menu principal');
+	});
+
+	describe('« Aller au contenu »', () => {
+		const link = () => screen.getByRole('link', { name: 'Aller au contenu' });
+
+		it('is the first stop, and leads to the first field of the page', async () => {
+			history.replaceState(null, '', '/admin/events/e1#tarifs');
+			draw();
+			await pressTab();
+			expect(link()).toHaveFocus();
+			await fireEvent.click(link());
+			expect(main()).toHaveFocus();
+			// The open tab of an Event is in the address.
+			expect(location.hash).toBe('#tarifs');
+
+			await pressTab();
+			expect(within(main()).getByLabelText('Nom')).toHaveFocus();
+		});
+
+		it('leaves nothing behind: a click in the page never puts the keyboard on all of it', async () => {
+			draw();
+			expect(main()).not.toHaveAttribute('tabindex');
+			await fireEvent.click(link());
+			expect(main()).toHaveAttribute('tabindex', '-1');
+			await fireEvent.pointerDown(screen.getByRole('heading', { level: 1 }));
+			expect(main()).not.toHaveAttribute('tabindex');
+
+			await fireEvent.click(link());
+			within(main()).getByLabelText('Nom').focus();
+			expect(main()).not.toHaveAttribute('tabindex');
+		});
 	});
 
 	describe('messages', () => {

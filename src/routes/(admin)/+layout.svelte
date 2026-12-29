@@ -8,6 +8,7 @@
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import type { LayoutData } from "./$types";
@@ -89,6 +90,8 @@
 <svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
+<SkipLink />
+
 <!-- The page is drawn once; what surrounds it changes at `lg`. Below, it scrolls in <main>, between
      the header and the bar. Above, the window scrolls: nothing around the page may have an
      overflow there, or what is `sticky` would no longer stick to the window. -->
@@ -130,9 +133,10 @@
     </header>
 
     <main
+        id="contenu"
         bind:this={mainEl}
         {@attach keepHeight}
-        class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+        class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
     >
         {@render children()}
     </main>
