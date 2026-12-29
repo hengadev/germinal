@@ -13,6 +13,7 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { phoneLink } from '#lib/utils/phone.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();

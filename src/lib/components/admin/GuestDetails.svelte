@@ -113,7 +113,9 @@
 	const FIELD =
 		'w-full rounded-lg border border-border-input bg-background px-4 py-2.5 text-sm text-foreground focus:border-transparent focus:ring-2 focus:ring-foreground focus:outline-none';
 	const REFUSAL = 'min-h-9 pt-1 text-xs leading-4';
-	const CONTACT = 'inline-flex min-h-11 items-center break-all font-medium text-foreground underline underline-offset-2';
+	// High enough for a finger, and as close to its label as the lines beside it.
+	const CONTACT =
+		'-my-2.5 inline-flex min-h-11 items-center break-all font-medium text-foreground underline underline-offset-2 lg:my-0 lg:min-h-0';
 	const BUTTON =
 		'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors';
 	const OUTLINE = `${BUTTON} border border-border-input text-foreground-alt hover:bg-muted`;
