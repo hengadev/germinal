@@ -299,7 +299,7 @@ describe('the waiting list', () => {
 });
 
 describe('the settings', () => {
-	const open = () => draw(SettingsPage, { data: { settings: { senderEmail: 'a@example.com', giftCardsEnabled: false, maintenanceMode: false }, maintenanceForcedByEnv: false } });
+	const open = () => draw(SettingsPage, { data: { settings: { senderEmail: 'a@example.com', giftCardsEnabled: false, maintenanceMode: false }, maintenanceForcedByEnv: false, defaultSender: 'noreply@example.com', contactEmail: 'contact@example.com' } });
 
 	it('puts a switch back when nothing was saved', async () => {
 		wait();
@@ -318,8 +318,104 @@ describe('the settings', () => {
 		open();
 		await type('Adresse expéditeur', 'b@example.com');
 		await press('Enregistrer');
-		await waitFor(() => expect(alertsShown()).toEqual(['L’opération n’a pas abouti. Votre texte est toujours là : réessayez.']));
+		await waitFor(() => expect(alertsShown()).toEqual(['L’opération n’a pas abouti. Rechargez la page pour voir si c’est fait.']));
 		expect(screen.getByLabelText('Adresse expéditeur')).toHaveValue('b@example.com');
+	});
+
+	const SWITCH = 'Activer le mode maintenance';
+	const toggle = (name = SWITCH) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+	const draws = (settings: object, more: object = {}) =>
+		draw(SettingsPage, { data: { settings, maintenanceForcedByEnv: false, defaultSender: 'noreply@example.com', contactEmail: 'contact@example.com', ...more } });
+	const closing = () => within(screen.getByRole('dialog', { name: 'Fermer le site au public ?' }));
+
+	it('asks once before closing the site, and « Annuler » sends nothing', async () => {
+		draws({ maintenanceMode: false });
+		await fireEvent.click(toggle());
+		expect(toggle()).not.toBeChecked();
+		expect(closing().getByText('Plus aucune réservation ne sera possible. Les billets déjà envoyés s’ouvrent toujours.')).toBeVisible();
+		await fireEvent.click(closing().getByRole('button', { name: 'Annuler' }));
+		expect(received).toHaveLength(0);
+		expect(toggle()).not.toBeChecked();
+	});
+
+	it('closes the site once confirmed, however many times the button is pressed', async () => {
+		wait();
+		draws({ maintenanceMode: false });
+		await fireEvent.click(toggle());
+		await fireEvent.click(closing().getByRole('button', { name: 'Fermer le site' }));
+		await fireEvent.click(closing().getByRole('button', { name: /Fermeture|Fermer le site/ }));
+		expect(received).toHaveLength(1);
+		expect(received[0].get('maintenanceMode')).toBe('true');
+		reply({ type: 'success', status: 200, location: '/', data: { success: true } });
+		await waitFor(() => expect(toastsShown()).toEqual(['Mode maintenance activé']));
+	});
+
+	it.each([
+		['a refusal', { type: 'failure', status: 500, data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
+		['no network', SILENCE],
+		['a session that has ended', ENDED],
+	])('says beside the switch that the site is still open after %s', async (_, answer) => {
+		answerWith(answer);
+		draws({ maintenanceMode: false });
+		await fireEvent.click(toggle());
+		await fireEvent.click(closing().getByRole('button', { name: 'Fermer le site' }));
+		await waitFor(() => expect(screen.getByText('Non enregistré : le site est toujours ouvert.')).toBeInTheDocument());
+		expect(toggle()).not.toBeChecked();
+	});
+
+	it.each([
+		['a refusal', { type: 'failure', status: 500, data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
+		['no network', SILENCE],
+		['a session that has ended', ENDED],
+	])('reopens without asking, and stays closed after %s', async (_, answer) => {
+		wait();
+		draws({ maintenanceMode: true });
+		await fireEvent.click(toggle());
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(toggle()).toBeDisabled();
+		await fireEvent.click(toggle());
+		expect(received).toHaveLength(1);
+		expect(received[0].get('maintenanceMode')).toBe('false');
+		reply(answer);
+		await waitFor(() => expect(screen.getByText('Non enregistré : le site est toujours fermé.')).toBeInTheDocument());
+		await waitFor(() => expect(toggle()).toBeEnabled());
+		expect(toggle()).toBeChecked();
+	});
+
+	it('says that the gift cards are still not on sale', async () => {
+		answerWith(SILENCE);
+		draws({ giftCardsEnabled: false });
+		await fireEvent.click(toggle('Vendre des cartes cadeaux'));
+		await waitFor(() => expect(screen.getByText('Non enregistré : la vente est toujours fermée.')).toBeInTheDocument());
+		expect(received[0].get('giftCardsEnabled')).toBe('true');
+		expect(toggle('Vendre des cartes cadeaux')).not.toBeChecked();
+	});
+
+	it('says why the site stays closed when the server’s settings keep it so', () => {
+		draws({ maintenanceMode: false }, { maintenanceForcedByEnv: true });
+		expect(toggle()).toBeChecked();
+		expect(toggle()).toBeDisabled();
+		expect(screen.getByText(/^Les réglages du serveur gardent le site fermé/)).toBeInTheDocument();
+	});
+
+	it('shows the address in use and where replies go, with the way back only from another one', () => {
+		const { unmount } = draws({ senderEmail: null });
+		expect(screen.getByText('Adresse utilisée : noreply@example.com (par défaut)')).toBeInTheDocument();
+		expect(screen.getByText('Les réponses arrivent à contact@example.com')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Revenir à l’adresse par défaut' })).not.toBeInTheDocument();
+		unmount();
+		draws({ senderEmail: 'hello@example.com' });
+		expect(screen.getByText('Adresse utilisée : hello@example.com')).toBeInTheDocument();
+		expect(button('Revenir à l’adresse par défaut')).toBeInTheDocument();
+	});
+
+	it('says under the field why an address is refused, and keeps it', async () => {
+		answerWith({ type: 'failure', status: 400, data: { error: 'Utilisez une adresse en @example.com. Les autres seraient refusées.', field: 'senderEmail' } });
+		draws({ senderEmail: null });
+		await type('Adresse expéditeur', 'b@elsewhere.example');
+		await press('Enregistrer');
+		await waitFor(() => expect(screen.getByLabelText('Adresse expéditeur')).toHaveAccessibleDescription('Utilisez une adresse en @example.com. Les autres seraient refusées.'));
+		expect(screen.getByLabelText('Adresse expéditeur')).toHaveValue('b@elsewhere.example');
 	});
 
 	it('says that a picture is deleted, in French', async () => {

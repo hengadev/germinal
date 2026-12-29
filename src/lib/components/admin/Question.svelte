@@ -15,6 +15,8 @@
 		done?: () => unknown;
 		/** Nothing is taken away: the button is not red. */
 		plain?: boolean;
+		/** It was not done, and the window says why: what the page says of it too. */
+		failed?: () => void;
 	} & (
 		| { action: string; fields?: Record<string, string | string[]> }
 		| {
@@ -66,7 +68,8 @@
 		says: () => asked?.says ?? 'button',
 		reason: ({ error }, status) => (asked?.action !== undefined || asked?.saysWhy || status < 500 ? error : undefined),
 		done,
-		after: () => rest()
+		after: () => rest(),
+		failed: () => asked?.failed?.()
 	});
 
 	/** `from`: the button that asks, where the keyboard goes back. */
