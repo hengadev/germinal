@@ -170,8 +170,39 @@ export class Programme {
 		this.plan = inferProgramme(source);
 	}
 
+	/**
+	 * The field that has the keyboard, and the Days that followed the programme
+	 * when it was first changed there. Looked for at each key, a Day with its own
+	 * price of 7 would be taken for a follower while « 72 » is typed. Nothing of
+	 * it is stored: once the field is left, followers are known by their values.
+	 */
+	#held: { field: EventTarget; followers: Map<string, string[]> } | null = null;
+
+	/** A field takes the keyboard. The same one again (back from a menu or another
+	 * window, which is not leaving it) keeps the followers it had. */
+	holdFollowers(field: EventTarget) {
+		if (this.#held?.field !== field) this.#held = { field, followers: new Map() };
+	}
+
+	/** The field is left. */
+	releaseFollowers() {
+		this.#held = null;
+	}
+
+	/** The Days to take a change of the programme: those held for this value,
+	 * or those `find` gives when no field has the keyboard. */
+	private followers(value: string, find: () => string[]): string[] {
+		let days = this.#held?.followers.get(value);
+		if (!days) {
+			days = find();
+			this.#held?.followers.set(value, days);
+		}
+		return days;
+	}
+
 	/** Read the programme again from the Days (after « Annuler »). */
 	reinfer() {
+		this.#held?.followers.clear();
 		this.plan = inferProgramme(this.source);
 	}
 
@@ -247,7 +278,9 @@ export class Programme {
 
 	/** Change the programme: the Days that followed it follow the change. */
 	setProgramme<F extends Field>(kind: Kind, field: F, value: MealPlan[F]) {
-		const followers = this.days.filter((date) => !this.isOverridden(date, kind, field) && (field === 'served' || this.meal(date, kind).served));
+		const followers = this.followers(`${kind}:${field}`, () =>
+			this.days.filter((date) => !this.isOverridden(date, kind, field) && (field === 'served' || this.meal(date, kind).served))
+		);
 		this.plan[kind][field] = copy(value);
 		this.set(followers, kind, field, value);
 	}
@@ -255,7 +288,9 @@ export class Programme {
 	/** One Seating start time changed: on these Days, or on the programme
 	 * and the Days that follow it. The Seating itself is kept. */
 	renameStart(dates: string[] | null, kind: Kind, from: string, to: string) {
-		const targets = dates ?? this.days.filter((date) => this.meal(date, kind).served && !this.isOverridden(date, kind, 'starts'));
+		const targets =
+			dates ??
+			this.followers(`${kind}:starts`, () => this.days.filter((date) => this.meal(date, kind).served && !this.isOverridden(date, kind, 'starts')));
 		if (dates === null) {
 			const plan = this.plan[kind];
 			plan.starts = [...new Set(plan.starts.map((t) => (t === from ? to : t)))].sort();
@@ -279,10 +314,12 @@ export class Programme {
 		const plan = this.plan[kind];
 		const targets =
 			dates ??
-			this.days.filter((date) => {
-				const meal = this.meal(date, kind);
-				return meal.served && meal.starts.includes(start) && sameInfo(infoAt(meal, start), infoAt(plan, start));
-			});
+			this.followers(`${kind}:seatings:${start}`, () =>
+				this.days.filter((date) => {
+					const meal = this.meal(date, kind);
+					return meal.served && meal.starts.includes(start) && sameInfo(infoAt(meal, start), infoAt(plan, start));
+				})
+			);
 		if (dates === null) plan.seatings[start] = { ...info };
 		for (const date of targets) {
 			const meal = this.meal(date, kind);
