@@ -138,7 +138,7 @@
             <!-- Hero Image -->
             <div class="bg-background rounded-lg border border-border-card p-6 grid gap-5">
                 <div class="flex items-center gap-3">
-                    <Image size={20} class="text-muted-foreground" />
+                    <Image size={20} class="shrink-0 text-muted-foreground" />
                     <div>
                         <h2 class="font-semibold">Image Hero</h2>
                         <p class="text-xs text-muted-foreground">Accepte: JPEG, PNG, WebP, GIF</p>
@@ -215,7 +215,7 @@
             <!-- Hero Video -->
             <div class="bg-background rounded-lg border border-border-card p-6 grid gap-5">
                 <div class="flex items-center gap-3">
-                    <Video size={20} class="text-muted-foreground" />
+                    <Video size={20} class="shrink-0 text-muted-foreground" />
                     <div>
                         <h2 class="font-semibold">Vidéo Hero</h2>
                         <p class="text-xs text-muted-foreground">Accepte: MP4, WebM, QuickTime · Lecture automatique, muet, en boucle</p>
@@ -295,22 +295,17 @@
             <!-- Sender / contact email -->
             <div class="bg-background rounded-lg border border-border-card p-6 grid gap-5">
                 <div class="flex items-center gap-3">
-                    <Mail size={20} class="text-muted-foreground" />
-                    <div>
+                    <Mail size={20} class="shrink-0 text-muted-foreground" />
+                    <div class="min-w-0">
                         <h2 class="font-semibold">Adresse expéditeur</h2>
                         <p class="text-xs text-muted-foreground">Utilisée comme adresse d'envoi pour les emails aux invités (confirmations, rappels, liste d'attente)</p>
+                        <p class="mt-1 text-xs text-foreground-alt break-words">Les réponses arrivent à {data.contactEmail}</p>
                     </div>
                 </div>
 
-                <form
-                    method="POST"
-                    action="?/updateSenderEmail"
-                    novalidate
-                    use:enhance={sender.enhance}
-                    class="grid gap-3"
-                >
-                    <label for="senderEmail" class="sr-only">Adresse expéditeur</label>
-                    <div>
+                <div class="grid gap-3">
+                    <form id="sender" method="POST" action="?/updateSenderEmail" novalidate use:enhance={sender.enhance}>
+                        <label for="senderEmail" class="sr-only">Adresse expéditeur</label>
                         <input
                             id="senderEmail"
                             name="senderEmail"
@@ -323,39 +318,40 @@
                         <FieldRefusal send={sender} name="senderEmail" of="senderEmail" class="min-h-9 pt-1 text-xs leading-4 text-foreground-alt break-words">
                             Adresse utilisée : {savedSender || data.defaultSender}{savedSender ? '' : ' (par défaut)'}
                         </FieldRefusal>
-                    </div>
-                    <div>
+                    </form>
+
+                    <!-- Out of its form: the way back is a form too, and stands beside it. -->
+                    <div class="grid justify-items-start gap-x-3 sm:grid-cols-[auto_1fr]">
                         <SendButton
+                            form="sender"
                             busy={sender.busy}
                             doing="Enregistrement…"
                             class="flex items-center gap-2 min-h-11 px-4 py-2 text-sm bg-foreground text-background rounded-lg hover:opacity-80 transition-opacity"
                         >
                             Enregistrer
                         </SendButton>
+                        <SendProblem problem={sender.problem} place="mt-2 min-h-15 sm:col-span-2 sm:-mb-4 sm:min-h-10" />
+                        <!-- Its place is kept, at the end of the card on a phone: it comes once another address is saved. -->
+                        <div class="min-h-11 sm:col-start-2 sm:row-start-1">
+                            {#if savedSender}
+                                <RowAction
+                                    action="?/resetSenderEmail"
+                                    doing="Enregistrement…"
+                                    saved="Adresse par défaut rétablie."
+                                    class="flex items-center gap-2 min-h-11 px-4 py-2 text-sm border border-border-card rounded-lg hover:bg-muted transition-colors"
+                                >
+                                    Revenir à l’adresse par défaut
+                                </RowAction>
+                            {/if}
+                        </div>
                     </div>
-                    <SendProblem problem={sender.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
-                </form>
-
-                <!-- Its place is kept: it comes once another address is saved. -->
-                <div class="min-h-11">
-                    {#if savedSender}
-                        <RowAction
-                            action="?/resetSenderEmail"
-                            doing="Enregistrement…"
-                            saved="Adresse par défaut rétablie."
-                            class="flex items-center gap-2 min-h-11 px-4 py-2 text-sm border border-border-card rounded-lg hover:bg-muted transition-colors"
-                        >
-                            Revenir à l’adresse par défaut
-                        </RowAction>
-                    {/if}
                 </div>
-                <p class="text-xs text-foreground-alt break-words">Les réponses arrivent à {data.contactEmail}</p>
             </div>
 
             <!-- Gift cards -->
             <div class="bg-background rounded-lg border border-border-card p-6 grid gap-5">
                 <div class="flex items-center gap-3">
-                    <Gift size={20} class="text-muted-foreground" />
+                    <Gift size={20} class="shrink-0 text-muted-foreground" />
                     <div>
                         <h2 class="font-semibold">Cartes cadeaux</h2>
                         <p class="text-xs text-muted-foreground">Ouvre la vente des cartes cadeaux sur le site, avec son lien en pied de page. Les cartes déjà vendues restent utilisables dans tous les cas.</p>
@@ -400,7 +396,7 @@
             <!-- Maintenance mode -->
             <div id="maintenance" class="bg-background rounded-lg border border-border-card p-6 grid gap-5">
                 <div class="flex items-center gap-3">
-                    <AlertTriangle size={20} class="text-muted-foreground" />
+                    <AlertTriangle size={20} class="shrink-0 text-muted-foreground" />
                     <div>
                         <h2 class="font-semibold">Mode maintenance</h2>
                         <p class="text-xs text-muted-foreground">Affiche une page de maintenance aux visiteurs et bloque les nouvelles réservations. L'accès admin reste disponible.</p>
