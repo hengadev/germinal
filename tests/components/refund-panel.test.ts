@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
+import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import RefundPanel from '../../src/lib/components/admin/RefundPanel.svelte';
 import { forgetRefund } from '../../src/lib/components/admin/refund-panel.svelte.ts';
 import { answerWith, received, update } from './app-forms.ts';
@@ -222,7 +223,7 @@ describe('on the page of the Reservation', () => {
 		balanceSettledAt: '2026-12-26T19:05:00Z', balanceSettledByName: 'Camille Roussel', lastSettlement: { collected: 2500, giftCard: 1500 },
 	};
 	const party = { depositPaid: 10000, depositHeld: HELD, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, refundPolicy: null, seatingStart: seating.startTime };
-	const page = () => render(WithToasts, { component: Booking, data: { reservation: booking, party, cancellation: null, refundOwed: REFUSED } });
+	const page = () => render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...booking }, party, cancellation: null, refundOwed: REFUSED } });
 	const undo = async () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Annuler le règlement du solde' }));
 		return within(await screen.findByRole('dialog'));
@@ -239,7 +240,7 @@ describe('on the page of the Reservation', () => {
 		const title = screen.getByRole('heading', { level: 1 });
 		const first = screen.getAllByText(/^Remboursement de/)[0];
 		expect(title.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(first.compareDocumentPosition(screen.getByText('Informations de l\'Invité')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(first.compareDocumentPosition(screen.getByText('Informations du client')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		await fireEvent.click(onPhone().getByRole('button', { name: 'Traiter le remboursement' }));
 		expect(onPhone().getByRole('textbox', { name: 'Montant à rembourser' })).toHaveValue('43,20');
 		// A block of the page there, a part of « Actions » here: no level of heading is skipped.
@@ -247,7 +248,7 @@ describe('on the page of the Reservation', () => {
 	});
 
 	it('does not move while it is open, though nothing is owed any more', async () => {
-		const data = { reservation: { ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: REFUSED as object | null };
+		const data = { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: REFUSED as object | null };
 		const { rerender } = render(WithToasts, { component: Booking, data });
 		await fireEvent.click(onPhone().getByRole('button', { name: 'Traiter le remboursement' }));
 		await rerender({ component: Booking, data: { ...data, refundOwed: null } });
@@ -255,7 +256,7 @@ describe('on the page of the Reservation', () => {
 	});
 
 	it('is drawn once, among the actions, when nothing is owed', () => {
-		render(WithToasts, { component: Booking, data: { reservation: { ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: null } });
+		render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...booking, status: 'cancelled' }, party, cancellation: null, refundOwed: null } });
 		expect(screen.getAllByRole('button', { name: 'Traiter le remboursement' })).toHaveLength(1);
 		expect(document.querySelector('.lg\\:hidden')).toBeNull();
 	});

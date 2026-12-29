@@ -65,6 +65,8 @@ export type CreateCompReservationInput = {
 	notificationPreference?: 'email' | 'sms' | 'both';
 	/** The language of the Ticket, picked by whoever invites. French by default. */
 	locale?: 'fr' | 'en';
+	/** Health data: only what the Guest has consented to being kept, the caller sees to it. */
+	dietaryRequirements?: string;
 };
 
 /** For the lookups that have to say what is left to pay at the venue. */

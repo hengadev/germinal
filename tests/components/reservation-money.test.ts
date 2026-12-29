@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Booking from '../../src/routes/(admin)/admin/reservations/[id]/+page.svelte';
+import { AROUND_A_BOOKING, CLIENT_NAME } from './booking-page.ts';
 import { answerWith, received, update } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
@@ -36,7 +37,7 @@ const booking = {
 };
 const party = { depositPaid: 6700, depositHeld: { giftCard: 0, bankCard: 6700, lost: 0, giftCardRefusal: null }, checkedIn: 0, availableCapacity: 10, totalCapacity: 20, refundPolicy: null, seatingStart: seating.startTime };
 
-const props = (changes: Partial<typeof booking> = {}) => ({ component: Booking, data: { reservation: { ...booking, ...changes }, party, cancellation: null, refundOwed: null } });
+const props = (changes: Partial<typeof booking> = {}) => ({ component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...booking, ...changes }, party, cancellation: null, refundOwed: null } });
 const show = (changes?: Partial<typeof booking>) => render(WithToasts, props(changes));
 /** The lines as they are read. */
 const lines = () => [...screen.getByText('Total', { selector: 'dt' }).closest('dl')!.children].map((line) => [...line.children].map(plain).join(' '));

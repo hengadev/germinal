@@ -106,6 +106,8 @@ export interface GuestReservation {
 }
 
 export interface GuestDetail extends GuestRow {
+	/** The phone of the latest Reservation, null when it gave none. */
+	phone: string | null;
 	reservations: GuestReservation[];
 	/** Private note and its last edit (issue 050), null when never saved. */
 	notes: GuestNotesRecord | null;
@@ -275,11 +277,14 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 	if (email === null) return null;
 
 	const [aggregate] = (await db
-		.select(aggregateSelect)
+		.select({
+			...aggregateSelect,
+			phone: sql<string | null>`(array_agg(${reservations.guestPhone} order by ${eventSessions.endTime} desc, ${reservations.createdAt} desc))[1]`
+		})
 		.from(reservations)
 		.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
 		.where(and(isGuestEmailExpr, sql`${emailExpr} = ${email}`))
-		.groupBy(emailExpr)) as GuestAggregates[];
+		.groupBy(emailExpr)) as (GuestAggregates & { phone: string | null })[];
 	if (!aggregate) return null;
 
 	const history = await db
@@ -307,6 +312,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 	return {
 		email: aggregate.email,
 		name: aggregate.name,
+		phone: aggregate.phone || null,
 		visits: aggregate.visits,
 		guestsArrived: aggregate.guestsArrived,
 		noShows: aggregate.noShows,

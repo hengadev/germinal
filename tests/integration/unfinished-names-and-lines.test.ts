@@ -19,11 +19,13 @@ import { eventPage } from '../../src/lib/utils/event-page';
 const testDb = getTestDatabase();
 const sentEmails = vi.hoisted(() => [] as unknown[]);
 
-vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({
-	queueEmail: vi.fn(async (message: unknown) => {
+// Queued, or handed to Brevo at once: both are an email that leaves.
+vi.mock('../../src/lib/server/jobs/process-email-queue', () => {
+	const send = async (message: unknown) => {
 		sentEmails.push(message);
-	}),
-}));
+	};
+	return { queueEmail: vi.fn(send), sendEmailNow: vi.fn(send) };
+});
 vi.mock('../../src/lib/mock-data', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../src/lib/mock-data')>()),
 	USE_MOCK_DATA: false,
