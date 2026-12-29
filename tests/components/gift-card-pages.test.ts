@@ -202,5 +202,6 @@ describe('« Émettre une carte »', () => {
 		await fill();
 		await send();
 		await waitFor(() => expect(toastsShown()).toEqual(['Carte GERM-2222-AAAA. Son email part dans les deux minutes.']));
+		await waitFor(() => expect(button('Émettre une carte')).toHaveFocus());
 	});
 });

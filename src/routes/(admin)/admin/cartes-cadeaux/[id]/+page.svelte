@@ -198,6 +198,10 @@
 						class="mt-2 flex flex-col"
 					>
 						<label for="{uid}-email" class="mb-1 text-sm font-medium text-foreground-alt">Adresse email</label>
+						<p id="{uid}-goes" class="mb-2 text-xs text-foreground-alt">
+							La carte, avec son code, part {goesTo}.
+							{#if card.buyerEmail || card.buyerName}Le reçu de l’acheteur n’est pas renvoyé.{/if}
+						</p>
 						<input
 							id="{uid}-email"
 							name="email"
@@ -207,12 +211,8 @@
 							aria-describedby="{uid}-goes"
 							class="w-full min-w-0 min-h-11 px-4 py-2.5 border border-border-input rounded-lg text-sm bg-background text-foreground"
 						/>
-						<FieldRefusal send={resend} name="email" of="{uid}-email" class="min-h-5 pt-1 text-xs leading-4" />
-						<p id="{uid}-goes" class="mb-2 text-xs text-foreground-alt">
-							La carte, avec son code, part {goesTo}.
-							{#if card.buyerEmail || card.buyerName}Le reçu de l’acheteur n’est pas renvoyé.{/if}
-						</p>
-						<SendButton busy={resend.busy} doing="Envoi…" class="min-h-11 px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
+						<FieldRefusal send={resend} name="email" of="{uid}-email" />
+						<SendButton busy={resend.busy} doing="Envoi…" class="mt-1 min-h-11 px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
 							<Send size={16} /> Renvoyer l’email
 						</SendButton>
 						<SendProblem problem={resend.problem} place="mt-2 min-h-10" />

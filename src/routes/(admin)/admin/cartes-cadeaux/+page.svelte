@@ -2,10 +2,12 @@
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
 	import { Search, Gift, Plus } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import { take } from '#lib/actions/focus-back.ts';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
@@ -52,6 +54,7 @@
 
 	// « Émettre une carte » : a modal, like the other « create » actions.
 	let issueOpen = $state(false);
+	let opener: HTMLButtonElement;
 
 	// Kept when the window is closed by accident: a personal message is not typed twice.
 	const DRAFT = 'gift-card:new';
@@ -83,6 +86,10 @@
 			emptyKeptText(DRAFT);
 			const sent = 'Son email part dans les deux minutes.';
 			toast.success('Carte émise', code ? `Carte ${code}. ${sent}` : sent);
+		},
+		after: async () => {
+			await tick();
+			take(opener);
 		}
 	});
 </script>
@@ -104,6 +111,7 @@
 			</p>
 		</div>
 		<button
+			bind:this={opener}
 			type="button"
 			onclick={openIssue}
 			class="self-start inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium whitespace-nowrap"
@@ -257,7 +265,7 @@
 						event.preventDefault();
 						issue.refuse('expiresAt', GIFT_CARD_DATE_REFUSAL);
 					}}
-					class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					class="w-full min-h-11 scroll-mt-12 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
 				<FieldRefusal send={issue} name="expiresAt" of="{uid}-expiresAt" class="min-h-5 pt-1 text-xs leading-4 text-muted-foreground">
 					Un an par défaut.
