@@ -613,6 +613,9 @@
 
 	beforeNavigate((navigation) => {
 		if (guard.leaving) return;
+		// What a tab writes in the address, a search or a filter, leaves nothing. A Back says
+		// `shallow` too when it goes to such an address, and does leave.
+		if (navigation.shallow && navigation.type !== 'popstate') return;
 		// A hash change (the open tab moving in the address, issue 011) is
 		// not a page change: it is never guarded, and it saves nothing.
 		if (differsOnlyByHash(navigation.from?.url, navigation.to?.url)) return;

@@ -13,6 +13,7 @@ import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelt
 import WithToasts from './WithToasts.svelte';
 import Emails from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import Waitlist from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
+import EventBookings from '../../src/routes/(admin)/admin/events/[id]/Reservations.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
@@ -306,5 +307,18 @@ describe('Emails', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
 		expect(shown()).toBe('/admin/emails');
 		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
+	});
+});
+
+describe('the bookings of an Event', () => {
+	it('are found as they were left, under the same tab', async () => {
+		goTo('/admin/events/e1?status=cancelled#reservations');
+		const reservations = [booking('606aa1b0-1', 'Clémence Rault', 'confirmed'), booking('9fe12c44-1', 'Étienne Vasseur', 'cancelled')];
+		render(EventBookings, { data: { event: { id: 'e1', depositType: 'percent', depositValue: 100 }, reservations } });
+		expect(value('Filtrer par Statut')).toBe('cancelled');
+		expect(screen.queryAllByText('Clémence Rault')).toHaveLength(0);
+		await type('Rechercher', 'vaseur');
+		await after();
+		expect(location.pathname + location.search + location.hash).toBe('/admin/events/e1?status=cancelled&q=vaseur#reservations');
 	});
 });
