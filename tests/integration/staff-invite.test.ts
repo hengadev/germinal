@@ -195,6 +195,7 @@ describe('the invite action (issue 040)', () => {
 		expect(entries).toHaveLength(1);
 		expect(entries[0].adminId).toBe(ADMIN.id);
 		expect(entries[0].entityId).toBe(reservation.id);
+		expect(entries[0].metadata).not.toHaveProperty('name');
 	});
 
 	it('sent again because no answer came, is created once, and its ticket leaves once', async () => {

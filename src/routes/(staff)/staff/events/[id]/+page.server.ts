@@ -805,7 +805,6 @@ export const actions: Actions = {
 				metadata: {
 					seatingId,
 					quantity,
-					name,
 					// Issue 045 : l'invitation a pu dépasser la capacité.
 					overflowSeats: result.overflowSeats
 				}

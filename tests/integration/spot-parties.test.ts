@@ -139,8 +139,9 @@ describe('removing a party added by mistake', () => {
 		expect(await parties()).toEqual([]);
 		expect(await testDb.select().from(checkIns)).toEqual([]);
 		expect(await journal()).toMatchObject([
-			{ adminId: s.actorId, entityId: id, metadata: { guestName: 'Ana Rivière', quantity: 3, origin: 'walk_in' } },
+			{ adminId: s.actorId, entityId: id, metadata: { quantity: 3, origin: 'walk_in' } },
 		]);
+		expect(JSON.stringify(await journal())).not.toContain('Rivière');
 	});
 
 	it('counts nowhere afterwards: not as a Walk-in, a No-show or a cancellation, nor in the export', async () => {
@@ -170,7 +171,7 @@ describe('removing a party added by mistake', () => {
 
 		expect(answers.map((answer) => answer.ok)).toEqual([true, true]);
 		expect(answers.filter((answer) => answer.ok && answer.alreadyRemoved)).toEqual([
-			{ ok: true, guestName: 'Ana Rivière', message: 'Ce groupe avait déjà été retiré.', alreadyRemoved: true },
+			{ ok: true, message: 'Ce groupe avait déjà été retiré.', alreadyRemoved: true },
 		]);
 		expect(await free(s)).toBe(24);
 		expect(await journal()).toHaveLength(1);

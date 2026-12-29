@@ -91,7 +91,7 @@
 						const removed = result.data?.removed as RemovalResult & { ok: true };
 						if (stillAsked(sent)) closeRemoveParty();
 						submitting = false;
-						toast[removed.alreadyRemoved ? 'info' : 'success'](removed.guestName, removed.message);
+						toast[removed.alreadyRemoved ? 'info' : 'success'](removed.guestName ?? sent.guestName, removed.message);
 						// The phone's copy of the Day had the party.
 						void refreshSnapshot(page.params.id ?? '');
 						await refreshPage(toast);
