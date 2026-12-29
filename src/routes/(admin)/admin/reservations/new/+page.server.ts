@@ -39,7 +39,7 @@ function seatingLabel(
 	const note = zoneNote(start, zone);
 	const hour = `${hourOf(start, zone)}${note ? ` (${note})` : ''}`;
 	// An option of a list: nothing wraps there, and it is found by its text.
-	return `${plain(date)}, ${hour} — ${name.filter(Boolean).join(', ')} · ${seats}`;
+	return `${plain(`${date}, ${hour}`)} — ${name.filter(Boolean).join(', ')} · ${seats}`;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { hourOf, longDay, PARIS, wholeHours } from '#lib/utils/french-dates.ts';
 	/**
 	 * « Bilan » (issue 057): the Event's attendance table (moved from the
 	 * Réservations tab, issue 024) and its money per currency. Read-only:
 	 * no form, nothing for the editor to save. Provisional before the
 	 * Event is over, final after.
 	 */
+	import { capital, hourOf, longDay, PARIS } from '#lib/utils/french-dates.ts';
 	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { paymentWayOf } from '#lib/utils/pricing.ts';
@@ -56,7 +56,7 @@
 	let { data }: Props = $props();
 
 	const formatSeatingTime = (startTime: string) =>
-		wholeHours(hourOf(startTime, data.event?.timeZone ?? PARIS));
+		hourOf(startTime, data.event?.timeZone ?? PARIS);
 
 	// Paid entirely online, what was kept is no Deposit: it is said as on Analytiques.
 	const keptLabel = $derived(
@@ -112,7 +112,7 @@
 							{#each service.seatings as seating, seatingIndex (seating.id)}
 								<tr class="hover:bg-muted transition-colors">
 									{#if serviceIndex === 0 && seatingIndex === 0}
-										<td rowspan={daySeatingCount} class="px-4 py-3 align-top font-medium text-foreground first-letter:uppercase">{longDay(day.date)}</td>
+										<td rowspan={daySeatingCount} class="px-4 py-3 align-top font-medium text-foreground">{capital(longDay(day.date))}</td>
 									{/if}
 									{#if seatingIndex === 0}
 										<td rowspan={service.seatings.length} class="px-4 py-3 align-top text-foreground-alt">{service.kind === 'lunch' ? 'Déjeuner' : 'Dîner'}</td>

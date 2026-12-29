@@ -3,7 +3,7 @@ import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts
 import type { PageServerLoad } from './$types';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { or, ilike } from 'drizzle-orm';
-import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
@@ -37,6 +37,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				searchAlso: [event?.titleEn, session?.titleEn],
 				seatingId: r.eventSessionId,
 				sessionTitle: session && event ? adminSeatingTitle(session, { timeZone: event.timeZone }) : '',
+				titled: Boolean(session) && hasOwnTitle(session!),
 				timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
 				sessionStartTime: session?.startTime?.toISOString() || '',
 				paymentStatus: r.paymentStatus,
@@ -125,6 +126,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			searchAlso: [r.eventSession.event.titleEn, r.eventSession.titleEn],
 			seatingId: r.eventSessionId,
 			sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
+			titled: hasOwnTitle(r.eventSession),
 			timeZone: r.eventSession.event.timeZone,
 			sessionStartTime: r.eventSession.startTime.toISOString(),
 			paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),

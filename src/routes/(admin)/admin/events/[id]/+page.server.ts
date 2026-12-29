@@ -37,7 +37,7 @@ import {
 } from '#lib/server/services/event-draft.ts';
 import { fillEnglish } from '#lib/server/services/event-translation.ts';
 import { isPortfolioOnly } from '#lib/utils/event-access.ts';
-import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { fillProgrammeEnglish } from '#lib/server/services/programme-translation.ts';
 import { translateExtras, translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
@@ -225,6 +225,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					searchAlso: [evt?.titleEn, session?.titleEn],
 					seatingId: r.eventSessionId,
 					sessionTitle: session ? adminSeatingTitle(session, { timeZone: event.timeZone }) : '',
+					titled: Boolean(session) && hasOwnTitle(session!),
 					sessionStartTime: session?.startTime?.toISOString() || '',
 					paymentStatus: r.paymentStatus,
 					isComp: (r as { isComp?: boolean }).isComp ?? false,
@@ -458,6 +459,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				searchAlso: [event.titleEn, r.eventSession.titleEn],
 				seatingId: r.eventSessionId,
 				sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: event.timeZone }),
+				titled: hasOwnTitle(r.eventSession),
 				sessionStartTime: r.eventSession.startTime.toISOString(),
 				paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
 				isComp: r.isComp,

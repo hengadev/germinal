@@ -2,7 +2,7 @@ import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
@@ -104,6 +104,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			session: {
 				id: entry.eventSession.id,
 				title: adminSeatingTitle(entry.eventSession, { timeZone: entry.eventSession.event.timeZone }),
+				titled: hasOwnTitle(entry.eventSession),
 				startTime: entry.eventSession.startTime.toISOString(),
 				timeZone: entry.eventSession.event.timeZone,
 				eventTitle: adminEventTitle(entry.eventSession.event),
@@ -112,7 +113,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		})),
 		sessions: allSessions.map((s: typeof allSessions[number]) => ({
 			id: s.id,
-			title: `${adminEventTitle(s.event)}: ${adminSeatingTitle(s, { timeZone: s.event.timeZone })}`,
+			title: `${adminEventTitle(s.event)} — ${adminSeatingTitle(s, { timeZone: s.event.timeZone })}`,
 			startTime: s.startTime.toISOString()
 		})),
 		filters: {

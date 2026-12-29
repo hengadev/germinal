@@ -137,6 +137,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 						titleEn: event.titleEn,
 						titleFr: (event as { titleFr?: string }).titleFr ?? event.titleEn,
 						locationEn: event.locationEn,
+						locationFr: (event as { locationFr?: string }).locationFr ?? null,
 						timeZone: event.timeZone,
 						venueNameEn: event.venueNameEn,
 						streetAddressEn: event.streetAddressEn,

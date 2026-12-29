@@ -82,7 +82,6 @@
 	let seatingBalanceTotal = $derived(
 		seatingFilter === 'all' ? null : totalBalanceToCollect(filteredReservations())
 	);
-
 </script>
 
 <svelte:head>
@@ -249,9 +248,11 @@
 								<div class="text-sm">
 									<div class="font-medium text-foreground">{reservation.eventTitle}</div>
 									<div class="text-muted-foreground">{wholeHours(reservation.sessionTitle)}</div>
-									<div class="text-muted-foreground text-xs mt-1">
-										{shortDate(reservation.sessionStartTime, reservation.timeZone)}
-									</div>
+									{#if reservation.titled}
+										<div class="text-muted-foreground text-xs mt-1">
+											{shortDate(reservation.sessionStartTime, reservation.timeZone)}
+										</div>
+									{/if}
 								</div>
 							</td>
 							<td class="px-6 py-4">

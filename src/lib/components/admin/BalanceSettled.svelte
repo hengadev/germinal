@@ -10,7 +10,7 @@
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-		import { again, sending } from '#lib/utils/sending.svelte.ts';
+	import { again, sending } from '#lib/utils/sending.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { backOnDoorCardFr } from '#lib/utils/deposit-refund.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';

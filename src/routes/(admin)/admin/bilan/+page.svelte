@@ -20,7 +20,6 @@
 		return new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 }).format(rate);
 	}
 
-
 	function money(amount: number, currency: string): string {
 		return formatCurrency(amount, currency, 'fr-FR');
 	}

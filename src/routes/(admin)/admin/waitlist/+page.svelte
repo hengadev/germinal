@@ -289,9 +289,11 @@
 								<div class="text-sm">
 									<div class="font-medium text-foreground">{entry.session.eventTitle}</div>
 									<div class="text-muted-foreground">{wholeHours(entry.session.title)}</div>
-									<div class="text-muted-foreground text-xs mt-1">
-										{shortDate(entry.session.startTime, entry.session.timeZone)}
-									</div>
+									{#if entry.session.titled}
+										<div class="text-muted-foreground text-xs mt-1">
+											{shortDate(entry.session.startTime, entry.session.timeZone)}
+										</div>
+									{/if}
 								</div>
 							</td>
 							<td class="px-6 py-4">

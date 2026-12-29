@@ -9,7 +9,6 @@
 
 	type Alert = (typeof data.alerts)[number];
 
-
 	// One group per kind, each with one sentence on what to do.
 	const groups: { kind: Alert['kind']; title: string; whatToDo: string }[] = [
 		{

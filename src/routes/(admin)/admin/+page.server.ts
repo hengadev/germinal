@@ -3,7 +3,7 @@ import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
-import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import { lastDays } from '#lib/utils/sales-days.ts';
@@ -24,6 +24,8 @@ interface UpcomingSession {
 	id: string;
 	eventTitle: string;
 	sessionTitle: string;
+	/** Without a title of its own, the name already says the Day and hour. */
+	titled: boolean;
 	startTime: string;
 	/** The Event's clock, which the start is read on. */
 	timeZone: string;
@@ -99,6 +101,7 @@ async function getMockDashboardData() {
 				id: s.id,
 				eventTitle: adminEventTitle(event ?? {}),
 				sessionTitle: adminSeatingTitle(s, { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }),
+				titled: hasOwnTitle(s),
 				startTime: new Date(s.startTime).toISOString(),
 				timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
 				totalCapacity: s.totalCapacity,
@@ -204,6 +207,7 @@ async function getDbDashboardData() {
 			id: s.id,
 			eventTitle: adminEventTitle(event ?? {}),
 			sessionTitle: adminSeatingTitle(s, { timeZone }),
+			titled: hasOwnTitle(s),
 			startTime: s.startTime.toISOString(),
 			timeZone,
 			totalCapacity: s.totalCapacity,

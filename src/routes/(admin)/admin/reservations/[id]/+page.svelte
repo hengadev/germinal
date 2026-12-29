@@ -241,9 +241,14 @@
 		const hours = `${hourOf(startTime, event.timeZone)} – ${hourOf(endTime, event.timeZone)}`;
 		return {
 			day: shortDate(startTime, event.timeZone),
-			hours: wholeHours(note ? `${hours} (${note})` : hours),
+			hours: note ? `${hours} (${note})` : hours,
 		};
 	});
+
+	// The French address, the English one only where there is none; empty without any.
+	const place = $derived(
+		data.reservation.session.event.locationFr || data.reservation.session.event.locationEn || ''
+	);
 
 	// Download calendar file
 	function downloadCalendar() {
@@ -256,7 +261,7 @@
 		};
 
 		// A comma or a semicolon ends a value in this format, unless said otherwise.
-		const icsText = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+		const icsText = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
 
 		const icsContent = `BEGIN:VCALENDAR
 VERSION:2.0
@@ -268,7 +273,7 @@ DTSTART:${formatICSDate(startDate)}
 DTEND:${formatICSDate(endDate)}
 SUMMARY:${icsText(`${event.eventName} - ${event.name}`)}
 DESCRIPTION:${icsText(`Votre billet pour ${event.eventName}\nPersonnes : ${data.reservation.quantity}\nConfirmation : ${data.reservation.id}`)}
-LOCATION:${event.event.locationEn}
+LOCATION:${icsText(place)}
 STATUS:CONFIRMED
 END:VEVENT
 END:VCALENDAR`;
@@ -436,7 +441,7 @@ END:VCALENDAR`;
 						<MapPin size={18} class="text-muted-foreground" />
 						<div>
 							<div class="text-sm text-muted-foreground">Lieu</div>
-							<div class="font-medium text-foreground">{data.reservation.session.event.locationEn}</div>
+							<div class="font-medium text-foreground">{place}</div>
 						</div>
 					</div>
 				</div>

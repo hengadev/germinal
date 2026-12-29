@@ -240,7 +240,7 @@
 						<div class="px-6 py-4">
 							<div class="font-medium text-foreground text-sm truncate">{session.eventTitle}</div>
 							<div class="text-xs text-muted-foreground mt-0.5 mb-3">
-								{wholeHours(session.sessionTitle)} · {dateTime(session.startTime, session.timeZone)}
+								{wholeHours(session.sessionTitle)}{#if session.titled}{' '}· {dateTime(session.startTime, session.timeZone)}{/if}
 							</div>
 							<div class="flex items-center justify-between text-xs mb-1.5">
 								<span class="text-muted-foreground">

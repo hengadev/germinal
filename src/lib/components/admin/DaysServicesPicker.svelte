@@ -145,7 +145,6 @@
 		if (dinnerAllEl) dinnerAllEl.indeterminate = dinner && !allHave('dinner');
 	});
 
-
 	// The Event's window follows from its first and last Day (ADR 0005).
 	const summary = $derived.by(() => {
 		if (sortedDays.length === 0) return null;

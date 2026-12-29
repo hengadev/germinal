@@ -85,7 +85,6 @@
 	let seatingBalanceTotal = $derived(
 		seatingFilter === 'all' ? null : totalBalanceToCollect(filteredReservations())
 	);
-
 </script>
 
 <!-- Filters and Search -->
@@ -223,9 +222,11 @@
 						<td class="px-6 py-4">
 							<div class="text-sm">
 								<div class="font-medium text-foreground">{wholeHours(reservation.sessionTitle)}</div>
-								<div class="text-muted-foreground text-xs mt-1">
-									{shortDate(reservation.sessionStartTime, data.event.timeZone)}
-								</div>
+								{#if reservation.titled}
+									<div class="text-muted-foreground text-xs mt-1">
+										{shortDate(reservation.sessionStartTime, data.event.timeZone)}
+									</div>
+								{/if}
 							</div>
 						</td>
 						<td class="px-6 py-4">

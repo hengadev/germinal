@@ -25,6 +25,8 @@ vi.mock('../../src/lib/server/env', () => ({
 	isDevelopment: () => true,
 }));
 vi.mock('../../src/lib/server/db', () => ({ db: testDb, runMigrations: vi.fn(), withTimeout: vi.fn(), getQueryStats: vi.fn() }));
+// No admin is in the database to sign the Journal.
+vi.mock('../../src/lib/server/services/audit-log', () => ({ recordAuditLog: vi.fn() }));
 // SvelteKit's modules, which these tests do not load: nothing is sent nor followed.
 vi.mock('$app/forms', () => ({ enhance: () => ({}), deserialize: JSON.parse }));
 vi.mock('$app/navigation', () => ({
@@ -39,6 +41,9 @@ beforeAll(async () => {
 	await import('../../src/routes/(admin)/admin/reservations/[id]/+page.svelte');
 	await import('../../src/routes/(admin)/admin/reservations/new/+page.svelte');
 	await import('../../src/routes/(admin)/admin/events/+page.svelte');
+	await import('../../src/routes/(admin)/admin/+page.svelte');
+	await import('../../src/routes/(admin)/admin/reservations/+page.svelte');
+	await import('../../src/routes/(admin)/admin/waitlist/+page.svelte');
 }, 120_000);
 beforeEach(async () => {
 	await setupTestDatabase();
@@ -52,8 +57,8 @@ const LONDON = 'Europe/London';
 const DINNER = new Date('2099-02-11T19:00:00Z');
 
 let seq = 0;
-/** An Event with one untitled Seating, a confirmed booking, its payment and somebody waiting. */
-async function booked(over: Partial<typeof events.$inferInsert> = {}, start = DINNER) {
+/** An Event with one Seating, untitled unless `title` says, a confirmed booking, its payment and somebody waiting. */
+async function booked(over: Partial<typeof events.$inferInsert> = {}, start = DINNER, title: string | null = null) {
 	const n = ++seq;
 	const [event] = await testDb
 		.insert(events)
@@ -68,7 +73,7 @@ async function booked(over: Partial<typeof events.$inferInsert> = {}, start = DI
 		.values({
 			eventId: event.id,
 			serviceId: await seedServiceForSession(testDb, event.id, start, endTime),
-			startTime: start, endTime, totalCapacity: 40, availableCapacity: 38, published: true,
+			startTime: start, endTime, totalCapacity: 40, availableCapacity: 38, published: true, titleFr: title,
 		})
 		.returning();
 	// Booked at half past midnight in Paris, the 1st of January.
@@ -195,7 +200,7 @@ describe('the names', () => {
 
 		const waiting = await load.waitlist();
 		expect(sorted(waiting.waitlistEntries.map((e: any) => e.session.eventTitle))).toEqual(names);
-		expect(waiting.sessions.map((s: any) => s.title)).toContain('Sans titre: Dîner, vendredi 13 février 2099, 19 h 00');
+		expect(waiting.sessions.map((s: any) => s.title)).toContain('Sans titre — Dîner, vendredi 13 février 2099, 19 h 00');
 	});
 
 	it('are found in the search of Réservations in French and in English', async () => {
@@ -205,5 +210,49 @@ describe('the names', () => {
 		for (const search of ['hiver', 'winter']) {
 			expect(filterReservations<any>(rows, { search }).map((r) => r.eventTitle), search).toEqual(['Table d’hiver']);
 		}
+	});
+});
+
+describe('the Day of a Seating, after its name', () => {
+	const pages = async () => ({
+		dashboard: show((await import('../../src/routes/(admin)/admin/+page.svelte')).default, await load.dashboard()),
+		reservations: show((await import('../../src/routes/(admin)/admin/reservations/+page.svelte')).default, await load.reservations()),
+		waitlist: show((await import('../../src/routes/(admin)/admin/waitlist/+page.svelte')).default, {
+			...(await load.waitlist()),
+			stats: { total: 1, notified: 0, pending: 1 },
+		}),
+	});
+
+	it('is not said again where the name is made of it', async () => {
+		await booked({}, new Date('2099-02-11T18:00:00Z'));
+		const { dashboard, reservations, waitlist } = await pages();
+		const name = 'Dîner, mercredi 11 février 2099, 19 h 00';
+		for (const page of [dashboard, reservations, waitlist]) expect(page).toContain(name);
+		expect(dashboard).not.toContain(`${name} ·`);
+		for (const page of [reservations, waitlist]) expect(page).not.toContain(`${name} 11 févr. 2099`);
+	});
+
+	it('follows a title of its own', async () => {
+		await booked({}, new Date('2099-02-11T18:00:00Z'), 'Second service');
+		const { dashboard, reservations, waitlist } = await pages();
+		expect(dashboard).toContain('Second service · 11 févr. 2099 à 19 h 00');
+		for (const page of [reservations, waitlist]) expect(page).toContain('Second service 11 févr. 2099');
+	});
+});
+
+describe('an Event that is deleted', () => {
+	it('is named in French', async () => {
+		const { eventId } = await booked({}, new Date('2099-02-11T18:00:00Z'));
+		await testDb.delete(waitlist);
+		await testDb.delete(payments);
+		await testDb.delete(reservations);
+		const { actions } = await import('../../src/routes/(admin)/admin/events/+page.server');
+		const body = new FormData();
+		body.set('id', eventId);
+		const answer = await actions.deleteEvent!({
+			request: new Request('http://localhost/admin/events', { method: 'POST', body }),
+			locals: { user: { id: 'a1', role: 'admin' } },
+		} as never);
+		expect(answer).toEqual({ success: 'Événement « Table d’hiver » supprimé' });
 	});
 });

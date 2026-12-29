@@ -41,7 +41,7 @@
 	} from '#lib/components/admin/SeatingsEditor.svelte';
 	import type { EditorService } from '#lib/types/seatings-editor.ts';
 	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
-	import { clockText, formatDay, wholeHours } from '#lib/utils/french-dates.ts';
+	import { clockText, formatDay, shortDay } from '#lib/utils/french-dates.ts';
 	import type { SeatingsValues } from '#lib/utils/event-warnings-live.ts';
 
 	let {
@@ -190,7 +190,7 @@
 			} else if (field === 'starts') {
 				const target = new Set(value as string[]);
 				const blocked = service.seatings.filter((seating) => !target.has(seating.start) && seating.reservationCount > 0);
-				if (blocked.length) kept = wholeHours(`${blocked.map((seating) => clockText(seating.start)).join(', ')} (${date})`);
+				if (blocked.length) kept = `${blocked.map((seating) => clockText(seating.start)).join(', ')} (${shortDay(date)})`;
 				const staying = service.seatings.filter((seating) => target.has(seating.start) || seating.reservationCount > 0);
 				const latest = staying.at(-1) ?? service.seatings.at(-1);
 				const have = new Set(staying.map((seating) => seating.start));

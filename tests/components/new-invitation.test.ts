@@ -239,6 +239,47 @@ describe('the page of a booking', () => {
 	});
 
 	it.each([
+		['the French address first', { locationFr: '12, rue des Lilas; Paris', locationEn: '12 Lilac Street' }, '12, rue des Lilas; Paris', 'LOCATION:12\\, rue des Lilas\\; Paris'],
+		['the English one where there is no French', { locationFr: null, locationEn: '12 Lilac Street' }, '12 Lilac Street', 'LOCATION:12 Lilac Street'],
+		['nothing without any address', { locationFr: null, locationEn: null }, '', 'LOCATION:'],
+	])('gives as « Lieu », and to the calendar, %s', async (_what, address, shown, line) => {
+		vi.mock('qrcode', () => ({ default: { toDataURL: async () => 'data:,' } }));
+		const files: Blob[] = [];
+		vi.stubGlobal(
+			'URL',
+			class extends URL {
+				static createObjectURL = (file: Blob) => (files.push(file), 'blob:1');
+				static revokeObjectURL = () => {};
+			}
+		);
+		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		const seating = {
+			name: 'Dinner', eventName: 'Winter table', startTime: '2027-01-22T18:30:00Z', endTime: '2027-01-22T21:30:00Z',
+			event: { ...address, timeZone: 'Europe/Paris' },
+		};
+		const reservation = {
+			id: 'b1000000', accessToken: 'token', status: 'confirmed', isComp: true, quantity: 1, currency: 'EUR',
+			guestName: 'Alice Martin', guestEmail: 'alice@example.com', guestPhone: null, createdAt: '2027-01-08T10:00:00Z',
+			totalAmount: 0, depositAmount: 0, balanceAmount: 0, extras: [], checkIns: [], giftCardDoorRedemptions: [],
+			payment: null, session: seating,
+		};
+		const depositHeld = { giftCard: 0, bankCard: 0, lost: 0, giftCardRefusal: null };
+		const party = { depositPaid: 0, depositHeld, checkedIn: 0, availableCapacity: 10, totalCapacity: 10, seatingStart: seating.startTime };
+		render(WithToasts, { component: Booking, data: { reservation, party, cancellation: null } });
+		expect(screen.getByText('Lieu').nextElementSibling!.textContent).toBe(shown);
+
+		await press('Ajouter au Calendrier');
+		const file = await new Promise<string>((resolve) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(reader.result as string);
+			reader.readAsText(files[0]);
+		});
+		expect(file.split('\n')).toContain(line);
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it.each([
 		['an address', 'alice@example.com', 1],
 		['no address', null, 0],
 	])('of a guest with %s', async (_what, guestEmail, lines) => {
