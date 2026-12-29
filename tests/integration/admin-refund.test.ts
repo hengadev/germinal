@@ -612,7 +612,7 @@ describe('« Annuler » a settlement', () => {
 			.set({ balanceSettledAt: new Date(), balanceSettledBy: b.camille.id, balanceSettledByPayment: true, balanceSettledAmount: 2500, balanceKeptAmount: 2500 })
 			.where(eq(reservations.id, b.id));
 		const settledAt = (await b.load()).reservation.balanceSettledAt!;
-		await testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 1000) });
+		await testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 2 * 86_400_000) });
 		await b.call('cancel', { cancelledBy: 'germinal' });
 		// The 15.00 of the expired card are to be given back by hand.
 		expect(await b.alerts()).toEqual([{ kind: 'gift_card_lost', amount: 1500 }]);

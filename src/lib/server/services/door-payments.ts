@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { db } from '../db';
 import { giftCardLedger, giftCards } from '../db/schema';
 import type { DoorCredit, GiftCardRefusal } from '#lib/utils/deposit-refund.ts';
+import { giftCardStillPays } from '#lib/utils/gift-card.ts';
 
 /**
  * What gift cards paid at the door for each Reservation, in minor units: the
@@ -58,7 +59,7 @@ export async function doorPlans(
 
 	for (const card of cards) {
 		const refusal: GiftCardRefusal | null =
-			card.status === 'cancelled' ? 'cancelled' : card.expiresAt.getTime() <= Date.now() ? 'expired' : null;
+			card.status === 'cancelled' ? 'cancelled' : giftCardStillPays(card.expiresAt) ? null : 'expired';
 		for (const line of paid) {
 			if (!line.reservationId || line.giftCardId !== card.id || line.cents <= 0) continue;
 			const plan = plans.get(line.reservationId) ?? { credit: { giftCard: 0, lost: 0, giftCardRefusal: null }, cards: [] };

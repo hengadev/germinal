@@ -120,6 +120,7 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'gift_card.issue': 'argent',
 	'gift_card.cancel': 'argent',
 	'gift_card.extend': 'argent',
+	'gift_card.resend': 'argent',
 	'check_in.create': 'arrivees',
 	'check_in.undo': 'arrivees',
 	'walk_in.create': 'arrivees',
@@ -687,7 +688,12 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 			return [card(), { text: ` annulée${typeof meta.balance === 'number' ? ` (solde ${euros(meta.balance)})` : ''}` }];
 		case 'gift_card.extend': {
 			const until = text(meta.expiresAt);
-			return [card(), { text: ` prolongée${until ? ` jusqu’au ${shortDate(until, PARIS)}` : ''}` }];
+			const done = meta.shortened === true ? 'raccourcie' : 'prolongée';
+			return [card(), { text: ` ${done}${until ? ` jusqu’au ${shortDate(until, PARIS)}` : ''}` }];
+		}
+		case 'gift_card.resend': {
+			const to = meta.to === 'buyer' ? 'à l’acheteur' : 'au destinataire';
+			return [card(), { text: ` renvoyée par email ${to}${meta.addressChanged === true ? ', à une nouvelle adresse' : ''}` }];
 		}
 		case 'guest.notes.update': {
 			const client = names.clients.get(id);

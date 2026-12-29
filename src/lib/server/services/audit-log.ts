@@ -17,6 +17,7 @@ export type AuditAction =
 	| 'session.delete'
 	| 'talent.delete'
 	| 'settings.update'
+	| 'gift_card.resend'
 	| (string & {});
 
 export type AuditEntityType = 'reservation' | 'event' | 'session' | 'talent' | 'settings' | (string & {});

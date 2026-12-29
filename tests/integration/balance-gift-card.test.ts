@@ -281,7 +281,7 @@ describe('balance settled with a gift card', () => {
 		expect(unknown.ok).toBe(false);
 		if (!unknown.ok) expect(unknown.error).toContain('inconnue');
 
-		const expired = await cardFor(1000, { expiresAt: new Date(Date.now() - 1000) });
+		const expired = await cardFor(1000, { expiresAt: new Date(Date.now() - 2 * 86_400_000) });
 		const expiredResult = await (await svc()).settleBalanceWithGiftCard({
 			access,
 			eventId: s.event.id,
@@ -385,7 +385,7 @@ describe('balance settled with a gift card', () => {
 		const cards = [await cardFor(800), await cardFor(1200)].sort((a, b) => a.code.localeCompare(b.code));
 		for (const card of cards) await (await svc()).settleBalanceWithGiftCard({ ...input, code: card.code });
 		// The last one credited has expired since.
-		await testDb.update(giftCardsTable).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(giftCardsTable.id, cards[1].id));
+		await testDb.update(giftCardsTable).set({ expiresAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(giftCardsTable.id, cards[1].id));
 
 		const undone = await (await svc()).undoSettleBalance(input);
 		expect(undone).toEqual({ ok: false, error: expect.stringContaining('Carte expirée') });

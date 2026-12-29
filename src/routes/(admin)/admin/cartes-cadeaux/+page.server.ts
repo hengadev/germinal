@@ -1,10 +1,8 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
-import { issueGiftCard, listGiftCards } from '#lib/server/services/gift-cards.ts';
-import { sendGiftCardEmail } from '#lib/server/services/email.ts';
-import { recordAuditLog } from '#lib/server/services/audit-log.ts';
-import { formatGiftCardCode, maskGiftCardCode } from '#lib/utils/gift-card.ts';
+import { issueGiftCardByHand, listGiftCards } from '#lib/server/services/gift-cards.ts';
+import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
 import { oneOf } from '#lib/utils/one-of.ts';
 import { AMOUNT_REFUSAL, parseAmountInput } from '#lib/utils/currency.ts';
 
@@ -20,8 +18,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	// « Émettre une carte » : issue a card by hand, queue the card email,
-	// audit with the masked code only.
+	// « Émettre une carte » : issue a card by hand and queue the card email.
 	issue: async ({ locals, request }) => {
 		requireAdmin(locals);
 		const adminId = locals.user!.id;
@@ -34,7 +31,6 @@ export const actions: Actions = {
 		const recipientEmail = String(form.get('recipientEmail') ?? '').trim();
 		const message = String(form.get('message') ?? '').trim();
 		const expiryParam = String(form.get('expiresAt') ?? '').trim();
-		const expiresAt = expiryParam !== '' ? new Date(`${expiryParam}T12:00:00`) : undefined;
 
 		if (!Number.isFinite(amount) || amount <= 0)
 			return fail(400, { issueError: 'error' in parsed && parsed.error === 'invalid' ? AMOUNT_REFUSAL : 'Montant invalide.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
@@ -42,43 +38,14 @@ export const actions: Actions = {
 			return fail(400, { issueError: 'Prénom et email du destinataire requis.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
 		if (recipientFirstName.length > 100 || recipientLastName.length > 100)
 			return fail(400, { issueError: 'Le prénom et le nom font au plus 100 caractères.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
-		if (expiresAt && Number.isNaN(expiresAt.getTime()))
-			return fail(400, { issueError: 'Date d’expiration invalide.', recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
 
-		const card = await issueGiftCard({
-			amount,
-			expiresAt,
-			recipientFirstName,
-			recipientLastName,
-			recipientEmail: recipientEmail || null,
-			message: message || null,
-			buyerFirstName: recipientFirstName,
-			buyerLastName: recipientLastName,
-			buyerEmail: recipientEmail || null,
-			origin: 'admin'
-		});
+		const issued = await issueGiftCardByHand(
+			{ amount, expiryDay: expiryParam, recipientFirstName, recipientLastName, recipientEmail, message },
+			adminId
+		);
+		if (!issued.ok)
+			return fail(400, { issueError: issued.error, field: issued.field, recipientFirstName, recipientLastName, recipientEmail, message, expiresAt: expiryParam });
 
-		await sendGiftCardEmail({
-			recipientEmail: card.recipientEmail,
-			recipientName: card.recipientName,
-			code: formatGiftCardCode(card.code),
-			amount: card.initialAmount,
-			expiry: card.expiresAt,
-			message: card.message
-		});
-
-		await recordAuditLog({
-			adminId,
-			action: 'gift_card.issue',
-			entityType: 'gift_card',
-			entityId: card.id,
-			metadata: {
-				code: maskGiftCardCode(card.code),
-				amount: card.initialAmount,
-				origin: 'admin'
-			}
-		});
-
-		return { success: true, issuedCode: formatGiftCardCode(card.code) };
+		return { success: true, issuedCode: formatGiftCardCode(issued.card.code) };
 	}
 };

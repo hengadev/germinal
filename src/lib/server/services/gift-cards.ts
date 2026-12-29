@@ -4,23 +4,34 @@
  * and every movement locks the card row before writing, so two
  * concurrent redemptions can never overspend (like check-ins).
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { giftCardLedger, giftCards, reservations, users } from '../db/schema';
-import { recordAuditLog } from './audit-log';
+import { recordAuditLog, recordAuditLogIn } from './audit-log';
 import { logger } from '#lib/server/logger.ts';
 import { env } from '#lib/server/env.ts';
 import { sendGiftCardEmail, sendGiftCardReceiptEmail } from './email';
 import {
 	formatGiftCardCode,
 	generateGiftCardCode,
+	GIFT_CARD_DATE_REFUSAL,
+	giftCardCutoff,
+	giftCardHolder,
+	giftCardLastDayText,
+	giftCardResendRefusal,
+	giftCardStillPays,
 	maskGiftCardCode,
-	normaliseGiftCardCode
+	normaliseGiftCardCode,
+	readGiftCardDay
 } from '#lib/utils/gift-card.ts';
 import type Stripe from 'stripe';
+import { z } from 'zod';
 import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
 import { joinName, nameColumns, nameFromInput } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { formatCurrency } from '#lib/utils/currency.ts';
+import { dayOf } from '#lib/utils/event-time.ts';
+import { PARIS } from '#lib/utils/french-dates.ts';
 
 /** A gift card's buyer or recipient name: first and last name, and the
  * full name the previous app version still reads; all null when none. */
@@ -111,6 +122,62 @@ export async function issueGiftCard(
 	throw new Error('Impossible de générer un code unique.');
 }
 
+export type IssueByHandResult =
+	| { ok: true; card: GiftCard }
+	| { ok: false; error: string; field: 'expiresAt' };
+
+/** An Admin issues a card: to one person, who is also its buyer, and whose email leaves. */
+export async function issueGiftCardByHand(
+	input: {
+		amount: number;
+		/** `YYYY-MM-DD`; one year from now when empty. */
+		expiryDay: string;
+		recipientFirstName: string;
+		recipientLastName: string;
+		recipientEmail: string;
+		message: string;
+	},
+	actorId: string
+): Promise<IssueByHandResult> {
+	let expiresAt: Date | undefined;
+	if (input.expiryDay !== '') {
+		const read = readGiftCardDay(input.expiryDay);
+		// Refused before anything is written: a card is never sent already dead.
+		if (!read) return { ok: false, error: GIFT_CARD_DATE_REFUSAL, field: 'expiresAt' };
+		expiresAt = read;
+	}
+	const card = await issueGiftCard({
+		amount: input.amount,
+		expiresAt,
+		recipientFirstName: input.recipientFirstName,
+		recipientLastName: input.recipientLastName,
+		recipientEmail: input.recipientEmail || null,
+		message: input.message || null,
+		buyerFirstName: input.recipientFirstName,
+		buyerLastName: input.recipientLastName,
+		buyerEmail: input.recipientEmail || null,
+		origin: 'admin'
+	});
+
+	await sendGiftCardEmail({
+		recipientEmail: card.recipientEmail,
+		recipientName: card.recipientName,
+		code: formatGiftCardCode(card.code),
+		amount: card.initialAmount,
+		expiry: card.expiresAt,
+		message: card.message
+	});
+
+	await recordAuditLog({
+		adminId: actorId,
+		action: 'gift_card.issue',
+		entityType: 'gift_card',
+		entityId: card.id,
+		metadata: { code: maskGiftCardCode(card.code), amount: card.initialAmount, origin: 'admin' }
+	});
+	return { ok: true, card };
+}
+
 /**
  * Look a card up by typed code (any case, spaces or dashes) and say
  * whether it can pay: active, not expired, with a balance left.
@@ -129,7 +196,7 @@ export async function findUsableGiftCard(
 		.limit(1);
 	if (!card) return { ok: false, reason: 'unknown' };
 	if (card.status === 'cancelled') return { ok: false, reason: 'cancelled' };
-	if (card.expiresAt.getTime() <= Date.now()) return { ok: false, reason: 'expired' };
+	if (!giftCardStillPays(card.expiresAt)) return { ok: false, reason: 'expired' };
 	if (card.balance <= 0) return { ok: false, reason: 'empty' };
 	return { ok: true, card };
 }
@@ -196,7 +263,7 @@ async function moveBalance(
 		if (!card) return { ok: false, error: 'Carte inconnue.' };
 		if (card.status === 'cancelled')
 			return { ok: false, error: 'Carte annulée.' };
-		if (card.expiresAt.getTime() <= Date.now())
+		if (!giftCardStillPays(card.expiresAt))
 			return { ok: false, error: 'Carte expirée.' };
 
 		const next = card.balance + input.amount;
@@ -248,46 +315,194 @@ async function byCodeOrId(typed: string): Promise<GiftCard | undefined> {
 	return card;
 }
 
-/** Prolong a card: move its expiry. */
-export async function extendGiftCard(
-	typedCodeOrId: string,
-	newExpiry: Date
-): Promise<MovementResult> {
-	const card = await byCodeOrId(typedCodeOrId);
-	if (!card) return { ok: false as const, error: 'Carte inconnue.' };
-	const [updated] = await db
-		.update(giftCards)
-		.set({ expiresAt: newExpiry, updatedAt: new Date() })
-		.where(eq(giftCards.id, card.id))
-		.returning();
-	return { ok: true as const, card: updated };
+/**
+ * One Admin action at a time on a card, until the transaction ends. It is not the row's lock:
+ * an email may take longer to leave than a statement may wait, and a payment must not.
+ */
+async function takeCardTurn(tx: typeof db, cardId: string): Promise<void> {
+	await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gift_card:${cardId}`}))`);
 }
 
+/** The card's row, held until the transaction ends: what is read of it stays true that long. */
+async function lockCard(tx: typeof db, cardId: string): Promise<GiftCard> {
+	await takeCardTurn(tx, cardId);
+	const [card] = await tx
+		.select()
+		.from(giftCards)
+		.where(eq(giftCards.id, cardId))
+		.limit(1)
+		.for('update');
+	return card;
+}
+
+export type ExtendResult =
+	| { ok: true; card: GiftCard; message: string }
+	| { ok: false; error: string; field?: 'expiresAt' };
+
+/** Move a card's last day to a day to come, later or sooner than the one it has. */
+export async function extendGiftCard(
+	typedCodeOrId: string,
+	/** `YYYY-MM-DD`, as typed. */
+	day: string,
+	actorId: string
+): Promise<ExtendResult> {
+	const expiresAt = readGiftCardDay(day);
+	if (!expiresAt) return { ok: false, error: GIFT_CARD_DATE_REFUSAL, field: 'expiresAt' };
+	const found = await byCodeOrId(typedCodeOrId);
+	if (!found) return { ok: false, error: 'Carte inconnue.' };
+
+	return db.transaction(async (tx: typeof db): Promise<ExtendResult> => {
+		const card = await lockCard(tx, found.id);
+		if (card.status === 'cancelled')
+			return { ok: false, error: 'Cette carte est annulée : sa date ne change plus.' };
+
+		const before = dayOf(card.expiresAt, PARIS);
+		const until = giftCardLastDayText(expiresAt);
+		const message = day > before ? `Carte prolongée jusqu’au ${until}.` : `Carte valable jusqu’au ${until}.`;
+		if (day === before) return { ok: true, card, message };
+
+		const [updated] = await tx
+			.update(giftCards)
+			.set({ expiresAt, updatedAt: new Date() })
+			.where(eq(giftCards.id, card.id))
+			.returning();
+		await recordAuditLogIn(tx, {
+			adminId: actorId,
+			action: 'gift_card.extend',
+			entityType: 'gift_card',
+			entityId: card.id,
+			metadata: {
+				code: maskGiftCardCode(card.code),
+				expiresAt: expiresAt.toISOString(),
+				...(day < before && { shortened: true })
+			}
+		});
+		return { ok: true, card: updated, message };
+	});
+}
+
+export type CancelResult =
+	| { ok: true; card: GiftCard }
+	| { ok: false; error: string };
+
 /**
- * Cancel a card: status cancelled (the ledger stays for the record).
- * An Admin action — records an audit entry with the masked code.
+ * Cancel a card for good (the ledger stays for the record). Whoever asks has been told what is
+ * lost: if the card's balance is no longer that amount, nothing is cancelled.
  */
 export async function cancelGiftCard(
 	typedCodeOrId: string,
-	actorId: string
-): Promise<MovementResult> {
-	const existing = await byCodeOrId(typedCodeOrId);
-	if (!existing) return { ok: false as const, error: 'Carte inconnue.' };
-	const [updated] = await db
-		.update(giftCards)
-		.set({ status: 'cancelled', updatedAt: new Date() })
-		.where(and(eq(giftCards.id, existing.id), sql`${giftCards.status} = 'active'`))
-		.returning();
-	if (!updated)
-		return { ok: false as const, error: 'Carte inconnue ou déjà annulée.' };
-	await recordAuditLog({
-		adminId: actorId,
-		action: 'gift_card.cancel',
-		entityType: 'gift_card',
-		entityId: updated.id,
-		metadata: { code: maskGiftCardCode(updated.code), balance: updated.balance }
+	actorId: string,
+	/** The balance the question named (minor units). */
+	seenBalance: number
+): Promise<CancelResult> {
+	const found = await byCodeOrId(typedCodeOrId);
+	if (!found) return { ok: false, error: 'Carte inconnue.' };
+
+	return db.transaction(async (tx: typeof db): Promise<CancelResult> => {
+		const card = await lockCard(tx, found.id);
+		if (card.status === 'cancelled') return { ok: false, error: 'Cette carte est déjà annulée.' };
+		if (card.balance !== seenBalance) {
+			const left =
+				card.balance > 0
+					? `il reste désormais ${formatCurrency(card.balance, 'EUR', 'fr-FR')} dessus`
+					: 'il ne reste plus rien dessus';
+			return {
+				ok: false,
+				error: `Le solde de la carte a changé : ${left}. Rien n’a été annulé.`
+			};
+		}
+		const [updated] = await tx
+			.update(giftCards)
+			.set({ status: 'cancelled', updatedAt: new Date() })
+			.where(eq(giftCards.id, card.id))
+			.returning();
+		await recordAuditLogIn(tx, {
+			adminId: actorId,
+			action: 'gift_card.cancel',
+			entityType: 'gift_card',
+			entityId: card.id,
+			metadata: { code: maskGiftCardCode(card.code), balance: card.balance }
+		});
+		return { ok: true, card: updated };
 	});
-	return { ok: true as const, card: updated };
+}
+
+export type ResendResult =
+	| { ok: true; message: string }
+	| { ok: false; error: string; field?: 'email' };
+
+/**
+ * Send the card itself again, to the address typed, which is kept on the card only once the
+ * email has left. It takes the card's turn, so that no card leaves that another Admin is
+ * cancelling or moving; a payment goes on meanwhile.
+ */
+export async function resendGiftCardEmail(
+	cardId: string,
+	typedAddress: string,
+	actorId: string
+): Promise<ResendResult> {
+	const address = typedAddress.trim().toLowerCase();
+	if (!z.string().email().max(255).safeParse(address).success)
+		return { ok: false, error: 'Saisissez une adresse email valide.', field: 'email' };
+	if (!isUuid(cardId)) return { ok: false, error: 'Carte inconnue.' };
+
+	return db.transaction(async (tx: typeof db): Promise<ResendResult> => {
+		await takeCardTurn(tx, cardId);
+		const [card] = await tx.select().from(giftCards).where(eq(giftCards.id, cardId)).limit(1);
+		if (!card) return { ok: false, error: 'Carte inconnue.' };
+		const refusal = giftCardResendRefusal(card);
+		if (refusal) return { ok: false, error: refusal };
+
+		const holder = giftCardHolder(card);
+		try {
+			await sendGiftCardEmail(
+				{
+					recipientEmail: address,
+					recipientName: holder.name,
+					code: formatGiftCardCode(card.code),
+					amount: card.initialAmount,
+					balance: card.balance,
+					expiry: card.expiresAt,
+					message: card.message,
+					printUrl: giftCardPrintUrl(card.id)
+				},
+				{ now: true }
+			);
+		} catch (err) {
+			// The mail service's own words only: nothing of the card.
+			logger.error(
+				{ reason: err instanceof Error ? err.message : String(err), giftCardId: card.id },
+				'Failed to send a gift card email again'
+			);
+			return { ok: false, error: 'L’email n’est pas parti.' };
+		}
+
+		const changed = address !== holder.email;
+		if (changed) {
+			// A card issued by hand has one person, both recipient and buyer.
+			const alsoBuyer = card.origin === 'admin' && card.buyerEmail === card.recipientEmail;
+			await tx
+				.update(giftCards)
+				.set({
+					...(holder.who === 'buyer' ? { buyerEmail: address } : { recipientEmail: address }),
+					...(holder.who === 'recipient' && alsoBuyer && { buyerEmail: address }),
+					updatedAt: new Date()
+				})
+				.where(eq(giftCards.id, card.id));
+		}
+		await recordAuditLogIn(tx, {
+			adminId: actorId,
+			action: 'gift_card.resend',
+			entityType: 'gift_card',
+			entityId: card.id,
+			metadata: {
+				code: maskGiftCardCode(card.code),
+				to: holder.who,
+				...(changed && { addressChanged: true })
+			}
+		});
+		return { ok: true, message: `Email envoyé à ${address}.` };
+	});
 }
 
 export type GiftCardStatusFilter = 'active' | 'used_up' | 'expired' | 'cancelled' | 'all';
@@ -302,7 +517,8 @@ export async function listGiftCards(options: {
 	switch (options.status) {
 		case 'active':
 			conditions.push(
-				sql`${giftCards.status} = 'active' AND ${giftCards.balance} > 0 AND ${giftCards.expiresAt} > now()`
+				sql`${giftCards.status} = 'active' AND ${giftCards.balance} > 0`,
+				gte(giftCards.expiresAt, giftCardCutoff())
 			);
 			break;
 		case 'used_up':
@@ -312,7 +528,8 @@ export async function listGiftCards(options: {
 			break;
 		case 'expired':
 			conditions.push(
-				sql`${giftCards.status} = 'active' AND ${giftCards.expiresAt} <= now()`
+				sql`${giftCards.status} = 'active'`,
+				lt(giftCards.expiresAt, giftCardCutoff())
 			);
 			break;
 		case 'cancelled':

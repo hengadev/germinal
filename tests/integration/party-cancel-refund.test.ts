@@ -1053,7 +1053,7 @@ async function payAtDoor(reservationId: string, cents: number) {
 	await testDb.insert(giftCardLedger).values({ giftCardId: card.id, amount: -cents, reason: 'door', reservationId });
 	return {
 		balance: async () => (await testDb.select().from(giftCards).where(eq(giftCards.id, card.id)))[0].balance,
-		expire: () => testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(giftCards.id, card.id)),
+		expire: () => testDb.update(giftCards).set({ expiresAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(giftCards.id, card.id)),
 		lines: async () =>
 			(await testDb.select().from(giftCardLedger).where(eq(giftCardLedger.reservationId, reservationId))).filter((l) => l.amount > 0),
 	};
