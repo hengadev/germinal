@@ -2,6 +2,7 @@ import { getEventById } from '#lib/server/services/events.ts';
 import { getSessionById } from '#lib/server/services/event-sessions.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { error } from '@sveltejs/kit';
+import { isUuid } from '#lib/utils/uuid.ts';
 import type { PageServerLoad } from './$types';
 import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { depositRuleOf } from '#lib/utils/pricing.ts';
@@ -66,6 +67,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		// found, and neither is a Seating of it that is unpublished or has
 		// no price yet (issue 022) — those cannot be booked.
 		if (!eventAccess(toAccessEvent(event), viewer).visible) throw error(404, 'Event not found');
+		// An address cut or mistyped: not there, rather than a failure of the database.
+		if (!isUuid(params.sessionId)) throw error(404, 'Session not found');
 		const found = await loadSeatingAccess(db, params.sessionId);
 		if (!found || found.eventId !== event.id) throw error(404, 'Session not found');
 		const booking = seatingBooking({ event: found.event, seating: found.access, viewer, now: new Date() });
@@ -105,7 +108,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			asksDietaryRequirements: event.askDietaryRequirements,
 			isMockMode: false
 		};
-	} catch {
-		throw error(404, 'Not found');
+	} catch (err) {
+		// Only what is not there is « introuvable »: any other failure is ours, answers 500 and
+		// reaches the server's log.
+		if (err instanceof Error && ['Event not found', 'Session not found'].includes(err.message)) {
+			error(404, 'Not found');
+		}
+		throw err;
 	}
 };

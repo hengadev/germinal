@@ -59,7 +59,12 @@ describe.each(['en-US,en;q=0.9', 'fr-FR,fr;q=0.9'])('the HTML of the server, for
 		expect(await declared(address, routeId, browser)).toBe('fr');
 	});
 
-	it('is in English for the maintenance page, written in English', async () => {
-		expect(await declared(`${SITE}/maintenance`, '/maintenance', browser)).toBe('en');
+	it.each([
+		{ asked: 'en-GB,en;q=0.9,fr;q=0.8', lang: 'en' },
+		{ asked: 'fr-FR,fr;q=0.9', lang: 'fr' },
+		{ asked: 'de-DE', lang: 'fr' },
+	])('follows the visitor on the maintenance page: $asked', async ({ asked, lang }) => {
+		expect(await declared(`${SITE}/maintenance`, '/maintenance', asked)).toBe(lang);
 	});
+
 });

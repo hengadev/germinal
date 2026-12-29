@@ -55,8 +55,21 @@ export async function getMaintenanceState(): Promise<MaintenanceState> {
  */
 const MAINTENANCE_BYPASS_PATHS = new Set(['/maintenance', '/api/health', '/metrics', '/api/webhooks/stripe']);
 
-export function isMaintenanceBypassPath(pathname: string): boolean {
-	return MAINTENANCE_BYPASS_PATHS.has(pathname);
+/**
+ * The guests keep their ticket: its page (with its cancellation, which gives the money back),
+ * the calendar file that the ticket email links to, and « Retrouver mon billet ». Routes and
+ * not addresses, since they hold a token: any other address stays closed, so does every new page.
+ */
+const TICKET_ROUTES = new Set([
+	'/(public)/tickets/[token]',
+	'/api/reservations/[token]/cancel',
+	'/api/events/[id]/sessions/[sessionId]/calendar.ics',
+	'/(public)/find-ticket',
+	'/api/tickets/find'
+]);
+
+export function isMaintenanceBypassPath(pathname: string, routeId: string | null = null): boolean {
+	return MAINTENANCE_BYPASS_PATHS.has(pathname) || (routeId !== null && TICKET_ROUTES.has(routeId));
 }
 
 /** When crawlers may try again, in seconds. */

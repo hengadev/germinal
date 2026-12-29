@@ -5,9 +5,12 @@ import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { markSignedIn } from '#lib/server/signed-in-mark.ts';
+import { getMaintenanceState } from '#lib/server/maintenance.ts';
 
 export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cookies }) => {
 	const user = guardAdminApp({ locals, url });
+	// From the settings' cache: nothing more is asked of the database at each page.
+	const maintenance = await getMaintenanceState();
 
 	// Pass user to admin pages
 	return {
@@ -16,6 +19,8 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cooki
 		// Signed out, a page that the browser kept shows nothing.
 		signedInMark: markSignedIn(cookies, url, user.id),
 		staffPortalUrl: getStaffUrl(url.hostname) + '/staff',
+		// Null while the public site is open.
+		siteClosed: maintenance.effective ? { forced: maintenance.forcedByEnv } : null,
 		// Issue 042: open money alerts, for the « À traiter » badge. Best-effort:
 		// a failure must not take the whole back office down. The badge then says that nothing is
 		// known: without one, there would seem to be nothing to deal with.
