@@ -7,6 +7,7 @@
 	// language; with translation on, the English is generated from the
 	// French on save and a correction typed here is kept.
 	import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/svelte';
+	import { raisesToasts } from '#lib/components/toast/bars.svelte.ts';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import {
 		MAX_DRINK_CARD_NOTE,
@@ -268,6 +269,7 @@
 	</div>
 
 	<div
+		{@attach raisesToasts}
 		class="sticky bottom-0 z-10 mb-3 flex gap-1 rounded-xl border border-border-card bg-background-alt/95 p-1 backdrop-blur"
 		role="toolbar"
 		aria-label={at === -1 ? 'Sections' : `Section ${at + 1}`}

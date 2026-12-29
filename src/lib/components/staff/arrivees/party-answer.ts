@@ -23,9 +23,9 @@ export async function answered(
 ): Promise<void> {
 	const title = guestName ?? 'Réservation';
 	const failure = requestFailure(result);
-	if (failure) return toast.error(title, failure, 8000);
+	if (failure) return toast.error(title, failure);
 	await update(HERE);
 	if (result.type !== 'failure') return;
-	toast.error(title, result.data?.error ?? 'Une erreur est survenue.', 8000);
+	toast.error(title, result.data?.error ?? 'Une erreur est survenue.');
 	await refreshAll();
 }

@@ -11,6 +11,7 @@
 	import type { ActionData, PageData } from './$types';
 	import type { Media } from '#lib/types/media.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { raisesToasts } from '#lib/components/toast/bars.svelte.ts';
 	import EnglishVersion, { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	let { data }: { data: PageData; form: ActionData } = $props();
@@ -566,7 +567,7 @@
 
 				<!-- Submit Buttons: on a phone, the save stays at the bottom of the screen. -->
 				<div class="contents lg:flex lg:flex-wrap lg:gap-x-3 lg:gap-y-2 lg:pt-4 lg:border-t lg:border-border-card">
-					<div class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
+					<div {@attach raisesToasts} class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
 						<SendButton
 							busy={save.busy}
 							doing="Enregistrement…"

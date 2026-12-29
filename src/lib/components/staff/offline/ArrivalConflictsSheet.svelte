@@ -40,7 +40,7 @@
 		resending = null;
 		const name = guestName ?? 'Groupe';
 		if (result === 'ok') toast.success(name, 'Arrivée enregistrée.');
-		else if (typeof result === 'object') toast.error(name, result.conflict, 8000);
+		else if (typeof result === 'object') toast.error(name, result.conflict);
 		else if (result !== 'duplicate') toast.warning(name, 'Arrivée en attente du réseau.');
 		closeWhenDone();
 	}

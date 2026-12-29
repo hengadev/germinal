@@ -8,6 +8,7 @@
 	// with translation on, the English is generated from the French on save
 	// and a correction typed here is kept.
 	import { ArrowDown, ArrowUp, Plus, Trash2, X } from '@lucide/svelte';
+	import { raisesToasts } from '#lib/components/toast/bars.svelte.ts';
 	import { MAX_COURSE_DISH, MAX_COURSE_DISH_DESCRIPTION, MAX_COURSE_DISH_NOTE, MAX_COURSE_DISHES, MAX_COURSE_LABEL, MAX_MENU_COURSES } from '#lib/types/pricing-editor.ts';
 	import { COURSE_LABELS, newCourse, newDish, type DraftMenu } from './PricingEditor.svelte';
 
@@ -280,6 +281,7 @@
 	</div>
 
 	<div
+		{@attach raisesToasts}
 		class="sticky bottom-0 z-10 mb-3 flex gap-1 rounded-xl border border-border-card bg-background-alt/95 p-1 backdrop-blur"
 		role="toolbar"
 		aria-label={at === -1 ? 'Étapes' : `Étape ${at + 1}`}

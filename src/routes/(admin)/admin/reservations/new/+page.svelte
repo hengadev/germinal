@@ -20,7 +20,7 @@
 		says: { then: 'Regardez dans «\u00a0Réservations\u00a0» si l’invitation est partie avant de réessayer.' },
 		done: async ({ message, warning, reservationId }) => {
 			if (warning) toast.warning(warning, message, 12_000);
-			else toast.success('Invitation créée', message, 8_000);
+			else toast.success('Invitation créée', message);
 			if (!reservationId) return;
 			await goto(`/admin/reservations/${reservationId}`);
 			return false;

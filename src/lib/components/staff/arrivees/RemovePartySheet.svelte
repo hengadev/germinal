@@ -99,7 +99,7 @@
 					}
 					const why = lost ?? (result.type === 'failure' ? String(result.data?.error) : null);
 					if (stillAsked(sent)) error = why;
-					else toast.error(sent.guestName, why!, 8000);
+					else toast.error(sent.guestName, why!);
 					submitting = false;
 					// A colleague may have been faster: the list says how the party stands now.
 					if (!lost) await refreshPage();
