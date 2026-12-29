@@ -52,89 +52,53 @@ const booking = (id: string, guestName: string, status: string, seatingId = 's1'
 });
 
 describe('Réservations', () => {
-	const BOOKINGS = [booking('606aa1b0-1', 'Clémence Rault', 'confirmed'), booking('9fe12c44-1', 'Étienne Vasseur', 'cancelled', 's2')];
-	const draw = (address = '/admin/reservations') => {
-		goTo(address);
-		return render(Reservations, { data: { reservations: BOOKINGS } as never });
+	const data = {
+		reservations: [], total: 2, found: 0, page: 1, pageCount: 1, balance: null,
+		seatings: { upcoming: [{ id: 's1', label: 'Table d’hiver · mar. 29 déc. · 19 h 00' }], past: [] },
+		filters: { search: '', status: '', seating: '', sort: '' },
 	};
-	/** A guest is named in the table of a computer and on the cards of a phone. */
-	const listed = () => ['Clémence Rault', 'Étienne Vasseur'].filter((name) => screen.queryAllByText(name).length > 0);
+	const draw = (address: string, filters: object = {}) => {
+		goTo(address);
+		return render(Reservations, { data: { ...data, filters: { ...data.filters, ...filters } } as never });
+	};
 
-	it('writes a filter in the address, at once, without asking the server', async () => {
-		draw();
+	it('writes a filter in the address, at once, and asks the server', async () => {
+		draw('/admin/reservations');
 		await change('Filtrer par Statut', 'cancelled');
 		expect(shown()).toBe('/admin/reservations?status=cancelled');
 		expect(goto).toHaveBeenCalledOnce();
-		expect(goto.mock.calls[0][1]).toMatchObject({ shallow: true, replace: true });
-		expect(listed()).toEqual(['Étienne Vasseur']);
+		expect(goto.mock.calls[0][1]).toEqual({ replace: true, reset: false });
 	});
 
-	it('writes the search while it is typed, and finds by name, number and phone', async () => {
-		draw();
-		for (const [typed, name] of [['vasseur etienne', 'Étienne Vasseur'], ['606AA1B0', 'Clémence Rault']]) {
-			await type('Rechercher', typed);
-			await after();
-			expect(shown(), typed).toBe(`/admin/reservations?q=${typed}`);
-			expect(listed(), typed).toEqual([name]);
-		}
-		await type('Rechercher', '06 12');
-		expect(listed()).toEqual(['Clémence Rault', 'Étienne Vasseur']);
+	it('writes the search once the typing stops', async () => {
+		draw('/admin/reservations');
+		await type('Rechercher', 'vasseur etienne');
+		await after(300);
+		expect(shown()).toBe('/admin/reservations?q=vasseur etienne');
 	});
 
-	it('shows what the address says, when it opens', () => {
-		draw('/admin/reservations?q=rault&status=confirmed&seating=s1');
+	it('shows in the fields what was asked, and offers the whole list when nothing is found', async () => {
+		draw('/admin/reservations?q=rault&status=confirmed&seating=s1', { search: 'rault', status: 'confirmed', seating: 's1' });
 		expect(value('Rechercher')).toBe('rault');
 		expect(value('Filtrer par Statut')).toBe('confirmed');
 		expect(value('Filtrer par Séance')).toBe('s1');
-		expect(listed()).toEqual(['Clémence Rault']);
-		expect(goto).not.toHaveBeenCalled();
-	});
-
-	it('shows the whole list for a status or a Seating that does not exist', async () => {
-		draw('/admin/reservations?status=xyz&seating=gone');
-		await after();
-		expect(value('Filtrer par Statut')).toBe('');
-		expect(value('Filtrer par Séance')).toBe('');
-		expect(listed()).toEqual(['Clémence Rault', 'Étienne Vasseur']);
-		expect(reset()).toBeNull();
-	});
-
-	it('empties the fields and the menus with « Réinitialiser », there only when something is filtered', async () => {
-		draw();
-		expect(reset()).toBeNull();
-		await type('Rechercher', 'rault');
-		await change('Filtrer par Statut', 'confirmed');
-		await fireEvent.click(reset()!);
-		await after();
-		expect(shown()).toBe('/admin/reservations');
-		expect(value('Rechercher')).toBe('');
-		expect(value('Filtrer par Statut')).toBe('');
-		expect(reset()).toBeNull();
-	});
-
-	it('says when nothing is found, with the way back to the whole list', async () => {
-		draw('/admin/reservations?q=zzzz');
-		expect(noResult()).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
-		await after();
+		await after(300);
 		expect(shown()).toBe('/admin/reservations');
-		expect(noResult()).toBeNull();
-		expect(listed()).toHaveLength(2);
 	});
 
-	it('gives the export the same choices', async () => {
-		draw('/admin/reservations?q=rault&status=confirmed');
-		expect(screen.getByRole('link', { name: 'Exporter CSV' })).toHaveAttribute(
-			'href',
-			'/admin/export/reservations?status=confirmed&search=rault',
-		);
+	it('says in the address of each other page what the list shows', () => {
+		goTo('/admin/reservations?q=a&status=pending&page=2');
+		render(Reservations, { data: { ...data, found: 60, page: 2, pageCount: 3, filters: { search: 'a', status: 'pending', seating: '', sort: '' } } as never });
+		expect(screen.getByRole('link', { name: 'Précédent' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending');
+		expect(screen.getByRole('link', { name: 'Suivant' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending&page=3');
+		expect(screen.getByRole('link', { name: 'Exporter CSV' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
 	});
 
 	it('reads the address again after a Back', () => {
 		arriveFrom('/admin/reservations/606aa1b0-1', 'popstate');
-		draw('/admin/reservations?status=cancelled');
-		expect(value('Filtrer par Statut')).toBe('cancelled');
-		expect(listed()).toEqual(['Étienne Vasseur']);
+		draw('/admin/reservations?q=rault', { search: 'rault' });
+		expect(value('Rechercher')).toBe('rault');
 	});
 });
 
