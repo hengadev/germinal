@@ -2,6 +2,7 @@
  * before cancelling, the email sent again. */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ListPage from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
 import CardPage from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 import { answerWith, received, update } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
@@ -169,5 +170,49 @@ describe('« Annuler la carte »', () => {
 		expect(within(dialog).getByRole('alert')).toHaveTextContent('Rien n’a été annulé.');
 		await confirm();
 		await waitFor(() => expect(received.map((form) => form.get('balance'))).toEqual(['3500', '2000']));
+	});
+});
+
+describe('« Émettre une carte »', () => {
+	const open = async () => {
+		render(WithToasts, { component: ListPage as never, data: { cards: [], search: '', status: '' }, form: null });
+		await fireEvent.click(button('Émettre une carte'));
+	};
+	const date = () => field('Expiration (facultatif)');
+	const fill = async () => {
+		await fireEvent.input(field('Montant (€)'), { target: { value: '50' } });
+		await fireEvent.input(field('Prénom du destinataire'), { target: { value: 'Ines' } });
+		await fireEvent.input(field('Email du destinataire'), { target: { value: 'ines@example.com' } });
+	};
+	const send = () => fireEvent.submit(date().form!);
+
+	it('refuses a past date under its field before anything leaves, the window still filled', async () => {
+		await open();
+		await fill();
+		expect(date().min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		expect(refusalOf(date())).toHaveTextContent('Un an par défaut.');
+		await fireEvent.input(date(), { target: { value: '2020-01-01' } });
+		await fireEvent.click(button('Émettre la carte'));
+		await waitFor(() => expect(refusalOf(date())).toHaveTextContent('Choisissez une date à venir.'));
+		expect(received).toHaveLength(0);
+		expect(field('Prénom du destinataire')).toHaveValue('Ines');
+	});
+
+	it('writes the refusal of the server under the date, the window still filled', async () => {
+		refuse({ issueError: 'Choisissez une date à venir.', field: 'expiresAt' });
+		await open();
+		await fill();
+		await send();
+		await waitFor(() => expect(refusalOf(date())).toHaveTextContent('Choisissez une date à venir.'));
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+		expect(field('Email du destinataire')).toHaveValue('ines@example.com');
+	});
+
+	it('says when the email leaves', async () => {
+		succeed({ success: true, issuedCode: 'GERM-2222-AAAA' });
+		await open();
+		await fill();
+		await send();
+		await waitFor(() => expect(toastsShown()).toEqual(['Carte GERM-2222-AAAA. Son email part dans les deux minutes.']));
 	});
 });

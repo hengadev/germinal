@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
@@ -14,7 +15,7 @@
 	import type { ActionData, PageData } from './$types';
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { formatGiftCardCode, giftCardState } from '#lib/utils/gift-card.ts';
+	import { firstGiftCardDay, formatGiftCardCode, GIFT_CARD_DATE_REFUSAL, giftCardState } from '#lib/utils/gift-card.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -80,7 +81,8 @@
 		done: ({ issuedCode: code }) => {
 			issueOpen = false;
 			emptyKeptText(DRAFT);
-			toast.success('Carte émise', code ? `Carte ${code} : l'email de la carte a été mis en file d'attente.` : "L'email de la carte a été mis en file d'attente.");
+			const sent = 'Son email part dans les deux minutes.';
+			toast.success('Carte émise', code ? `Carte ${code}. ${sent}` : sent);
 		}
 	});
 </script>
@@ -238,7 +240,7 @@
 					bind:value={draft.amount}
 					bind:typed={draft.amountTyped}
 					required
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
 			</div>
 			<div>
@@ -247,19 +249,28 @@
 					id="{uid}-expiresAt"
 					type="date"
 					name="expiresAt"
+					min={firstGiftCardDay()}
 					bind:value={draft.expiresAt}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					aria-describedby="{uid}-expiresAt-refusal"
+					oninvalid={(event) => {
+						// In the words of the app, under the field, in place of the browser's bubble.
+						event.preventDefault();
+						issue.refuse('expiresAt', GIFT_CARD_DATE_REFUSAL);
+					}}
+					class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
-				<p class="mt-1 text-xs text-muted-foreground">Un an par défaut.</p>
+				<FieldRefusal send={issue} name="expiresAt" of="{uid}-expiresAt" class="min-h-5 pt-1 text-xs leading-4 text-muted-foreground">
+					Un an par défaut.
+				</FieldRefusal>
 			</div>
-			<div class="grid grid-cols-2 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
 					<label for="{uid}-recipientFirstName" class="block text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire</label>
-					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 				<div>
 					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom <span class="text-muted-foreground font-normal">(facultatif)</span></label>
-					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" bind:value={draft.recipientLastName} maxlength="100" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" bind:value={draft.recipientLastName} maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 			</div>
 			<div>
@@ -270,7 +281,7 @@
 					name="recipientEmail"
 					bind:value={draft.recipientEmail}
 					required
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				/>
 			</div>
 		</div>
@@ -281,19 +292,19 @@
 				name="message"
 				bind:value={draft.message}
 				rows="3"
-				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+				class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 			></textarea>
 		</div>
 		<div class="flex justify-end gap-3 pt-4">
 			<button
 				type="button"
 				onclick={cancelIssue}
-				class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
+				class="min-h-11 px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium"
 			>
 				Annuler
 			</button>
 			<SendButton busy={issue.busy} doing="Création…"
-				class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium"
+				class="min-h-11 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium"
 			>
 				Émettre la carte
 			</SendButton>
