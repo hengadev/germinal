@@ -2,6 +2,7 @@
  * The permissions of a Staff Role, and of one person on one Event: the form shows what will be
  * saved, and posts it.
  */
+import { choose, menuItems, openMenu } from './row-menu.ts';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Team from '../../src/routes/(admin)/admin/events/[id]/Team.svelte';
@@ -81,9 +82,10 @@ describe('Rôles, a new role', () => {
 });
 
 describe('Rôles, a role', () => {
+	const menuOf = () => button('Actions pour Photographe');
 	const open = async (over: object = {}) => {
 		render(WithToasts, { component: RolesTab, roles: [role(over)] });
-		await fireEvent.click(button('Modifier le rôle'));
+		await choose(menuOf(), 'Modifier');
 	};
 
 	it('locks the guest list as long as a ticked permission needs it', async () => {
@@ -102,13 +104,13 @@ describe('Rôles, a role', () => {
 		expect(received[0].getAll('permissions')).toEqual(['move', 'tasks']);
 	});
 
-	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to the pencil after « %s »', async (name) => {
+	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to the ⋮ after « %s »', async (name) => {
 		accept('Rôle mis à jour');
 		await open();
 		button(name).focus();
 		await fireEvent.click(button(name));
 		await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull());
-		await waitFor(() => expect(button('Modifier le rôle')).toHaveFocus());
+		await waitFor(() => expect(menuOf()).toHaveFocus());
 	});
 
 	it.each([
@@ -138,17 +140,21 @@ describe('Rôles, who uses a role', () => {
 		render(WithToasts, { component: RolesTab, roles });
 	});
 
-	it('says how many times each is used, and offers to delete only one never used', () => {
+	it('says how many times each is used, and offers to delete only one never used', async () => {
 		expect(line('Responsable')).toHaveTextContent('Utilisé 2 fois');
 		expect(line('Bar')).toHaveTextContent('Utilisé 1 fois');
 		expect(line('Salle')).toHaveTextContent('Jamais utilisé');
 		expect(screen.getByText('Ancien').parentElement).toHaveTextContent('Utilisé 3 fois');
-		expect(screen.getAllByRole('button', { name: 'Supprimer le rôle' })).toHaveLength(1);
-		expect(within(line('Salle')).getByRole('button', { name: 'Supprimer le rôle' })).toBeVisible();
+		for (const [name, offered] of [['Salle', ['Modifier', 'Archiver', 'Supprimer']], ['Responsable', ['Modifier', 'Archiver']]] as const) {
+			await openMenu(within(line(name)).getByRole('button', { name: `Actions pour ${name}` }));
+			expect(menuItems().map((item) => item.textContent!.trim())).toEqual(offered);
+			await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+			await waitFor(() => expect(menuItems()).toEqual([]));
+		}
 	});
 
 	it('asks before archiving a role in use, and says what will happen', async () => {
-		await fireEvent.click(within(line('Responsable')).getByRole('button', { name: 'Archiver le rôle' }));
+		await choose(within(line('Responsable')).getByRole('button', { name: 'Actions pour Responsable' }), 'Archiver');
 		const window = await screen.findByRole('dialog');
 		expect(window).toHaveTextContent(
 			'Responsable est utilisé 2 fois. Ces personnes gardent leurs accès ; le rôle ne sera plus proposé.',
@@ -163,7 +169,7 @@ describe('Rôles, who uses a role', () => {
 
 	it('archives a role never used at once', async () => {
 		accept('Rôle archivé');
-		await fireEvent.click(within(line('Salle')).getByRole('button', { name: 'Archiver le rôle' }));
+		await choose(within(line('Salle')).getByRole('button', { name: 'Actions pour Salle' }), 'Archiver');
 		await waitFor(() => expect(received).toHaveLength(1));
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});

@@ -87,16 +87,20 @@ export function focusParty(partyId: string, ...targets: string[]): boolean {
 
 /**
  * A button of a row, to come back to once what it asked for is done: itself, else the same
- * button (`data-asks`) of the row that took its place, else the page.
+ * button (`data-asks`) of the row that took its place, else the page. In a list whose rows hold
+ * their actions together (`data-row-actions`), the first button of the row that took its place.
  */
 export function rowButton(button: HTMLElement): () => void {
-	const kind = button.dataset.asks;
-	const rows = () => (kind ? all(`[data-asks="${kind}"]`).filter(inSight) : []);
-	const at = rows().indexOf(button);
+	const own = button.closest<HTMLElement>('[data-row-actions]');
+	const kind = own?.dataset.rowActions ?? button.dataset.asks;
+	const rows = () =>
+		kind ? all(own ? `[data-row-actions="${kind}"]` : `[data-asks="${kind}"]`).filter(inSight) : [];
+	const at = rows().indexOf(own ?? button);
 	return () => {
 		if (take(button)) return;
 		const left = rows();
-		if (!take(left[Math.min(Math.max(at, 0), left.length - 1)])) focusPage();
+		const next = left[Math.min(Math.max(at, 0), left.length - 1)];
+		if (!take(own ? next?.querySelector('button, a') : next)) focusPage();
 	};
 }
 

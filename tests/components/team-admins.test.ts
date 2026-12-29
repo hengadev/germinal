@@ -4,6 +4,7 @@ import AdminTab from '../../src/routes/(admin)/admin/team/AdminTab.svelte';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
 import type { TeamAccount } from '../../src/lib/utils/team-account.ts';
 import { alertsShown } from './alerts.ts';
+import { choose, menuItem, menuItems, menuName, openMenu } from './row-menu.ts';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
@@ -35,6 +36,7 @@ let accounts: TeamAccount[];
 // Each account is drawn twice, in the table and as a card: CSS shows one of them.
 const table = () => within(screen.getByRole('table'));
 const row = (name: string) => table().getByText(new RegExp(`^${name} Lambert`)).closest('tr')!;
+const menuOf = (name: string) => within(row(name)).getByRole('button', { name: menuName(`${name} Lambert`) });
 const dialog = () => within(screen.getByRole('dialog'));
 const press = (name: string | RegExp, where: { getByRole: typeof screen.getByRole } = screen) => fireEvent.click(where.getByRole('button', { name }));
 
@@ -55,23 +57,24 @@ describe('Équipe, Admin', () => {
 		await screen.findByRole('table');
 	});
 
-	it('says whose invitation waits or is too old, in words and next to the name, and nothing for the others', () => {
+	it('says whose invitation waits or is too old, in words and next to the name, and nothing for the others', async () => {
 		expect(row('Noé').cells[0]).toHaveTextContent('Invitation expirée');
 		expect(row('Max').cells[0]).toHaveTextContent('Invitation en attente');
 		expect(row('Inès')).not.toHaveTextContent('Invitation');
-		for (const name of ['Noé', 'Max']) expect(within(row(name)).getByRole('button', { name: 'Renvoyer l’invitation' })).toBeVisible();
-		expect(within(row('Noé')).queryByTitle('Réinitialiser le mot de passe')).toBeNull();
-		expect(within(row('Inès')).getByTitle('Réinitialiser le mot de passe')).toBeVisible();
+		for (const name of ['Noé', 'Max']) expect(within(row(name)).getByRole('button', { name: /^Renvoyer l’invitation : / })).toBeVisible();
+		await openMenu(menuOf('Noé'));
+		expect(menuItems().map((item) => item.textContent!.trim())).toEqual(['Modifier', 'Désactiver']);
 	});
 
-	it('does not offer to deactivate one’s own account', () => {
-		expect(within(row('Demo')).queryByTitle('Désactiver')).toBeNull();
-		expect(within(row('Demo')).getByTitle('Modifier')).toBeVisible();
-		expect(within(row('Inès')).getByTitle('Désactiver')).toBeVisible();
+	it('says why one’s own account cannot be deactivated', async () => {
+		await openMenu(menuOf('Demo'));
+		expect(menuItem('Désactiver')).toHaveAttribute('aria-disabled', 'true');
+		expect(menuItem('Désactiver')).toHaveAccessibleDescription('Vous ne pouvez pas désactiver votre propre compte');
+		expect(menuItem('Modifier')).not.toHaveAttribute('aria-disabled');
 	});
 
 	it('asks first, then sends the invitation and says so, without reading the whole list again', async () => {
-		await press('Renvoyer l’invitation', within(row('Noé')));
+		await press(/^Renvoyer l’invitation/, within(row('Noé')));
 		expect(screen.getByRole('dialog')).toHaveTextContent('Un email partira à noe@example.com, avec un lien valable 7 jours');
 		expect(sent()).toEqual([]);
 
@@ -83,13 +86,13 @@ describe('Équipe, Admin', () => {
 	});
 
 	it('says that a link for a new password lasts 24 hours', async () => {
-		await fireEvent.click(within(row('Inès')).getByTitle('Réinitialiser le mot de passe'));
+		await choose(menuOf('Inès'), 'Réinitialiser le mot de passe');
 		expect(screen.getByRole('dialog')).toHaveTextContent('Un email partira à ines@example.com, avec un lien valable 24 heures');
 	});
 
 	it('keeps the window open when the link could not leave, and says why', async () => {
 		answer = () => Response.json({ error: 'Le lien n’a pas pu être envoyé. Réessayez.' }, { status: 500 });
-		await press('Renvoyer l’invitation', within(row('Noé')));
+		await press(/^Renvoyer l’invitation/, within(row('Noé')));
 		await press('Envoyer l’email', dialog());
 
 		await waitFor(() => expect(dialog().getByRole('alert')).toHaveTextContent('Le lien n’a pas pu être envoyé. Réessayez.'));
@@ -102,7 +105,7 @@ describe('Équipe, Admin', () => {
 		answer = () => {
 			throw new TypeError('Failed to fetch');
 		};
-		await press('Renvoyer l’invitation', within(row('Noé')));
+		await press(/^Renvoyer l’invitation/, within(row('Noé')));
 		await press('Envoyer l’email', dialog());
 		await waitFor(() => expect(dialog().getByRole('alert')).toHaveTextContent(/^Pas de réponse du serveur\. Réessayez/));
 		expect(toastsShown()).toEqual([]);
@@ -130,7 +133,7 @@ describe('Équipe, Admin', () => {
 
 	it('keeps the window of a deactivation until it is done, and says why it is not', async () => {
 		answer = () => Response.json({ message: 'Authentication required' }, { status: 401 });
-		await fireEvent.click(within(row('Inès')).getByTitle('Désactiver'));
+		await choose(menuOf('Inès'), 'Désactiver');
 		const asked = within(screen.getByRole('dialog', { name: 'Désactiver Inès Lambert ?' }));
 		await press('Désactiver', asked);
 		await waitFor(() => expect(asked.getByRole('alert')).toHaveTextContent(/^Votre session est terminée\..*Se connecter ↗$/));
@@ -158,7 +161,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 		[[], ''],
 	])('the question before « Désactiver » names the Events to come: %j', async (eventsToCome, sentence) => {
 		await open(staff('nora', 'Nora', { eventsToCome }));
-		await fireEvent.click(within(row('Nora')).getByTitle('Désactiver'));
+		await choose(menuOf('Nora'), 'Désactiver');
 		expect(screen.getByRole('dialog')).toHaveTextContent(
 			`${sentence}Nora (nora@example.com) n’aura plus accès au portail staff. Vous pourrez réactiver ce compte pendant un an.`
 		);
@@ -188,7 +191,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 		await waitFor(() => expect(row('Théo')).toHaveTextContent('Compte réactivé'));
 		expect(sent()).toEqual([['POST /api/admin/team/staff/reactivate', { staffId: 'theo' }]]);
 		expect(folded()).toBeUndefined();
-		await press('Renvoyer un lien', within(row('Théo')));
+		await press(/^Renvoyer un lien : /, within(row('Théo')));
 		expect(screen.getByRole('dialog')).toHaveTextContent('lien valable 24 heures');
 		expect(onelsewhere).not.toHaveBeenCalled();
 	});
@@ -218,7 +221,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 
 	describe('« Modifier »', () => {
 		const field = (label: RegExp) => dialog().getByLabelText<HTMLInputElement>(label);
-		const edit = () => fireEvent.click(within(row('Nora')).getByTitle('Modifier'));
+		const edit = () => choose(menuOf('Nora'), 'Modifier');
 		const type = (label: RegExp, value: string) => fireEvent.input(field(label), { target: { value } });
 
 		it('starts from the account, saves it, and gives the keyboard back', async () => {
@@ -231,7 +234,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 			expect(sent()).toEqual([
 				['PATCH /api/admin/team/staff', { staffId: 'nora', firstName: 'Nora', lastName: 'Lind', email: 'nora@example.com', phone: '06 12 34 56 78' }],
 			]);
-			await waitFor(() => expect(within(row('Nora')).getByTitle('Modifier')).toHaveFocus());
+			await waitFor(() => expect(menuOf('Nora')).toHaveFocus());
 		});
 
 		it('says a refusal under its field, and keeps what is typed, even when the window is closed by accident', async () => {
@@ -301,7 +304,7 @@ describe('Équipe, on a phone', () => {
 		]);
 		expect(card.getByText(longest.email)).toBeInTheDocument();
 		expect(card.getByText('Invitation expirée')).toBeInTheDocument();
-		expect(card.getByRole('button', { name: 'Renvoyer l’invitation' })).toBeInTheDocument();
+		expect(card.getByRole('button', { name: /^Renvoyer l’invitation : / })).toBeInTheDocument();
 		expect(card.getByRole('button', { name: /^Modifier / })).toHaveTextContent('Modifier');
 		expect(card.getByRole('button', { name: /^Désactiver / })).toHaveTextContent('Désactiver');
 	});
