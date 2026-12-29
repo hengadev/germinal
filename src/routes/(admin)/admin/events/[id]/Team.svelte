@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import {
         Plus,
         UserMinus,
@@ -16,6 +16,7 @@
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList, ROLES_NOT_LOADED, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
+    import { isAdrift, take } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import TellPerson, { whatWasSent } from "./TellPerson.svelte";
@@ -181,12 +182,26 @@
         };
     }
 
-    const saveAdjust = (userId: string) =>
-        adjust.request(staffUrl, withBody('PATCH', { userId, permissions: withImpliedPermissions(adjustPermissions) }), async () => {
+    // The button pressed leaves with the permissions: the keyboard goes back to « Ajuster ».
+    async function closeAdjust() {
+        const id = adjustingUserId;
+        adjustingUserId = null;
+        await tick();
+        if (isAdrift()) take(document.querySelector(`[data-adjust="${id}"]`));
+    }
+
+    async function saveAdjust(userId: string) {
+        const init = withBody('PATCH', { userId, permissions: withImpliedPermissions(adjustPermissions) });
+        let done = false;
+        await adjust.request(staffUrl, init, async () => {
+            done = true;
             toast.success('Succès', 'Permissions ajustées');
-            adjustingUserId = null;
-            await loadData();
+            // Quietly: the list stays on screen while it is read again.
+            await loadData(true);
         });
+        // After the answer: « Ajuster » is switched off until then.
+        if (done) await closeAdjust();
+    }
 
     let question = $state<Question>();
 
@@ -410,6 +425,7 @@
                                 <td class="px-6 py-4">
                                     <div class="flex items-center justify-end gap-1">
                                         <button
+                                            data-adjust={staff.userId}
                                             onclick={() => startAdjust(staff)}
                                             class="inline-flex items-center gap-1.5 px-2 py-1.5 text-sm text-foreground hover:bg-muted rounded-lg transition-colors"
                                             aria-label="Ajuster les permissions de {staff.user.firstName} {staff.user.lastName}"
@@ -453,7 +469,7 @@
                                                     <span>Enregistrer</span>
                                                 </SendButton>
                                                 <button
-                                                    onclick={() => (adjustingUserId = null)}
+                                                    onclick={closeAdjust}
                                                     class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted transition-colors"
                                                     disabled={processing}
                                                 >

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte";
     import { enhance } from "$app/forms";
     import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2 } from "@lucide/svelte";
     import type { ActionData } from "./$types";
@@ -8,6 +9,7 @@
     import RowAction from "#lib/components/admin/RowAction.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { isAdrift, take } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import PermissionList from "#lib/components/admin/PermissionList.svelte";
     import { STAFF_PERMISSION_LABELS_FR, type StaffPermission } from "#lib/staff/permissions.ts";
@@ -40,13 +42,22 @@
     let editName = $state('');
     let editPermissions = $state<string[]>([]);
 
-    // Closes the open form once the server has accepted it.
-    const accepted = ({ success }: { success?: string }) => {
+    let opener: HTMLElement | null = null;
+
+    // The button pressed leaves with its form: the keyboard goes back to the one that opened it.
+    async function close() {
         showCreateForm = false;
         newName = '';
         newPermissions = [];
         editingId = null;
+        await tick();
+        if (isAdrift()) take(opener);
+    }
+
+    // Closes the open form once the server has accepted it.
+    const accepted = ({ success }: { success?: string }) => {
         toast.success('Succès', success ?? 'Rôle enregistré');
+        return close();
     };
     const create = sending({ says: 'once', reset: false, after: accepted });
     const edit = sending({ says: 'text', reset: false, after: accepted });
@@ -88,9 +99,10 @@
             from,
         );
 
-    function startEdit(role: StaffRoleRow) {
+    function startEdit(role: StaffRoleRow, from: HTMLElement) {
         // Asked again for the open form: what was ticked there stays.
         if (editingId === role.id) return;
+        opener = from;
         edit.clear();
         editingId = role.id;
         editName = role.name;
@@ -108,7 +120,7 @@
             </p>
         </div>
         <button
-            onclick={() => { showCreateForm = !showCreateForm; editingId = null; create.clear(); }}
+            onclick={(event) => { opener = event.currentTarget; showCreateForm = !showCreateForm; editingId = null; create.clear(); }}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
@@ -147,7 +159,7 @@
                 </SendButton>
                 <button
                     type="button"
-                    onclick={() => { showCreateForm = false; newName = ''; newPermissions = []; }}
+                    onclick={close}
                     class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
                 >
                     <X size={16} />
@@ -191,7 +203,7 @@
                         <td class="px-6 py-4 align-top">
                             <div class="flex items-center justify-end gap-1">
                                 <button
-                                    onclick={() => startEdit(role)}
+                                    onclick={(event) => startEdit(role, event.currentTarget)}
                                     class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
                                     title="Modifier" aria-label="Modifier le rôle"
                                     aria-expanded={editingId === role.id}
@@ -267,7 +279,7 @@
                                             <CheckCircle2 size={14} />
                                             <span>Enregistrer</span>
                                         </SendButton>
-                                        <button type="button" onclick={() => (editingId = null)} class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
+                                        <button type="button" onclick={close} class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
                                             <X size={14} />
                                             <span>Annuler</span>
                                         </button>

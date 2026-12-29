@@ -102,6 +102,15 @@ describe('Rôles, a role', () => {
 		expect(received[0].getAll('permissions')).toEqual(['move', 'tasks']);
 	});
 
+	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to the pencil after « %s »', async (name) => {
+		accept('Rôle mis à jour');
+		await open();
+		button(name).focus();
+		await fireEvent.click(button(name));
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull());
+		await waitFor(() => expect(button('Modifier le rôle')).toHaveFocus());
+	});
+
 	it.each([
 		[2, 3, 'S’applique tout de suite aux 2 personnes qui ont ce rôle.'],
 		[1, 2, 'S’applique tout de suite à la personne qui a ce rôle.'],
@@ -213,6 +222,14 @@ describe('Team tab, the access of a person', () => {
 
 		await waitFor(() => expect(patched()).toHaveLength(1));
 		expect(patched()[0]).toEqual({ userId: 'theo', permissions: ['tasks', 'guest_list', 'scan_check_in'] });
+	});
+
+	it.each(['Annuler', 'Enregistrer'])('gives the keyboard back to « Ajuster » after « %s »', async (name) => {
+		await open();
+		button(name).focus();
+		await fireEvent.click(button(name));
+		await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull());
+		await waitFor(() => expect(button('Ajuster les permissions de Théo Marchand')).toHaveFocus());
 	});
 
 	it('does not show as withdrawn a guest list that the server adds back', async () => {

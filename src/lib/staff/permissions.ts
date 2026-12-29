@@ -48,11 +48,11 @@ export const STAFF_PERMISSION_LABELS_FR: Record<StaffPermission, string> = {
  */
 export const STAFF_PERMISSION_LINES_FR: Record<StaffPermission, string> = {
 	tasks: 'Voir les tâches confiées à la personne et noter leur avancement.',
-	guest_list: 'Voir les invités du jour : nom, nombre de personnes, séance et reste à régler.',
+	guest_list: 'Voir les clients du jour : nom, nombre de personnes, séance et reste à régler.',
 	scan_check_in: 'Noter une arrivée en scannant le billet.',
 	manual_check_in: 'Noter une arrivée sans billet, en cherchant le nom dans la liste.',
 	dietary: 'Voir les régimes et les allergies du jour, avec le nom et le nombre de personnes.',
-	contact: 'Voir le téléphone et l’email des clients dans la liste des invités.',
+	contact: 'Voir le téléphone des clients et les appeler, les chercher par téléphone ou par email.',
 	settle_balance: 'Noter qu’un solde est réglé sur place, ou le prélever sur une carte cadeau.',
 	correct_mistake:
 		'Annuler une arrivée ou un solde marqué réglé, retirer un walk-in ou une invitation ajoutés par un collègue.',
