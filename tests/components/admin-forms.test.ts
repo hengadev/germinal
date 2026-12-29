@@ -10,9 +10,13 @@ import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svel
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
 import GiftCardPage from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 import ClientPage from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
+import EmailsPage from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
+import SettingsPage from '../../src/routes/(admin)/admin/settings/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
+import WaitlistPage from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
+import { alertsShown } from './alerts.ts';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
 import { goto, refreshAll } from './app-navigation.ts';
 import WithToasts from './WithToasts.svelte';
@@ -239,5 +243,89 @@ describe('the number of guests of a reservation', () => {
 		await press('Confirmer');
 		await waitFor(() => expect(onsuccess).toHaveBeenCalledWith({ message: 'Fait' }));
 		expect(button('Modifier le nombre')).toBeVisible();
+	});
+});
+
+describe('a row of Emails', () => {
+	const email = (id: string, status: string) => ({ id, type: 'ticket_confirmation', recipient: `${id}@example.com`, subject: id, status, attempts: 3, maxAttempts: 3, createdAt: '2026-10-01T10:00:00Z' });
+	const open = () => draw(EmailsPage, { data: { emails: [email('a', 'failed'), email('b', 'failed')], filters: { status: 'failed', type: 'all' } } });
+
+	it('sends again once, says where to look when nothing answers, and leaves the list as it is', async () => {
+		wait();
+		open();
+		const [retry, other] = screen.getAllByTitle<HTMLButtonElement>('Retry');
+		await fireEvent.click(retry);
+		await fireEvent.click(retry);
+		expect(received.map((form) => form.get('emailId'))).toEqual(['a']);
+		expect(retry).toBeDisabled();
+		expect(retry).toHaveAccessibleName('Envoi…');
+		expect(other).toBeEnabled();
+
+		reply(SILENCE);
+		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.']));
+		expect(update).not.toHaveBeenCalled();
+		expect(retry).toBeEnabled();
+	});
+
+	it('reads the list again under the same address once an email is deleted', async () => {
+		vi.stubGlobal('confirm', () => true);
+		answerWith({ type: 'success', status: 200, location: '/admin/emails', data: { success: true, message: 'Email deleted' } });
+		open();
+		await fireEvent.click(screen.getAllByTitle('Delete')[1]);
+		await waitFor(() => expect(toastsShown()).toEqual(['Email deleted']));
+		expect(received.map((form) => form.get('emailId'))).toEqual(['b']);
+		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });
+	});
+});
+
+describe('the waiting list', () => {
+	it('keeps the selection until the server has done it', async () => {
+		const entry = (id: string) => ({
+			id, name: id, email: `${id}@example.com`, quantity: 2, notified: false, expiresAt: '2030-01-01T00:00:00Z', createdAt: '2026-10-01T10:00:00Z',
+			session: { eventTitle: 'Nocturne', title: 'Dîner', startTime: '2030-01-01T00:00:00Z' },
+		});
+		answerWith(ENDED);
+		draw(WaitlistPage, { data: { waitlistEntries: [entry('a'), entry('b')], sessions: [], filters: { session: 'all', notified: 'all' } } });
+		await fireEvent.click(screen.getAllByRole('checkbox')[0]);
+		await press('Notifier la Sélection');
+		await waitFor(() => expect(toastsShown()).toEqual(['Votre session est terminée. Connectez-vous dans un nouvel onglet, puis réessayez.']));
+		expect(received[0].getAll('entryIds')).toEqual(['a', 'b']);
+		expect(screen.getByText('entrées sélectionnées')).toHaveTextContent('2 entrées sélectionnées');
+
+		answerWith({ type: 'success', status: 200, location: '/', data: { success: true, message: '2 waitlist entries notified successfully' } });
+		await press('Notifier la Sélection');
+		await waitFor(() => expect(screen.queryByText('entrées sélectionnées')).toBeNull());
+	});
+});
+
+describe('the settings', () => {
+	const open = () => draw(SettingsPage, { data: { settings: { senderEmail: 'a@example.com', giftCardsEnabled: false, maintenanceMode: false }, maintenanceForcedByEnv: false } });
+
+	it('puts a switch back when nothing was saved', async () => {
+		wait();
+		open();
+		const sales = screen.getByRole('checkbox', { name: 'Vendre des cartes cadeaux' });
+		await fireEvent.click(sales);
+		expect(sales).toBeDisabled();
+		reply(SILENCE);
+		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réponse du serveur. Réessayez.']));
+		expect(sales).toBeEnabled();
+		expect(sales).not.toBeChecked();
+	});
+
+	it('keeps the address typed, and says under the button why it is not saved', async () => {
+		answerWith({ type: 'error', status: 500, error: { status: 500, message: 'Internal Server Error' } } as ActionResult);
+		open();
+		await type('Adresse expéditeur', 'b@example.com');
+		await press('Enregistrer');
+		await waitFor(() => expect(alertsShown()).toEqual(['L’opération n’a pas abouti. Votre texte est toujours là : réessayez.']));
+		expect(screen.getByLabelText('Adresse expéditeur')).toHaveValue('b@example.com');
+	});
+
+	it('says that a picture is deleted, in French', async () => {
+		answerWith({ type: 'success', status: 200, location: '/', data: { success: true } });
+		draw(SettingsPage, { data: { settings: { heroImage: { url: '/a.jpg', size: 1, mimeType: 'image/jpeg' } }, maintenanceForcedByEnv: false } });
+		await press('Supprimer l\'image hero');
+		await waitFor(() => expect(toastsShown()).toEqual(['Image hero supprimé']));
 	});
 });

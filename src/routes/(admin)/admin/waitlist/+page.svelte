@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { enhance } from '$app/forms';
-	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import RowAction from '#lib/components/admin/RowAction.svelte';
 
 	let { data }: { data: PageData } = $props();
-
-	const toast = getToastContext();
 
 	// Filter state
 	let sessionFilter = $state(data.filters.session);
@@ -14,27 +11,6 @@
 
 	// Selection state
 	let selectedEntries = $state<Set<string>>(new Set());
-
-	// Form state
-	let form = $state<{
-		success?: string;
-		error?: string;
-	} | undefined>();
-
-	// Show toast on form changes
-	$effect(() => {
-		if (form?.success) {
-			toast.success("Succès", form.success);
-			form = undefined;
-		}
-	});
-
-	$effect(() => {
-		if (form?.error) {
-			toast.error("Erreur", form.error);
-			form = undefined;
-		}
-	});
 
 	// Get status badge
 	function getNotifiedBadge(notified: boolean) {
@@ -190,81 +166,40 @@
 						<span class="font-semibold">{selectedEntries.size}</span> entrées sélectionnées
 					</div>
 					<div class="flex items-center gap-3 flex-wrap">
-						<form method="POST" action="?/notify" use:enhance={({ formData, action, cancel }) => {
-								// Add selected entry IDs to form data
-								const ids = getSelectedIds();
-								for (const id of ids) {
-									formData.append('entryIds', id);
-								}
-								return async ({ result, update }) => {
-									if (result.type === 'success' && result.data) {
-										form = { success: (result.data as { message: string }).message };
-										selectedEntries = new Set();
-									} else if (result.type === 'failure' && result.data) {
-										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-									}
-									update();
-								};
-							}}>
-							<button
-								type="submit"
-								class="px-4 py-2 bg-background text-foreground rounded-lg hover:bg-muted transition-colors font-medium text-sm inline-flex items-center gap-2"
-							>
-								<Send size={16} />
-								Notifier la Sélection
-							</button>
-						</form>
+						<RowAction
+							action="?/notify"
+							fields={{ entryIds: getSelectedIds() }}
+							says="once"
+							doing="Envoi…"
+							ondone={() => (selectedEntries = new Set())}
+							class="px-4 py-2 bg-background text-foreground rounded-lg hover:bg-muted transition-colors font-medium text-sm inline-flex items-center gap-2"
+						>
+							<Send size={16} />
+							Notifier la Sélection
+						</RowAction>
 
-						<form method="POST" action="?/markNotified" use:enhance={({ formData, action, cancel }) => {
-								const ids = getSelectedIds();
-								for (const id of ids) {
-									formData.append('entryIds', id);
-								}
-								return async ({ result, update }) => {
-									if (result.type === 'success' && result.data) {
-										form = { success: (result.data as { message: string }).message };
-										selectedEntries = new Set();
-									} else if (result.type === 'failure' && result.data) {
-										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-									}
-									update();
-								};
-							}}>
-							<button
-								type="submit"
-								class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium text-sm inline-flex items-center gap-2"
-							>
-								<Check size={16} />
-								Marquer comme Notifié
-							</button>
-						</form>
+						<RowAction
+							action="?/markNotified"
+							fields={{ entryIds: getSelectedIds() }}
+							doing="Enregistrement…"
+							ondone={() => (selectedEntries = new Set())}
+							class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium text-sm inline-flex items-center gap-2"
+						>
+							<Check size={16} />
+							Marquer comme Notifié
+						</RowAction>
 
-						<form method="POST" action="?/delete" use:enhance={({ formData, action, cancel }) => {
-								if (!confirm(`Êtes-vous sûr de vouloir supprimer ${selectedEntries.size} entrées ?`)) {
-									cancel();
-								}
-								const ids = getSelectedIds();
-								for (const id of ids) {
-									formData.append('entryIds', id);
-								}
-								return async ({ result, update }) => {
-									if (result.type === 'success' && result.data) {
-										form = { success: (result.data as { message: string }).message };
-										selectedEntries = new Set();
-									} else if (result.type === 'failure' && result.data) {
-										form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-									}
-									update();
-								};
-							}}>
-							<button
-								type="submit"
-								class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm inline-flex items-center gap-2"
-							>
-								<Trash2 size={16} />
-								Supprimer la Sélection
-							</button>
-						</form>
+						<RowAction
+							action="?/delete"
+							fields={{ entryIds: getSelectedIds() }}
+							doing="Suppression…"
+							ask="Êtes-vous sûr de vouloir supprimer {selectedEntries.size} entrées ?"
+							ondone={() => (selectedEntries = new Set())}
+							class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm inline-flex items-center gap-2"
+						>
+							<Trash2 size={16} />
+							Supprimer la Sélection
+						</RowAction>
 					</div>
 				</div>
 			</div>
@@ -461,27 +396,15 @@
 	{#if data.waitlistEntries.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
 			<h2 class="text-sm font-semibold text-foreground mb-3">Actions de Nettoyage</h2>
-			<form method="POST" action="?/deleteExpired" use:enhance={({ formData, action, cancel }) => {
-					if (!confirm('Êtes-vous sûr de vouloir supprimer toutes les entrées expirées qui ont déjà été notifiées ?')) {
-						cancel();
-					}
-					return async ({ result, update }) => {
-						if (result.type === 'success' && result.data) {
-							form = { success: (result.data as { message: string }).message };
-						} else if (result.type === 'failure' && result.data) {
-							form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-						}
-						update();
-					};
-				}}>
-				<button
-					type="submit"
-					class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
-				>
-					<Trash2 size={16} />
-					Supprimer les Entrées Expirées et Notifiées
-				</button>
-			</form>
+			<RowAction
+				action="?/deleteExpired"
+				doing="Suppression…"
+				ask="Êtes-vous sûr de vouloir supprimer toutes les entrées expirées qui ont déjà été notifiées ?"
+				class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
+			>
+				<Trash2 size={16} />
+				Supprimer les Entrées Expirées et Notifiées
+			</RowAction>
 		</div>
 	{/if}
 </div>

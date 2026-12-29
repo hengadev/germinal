@@ -1,9 +1,12 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
-    import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift } from '@lucide/svelte';
+    import { Upload, Trash2, Image, Video, Mail, AlertTriangle, Gift, Loader2 } from '@lucide/svelte';
     import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+    import RowAction from '#lib/components/admin/RowAction.svelte';
+    import SendButton from '#lib/components/admin/SendButton.svelte';
+    import SendProblem from '#lib/components/admin/SendProblem.svelte';
+    import { sending } from '#lib/utils/sending.svelte.ts';
     import type { PageData } from './$types';
-    import type { SubmitFunction } from '$app/forms';
 
     let { data }: { data: PageData } = $props();
 
@@ -14,35 +17,16 @@
     let heroImageInput: HTMLInputElement;
     let heroVideoInput: HTMLInputElement;
 
-    function makeEnhance(label: string) {
-        return ({ formData }: { formData: FormData }) =>
-            async ({ result, update }: { result: import('$app/forms').ActionResult; update: () => Promise<void> }) => {
-                if (result.type === 'success') {
-                    toast.success('Succès', `${label} mis à jour`);
-                    heroImageFile = null;
-                    heroVideoFile = null;
-                    await update();
-                } else if (result.type === 'failure') {
-                    const err = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-                    toast.error('Erreur', err);
-                }
-            };
-    }
-
-    // use:enhance takes the submit function, which returns the callback
-    // that receives the result (it was handed the callback itself, so
-    // `result` was undefined and the delete buttons threw).
-    function makeClearEnhance(label: string): SubmitFunction {
-        return () => async ({ result, update }) => {
-            if (result.type === 'success') {
-                toast.success('Supprimé', `${label} supprimé`);
-                await update();
-            } else if (result.type === 'failure') {
-                const err = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-                toast.error('Erreur', err);
+    const upload = (label: string, saved: () => void) =>
+        sending({
+            says: 'button',
+            done: () => {
+                toast.success('Succès', `${label} mis à jour`);
+                saved();
             }
-        };
-    }
+        });
+    const image = upload('Image hero', () => (heroImageFile = null));
+    const video = upload('Vidéo hero', () => (heroVideoFile = null));
 
     const settings = $derived(data.settings);
     const hasBoth = $derived(!!(settings?.heroImageId && settings?.heroVideoId));
@@ -54,48 +38,38 @@
     let giftCardsEnabled = $state(settings?.giftCardsEnabled ?? false);
     let giftCardsForm: HTMLFormElement;
 
-    function handleSenderEmailResult() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                toast.success('Succès', 'Adresse expéditeur mise à jour');
-                // No form reset: it would put the field back to its page-load value
-                // without telling the bound state, so screen and state disagree.
-                await update({ reset: false });
-            } else if (result.type === 'failure') {
-                const err = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-                toast.error('Erreur', err);
-            }
-        };
-    }
+    // No form reset below: it would put the field back to its page-load value
+    // without telling the bound state, so screen and state disagree.
+    const sender = sending({
+        says: 'text',
+        reset: false,
+        done: () => toast.success('Succès', 'Adresse expéditeur mise à jour')
+    });
 
-    function handleGiftCardsResult() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                toast.success('Succès', giftCardsEnabled ? 'Cartes cadeaux en vente' : 'Cartes cadeaux fermées');
-                await update({ reset: false });
-            } else if (result.type === 'failure') {
-                giftCardsEnabled = !giftCardsEnabled; // revert optimistic toggle
-                const err = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-                toast.error('Erreur', err);
-            }
-        };
-    }
+    /** A switch moves at once: it goes back when nothing was saved. */
+    const switching = (told: () => string, back: () => void) =>
+        sending({ says: 'button', toast, reset: false, done: () => toast.success('Succès', told()), failed: back });
 
-    function handleMaintenanceResult() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                toast.success('Succès', maintenanceMode ? 'Mode maintenance activé' : 'Mode maintenance désactivé');
-                // No form reset: it would put the field back to its page-load value
-                // without telling the bound state, so screen and state disagree.
-                await update({ reset: false });
-            } else if (result.type === 'failure') {
-                maintenanceMode = !maintenanceMode; // revert optimistic toggle
-                const err = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-                toast.error('Erreur', err);
-            }
-        };
-    }
+    const giftCards = switching(
+        () => (giftCardsEnabled ? 'Cartes cadeaux en vente' : 'Cartes cadeaux fermées'),
+        () => {
+            giftCardsEnabled = !giftCardsEnabled;
+        }
+    );
+    const maintenance = switching(
+        () => (maintenanceMode ? 'Mode maintenance activé' : 'Mode maintenance désactivé'),
+        () => {
+            maintenanceMode = !maintenanceMode;
+        }
+    );
 </script>
+
+{#snippet saving()}
+    <span>
+        <Loader2 size={16} class="animate-spin" aria-hidden="true" />
+        <span class="sr-only">Enregistrement…</span>
+    </span>
+{/snippet}
 
 <svelte:head>
     <title>Paramètres | Tableau de bord Admin</title>
@@ -137,19 +111,16 @@
                         </p>
                     </div>
 
-                    <form
-                        method="POST"
+                    <RowAction
                         action="?/clearHeroImage"
-                        use:enhance={makeClearEnhance('Image hero')}
+                        doing="Suppression…"
+                        told="Supprimé"
+                        saved="Image hero supprimé"
+                        class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                     >
-                        <button
-                            type="submit"
-                            class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
-                        >
-                            <Trash2 size={16} />
-                            Supprimer l'image hero
-                        </button>
-                    </form>
+                        <Trash2 size={16} />
+                        Supprimer l'image hero
+                    </RowAction>
                 {:else}
                     <p class="text-sm text-muted-foreground">Aucune image hero définie — l'image statique par défaut est utilisée.</p>
                 {/if}
@@ -158,7 +129,7 @@
                     method="POST"
                     action="?/uploadHeroImage"
                     enctype="multipart/form-data"
-                    use:enhance={makeEnhance('Image hero')}
+                    use:enhance={image.enhance}
                     class="grid gap-3"
                 >
                     <input
@@ -182,14 +153,16 @@
                             {heroImageFile ? heroImageFile.name : 'Choisir un fichier'}
                         </button>
                         {#if heroImageFile}
-                            <button
-                                type="submit"
+                            <SendButton
+                                busy={image.busy}
+                                doing="Enregistrement…"
                                 class="flex items-center gap-2 px-4 py-2 text-sm bg-foreground text-background rounded-lg hover:opacity-80 transition-opacity"
                             >
                                 Enregistrer
-                            </button>
+                            </SendButton>
                         {/if}
                     </div>
+                    <SendProblem problem={image.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
                 </form>
             </div>
 
@@ -218,19 +191,16 @@
                         </p>
                     </div>
 
-                    <form
-                        method="POST"
+                    <RowAction
                         action="?/clearHeroVideo"
-                        use:enhance={makeClearEnhance('Vidéo hero')}
+                        doing="Suppression…"
+                        told="Supprimé"
+                        saved="Vidéo hero supprimé"
+                        class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                     >
-                        <button
-                            type="submit"
-                            class="flex items-center gap-2 px-4 py-2 text-sm text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
-                        >
-                            <Trash2 size={16} />
-                            Supprimer la vidéo hero
-                        </button>
-                    </form>
+                        <Trash2 size={16} />
+                        Supprimer la vidéo hero
+                    </RowAction>
                 {:else}
                     <p class="text-sm text-muted-foreground">Aucune vidéo hero définie.</p>
                 {/if}
@@ -239,7 +209,7 @@
                     method="POST"
                     action="?/uploadHeroVideo"
                     enctype="multipart/form-data"
-                    use:enhance={makeEnhance('Vidéo hero')}
+                    use:enhance={video.enhance}
                     class="grid gap-3"
                 >
                     <input
@@ -263,14 +233,16 @@
                             {heroVideoFile ? heroVideoFile.name : 'Choisir un fichier'}
                         </button>
                         {#if heroVideoFile}
-                            <button
-                                type="submit"
+                            <SendButton
+                                busy={video.busy}
+                                doing="Enregistrement…"
                                 class="flex items-center gap-2 px-4 py-2 text-sm bg-foreground text-background rounded-lg hover:opacity-80 transition-opacity"
                             >
                                 Enregistrer
-                            </button>
+                            </SendButton>
                         {/if}
                     </div>
+                    <SendProblem problem={video.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
                 </form>
             </div>
 
@@ -287,7 +259,7 @@
                 <form
                     method="POST"
                     action="?/updateSenderEmail"
-                    use:enhance={handleSenderEmailResult}
+                    use:enhance={sender.enhance}
                     class="grid gap-3"
                 >
                     <label for="senderEmail" class="sr-only">Adresse expéditeur</label>
@@ -300,13 +272,15 @@
                         class="w-full px-4 py-2 text-sm border border-border-input rounded-lg bg-background focus:ring-foreground focus:outline-none focus:ring-2"
                     />
                     <div>
-                        <button
-                            type="submit"
+                        <SendButton
+                            busy={sender.busy}
+                            doing="Enregistrement…"
                             class="flex items-center gap-2 px-4 py-2 text-sm bg-foreground text-background rounded-lg hover:opacity-80 transition-opacity"
                         >
                             Enregistrer
-                        </button>
+                        </SendButton>
                     </div>
+                    <SendProblem problem={sender.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
                 </form>
             </div>
 
@@ -324,17 +298,21 @@
                     bind:this={giftCardsForm}
                     method="POST"
                     action="?/toggleGiftCards"
-                    use:enhance={handleGiftCardsResult}
+                    use:enhance={giftCards.enhance}
                 >
                     <input type="hidden" name="giftCardsEnabled" value={giftCardsEnabled ? 'true' : 'false'} />
                     <div class="flex items-center gap-3 p-4 bg-muted rounded-lg">
-                        <input
-                            id="giftCardsEnabled"
-                            type="checkbox"
-                            bind:checked={giftCardsEnabled}
-                            class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground"
-                            onchange={() => giftCardsForm.requestSubmit()}
-                        />
+                        <span class="grid shrink-0 place-items-center *:[grid-area:1/1]">
+                            <input
+                                id="giftCardsEnabled"
+                                type="checkbox"
+                                bind:checked={giftCardsEnabled}
+                                class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground {giftCards.busy ? 'invisible' : ''}"
+                                disabled={giftCards.busy}
+                                onchange={() => giftCardsForm.requestSubmit()}
+                            />
+                            {#if giftCards.busy}{@render saving()}{/if}
+                        </span>
                         <div>
                             <label for="giftCardsEnabled" class="block text-sm font-medium text-foreground cursor-pointer">Vendre des cartes cadeaux</label>
                             <p class="text-xs text-muted-foreground">
@@ -363,18 +341,21 @@
                     bind:this={maintenanceForm}
                     method="POST"
                     action="?/toggleMaintenanceMode"
-                    use:enhance={handleMaintenanceResult}
+                    use:enhance={maintenance.enhance}
                 >
                     <input type="hidden" name="maintenanceMode" value={maintenanceMode ? 'true' : 'false'} />
                     <div class="flex items-center gap-3 p-4 bg-muted rounded-lg" class:opacity-60={maintenanceForcedByEnv}>
-                        <input
-                            id="maintenanceMode"
-                            type="checkbox"
-                            bind:checked={maintenanceMode}
-                            disabled={maintenanceForcedByEnv}
-                            class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                            onchange={() => maintenanceForm.requestSubmit()}
-                        />
+                        <span class="grid shrink-0 place-items-center *:[grid-area:1/1]">
+                            <input
+                                id="maintenanceMode"
+                                type="checkbox"
+                                bind:checked={maintenanceMode}
+                                disabled={maintenanceForcedByEnv || maintenance.busy}
+                                class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground disabled:cursor-not-allowed disabled:opacity-50 {maintenance.busy ? 'invisible' : ''}"
+                                onchange={() => maintenanceForm.requestSubmit()}
+                            />
+                            {#if maintenance.busy}{@render saving()}{/if}
+                        </span>
                         <div>
                             <label for="maintenanceMode" class="block text-sm font-medium text-foreground" class:cursor-not-allowed={maintenanceForcedByEnv} class:cursor-pointer={!maintenanceForcedByEnv}>Activer le mode maintenance</label>
                             <p class="text-xs text-muted-foreground">

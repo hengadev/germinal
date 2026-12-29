@@ -1,13 +1,10 @@
 <script lang="ts">
 	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Filter, Calendar, Send, AlertTriangle } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { enhance } from '$app/forms';
-	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { data }: { data: PageData } = $props();
-
-	const toast = getToastContext();
 
 	// Filter state
 	let statusFilter = $state(data.filters.status);
@@ -15,27 +12,6 @@
 
 	// Modal state for viewing email content
 	let viewingEmail = $state<typeof data.emails[0] | null>(null);
-
-	// Form state
-	let form = $state<{
-		success?: string;
-		error?: string;
-	} | undefined>();
-
-	// Show toast on form changes
-	$effect(() => {
-		if (form?.success) {
-			toast.success("Succès", form.success);
-			form = undefined;
-		}
-	});
-
-	$effect(() => {
-		if (form?.error) {
-			toast.error("Erreur", form.error);
-			form = undefined;
-		}
-	});
 
 	// Get status badge
 	function getStatusBadge(status: string) {
@@ -221,7 +197,7 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
-					{#each data.emails as email}
+					{#each data.emails as email (email.id)}
 						{@const statusBadge = getStatusBadge(email.status)}
 						{@const typeBadge = getTypeBadge(email.type)}
 						<tr class="hover:bg-muted transition-colors">
@@ -276,48 +252,29 @@
 										<Eye size={18} />
 									</button>
 									{#if email.status === 'failed'}
-										<form method="POST" action="?/retry" use:enhance={({ formData, action, cancel }) => {
-												return async ({ result, update }) => {
-													if (result.type === 'success' && result.data) {
-														form = { success: (result.data as { message: string }).message };
-													} else if (result.type === 'failure' && result.data) {
-														form = { error: (result.data as { error?: string }).error || 'Action failed' };
-													}
-													update();
-												};
-											}}>
-											<input type="hidden" name="emailId" value={email.id} />
-											<button
-												type="submit"
-												class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-												title="Retry"
-											>
-												<RotateCcw size={18} />
-											</button>
-										</form>
-									{/if}
-									<form method="POST" action="?/delete" use:enhance={({ formData, action, cancel }) => {
-											if (!confirm('Are you sure you want to delete this email?')) {
-												cancel();
-											}
-											return async ({ result, update }) => {
-												if (result.type === 'success' && result.data) {
-													form = { success: (result.data as { message: string }).message };
-												} else if (result.type === 'failure' && result.data) {
-													form = { error: (result.data as { error?: string }).error || 'Action failed' };
-												}
-												update();
-											};
-										}}>
-										<input type="hidden" name="emailId" value={email.id} />
-										<button
-											type="submit"
-											class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-											title="Delete"
+										<RowAction
+											action="?/retry"
+											fields={{ emailId: email.id }}
+											says="once"
+											doing="Envoi…"
+											iconOnly
+											title="Retry"
+											class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
 										>
-											<Trash2 size={18} />
-										</button>
-									</form>
+											<RotateCcw size={18} />
+										</RowAction>
+									{/if}
+									<RowAction
+										action="?/delete"
+										fields={{ emailId: email.id }}
+										doing="Suppression…"
+										ask="Are you sure you want to delete this email?"
+										iconOnly
+										title="Delete"
+										class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+									>
+										<Trash2 size={18} />
+									</RowAction>
 								</div>
 							</td>
 						</tr>
@@ -328,7 +285,7 @@
 
 		<!-- Card view for mobile -->
 		<div class="lg:hidden space-y-4">
-			{#each data.emails as email}
+			{#each data.emails as email (email.id)}
 				{@const statusBadge = getStatusBadge(email.status)}
 				{@const typeBadge = getTypeBadge(email.type)}
 				<div class="bg-background rounded-lg border border-border-card p-4">
@@ -380,48 +337,29 @@
 								<Eye size={16} />
 							</button>
 							{#if email.status === 'failed'}
-								<form method="POST" action="?/retry" use:enhance={({ formData, action, cancel }) => {
-										return async ({ result, update }) => {
-											if (result.type === 'success' && result.data) {
-												form = { success: (result.data as { message: string }).message };
-											} else if (result.type === 'failure' && result.data) {
-												form = { error: (result.data as { error?: string }).error || 'Action failed' };
-											}
-											update();
-										};
-									}}>
-									<input type="hidden" name="emailId" value={email.id} />
-									<button
-										type="submit"
-										class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-										title="Retry"
-									>
-										<RotateCcw size={16} />
-									</button>
-								</form>
-							{/if}
-							<form method="POST" action="?/delete" use:enhance={({ formData, action, cancel }) => {
-									if (!confirm('Are you sure you want to delete this email?')) {
-										cancel();
-									}
-									return async ({ result, update }) => {
-										if (result.type === 'success' && result.data) {
-											form = { success: (result.data as { message: string }).message };
-										} else if (result.type === 'failure' && result.data) {
-											form = { error: (result.data as { error?: string }).error || 'Action failed' };
-										}
-										update();
-									};
-								}}>
-								<input type="hidden" name="emailId" value={email.id} />
-								<button
-									type="submit"
-									class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-									title="Delete"
+								<RowAction
+									action="?/retry"
+									fields={{ emailId: email.id }}
+									says="once"
+									doing="Envoi…"
+									iconOnly
+									title="Retry"
+									class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
 								>
-									<Trash2 size={16} />
-								</button>
-							</form>
+									<RotateCcw size={16} />
+								</RowAction>
+							{/if}
+							<RowAction
+								action="?/delete"
+								fields={{ emailId: email.id }}
+								doing="Suppression…"
+								ask="Are you sure you want to delete this email?"
+								iconOnly
+								title="Delete"
+								class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+							>
+								<Trash2 size={16} />
+							</RowAction>
 						</div>
 					</div>
 				</div>
@@ -433,27 +371,15 @@
 	{#if data.emails.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
 			<h2 class="text-sm font-semibold text-foreground mb-3">Actions Groupées</h2>
-			<form method="POST" action="?/deleteOld" use:enhance={({ formData, action, cancel }) => {
-					if (!confirm('Êtes-vous sûr de vouloir supprimer tous les emails envoyés de plus de 30 jours ?')) {
-						cancel();
-					}
-					return async ({ result, update }) => {
-						if (result.type === 'success' && result.data) {
-							form = { success: (result.data as { message: string }).message };
-						} else if (result.type === 'failure' && result.data) {
-							form = { error: (result.data as { error?: string }).error || 'Action échouée' };
-						}
-						update();
-					};
-				}}>
-				<button
-					type="submit"
-					class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
-				>
-					<Trash2 size={16} />
-					Supprimer les Anciens Emails Envoyés (30+ jours)
-				</button>
-			</form>
+			<RowAction
+				action="?/deleteOld"
+				doing="Suppression…"
+				ask="Êtes-vous sûr de vouloir supprimer tous les emails envoyés de plus de 30 jours ?"
+				class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
+			>
+				<Trash2 size={16} />
+				Supprimer les Anciens Emails Envoyés (30+ jours)
+			</RowAction>
 		</div>
 	{/if}
 </div>

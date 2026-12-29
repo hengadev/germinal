@@ -2,33 +2,9 @@
 	import { CreditCard, AlertTriangle, CheckCircle2, Clock, XCircle, ExternalLink, RotateCcw, User, Mail, Ticket, Calendar, RefreshCw } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { enhance } from '$app/forms';
-	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import RowAction from '#lib/components/admin/RowAction.svelte';
 
 	let { data }: { data: PageData } = $props();
-
-	// Form state
-	let form = $state<{
-		success?: string;
-		error?: string;
-	} | undefined>();
-
-	const toast = getToastContext();
-
-	// Show toast on form changes
-	$effect(() => {
-		if (form?.success) {
-			toast.success("Succès", form.success);
-			form = undefined;
-		}
-	});
-
-	$effect(() => {
-		if (form?.error) {
-			toast.error("Erreur", form.error);
-			form = undefined;
-		}
-	});
 
 	// Get status badge
 	function getStatusBadge(status: string) {
@@ -133,7 +109,7 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
-					{#each data.payments as payment}
+					{#each data.payments as payment (payment.id)}
 						{@const statusBadge = getStatusBadge(payment.status)}
 						<tr class="hover:bg-muted transition-colors">
 							<td class="px-6 py-4">
@@ -211,28 +187,18 @@
 											<ExternalLink size={18} />
 										</a>
 									{/if}
-									<form method="POST" action="?/retry" use:enhance={({ formData, action, cancel }) => {
-											if (!confirm('Manually process the webhook for this payment?')) {
-												cancel();
-											}
-											return async ({ result, update }) => {
-												if (result.type === 'success' && result.data) {
-													form = { success: (result.data as { message: string }).message };
-												} else if (result.type === 'failure' && result.data) {
-													form = { error: (result.data as { error?: string }).error || 'Action failed' };
-												}
-												update();
-											};
-										}}>
-										<input type="hidden" name="paymentId" value={payment.id} />
-										<button
-											type="submit"
-											class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-											title="Retry Webhook"
-										>
-											<RefreshCw size={18} />
-										</button>
-									</form>
+									<RowAction
+										action="?/retry"
+										fields={{ paymentId: payment.id }}
+										says="once"
+										doing="Enregistrement…"
+										ask="Manually process the webhook for this payment?"
+										iconOnly
+										title="Retry Webhook"
+										class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+									>
+										<RefreshCw size={18} />
+									</RowAction>
 								</div>
 							</td>
 						</tr>
@@ -243,7 +209,7 @@
 
 		<!-- Card view for mobile -->
 		<div class="lg:hidden space-y-4">
-			{#each data.payments as payment}
+			{#each data.payments as payment (payment.id)}
 				{@const statusBadge = getStatusBadge(payment.status)}
 				<div class="bg-background rounded-lg border border-border-card p-4">
 					<div class="flex items-start gap-3 mb-3">
@@ -311,28 +277,18 @@
 									<ExternalLink size={16} />
 								</a>
 							{/if}
-							<form method="POST" action="?/retry" use:enhance={({ formData, action, cancel }) => {
-									if (!confirm('Manually process the webhook for this payment?')) {
-										cancel();
-									}
-									return async ({ result, update }) => {
-										if (result.type === 'success' && result.data) {
-											form = { success: (result.data as { message: string }).message };
-										} else if (result.type === 'failure' && result.data) {
-											form = { error: (result.data as { error?: string }).error || 'Action failed' };
-										}
-										update();
-									};
-								}}>
-								<input type="hidden" name="paymentId" value={payment.id} />
-								<button
-									type="submit"
-									class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-									title="Retry Webhook"
-								>
-									<RefreshCw size={16} />
-								</button>
-							</form>
+							<RowAction
+								action="?/retry"
+								fields={{ paymentId: payment.id }}
+								says="once"
+								doing="Enregistrement…"
+								ask="Manually process the webhook for this payment?"
+								iconOnly
+								title="Retry Webhook"
+								class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
+							>
+								<RefreshCw size={16} />
+							</RowAction>
 						</div>
 					</div>
 				</div>

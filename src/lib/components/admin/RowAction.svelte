@@ -53,7 +53,8 @@
 		refusal,
 		before: () => !ask || confirm(ask),
 		done: ({ message, success }) => {
-			toast.success(told, message ?? success ?? saved);
+			// Some actions answer with a sentence, others only that it is done.
+			toast.success(told, message ?? (typeof success === 'string' ? success : saved));
 			ondone?.();
 			return !onlyRead;
 		},
