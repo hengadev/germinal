@@ -32,7 +32,7 @@
     interface Props {
         data: PageData;
         form?: ActionData;
-        /** Read by « Tasks » too. */
+        /** Read by « Tâches » too. */
         eventStaff: EventStaff[];
     }
 

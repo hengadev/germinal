@@ -38,6 +38,7 @@
 	import { isReloading, newVersion, reloadForNewVersion } from '#lib/pwa/new-version.svelte.ts';
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot, type SaveOutcome } from '#lib/utils/editor-save.ts';
 	import { EDITOR_OWN_CHANGE_EVENT, EDITOR_SAVE_EVENT, formTab, type FormTab, type OwnChange } from '#lib/utils/editor-save-form.ts';
+	import { followsTab } from '#lib/utils/tab-strip.svelte.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
 	import { readPage } from '#lib/utils/read-page.ts';
 	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, movedNotice, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
@@ -84,16 +85,16 @@
 
 	const event = $derived(data.event as EditorEvent);
 
-	// Who works on the Event: « Team » loads and changes the list, « Tasks » offers it.
+	// Who works on the Event: « Staff » loads and changes the list, « Tâches » offers it.
 	let eventStaff = $state<EventStaffWithUser[]>([]);
 
 	// The Event tabs, shared with Draft completeness (issue 013).
 	const EDITOR_TABS = EVENT_EDITOR_TABS;
 	// Its team, tasks, Reservations and Promo Codes.
 	const OPERATIONAL_TABS = [
-		{ id: 'team', title: 'Team' },
+		{ id: 'team', title: 'Staff' },
 		{ id: 'brief', title: 'Brief' },
-		{ id: 'tasks', title: 'Tasks' },
+		{ id: 'tasks', title: 'Tâches' },
 		{ id: 'reservations', title: 'Réservations' },
 		{ id: 'bilan', title: 'Bilan' },
 		{ id: 'promotions', title: 'Promotions' },
@@ -127,14 +128,17 @@
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
 		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
-		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]'
+		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]',
+		// On a phone, a line of 44 px: a tab covers it whole, and its own line falls on the one under them.
+		'max-md:h-11 max-md:p-0 max-md:items-stretch'
 	);
 	const TAB_TRIGGER_CLASS = cn(
 		'inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all',
 		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
 		'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-mini',
 		'data-[state=inactive]:hover:bg-accent hover:text-accent-foreground',
-		'px-2 py-1.75 md:px-4 md:py-2 md:h-8 rounded-none bg-transparent border-b-3 data-[state=active]:shadow-none mb-[-2px] data-[state=active]:border-b-foreground data-[state=active]:text-foreground data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-transparent data-[state=inactive]:hover:text-foreground-alt transition-colors cursor-pointer whitespace-nowrap'
+		'px-2 py-1.75 md:px-4 md:py-2 md:h-8 rounded-none bg-transparent border-b-3 data-[state=active]:shadow-none mb-[-2px] data-[state=active]:border-b-foreground data-[state=active]:text-foreground data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-transparent data-[state=inactive]:hover:text-foreground-alt transition-colors cursor-pointer whitespace-nowrap',
+		'max-md:mb-[-1px]'
 	);
 
 	// The open tab lives in the page address (issue 011): the hash names
@@ -929,7 +933,7 @@
 	     what was typed in them. `relative`: the marks' texts for screen readers
 	     are out of the flow, and would widen the page of a phone up to the last
 	     tab instead of scrolling with the strip. -->
-	<div class="relative overflow-x-auto w-full mb-6">
+	<div {@attach followsTab(() => tabEls[activeTab])} class="relative overflow-x-auto w-full mb-6">
 		<div role="tablist" aria-label="Sections de l’événement" class={TAB_LIST_CLASS}>
 			{#each tabs as tab, i (tab.id)}
 				<button

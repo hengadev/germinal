@@ -132,7 +132,7 @@
                 <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} />
             {:else if briefRoles.length === 0}
                 <p class="text-sm text-muted-foreground">
-                    Assignez du staff dans l'onglet Team pour écrire une partie par rôle.
+                    Assignez du staff dans l’onglet « Staff » pour écrire une partie par rôle.
                 </p>
             {:else}
                 {#each briefRoles as role (role.id)}

@@ -32,7 +32,7 @@
     interface Props {
         data: PageData;
         form?: ActionData;
-        /** Who a task can go to: the list of « Team ». */
+        /** Who a task can go to: the list of « Staff ». */
         eventStaff: EventStaffWithUser[];
     }
 
