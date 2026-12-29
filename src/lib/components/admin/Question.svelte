@@ -19,6 +19,8 @@
 		onlyRead?: boolean;
 		/** Nothing is taken away: the button is not red. */
 		plain?: boolean;
+		/** It was not done, and the window says why: what the page says of it too. */
+		failed?: () => void;
 	} & (
 		| { action: string; fields?: Record<string, string | string[]> }
 		| {
@@ -77,6 +79,7 @@
 		after: () => rest(),
 		// Said all the same, under the new question.
 		failed: (_problem, answer) => {
+			asked?.failed?.();
 			const next = answer && asked?.again?.(answer);
 			if (next) asked = next;
 		}

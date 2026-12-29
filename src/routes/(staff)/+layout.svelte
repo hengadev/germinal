@@ -165,7 +165,8 @@
     <!-- La page est dessinée une seule fois ; ce qui l'entoure change à `lg`. En dessous, elle
          défile dans <main>, entre l'en-tête et la barre. Au-dessus, c'est la fenêtre qui défile :
          rien autour de la page ne doit avoir d'overflow, sinon ce qui est `sticky` ne colle plus
-         à la fenêtre. -->
+         à la fenêtre. <main> est `relative` pour garder ce qui est hors du flux, comme un texte
+         pour lecteur d'écran : sinon le document dépasse le téléphone, et tout l'écran peut glisser. -->
     <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
         <!-- À côté de la page sur un ordinateur : elle reste à l'écran, quelle que soit la longueur de la liste -->
         <aside
@@ -281,7 +282,7 @@
             id="contenu"
             bind:this={mainEl}
             {@attach keepHeight}
-            class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+            class="focus-override outline-none relative flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
         >
             {@render children()}
         </main>
