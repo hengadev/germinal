@@ -1,8 +1,9 @@
 import { db } from '../db';
 import { logger } from '#lib/server/logger.ts';
 import { contactSubmissions } from '../db/schema';
-import { eq, desc, and, asc, gte, ilike, isNotNull, isNull, lt, or, count } from 'drizzle-orm';
+import { eq, desc, and, asc, gte, isNotNull, isNull, lt, or, count } from 'drizzle-orm';
 import { events } from '../db/schema';
+import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
 import { z } from 'zod';
 import type { CreateContactSubmissionInput, ContactSubmission } from '#lib/types/contact.ts';
 import { sendContactEmail } from './email';
@@ -102,11 +103,6 @@ const REQUEST_STATUSES: RequestStatus[] = ['new', 'discussing', 'quote_sent', 'c
 
 const INQUIRY_TYPES = ['collaboration', 'new_project', 'join_roster', 'private_event', 'other'] as const;
 
-/** Search wildcards matched literally (issue 074). */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 export type DemandeSort = 'recent' | 'oldest' | 'modified';
 
 const DEMANDE_SORTS: DemandeSort[] = ['recent', 'oldest', 'modified'];
@@ -130,17 +126,6 @@ export async function listDemandes(options: ListDemandesOptions): Promise<Contac
   }
   if (options.status && REQUEST_STATUSES.includes(options.status as RequestStatus)) {
     conditions.push(eq(contactSubmissions.status, options.status as RequestStatus));
-  }
-
-  const search = options.search?.trim();
-  if (search) {
-    const pattern = `%${escapeLike(search)}%`;
-    conditions.push(or(
-      ilike(contactSubmissions.name, pattern),
-      ilike(contactSubmissions.email, pattern),
-      ilike(contactSubmissions.company, pattern),
-      ilike(contactSubmissions.message, pattern)
-    ));
   }
 
   if (options.receivedFrom) {
@@ -168,10 +153,12 @@ export async function listDemandes(options: ListDemandesOptions): Promise<Contac
         ? [desc(contactSubmissions.updatedAt)]
         : [desc(contactSubmissions.createdAt)];
 
-  return await db.query.contactSubmissions.findMany({
+  const demandes = await db.query.contactSubmissions.findMany({
     where: and(...conditions),
     orderBy,
   });
+  // With a search, the closest first, in the order chosen otherwise.
+  return fuzzyFilter(demandes, options.search ?? '', (d: ContactSubmission) => [d.name, d.email, d.company, d.message]);
 }
 
 /** Number of « nouvelle » (status new, non-honeypot) demandes, for the badge. */

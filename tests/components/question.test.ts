@@ -13,7 +13,7 @@ import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
 const email = (id: string) => ({ id, type: 'ticket_confirmation', recipient: `${id}@example.com`, subject: `Billet ${id}`, status: 'sent', attempts: 1, maxAttempts: 3, createdAt: '2026-10-01T10:00:00Z' });
-const emails = (...ids: string[]) => ({ data: { emails: ids.map(email), filters: { status: 'all', type: 'all' } } });
+const emails = (...ids: string[]) => ({ data: { emails: ids.map(email), filters: { status: '', type: '' } } });
 const open = (...ids: string[]) => render(WithToasts, { component: EmailsPage, ...emails(...ids) });
 
 /** The buttons of the table: the cards of a phone are drawn too. */

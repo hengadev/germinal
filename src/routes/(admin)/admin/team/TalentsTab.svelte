@@ -12,7 +12,10 @@
     } from "@lucide/svelte";
     import Question from "#lib/components/admin/Question.svelte";
     import TalentCategoriesTab from "#lib/components/admin/TalentCategoriesTab.svelte";
-    import SearchInput, { searchFromUrl } from "#lib/components/admin/SearchInput.svelte";
+    import SearchInput from "#lib/components/admin/SearchInput.svelte";
+    import NoResult from "#lib/components/admin/NoResult.svelte";
+    import ResetFilters from "#lib/components/admin/ResetFilters.svelte";
+    import { listAddress } from "#lib/utils/list-address.svelte.ts";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
 
     interface Talent {
@@ -60,10 +63,10 @@
 
     let activeTab = $state<'talents' | 'categories'>('talents');
 
-    // The search, as typed: name, role and category.
-    let query = $state(searchFromUrl());
+    // The search, kept in the address: name, role and category.
+    const list = listAddress({ typed: ["q"], inPage: ["q"] });
     const shown = $derived(
-        fuzzyFilter(talents, query, (talent) => [
+        fuzzyFilter(talents, list.typed.q, (talent) => [
             talent.firstName,
             talent.lastName,
             talent.roleFr,
@@ -142,14 +145,12 @@
             </a>
         </div>
     {:else}
-        <div class="mb-4">
-            <SearchInput bind:value={query} label="Rechercher un talent" placeholder="Rechercher : nom, rôle, catégorie…" />
+        <div class="mb-4 flex items-center gap-3">
+            <SearchInput bind:value={list.typed.q} label="Rechercher un talent" placeholder="Rechercher : nom, rôle, catégorie…" />
+            <ResetFilters shown={list.typed.q.trim() !== ""} onreset={() => list.clear()} />
         </div>
         {#if shown.length === 0}
-            <div class="bg-background rounded-lg border border-border-card p-12 text-center">
-                <p class="text-muted-foreground">Aucun talent ne correspond à « {query.trim()} ».</p>
-                <button type="button" onclick={() => (query = "")} class="mt-3 text-sm font-medium text-foreground underline underline-offset-4 hover:opacity-80 cursor-pointer">Effacer la recherche</button>
-            </div>
+            <NoResult onreset={() => list.clear()} />
         {:else}
         <!-- Table view for desktop -->
         <div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">

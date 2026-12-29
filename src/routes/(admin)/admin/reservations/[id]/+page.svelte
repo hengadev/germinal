@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
+	import BackLink from '#lib/components/admin/BackLink.svelte';
+	import { User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
@@ -308,15 +309,8 @@ END:VCALENDAR`;
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<!-- Header -->
+	<BackLink href="/admin/reservations" />
 	<div class="flex items-start gap-3 mb-8">
-		<a
-			href="/admin/reservations"
-			aria-label="Retour aux réservations"
-			title="Retour aux réservations"
-			class="shrink-0 inline-flex items-center justify-center size-9 lg:size-10 -ml-2 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-		>
-			<ArrowLeft size={20} />
-		</a>
 		<div class="flex-1 min-w-0">
 			<div class="flex items-start justify-between mb-2">
 				<div>

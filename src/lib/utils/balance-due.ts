@@ -10,6 +10,7 @@
  * Pure, so both the server loads and the Svelte pages use the same rules.
  */
 import { formatCurrency } from './currency.ts';
+import { fuzzyFilter, type Searchable } from './fuzzy-search.ts';
 
 /** Statuses for which the booking no longer stands: nothing to collect. */
 const DEAD_STATUSES = new Set(['cancelled', 'expired']);
@@ -153,16 +154,32 @@ export function totalBalanceToCollect(rows: BalanceSource[]): number {
 	);
 }
 
-export interface FilterableReservation {
+export interface SearchableReservation {
+	/** Its first eight characters are the number on the Ticket. */
+	id?: string;
+	guestName: string;
+	guestEmail: string | null;
+	guestPhone?: string | null;
+	eventTitle?: string;
+	sessionTitle: string;
+	/** Other names the search finds it by: the English ones. */
+	searchAlso?: (string | null | undefined)[];
+}
+
+/** What a Reservation is found by, on the lists and in the file exported from them. */
+export function reservationSearchable(r: SearchableReservation): Searchable {
+	return {
+		text: [r.guestName, r.guestEmail, r.eventTitle, r.sessionTitle, ...(r.searchAlso ?? [])],
+		phones: [r.guestPhone],
+		codes: [r.id]
+	};
+}
+
+export interface FilterableReservation extends SearchableReservation {
 	status: string;
 	seatingId: string;
 	sessionTitle: string;
 	sessionStartTime: string;
-	guestName: string;
-	guestEmail: string | null;
-	eventTitle?: string;
-	/** Other names the search finds it by: the English ones. */
-	searchAlso?: (string | null | undefined)[];
 }
 
 export interface ReservationFilters {
@@ -173,24 +190,16 @@ export interface ReservationFilters {
 	search?: string;
 }
 
-/** Filter admin reservation rows by status, Seating and free-text search. */
+/** Filter admin reservation rows by status, Seating and search; with a search, the closest first. */
 export function filterReservations<T extends FilterableReservation>(
 	rows: T[],
 	filters: ReservationFilters
 ): T[] {
 	const status = filters.status && filters.status !== 'all' ? filters.status : null;
 	const seatingId = filters.seatingId && filters.seatingId !== 'all' ? filters.seatingId : null;
-	const query = filters.search?.trim().toLowerCase() ?? '';
 
-	return rows.filter((r) => {
-		if (status && r.status !== status) return false;
-		if (seatingId && r.seatingId !== seatingId) return false;
-		if (query) {
-			const haystack = [r.guestName, r.guestEmail ?? '', r.eventTitle ?? '', r.sessionTitle, ...(r.searchAlso ?? [])];
-			if (!haystack.some((v) => v?.toLowerCase().includes(query))) return false;
-		}
-		return true;
-	});
+	const kept = rows.filter((r) => (!status || r.status === status) && (!seatingId || r.seatingId === seatingId));
+	return fuzzyFilter(kept, filters.search ?? '', reservationSearchable);
 }
 
 export interface SeatingFilterOption {
