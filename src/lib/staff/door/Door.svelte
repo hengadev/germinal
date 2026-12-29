@@ -10,6 +10,7 @@
 	 */
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { ChefHat, Gift, ScanLine, Search, UserCheck } from '@lucide/svelte';
+	import AppName from '#lib/components/AppName.svelte';
 	import Toaster from '#lib/components/toast/Toaster.svelte';
 	import { setToastContext } from '#lib/components/toast/state.svelte.ts';
 	import OfflineState from '#lib/components/staff/offline/OfflineState.svelte';
@@ -179,7 +180,7 @@
 
 <div class="back-office flex h-screen h-[100dvh] flex-col overflow-hidden bg-background text-foreground">
 	<header class="shrink-0 border-b border-border-card bg-background px-4 py-1.5">
-		<p class="text-lg leading-6 font-semibold text-foreground">Portail Staff</p>
+		<AppName app="staff" class="h-6 pt-0.5" />
 		<div class="h-5"><OfflineState /></div>
 	</header>
 
