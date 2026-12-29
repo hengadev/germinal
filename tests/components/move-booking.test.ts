@@ -106,6 +106,12 @@ describe('the panel', () => {
 		expect(sender()).toBeEnabled();
 	});
 
+	it('says of a full time off sale both that it is exceeded and that the site hides it', async () => {
+		show({ choices: choices(EARLY, time('late', '21 h 15', 0, false)) });
+		await open();
+		expect(lines()[1]).toBe('21 h 15 · Complet, 2 personnes de trop · hors vente');
+	});
+
 	it.each(['sms', 'none'] as const)('says to call a client without an email (%s)', async (reach) => {
 		show({ reach });
 		await open();
@@ -143,6 +149,18 @@ describe('a Move', () => {
 		expect(document.querySelector('form')).toBeNull();
 		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });
 		expect(opener()).toHaveFocus();
+	});
+
+	it('leaves the keyboard on the title of the page when no other time is left', async () => {
+		const title = document.body.appendChild(document.createElement('h1'));
+		moved('On attend Paul Martin à 21 h 15.');
+		const { rerender } = show();
+		onsuccess.mockImplementationOnce(() => rerender(props({ choices: null })));
+		await open();
+		await fireEvent.click(sender());
+		await waitFor(() => expect(title).toHaveFocus());
+		expect(opener()).toBeNull();
+		title.remove();
 	});
 
 	it('keeps the sentence of a refusal in the panel, on the page read again', async () => {

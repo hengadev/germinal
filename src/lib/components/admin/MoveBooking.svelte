@@ -11,6 +11,7 @@
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SignIn from '#lib/components/admin/SignIn.svelte';
+	import { focusPage, isAdrift, take } from '#lib/actions/focus-back.ts';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import { moveNoticeFr, type GuestReach } from '#lib/utils/guest-notice.ts';
 	import { placesLeftFr } from '#lib/utils/moves.ts';
@@ -60,7 +61,7 @@
 		after: async (answer) => {
 			onsuccess(answer);
 			await tick();
-			opener?.focus({ preventScroll: true });
+			giveBack();
 		},
 		failed: async (problem) => {
 			// The page was old: it is read again, and what was chosen stays if it is still offered.
@@ -88,13 +89,22 @@
 		if (move.busy) return;
 		open = false;
 		await tick();
-		opener?.focus();
+		giveBack();
+	}
+
+	/** The keyboard to the button, or to the page when no time is left to move to: the button is gone too. */
+	function giveBack() {
+		if (!take(opener) && isAdrift()) focusPage();
 	}
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') close();
 	}
 </script>
+
+{#snippet room(seats: number | null, onSale: boolean)}
+	{placesLeftFr(seats)}{#if !onSale}&nbsp;· hors&nbsp;vente{/if}
+{/snippet}
 
 {#if shown}
 	<!-- Escape closes the panel, wherever the keyboard is in it. -->
@@ -147,14 +157,11 @@
 									<!-- Both wordings hold the place: choosing moves nothing. -->
 									{@const over = chosen?.id === time.id}
 									<span class="inline-grid align-top *:[grid-area:1/1]">
-										<span class={over ? 'invisible' : ''} aria-hidden={over || undefined}>{placesLeftFr(time.seatsLeft)}</span>
-										<span class={over ? '' : 'invisible'} aria-hidden={!over || undefined}>{placesLeftFr(after)}</span>
+										<span class={over ? 'invisible' : ''} aria-hidden={over || undefined}>{@render room(time.seatsLeft, time.onSale)}</span>
+										<span class={over ? '' : 'invisible'} aria-hidden={!over || undefined}>{@render room(after, time.onSale)}</span>
 									</span>
 								{:else}
-									{placesLeftFr(time.seatsLeft)}
-								{/if}
-								{#if !time.onSale}
-									· hors vente
+									{@render room(time.seatsLeft, time.onSale)}
 								{/if}
 							{/if}
 						</span>
