@@ -21,6 +21,15 @@ export interface StoredSnapshot {
 	eventId: string;
 	/** Who took it: it holds what this person may see. */
 	account: string;
+	/** The cookie that says that this person is signed in (`signed-in-mark.ts`). This one and the
+	 * four below are missing from a copy kept by an earlier version. */
+	signedInMark?: string;
+	firstName?: string;
+	/** The Event's. */
+	title?: string;
+	/** How this person lets guests in: by their Ticket, by their name. */
+	scans?: boolean;
+	admitsByHand?: boolean;
 	day: string;
 	/** The instant at which the Day is over, told by the server. */
 	endsAt: string;
@@ -195,6 +204,26 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 		if (error instanceof TypeError) markOffline();
 	}
 	return null;
+}
+
+const isSignedIn = ({ signedInMark }: StoredSnapshot) =>
+	Boolean(signedInMark) && document.cookie.split('; ').includes(signedInMark!);
+
+/** Whether a copy opened without the server may stay on screen. */
+export const mayStay = (copy: StoredSnapshot) => !isOver(copy) && isSignedIn(copy);
+
+/**
+ * The copy for a page that no server has answered: nobody says who is signed in but the cookie
+ * that signing out removes, from the Admin app too. Null when there is nothing to show.
+ */
+export async function openCopyWithoutServer(): Promise<StoredSnapshot | null> {
+	const copies = await eraseCopies((copy) => isOver(copy) || (Boolean(copy.signedInMark) && !isSignedIn(copy)));
+	const copy = copies.find(isSignedIn);
+	if (!copy) return null;
+	reader = { account: copy.account, eventIds: [copy.eventId] };
+	knowZone(copy.eventId, copy.timeZone);
+	showCopy(copy);
+	return copy;
 }
 
 /** The stored snapshot of an Event, or null. One that may not be read any more is erased first. */
