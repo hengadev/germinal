@@ -534,7 +534,7 @@
  onclick={(e) => askDelete(event, e.currentTarget)}
  type="button"
  data-asks="delete-event"
- class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+ class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-muted rounded-lg transition-colors"
  >
  <Trash2 size={16} />
  Supprimer
