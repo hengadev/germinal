@@ -7,8 +7,14 @@
     import TabsList from "#lib/components/ui/bits-components/TabsList.svelte";
     import TabsTrigger from "#lib/components/ui/bits-components/TabsTrigger.svelte";
     import TabsContent from "#lib/components/ui/bits-components/TabsContent.svelte";
+    import { listAddress } from "#lib/utils/list-address.svelte.ts";
+    import { oneOf } from "#lib/utils/one-of.ts";
 
     let { data, form }: { data: PageData; form: ActionData } = $props();
+
+    // The open tab is in the address, for a Back from a talent to find it.
+    const list = listAddress({ inPage: ["onglet"] });
+    const tab = $derived(oneOf(list.get("onglet"), ["staff", "roles", "admin"]) || "talents");
 
     import TalentsTab from "./TalentsTab.svelte";
     import StaffTab from "./StaffTab.svelte";
@@ -38,7 +44,7 @@
         <p class="text-muted-foreground">Gérer les talents, le staff, les rôles et les comptes admin</p>
     </div>
 
-    <Tabs value="talents" class="space-y-4">
+    <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "talents" ? "" : onglet })} class="space-y-4">
         <TabsList
             class="inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]"
         >
