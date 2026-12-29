@@ -63,9 +63,9 @@ function statusOf({ status, error }: Extract<ActionResult, { type: 'error' }>): 
 	return error?.status === 500 && error.message !== 'Internal Server Error' ? undefined : error?.status;
 }
 
-/** Said by a toast. The link has to be reached: longer on screen than a word about a refusal. */
+/** Said by a toast. */
 export function toastProblem(toast: Pick<ToastState, 'error'>, { text, signIn }: Problem, title = 'Erreur') {
-	toast.error(title, text, 10_000, signIn ? SIGN_IN : undefined);
+	toast.error(title, text, signIn ? SIGN_IN : undefined);
 }
 
 /** What the server gives back with an answer: each form knows its own. */
@@ -198,6 +198,12 @@ export function sending(options: Options) {
 		},
 		/** The same, about a field that the server names. */
 		refusedAt: (field: string) => (problem?.field === field ? problem.text : ''),
+		/** For `FieldRefusal`: a new one at each try, even with the same words. */
+		refusalAt: (field: string) => (problem?.field === field ? problem : null),
+		/** A field refused before anything leaves. */
+		refuse(field: string, text: string) {
+			problem = { field, text };
+		},
 		clear() {
 			problem = null;
 		}

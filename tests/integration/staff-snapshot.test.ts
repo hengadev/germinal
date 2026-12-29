@@ -224,7 +224,8 @@ describe('the Day snapshot endpoint', () => {
 		const { load } = await import('../../src/routes/(staff)/+layout.server');
 		const setHeaders = vi.fn();
 		const url = new URL(`http://staff.example.com/staff/events/${s.event.id}`);
-		await load({ locals: { isStaffDomain: true, user: await s.staffMember(['scan_check_in']) }, isDataRequest: false, setHeaders, url } as any);
+		const cookies = { get: vi.fn(), set: vi.fn() };
+		await load({ locals: { isStaffDomain: true, user: await s.staffMember(['scan_check_in']) }, isDataRequest: false, setHeaders, url, cookies } as any);
 		expect(setHeaders).toHaveBeenCalledWith({ 'cache-control': 'private, no-store' });
 	});
 

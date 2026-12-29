@@ -129,28 +129,30 @@ export const actions: Actions = {
 		const quantityRaw = formData.get('quantity')?.toString();
 
 		if (!sessionId) {
-			return fail(400, { error: 'Choisissez une séance.' });
+			return fail(400, { error: 'Choisissez une séance.', field: 'sessionId' });
 		}
 		if (!name) {
-			return fail(400, { error: 'Il faut le prénom ou le nom de l’invité.' });
+			return fail(400, { error: 'Il faut le prénom ou le nom de l’invité.', field: 'firstName' });
 		}
 		if (firstName.length > NAME_PART_MAX_LENGTH || lastName.length > NAME_PART_MAX_LENGTH) {
-			return fail(400, { error: 'Le prénom et le nom font au plus 100 caractères' });
+			const field = firstName.length > NAME_PART_MAX_LENGTH ? 'firstName' : 'lastName';
+			return fail(400, { error: 'Le prénom et le nom font au plus 100 caractères', field });
 		}
 
 		const wrongPhone = phoneProblem(phone);
 		if (wrongPhone) {
-			return fail(400, { error: wrongPhone });
+			return fail(400, { error: wrongPhone, field: 'phone' });
 		}
 		// The Ticket has to have somewhere to go: an address, or a mobile where texts are on.
 		const mobile = isTwilioEnabled() ? textablePhone(phone) : null;
 		if (email ? !email.includes('@') : !mobile) {
-			return fail(400, { error: `Il faut un email${isTwilioEnabled() ? ' ou un mobile' : ''} valide pour envoyer le billet.` });
+			const error = `Il faut un email${isTwilioEnabled() ? ' ou un mobile' : ''} valide pour envoyer le billet.`;
+			return fail(400, { error, field: 'email' });
 		}
 
 		const quantity = parseInt(quantityRaw ?? '1', 10);
 		if (!Number.isFinite(quantity) || quantity < 1) {
-			return fail(400, { error: 'La quantité doit être un nombre entier positif' });
+			return fail(400, { error: 'La quantité doit être un nombre entier positif', field: 'quantity' });
 		}
 
 		if (env.USE_MOCK_DATA) {

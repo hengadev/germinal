@@ -9,23 +9,16 @@
         EyeOff,
         Edit,
         Trash2,
-        X,
         Tag,
         Lock,
         Copy,
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
-    import { browser } from "$app/env";
-    import Drawer from "#lib/components/ui/Drawer.svelte";
-    import SendButton from "#lib/components/admin/SendButton.svelte";
-    import SendProblem from "#lib/components/admin/SendProblem.svelte";
-    import { sending } from "#lib/utils/sending.svelte.ts";
-    import Modal from "#lib/components/ui/Modal.svelte";
+    import Question from "#lib/components/admin/Question.svelte";
     import DuplicateEventDialog from "#lib/components/admin/DuplicateEventDialog.svelte";
     import NewEventDialog from "#lib/components/admin/NewEventDialog.svelte";
     import SearchInput, { searchFromUrl } from "#lib/components/admin/SearchInput.svelte";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
-    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import { VISIBILITY_LABELS } from "#lib/utils/event-access.ts";
     import { adminEventTitle } from "#lib/utils/event-text.ts";
     import { dayOf } from "#lib/utils/event-time.ts";
@@ -37,18 +30,6 @@
         data,
         form,
     }: { data: PageData; form: ActionData & { success?: string } } = $props();
-
-    const toast = getToastContext();
-
-    // Detect if we're on mobile
-    let isMobile = $state(false);
-
-    if (browser) {
-        isMobile = window.innerWidth < 768;
-        window.addEventListener("resize", () => {
-            isMobile = window.innerWidth < 768;
-        });
-    }
 
     // Event type
     type Event = (typeof data.events)[number];
@@ -85,23 +66,10 @@
         portfolio: "Aucun événement dans le Portfolio",
     };
 
-    // Dialog state
-    let deleteDialogOpen = $state(false);
-
-    // Currently selected event for delete
-    let selectedEvent: Event | null = $state(null);
+    let question = $state<Question>();
 
     // « Nouvel événement » asks how the guests pay: the answer creates it.
     let creating = $state(false);
-
-    const remove = sending({
-        says: "button",
-        reset: false,
-        done: ({ success }) => {
-            deleteDialogOpen = false;
-            toast.success("Succès", success ?? "Événement supprimé");
-        },
-    });
 
  // « Dupliquer » (issue 046): asks for the copy's Days first.
  let duplicateDialogOpen = $state(false);
@@ -111,10 +79,19 @@
  duplicateDialogOpen = true;
  }
 
- function openDeleteDialog(event: Event) {
- selectedEvent = event;
- remove.clear();
- deleteDialogOpen = true;
+ function askDelete(event: Event, from: EventTarget | null) {
+ question?.ask(
+ {
+ title: "Supprimer l'Événement",
+ text: `Êtes-vous sûr de vouloir supprimer « ${adminEventTitle(event)} » ? Cette action ne peut pas être annulée.`,
+ confirm: "Supprimer l’événement",
+ doing: "Suppression…",
+ action: "?/deleteEvent",
+ fields: { id: event.id },
+ saved: "Événement supprimé",
+ },
+ from,
+ );
  }
 
  // A Draft may have no Days, hence no dates (issue 036). Its Days are on the Event's clock.
@@ -368,8 +345,10 @@
  <button
  onclick={(e) => {
  e.stopPropagation();
- openDeleteDialog(event);
+ askDelete(event, e.currentTarget);
  }}
+ type="button"
+ data-asks="delete-event"
  class="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
  title="Supprimer"
  >
@@ -484,8 +463,10 @@
  <button
  onclick={(e) => {
  e.stopPropagation();
- openDeleteDialog(event);
+ askDelete(event, e.currentTarget);
  }}
+ type="button"
+ data-asks="delete-event"
  class="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
  >
  <Trash2 size={16} />
@@ -499,79 +480,7 @@
  {/if}
 </div>
 
-<!-- Delete Event Dialog/Drawer -->
-{#if isMobile}
- <Drawer bind:isOpen={deleteDialogOpen}>
- <div
- class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10"
- >
- <div class="flex items-center justify-between mb-2">
- <h2 class="text-xl font-semibold tracking-tight">
- Supprimer l'Événement
-                </h2>
-                <button
-                    type="button"
-                    onclick={() => (deleteDialogOpen = false)}
-                    class="p-2 hover:bg-muted rounded-md transition-colors"
-                >
-                    <X class="text-foreground size-5" />
-                </button>
-            </div>
-            <p class="text-muted-foreground text-sm">
-                Êtes-vous sûr de vouloir supprimer "{selectedEvent ? adminEventTitle(selectedEvent) : ""}" ? Cette
-                action ne peut pas être annulée.
-            </p>
-        </div>
-
-        <div class="pt-4">
-            <form method="POST" action="?/deleteEvent" use:enhance={remove.enhance}>
-                <input type="hidden" name="id" value={selectedEvent?.id} />
-
-                <div class="flex w-full justify-end gap-3">
-                    <button
-                        type="button"
-                        onclick={() => (deleteDialogOpen = false)}
-                        class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm"
-                    >
-                        Annuler
-                    </button>
-                    <SendButton busy={remove.busy} doing="Suppression…"
-                        class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm"
-                    >
-                        Supprimer
-                    </SendButton>
-                </div>
-             <SendProblem problem={remove.problem} />
-            </form>
-        </div>
-    </Drawer>
-{:else}
-    <Modal
-        bind:isOpen={deleteDialogOpen}
-        title="Supprimer l'Événement"
- description="Êtes-vous sûr de vouloir supprimer '{selectedEvent ? adminEventTitle(selectedEvent) : ""}' ? Cette action ne peut pas être annulée."
-    >
-        <form method="POST" action="?/deleteEvent" use:enhance={remove.enhance} class="mt-6">
-            <input type="hidden" name="id" value={selectedEvent?.id} />
-
-            <div class="flex w-full justify-end gap-3">
-                <button
-                    type="button"
-                    onclick={() => (deleteDialogOpen = false)}
-                    class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
-                >
-                    Annuler
-                </button>
-                <SendButton busy={remove.busy} doing="Suppression…"
-                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
-                >
-                    Supprimer
-                </SendButton>
-            </div>
-         <SendProblem problem={remove.problem} />
-        </form>
-    </Modal>
-{/if}
+<Question bind:this={question} />
 
 <DuplicateEventDialog
     bind:isOpen={duplicateDialogOpen}

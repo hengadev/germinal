@@ -2,7 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
@@ -66,13 +68,22 @@
 		createDialogOpen = false;
 	}
 
+	/** What a code may hold, as the server reads it. */
+	const CODE = /^[A-Z0-9_-]+$/;
+	const CODE_REFUSAL = 'Lettres sans accent, chiffres et tirets, sans espace.';
+
+	const goToValue = () => tick().then(() => document.getElementById('promo-value')?.focus());
+
 	// The codes are read again without `update()`: the editor has words of its own for what
 	// it finds in the `form` of the page.
 	const create = sending({
 		says: 'once',
 		before: () => {
+			const codeRefused = draft.code !== '' && !CODE.test(draft.code);
 			valueRefusal = draft.discountType === 'percent' && 'error' in percentRead ? percentRead.error : '';
-			return valueRefusal === '';
+			if (codeRefused) create.refuse('code', CODE_REFUSAL);
+			else if (valueRefusal) goToValue();
+			return !codeRefused && valueRefusal === '';
 		},
 		done: ({ success }) => {
 			createDialogOpen = false;
@@ -84,6 +95,7 @@
 		failed: ({ field, text }) => {
 			if (field !== 'discountValue') return;
 			valueRefusal = text;
+			goToValue();
 			return true;
 		}
 	});
@@ -252,9 +264,12 @@
 				bind:value={draft.name}
 				required
 				placeholder="Ex: Lancement ouverture"
+				aria-describedby="promo-name-refusal"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
 			/>
-			<p class="text-xs text-muted-foreground mt-1">Visible uniquement dans l'administration</p>
+			<FieldRefusal send={create} name="name" of="promo-name">
+				<span class="text-muted-foreground">Visible uniquement dans l'administration</span>
+			</FieldRefusal>
 		</div>
 
 		<!-- Code -->
@@ -269,10 +284,13 @@
 				bind:value={draft.code}
 				required
 				placeholder="Ex: SUMMER20"
+				aria-describedby="promo-code-refusal"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm font-mono uppercase"
 				oninput={(e) => draft.code = (e.target as HTMLInputElement).value.toUpperCase()}
 			/>
-			<p class="text-xs text-muted-foreground mt-1">Lettres, chiffres, tirets et underscores uniquement</p>
+			<FieldRefusal send={create} name="code" of="promo-code">
+				<span class="text-muted-foreground">Lettres, chiffres, tirets et underscores uniquement</span>
+			</FieldRefusal>
 		</div>
 
 		<!-- Discount type -->
@@ -361,6 +379,7 @@
 				placeholder="Illimité"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
 			/>
+			<FieldRefusal send={create} name="maxRedemptions" of="promo-max" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 		</div>
 
 		<!-- Expiry date -->
@@ -375,6 +394,7 @@
 				bind:value={draft.expiresAt}
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
 			/>
+			<FieldRefusal send={create} name="expiresAt" of="promo-expires" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 		</div>
 
 		<!-- Actions -->

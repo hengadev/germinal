@@ -1137,9 +1137,9 @@ const editorActions: Actions = {
 		const maxRedemptionsRaw = formData.get('maxRedemptions')?.toString().trim();
 		const expiresAtRaw = formData.get('expiresAt')?.toString().trim();
 
-		if (!name) return fail(400, { error: 'Name is required' });
-		if (!code) return fail(400, { error: 'Code is required' });
-		if (!/^[A-Z0-9_-]+$/i.test(code)) return fail(400, { error: 'Code must contain only letters, numbers, hyphens, or underscores' });
+		if (!name) return fail(400, { error: 'Name is required', field: 'name' });
+		if (!code) return fail(400, { error: 'Code is required', field: 'code' });
+		if (!/^[A-Z0-9_-]+$/i.test(code)) return fail(400, { error: 'Code must contain only letters, numbers, hyphens, or underscores', field: 'code' });
 		if (discountType !== 'percent' && discountType !== 'amount') return fail(400, { error: 'Invalid discount type' });
 
 		// Cents for an amount, whole points for a percentage; a refusal goes under the field.
@@ -1158,7 +1158,7 @@ const editorActions: Actions = {
 
 		const maxRedemptions = maxRedemptionsRaw ? parseInt(maxRedemptionsRaw) : undefined;
 		if (maxRedemptionsRaw && (isNaN(maxRedemptions!) || maxRedemptions! <= 0)) {
-			return fail(400, { error: 'Max redemptions must be a positive number' });
+			return fail(400, { error: 'Max redemptions must be a positive number', field: 'maxRedemptions' });
 		}
 
 		// Typed on the Event's clock (ADR 0006), whatever the clock of the server.
@@ -1167,7 +1167,7 @@ const editorActions: Actions = {
 			const timeZone = await getEventTimeZone(eventId).catch(() => null);
 			if (!timeZone) return fail(404, { error: 'Événement introuvable.' });
 			const read = readWallClock(expiresAtRaw, (day, minutes) => wallClockToInstant(day, minutes, timeZone));
-			if (!read) return fail(400, { error: 'Date d’expiration invalide.' });
+			if (!read) return fail(400, { error: 'Date d’expiration invalide.', field: 'expiresAt' });
 			expiresAt = read;
 		}
 
@@ -1188,7 +1188,8 @@ const editorActions: Actions = {
 			return { success: `Code ${code.toUpperCase()} créé : −${off}.` };
 		} catch (err) {
 			logger.error({ err }, 'Create promo code error');
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to create promotion code' });
+			const error = err instanceof Error ? err.message : 'Failed to create promotion code';
+			return fail(400, { error, field: error.startsWith('Promotion code "') ? 'code' : undefined });
 		}
 	},
 

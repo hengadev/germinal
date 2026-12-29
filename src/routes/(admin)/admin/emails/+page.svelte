@@ -2,6 +2,7 @@
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Filter, Calendar, Send, AlertTriangle } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
@@ -13,6 +14,33 @@
 
 	// Modal state for viewing email content
 	let viewingEmail = $state<typeof data.emails[0] | null>(null);
+
+	let question = $state<Question>();
+
+	const askDelete = (email: typeof data.emails[0], from: EventTarget | null) =>
+		question?.ask(
+			{
+				title: 'Supprimer cet email ?',
+				text: `« ${email.subject} », pour ${email.recipient}. S’il n’est pas encore parti, il ne partira pas. Cette suppression est définitive.`,
+				confirm: 'Supprimer l’email',
+				doing: 'Suppression…',
+				action: '?/delete',
+				fields: { emailId: email.id }
+			},
+			from
+		);
+
+	const askDeleteOld = (from: EventTarget | null) =>
+		question?.ask(
+			{
+				title: 'Supprimer les anciens emails ?',
+				text: 'Tous les emails envoyés il y a plus de 30 jours seront retirés de la liste. Cette suppression est définitive.',
+				confirm: 'Supprimer les anciens emails',
+				doing: 'Suppression…',
+				action: '?/deleteOld'
+			},
+			from
+		);
 
 	// Get status badge
 	function getStatusBadge(status: string) {
@@ -247,17 +275,15 @@
 											<RotateCcw size={18} />
 										</RowAction>
 									{/if}
-									<RowAction
-										action="?/delete"
-										fields={{ emailId: email.id }}
-										doing="Suppression…"
-										ask="Are you sure you want to delete this email?"
-										iconOnly
+									<button
+										type="button"
+										data-asks="delete-email"
+										onclick={(event) => askDelete(email, event.currentTarget)}
 										title="Delete"
 										class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
 									>
 										<Trash2 size={18} />
-									</RowAction>
+									</button>
 								</div>
 							</td>
 						</tr>
@@ -332,17 +358,15 @@
 									<RotateCcw size={16} />
 								</RowAction>
 							{/if}
-							<RowAction
-								action="?/delete"
-								fields={{ emailId: email.id }}
-								doing="Suppression…"
-								ask="Are you sure you want to delete this email?"
-								iconOnly
+							<button
+								type="button"
+								data-asks="delete-email"
+								onclick={(event) => askDelete(email, event.currentTarget)}
 								title="Delete"
 								class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
 							>
 								<Trash2 size={16} />
-							</RowAction>
+							</button>
 						</div>
 					</div>
 				</div>
@@ -354,18 +378,19 @@
 	{#if data.emails.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
 			<h2 class="text-sm font-semibold text-foreground mb-3">Actions Groupées</h2>
-			<RowAction
-				action="?/deleteOld"
-				doing="Suppression…"
-				ask="Êtes-vous sûr de vouloir supprimer tous les emails envoyés de plus de 30 jours ?"
+			<button
+				type="button"
+				onclick={(event) => askDeleteOld(event.currentTarget)}
 				class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
 			>
 				<Trash2 size={16} />
 				Supprimer les Anciens Emails Envoyés (30+ jours)
-			</RowAction>
+			</button>
 		</div>
 	{/if}
 </div>
+
+<Question bind:this={question} />
 
 <!-- Email Content Modal -->
 {#if viewingEmail}

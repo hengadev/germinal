@@ -194,6 +194,21 @@ describe('staff roles', () => {
 		await cleanupRoles();
 	});
 
+	it('names the field « Nom » when the form is refused for it', async () => {
+		const { actions } = await import('../../src/routes/(admin)/admin/team/+page.server');
+		const send = (name: string) => {
+			const body = new FormData();
+			body.set('name', name);
+			return actions.createStaffRole({
+				request: new Request('http://localhost/', { method: 'POST', body }),
+				locals: { user: { id: 'test-admin', role: 'admin' }, isAdminDomain: true },
+			} as never);
+		};
+
+		expect(await send('  ')).toMatchObject({ status: 400, data: { field: 'name' } });
+		expect(await send(STARTING_STAFF_ROLES[0].name)).toMatchObject({ status: 400, data: { field: 'name' } });
+	});
+
 	it('records Staff Role changes in the audit log', async () => {
 		const [admin] = await testDb
 			.insert(users)

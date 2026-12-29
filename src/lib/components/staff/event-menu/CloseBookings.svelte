@@ -161,9 +161,9 @@
 		const result = await callAction(`/staff/events/${closure.eventId}?/reopenBookings`, data);
 		const failure = requestFailure(result);
 		const again = { label: 'Rouvrir', run: () => takeBack(closure) };
-		if (failure) return toast.error(closure.meal, failure, 10_000, again);
+		if (failure) return toast.error(closure.meal, failure, again);
 		if (result.type === 'redirect') return;
-		if (result.type !== 'success') return toast.error(closure.meal, refusal(result), 8000);
+		if (result.type !== 'success') return toast.error(closure.meal, refusal(result));
 		const count = (result.data as { reopened: string[] }).reopened.length;
 		if (count === closure.ids.length) {
 			toast.success('Réservations rouvertes', `${closure.meal} · ${closure.hours}`);

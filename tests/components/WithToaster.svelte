@@ -4,11 +4,11 @@
 	import Toaster from '#lib/components/toast/Toaster.svelte';
 	import { setToastContext } from '#lib/components/toast/state.svelte.ts';
 
-	let { component: Drawn, ...props }: { component: Component<any>; [prop: string]: unknown } = $props();
+	let { component: Drawn, errorsAtTop, ...props }: { component: Component<any>; errorsAtTop?: boolean; [prop: string]: unknown } = $props();
 
 	setToastContext();
 </script>
 
 <Drawn {...props} />
 
-<Toaster />
+<Toaster {errorsAtTop} />

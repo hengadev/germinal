@@ -182,7 +182,7 @@
 						emptyKeptText(sent.key);
 						if (spotForm.kind === sent.kind) closeSpotForm();
 						submitting = false;
-						if (saved) toast.success(title, saved.message, 8000);
+						if (saved) toast.success(title, saved.message);
 						// So that the list has the party when it is asked to show it.
 						await refreshPage(toast);
 						onsaved?.(saved?.reservationId);
@@ -194,7 +194,7 @@
 						if (result.type === 'failure') sent.typed.answered = true;
 						// Closed meanwhile: there is no form left to say it in.
 						if (spotForm.kind !== sent.kind) {
-							toast.error(sent.kind === 'comp' ? 'Invitation' : 'Walk-in', why!, 8000);
+							toast.error(sent.kind === 'comp' ? 'Invitation' : 'Walk-in', why!);
 						} else {
 							failure = lost;
 							refusal = lost ? null : why;

@@ -18,6 +18,7 @@
 	import type { EventStaffWithUser } from '#lib/server/services/event-staff.ts';
 	import type { MediaAltText } from '#lib/utils/media-alt.ts';
 	import { getToastContext, setQuietableToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { raisesToasts } from '#lib/components/toast/bars.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { finishSaveBatch, startSaveBatch, type EditorEvent } from './editor-forms';
 	import { openTab, readOpenTabFromAddress } from './editor-tab.svelte';
@@ -963,6 +964,7 @@
 		     visitors or Ticket holders before « Enregistrer » is confirmed. -->
 		<section
 			aria-label="Modifications en attente"
+			{@attach raisesToasts}
 			class="sticky bottom-4 z-20 mt-6 bg-background rounded-lg border border-border-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center"
 		>
 			<div class="text-sm">

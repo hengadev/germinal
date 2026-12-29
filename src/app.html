@@ -48,6 +48,27 @@
 		<link rel="apple-touch-icon" href="/pwa-192x192.png" />
 		<meta name="apple-mobile-web-app-title" content="Germinal" />
 		%sveltekit.head%
+		<!-- After the head, where a page of Admin or Staff names who it was drawn for. -->
+		<script nonce="%sveltekit.nonce%">
+			// Signed out, « Retour » and a tab opened again must show nothing of these two apps,
+			// and the browser gives back a page it kept without asking the server. Such a page
+			// names a cookie that signing out removes (signed-in-mark.ts): without it, the page
+			// hides, then is read again, which leads to the login page. With it, nothing happens.
+			(() => {
+				const check = () => {
+					const mark = document.querySelector('meta[name="germinal-signed-in"]')?.content;
+					if (!mark || document.cookie.split('; ').includes(mark)) return;
+					document.documentElement.style.display = 'none';
+					// No « quitter la page ? » for what was typed in a page that is theirs no longer.
+					addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), true);
+					location.reload();
+				};
+				addEventListener('pageshow', (event) => event.persisted && check());
+				// Just read again, it comes from the server: where the browser refuses the cookie,
+				// the page must not be read again for ever.
+				if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') check();
+			})();
+		</script>
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>

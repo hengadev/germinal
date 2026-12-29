@@ -36,6 +36,13 @@
     });
 </script>
 
+<!-- What a page of Admin or Staff names, for app.html to hide it once signed out. -->
+<svelte:head>
+    {#if page.data.signedInMark}
+        <meta name="germinal-signed-in" content={page.data.signedInMark} />
+    {/if}
+</svelte:head>
+
 {#if $isLoading}
     <div class="flex items-center justify-center min-h-screen">
         <Logo class="block h-6 w-auto animate-fade-pulse" />

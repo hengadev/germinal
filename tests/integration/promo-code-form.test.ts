@@ -113,4 +113,11 @@ describe('the reduction of a promo code', () => {
 		expect(answer).toMatchObject({ status: 400, data: { error, field: 'discountValue' } });
 		expect(codes).toEqual([]);
 	});
+
+	it('names the field of a code already taken, or with what it may not hold', async () => {
+		const eventId = await anEvent('Europe/Paris');
+		await create(eventId, {});
+		expect((await create(eventId, {})).answer).toMatchObject({ status: 400, data: { field: 'code' } });
+		expect((await create(eventId, { code: 'NOËL 10' })).answer).toMatchObject({ status: 400, data: { field: 'code' } });
+	});
 });

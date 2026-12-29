@@ -3,9 +3,10 @@ import { getStaffUrl } from '#lib/server/hostname.ts';
 import { doorDaysFor, headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { loginFor } from '#lib/server/login-return.ts';
+import { markSignedIn } from '#lib/server/signed-in-mark.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals, isDataRequest, setHeaders, url }) => {
+export const load: LayoutServerLoad = async ({ locals, isDataRequest, setHeaders, url, cookies }) => {
 	// The Staff app answers on its own address only: take there whoever comes by
 	// another one, as the links of older emails and texts do.
 	if (!locals.isStaffDomain) {
@@ -41,6 +42,8 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest, setHeaders
 	return {
 		user: locals.user,
 		csrfToken: locals.csrfToken,
+		// Signed out, a page that the browser kept shows nothing.
+		signedInMark: markSignedIn(cookies, url, locals.user.id),
 		scanTargets,
 		doorDays,
 		headerActions,

@@ -3,7 +3,7 @@
 	import { CreditCard, AlertTriangle, CheckCircle2, Clock, XCircle, ExternalLink, RotateCcw, User, Mail, Ticket, Calendar, RefreshCw } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import RowAction from '#lib/components/admin/RowAction.svelte';
+	import Question from '#lib/components/admin/Question.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -24,6 +24,23 @@
 	// Paris time, whatever the computer.
 	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
 	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
+
+	let question = $state<Question>();
+
+	const askRetry = (payment: PageData['payments'][number], from: EventTarget | null) =>
+		question?.ask(
+			{
+				title: 'Relancer le traitement de ce paiement ?',
+				text: `Paiement ${payment.stripePaymentIntentId}. S’il est réussi chez Stripe, sa réservation est confirmée : cela ne s’annule pas d’ici.`,
+				confirm: 'Relancer le traitement',
+				doing: 'Enregistrement…',
+				says: 'once',
+				plain: true,
+				action: '?/retry',
+				fields: { paymentId: payment.id }
+			},
+			from
+		);
 </script>
 
 <svelte:head>
@@ -171,18 +188,15 @@
 											<ExternalLink size={18} />
 										</a>
 									{/if}
-									<RowAction
-										action="?/retry"
-										fields={{ paymentId: payment.id }}
-										says="once"
-										doing="Enregistrement…"
-										ask="Manually process the webhook for this payment?"
-										iconOnly
+									<button
+										type="button"
+										data-asks="retry-webhook"
+										onclick={(event) => askRetry(payment, event.currentTarget)}
 										title="Retry Webhook"
 										class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
 									>
 										<RefreshCw size={18} />
-									</RowAction>
+									</button>
 								</div>
 							</td>
 						</tr>
@@ -261,18 +275,15 @@
 									<ExternalLink size={16} />
 								</a>
 							{/if}
-							<RowAction
-								action="?/retry"
-								fields={{ paymentId: payment.id }}
-								says="once"
-								doing="Enregistrement…"
-								ask="Manually process the webhook for this payment?"
-								iconOnly
+							<button
+								type="button"
+								data-asks="retry-webhook"
+								onclick={(event) => askRetry(payment, event.currentTarget)}
 								title="Retry Webhook"
 								class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
 							>
 								<RefreshCw size={16} />
-							</RowAction>
+							</button>
 						</div>
 					</div>
 				</div>
@@ -280,3 +291,5 @@
 		</div>
 	{/if}
 </div>
+
+<Question bind:this={question} />

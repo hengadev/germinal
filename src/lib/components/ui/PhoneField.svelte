@@ -5,7 +5,7 @@
 	While nothing is wrong, what is written inside <PhoneField> takes that place.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { PHONE_EXAMPLE, phoneProblem } from '#lib/utils/phone.ts';
 
@@ -14,16 +14,22 @@
 		value: string;
 		/** A text message leaves for this number: it is needed, and a landline will not do. */
 		forTexts?: boolean;
+		/** Why the server will not have it, said on the line as its own reasons are. */
+		refusal?: string;
 		children?: Snippet;
 	}
 
-	let { id, value = $bindable(), forTexts = false, class: look, children, ...rest }: Props = $props();
+	let { id, value = $bindable(), forTexts = false, refusal, class: look, children, ...rest }: Props = $props();
 
 	let field: HTMLInputElement;
 	/** Nothing is said of a number while it is typed for the first time. */
 	let looked = $state(false);
 	const problem = $derived(phoneProblem(value, forTexts));
-	const shown = $derived(looked ? problem : undefined);
+	const shown = $derived(refusal || (looked ? problem : undefined));
+
+	$effect(() => {
+		if (refusal) tick().then(() => field.focus());
+	});
 
 	// The browser then keeps the form from leaving, as for a required field.
 	$effect(() => field.setCustomValidity(problem ?? ''));

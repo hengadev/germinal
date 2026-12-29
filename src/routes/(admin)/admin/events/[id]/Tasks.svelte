@@ -16,6 +16,7 @@
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
     import type { EventStaffWithUser } from "#lib/server/services/event-staff.ts";
+    import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
@@ -165,11 +166,20 @@
         taskNotify = true;
     }
 
+    /** For the browser, which says it under « Titre » and puts the cursor there: a title of
+     * spaces alone too, which `required` lets through. */
+    const wantsTitle = (title: string) => (field: HTMLInputElement) =>
+        field.setCustomValidity(title.trim() ? '' : 'Le titre de la tâche est requis');
+
+    function submit(send: () => unknown) {
+        return (event: SubmitEvent) => {
+            event.preventDefault();
+            send();
+        };
+    }
+
     async function createTask() {
-        if (!taskTitle.trim()) {
-            toast.error('Erreur', 'Le titre de la tâche est requis');
-            return;
-        }
+        if (!taskTitle.trim()) return;
 
         const body = JSON.stringify({
             eventId: data.event.id,
@@ -260,10 +270,7 @@
     }
 
     async function updateTask() {
-        if (!selectedTask || !editTitle.trim()) {
-            toast.error('Erreur', 'Le titre de la tâche est requis');
-            return;
-        }
+        if (!selectedTask || !editTitle.trim()) return;
 
         const edited = selectedTask;
         const body = JSON.stringify({
@@ -358,7 +365,7 @@
         <div class="bg-background border border-border-card rounded-lg p-6">
             <h3 class="text-md font-semibold mb-4">Créer une nouvelle tâche</h3>
 
-            <div class="space-y-4">
+            <form class="space-y-4" onsubmit={submit(createTask)}>
                 <div>
                     <label for="task-title" class="block text-sm font-medium text-foreground mb-2">
                         Titre *
@@ -366,11 +373,15 @@
                     <input
                         id="task-title"
                         type="text"
+                        name="title"
+                        required
+                        {@attach wantsTitle(taskTitle)}
                         bind:value={taskTitle}
                         placeholder="Entrez le titre de la tâche..."
                         class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         disabled={processing}
                     />
+                    <FieldRefusal send={create} name="title" of="task-title" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
                 </div>
 
                 <div>
@@ -438,12 +449,12 @@
                 <TellPerson person={taskPerson} textMessages={data.textMessages} bind:notify={taskNotify} disabled={processing} />
 
                 <div class="flex items-center gap-3">
-                    <SendButton type="button" busy={create.busy} disabled={processing} doing="Création…"
-                        onclick={createTask} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
+                    <SendButton busy={create.busy} disabled={processing} doing="Création…" class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
                         <CheckCircle2 size={16} />
                         <span>Créer la tâche</span>
                     </SendButton>
                     <button
+                        type="button"
                         onclick={closeCreateForm}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
                         disabled={processing}
@@ -453,7 +464,7 @@
                     </button>
                 </div>
                 <SendProblem problem={create.problem} />
-            </div>
+            </form>
         </div>
     {/if}
 
@@ -587,7 +598,7 @@
             </div>
             <p class="text-muted-foreground text-sm">Mettre à jour les détails de la tâche</p>
         </div>
-        <div class="pt-4 space-y-4">
+        <form class="pt-4 space-y-4" onsubmit={submit(updateTask)}>
             <div>
                 <label for="edit-task-title" class="block text-sm font-medium text-foreground mb-2">
                     Titre *
@@ -595,11 +606,15 @@
                 <input
                     id="edit-task-title"
                     type="text"
+                    name="title"
+                    required
+                    {@attach wantsTitle(editTitle)}
                     bind:value={editTitle}
                     placeholder="Entrez le titre de la tâche..."
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 />
+                <FieldRefusal send={edit} name="title" of="edit-task-title" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
             </div>
 
             <div>
@@ -688,13 +703,13 @@
                     class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
-                <SendButton type="button" busy={edit.busy} disabled={processing} doing="Enregistrement…"
-                    onclick={updateTask} class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
+                <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                    class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
                     Enregistrer
                 </SendButton>
             </div>
             <SendProblem problem={edit.problem} />
-        </div>
+        </form>
     </Drawer>
 {:else}
     <Modal
@@ -702,6 +717,7 @@
         title="Modifier la tâche"
         description="Mettre à jour les détails de la tâche"
     >
+        <form onsubmit={submit(updateTask)}>
         <div class="grid grid-cols-2 gap-4 pt-6">
             <div class="col-span-2">
                 <label for="edit-task-title-d" class="block text-sm font-medium text-foreground mb-2">
@@ -710,11 +726,15 @@
                 <input
                     id="edit-task-title-d"
                     type="text"
+                    name="title"
+                    required
+                    {@attach wantsTitle(editTitle)}
                     bind:value={editTitle}
                     placeholder="Entrez le titre de la tâche..."
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 />
+                <FieldRefusal send={edit} name="title" of="edit-task-title-d" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
             </div>
 
             <div class="col-span-2">
@@ -806,11 +826,12 @@
                 class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
                 Annuler
             </button>
-            <SendButton type="button" busy={edit.busy} disabled={processing} doing="Enregistrement…"
-                onclick={updateTask} class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
+            <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
                 Enregistrer
             </SendButton>
         </div>
         <SendProblem problem={edit.problem} />
+        </form>
     </Modal>
 {/if}
