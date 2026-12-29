@@ -23,18 +23,13 @@ const refusalOf = (input: HTMLElement) => document.getElementById(`${input.id}-r
 const succeed = (data: Record<string, unknown>) => answerWith({ type: 'success', status: 200, location: '/', data });
 const refuse = (data: Record<string, unknown>) => answerWith({ type: 'failure', status: 400, location: '/', data });
 
-/** Whether the server answers the reading made before the question. */
-let reachable = true;
 beforeEach(() => {
 	received.length = 0;
-	reachable = true;
 	update.mockClear();
 	refreshAll.mockClear();
-	vi.stubGlobal('fetch', vi.fn(async () => (reachable ? new Response(null) : Promise.reject(new TypeError('offline')))));
 });
 afterEach(() => {
 	vi.useRealTimers();
-	vi.unstubAllGlobals();
 });
 
 describe('« Prolonger »', () => {
@@ -139,20 +134,12 @@ describe('« Annuler la carte »', () => {
 	const lost = (amount: string) =>
 		new RegExp(`^Il reste ${amount}\\s€ sur cette carte\\. Ils seront perdus, et l’acheteur ne sera pas remboursé\\. Personne n’est prévenu\\. C’est définitif\\.$`);
 
-	it('reads the page again, then names what is lost, with « Retour »', async () => {
+	it('names what is lost, with « Retour »', async () => {
 		draw();
 		const dialog = await ask();
-		expect(refreshAll).toHaveBeenCalled();
 		expect(dialog).toHaveAccessibleDescription(lost('35,00'));
 		expect(within(dialog).getByRole('button', { name: 'Retour' })).toBeEnabled();
 		expect(within(dialog).getByRole('button', { name: 'Annuler la carte' })).toBeEnabled();
-	});
-
-	it('asks with what is on screen when the reading fails, without touching the page', async () => {
-		reachable = false;
-		draw();
-		expect(await ask()).toHaveAccessibleDescription(lost('35,00'));
-		expect(refreshAll).not.toHaveBeenCalled();
 	});
 
 	it('says nothing of an amount for an empty card', async () => {
@@ -167,6 +154,7 @@ describe('« Annuler la carte »', () => {
 		const confirm = () => fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler la carte' }));
 		await confirm();
 		await waitFor(() => expect(dialog).toHaveAccessibleDescription(lost('20,00')));
+		expect(refreshAll).toHaveBeenCalled();
 		expect(within(dialog).getByRole('alert')).toHaveTextContent('Rien n’a été annulé.');
 		await confirm();
 		await waitFor(() => expect(received.map((form) => form.get('balance'))).toEqual(['3500', '2000']));

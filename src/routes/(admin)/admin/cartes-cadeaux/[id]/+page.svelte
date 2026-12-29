@@ -85,6 +85,7 @@
 
 	let question = $state<ReturnType<typeof Question>>();
 
+	/** The amount that it names goes with the answer: nothing is cancelled once the card has been used. */
 	const cancelQuestion = (balance: number): Asked => ({
 		title: 'Annuler la carte',
 		text: giftCardLossText(balance),
@@ -100,25 +101,6 @@
 			return typeof answer.balance === 'number' ? cancelQuestion(answer.balance) : undefined;
 		}
 	});
-
-	let reading = false;
-
-	/** The amount named is the one of this moment. Without an answer, the page stays as it is:
-	 * `refreshAll` would put an error page in its place, and the server refuses an old amount. */
-	async function askCancel(from: HTMLElement) {
-		if (reading) return;
-		reading = true;
-		try {
-			const answers = await fetch(location.pathname, { method: 'HEAD' }).then(
-				(response) => response.ok && !response.redirected,
-				() => false
-			);
-			if (answers) await refreshAll();
-			if (card.status === 'active') question?.ask(cancelQuestion(card.balance), from);
-		} finally {
-			reading = false;
-		}
-	}
 </script>
 
 <svelte:head>
@@ -242,7 +224,7 @@
 						type="button"
 						data-asks="cancel"
 						class="inline-flex w-full min-h-11 items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-red-700 text-red-700 dark:border-red-300 dark:text-red-300 hover:bg-muted"
-						onclick={(event) => askCancel(event.currentTarget)}
+						onclick={(event) => question?.ask(cancelQuestion(card.balance), event.currentTarget)}
 					>
 						<Ban size={16} /> Annuler la carte
 					</button>
