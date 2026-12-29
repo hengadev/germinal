@@ -15,10 +15,12 @@
 		description?: string;
 		/** Room for forms with rows of fields. */
 		wide?: boolean;
+		/** What it asked is on its way: Escape and a click beside leave it open. */
+		held?: boolean;
 		children?: import('svelte').Snippet;
 	}
 
-	let { children, isOpen = $bindable(false), title, description, wide = false }: Props = $props();
+	let { children, isOpen = $bindable(false), title, description, wide = false, held = false }: Props = $props();
 
 	const uid = $props.id();
 	let dialogEl: HTMLElement | null = $state(null);
@@ -38,7 +40,7 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			event.stopPropagation();
-			isOpen = false;
+			if (!held) isOpen = false;
 		}
 	}
 
@@ -68,11 +70,12 @@
 		if (isOpen) {
 			clearTimeout(closeTimer);
 			renderChildren = true;
-			if (!scrollLocked) {
+			// Asked for again before the last closing has ended, the scroll is still locked.
+			if (!returnFocus) {
 				returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 				returnDialog = returnFocus?.closest<HTMLElement>('[role="dialog"]') ?? null;
-				lockScroll();
 			}
+			if (!scrollLocked) lockScroll();
 			if (dialogEl) dialogEl.focus();
 		} else if (scrollLocked || renderChildren) {
 			returnFocus?.focus();
@@ -98,7 +101,7 @@
 	class="overlay"
 	class:visible={isOpen}
 	style:z-index={9998 + layer * 2}
-	onclick={() => (isOpen = false)}
+	onclick={() => !held && (isOpen = false)}
 	aria-hidden="true"
 ></div>
 <div

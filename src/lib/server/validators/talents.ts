@@ -55,7 +55,8 @@ export const createTalentSchema = z.object({
     }
     const links = socialLinksSchema.safeParse(parsed);
     if (!links.success) {
-      ctx.addIssue({ code: 'custom', message: links.error.issues[0].message });
+      const [{ message, path }] = links.error.issues;
+      ctx.addIssue({ code: 'custom', message, path });
       return z.NEVER;
     }
     return JSON.stringify(links.data);
@@ -108,7 +109,9 @@ export function parseTalentForm(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return { success: false as const, error: parsed.error.issues[0].message };
+    const [{ message, path }] = parsed.error.issues;
+    // The last step of the path is the name of the input, for a social link too.
+    return { success: false as const, error: message, field: path.length ? String(path.at(-1)) : undefined };
   }
   return { success: true as const, data: parsed.data };
 }

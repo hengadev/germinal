@@ -17,11 +17,11 @@
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import Question from "#lib/components/admin/Question.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
-    import Modal from "#lib/components/ui/Modal.svelte";
     import PhoneField from "#lib/components/ui/PhoneField.svelte";
 
     interface Props {
@@ -50,10 +50,6 @@
     let unread = $state(false);
     let showCreateForm = $state(false);
     let createFormError = $state<string | null>(null);
-
-    // Deactivate confirmation modal state
-    let deactivateModalOpen = $state(false);
-    let staffToDeactivate = $state<StaffUser | null>(null);
 
     // Create form state
     let newStaffFirstName = $state('');
@@ -146,39 +142,41 @@
         });
     }
 
-    // An email leaves.
-    const reset = sending({ says: 'once', toast });
-    let resetting = $state('');
+    let question = $state<Question>();
 
-    async function resetPassword(staffId: string, email: string) {
-        if (!confirm(`Envoyer un email de réinitialisation du mot de passe à ${email} ?`)) {
-            return;
-        }
+    const askReset = ({ id, email }: StaffUser, from: EventTarget | null) =>
+        question?.ask(
+            {
+                title: 'Envoyer un email de réinitialisation ?',
+                text: `Un email partira à ${email}, avec un lien pour choisir un mot de passe. Un email parti ne se rattrape pas.`,
+                confirm: 'Envoyer l’email',
+                doing: 'Envoi…',
+                says: { then: 'Réessayez\u00a0: seul le dernier email reçu comptera.' },
+                plain: true,
+                request: [
+                    '/api/admin/team/staff/reset-password',
+                    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId: id }) },
+                ],
+                saved: 'Email de réinitialisation envoyé avec succès',
+            },
+            from,
+        );
 
-        resetting = staffId;
-        const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ staffId }) };
-        await reset.request('/api/admin/team/staff/reset-password', init, ({ success }) => {
-            toast.success('Succès', success || 'Email de réinitialisation envoyé avec succès');
-        });
-    }
-
-    function openDeactivateModal(staff: StaffUser) {
-        staffToDeactivate = staff;
-        deactivate.clear();
-        deactivateModalOpen = true;
-    }
-
-    const deactivate = sending({ says: 'button' });
-
-    async function confirmDeactivate() {
-        if (!staffToDeactivate) return;
+    function askDeactivate(staff: StaffUser, from: EventTarget | null) {
         const body = new FormData();
-        body.append('staffId', staffToDeactivate.id);
-        await deactivate.request('/api/admin/team/staff/deactivate', { method: 'POST', body }, async ({ success }) => {
-            deactivateModalOpen = false;
-            toast.success('Succès', success || 'Staff désactivé avec succès');
-            await loadStaff();
-        });
+        body.append('staffId', staff.id);
+        question?.ask(
+            {
+                title: 'Désactiver le membre du staff',
+                text: `Êtes-vous sûr de vouloir désactiver ${staff.firstName} ${staff.lastName} (${staff.email}) ? Cela l'empêchera d'accéder au portail staff.`,
+                confirm: 'Désactiver',
+                doing: 'Enregistrement…',
+                request: ['/api/admin/team/staff/deactivate', { method: 'POST', body }],
+                saved: 'Staff désactivé avec succès',
+                done: () => loadStaff(true),
+            },
+            from,
+        );
     }
 
     function formatDate(date: Date | string): string {
@@ -459,20 +457,19 @@
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="flex items-center justify-end gap-2">
-                                        <SendButton
+                                        <button
                                             type="button"
-                                            busy={reset.busy && resetting === staff.id}
-                                            doing="Envoi…"
-                                            iconOnly
-                                            onclick={() => resetPassword(staff.id, staff.email)}
+                                            data-asks="reset-password"
+                                            onclick={(event) => askReset(staff, event.currentTarget)}
                                             class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
                                             title="Réinitialiser le mot de passe"
-                                            disabled={reset.busy}
                                         >
                                             <Key size={16} />
-                                        </SendButton>
+                                        </button>
                                         <button
-                                            onclick={() => openDeactivateModal(staff)}
+                                            type="button"
+                                            data-asks="deactivate-staff"
+                                            onclick={(event) => askDeactivate(staff, event.currentTarget)}
                                             class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                             title="Désactiver le staff"
                                         >
@@ -489,28 +486,4 @@
     {/if}
 </div>
 
-<Modal
-    bind:isOpen={deactivateModalOpen}
-    title="Désactiver le membre du staff"
-    description="Êtes-vous sûr de vouloir désactiver {staffToDeactivate?.firstName} {staffToDeactivate?.lastName} ({staffToDeactivate?.email}) ? Cela l'empêchera d'accéder au portail staff."
->
-    <div class="flex justify-end gap-3 mt-6">
-        <button
-            type="button"
-            onclick={() => { deactivateModalOpen = false; }}
-            class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
-        >
-            Annuler
-        </button>
-        <SendButton
-            type="button"
-            busy={deactivate.busy}
-            doing="Enregistrement…"
-            onclick={confirmDeactivate}
-            class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
-        >
-            Désactiver
-        </SendButton>
-    </div>
-    <SendProblem problem={deactivate.problem} />
-</Modal>
+<Question bind:this={question} />

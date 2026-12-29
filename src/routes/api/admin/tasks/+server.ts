@@ -11,8 +11,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		const body = await request.json();
 		const { eventId, assignedTo, title, description, dueDate, priority, notify } = body;
 
-		if (!eventId || !title) {
-			return Response.json({ error: 'Event ID and title are required' }, { status: 400 });
+		if (!eventId || !title?.trim()) {
+			const field = title?.trim() ? undefined : 'title';
+			return Response.json({ error: 'Event ID and title are required', field }, { status: 400 });
 		}
 
 		if (!locals.user) {

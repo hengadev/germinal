@@ -35,6 +35,9 @@
 	const uid = $props.id();
 	const toast = getToastContext();
 
+	/** Some of them are already in: the button says how many are still expected. */
+	const partly = $derived(party.quantity !== undefined && expected < party.quantity);
+
 	let admitting = $state(false);
 	let stepper = $state(0);
 	let submitting = $state(false);
@@ -197,16 +200,17 @@
 		>
 	</form>
 {:else}
+	<!-- With the number still expected, too long for one line of a small phone. -->
 	<button
 		bind:this={admitButton}
 		data-admit
 		type="button"
 		onclick={openStepper}
 		onkeydown={once}
-		class="{ROW_BUTTON} border-foreground bg-foreground font-semibold text-background hover:bg-foreground/85"
+		class="{ROW_BUTTON} border-foreground bg-foreground font-semibold text-background hover:bg-foreground/85 {partly ? 'max-[400px]:basis-full max-[400px]:whitespace-normal' : ''}"
 		aria-label="Faire entrer {party.guestName}"
 	>
 		<UserCheck size={16} aria-hidden="true" />
-		Faire entrer{party.quantity !== undefined && expected < party.quantity ? ` (${guestsLabel(expected)} attendue${expected === 1 ? '' : 's'})` : ''}
+		Faire entrer{partly ? ` (${guestsLabel(expected)} attendue${expected === 1 ? '' : 's'})` : ''}
 	</button>
 {/if}

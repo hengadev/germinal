@@ -63,12 +63,12 @@
 		const result = await callAction('/staff/taches?/undoTaskStatus', new URLSearchParams({ ...undo }));
 		const failure = requestFailure(result);
 		if (failure) {
-			toast.error(title, failure, 10_000, { label: 'Annuler', run: () => takeBack(title, undo) });
+			toast.error(title, failure, { label: 'Annuler', run: () => takeBack(title, undo) });
 			return;
 		}
 		if (result.type === 'redirect') return;
 		if (result.type === 'failure') {
-			toast.error(title, (result.data as { error?: string })?.error ?? 'Une erreur est survenue', 8000);
+			toast.error(title, (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
 		} else {
 			toast.success(`${title} : ${TASK_STATUS_LABELS[undo.status].toLowerCase()}`, '');
 		}
@@ -84,7 +84,7 @@
 				const failure = requestFailure(result);
 				if (failure) {
 					asRecorded();
-					toast.error(title, failure, 8000);
+					toast.error(title, failure);
 					return;
 				}
 				if (result.type === 'redirect') return applyAction(result);

@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
@@ -20,7 +21,7 @@
 		says: { then: 'Regardez dans «\u00a0Réservations\u00a0» si l’invitation est partie avant de réessayer.' },
 		done: async ({ message, warning, reservationId }) => {
 			if (warning) toast.warning(warning, message, 12_000);
-			else toast.success('Invitation créée', message, 8_000);
+			else toast.success('Invitation créée', message);
 			if (!reservationId) return;
 			await goto(`/admin/reservations/${reservationId}`);
 			return false;
@@ -93,7 +94,7 @@
 			<label for="sessionId" class={LABEL}>
 				Séance {@render star()}
 			</label>
-			<select id="sessionId" name="sessionId" required bind:value={selectedSessionId} class={FIELD}>
+			<select id="sessionId" name="sessionId" required aria-describedby="sessionId-refusal" bind:value={selectedSessionId} class={FIELD}>
 				<option value="" disabled selected>Choisir une séance…</option>
 				{#each data.sessions as session (session.id)}
 					<option value={session.id}>{session.label}</option>
@@ -101,18 +102,20 @@
 			</select>
 			<!-- It keeps its place, even empty: choosing a seating moves nothing. -->
 			<p class="mt-2 min-h-10 sm:min-h-5 max-[359px]:min-h-12 text-sm max-[359px]:text-xs text-foreground-alt">
-				{#if data.sessions.length === 0}
-					Aucune séance publiée à venir.
-				{:else if selectedSession}
-					{#if overflowSeats > 0}
-						<span class="font-medium text-amber-700 dark:text-amber-400" role="alert">
-							{overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité.
-						</span>
+				<FieldRefusal send={invite} name="sessionId" of="sessionId" class="">
+					{#if data.sessions.length === 0}
+						Aucune séance publiée à venir.
+					{:else if selectedSession}
+						{#if overflowSeats > 0}
+							<span class="font-medium text-amber-700 dark:text-amber-400" role="alert">
+								{overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité.
+							</span>
+						{/if}
+						{selectedSession.priceAmount === null
+							? 'Offert. Ce repas n’a pas encore de prix.'
+							: `Offert, au lieu de ${formatCurrency(selectedSession.priceAmount, selectedSession.currency, 'fr-FR')} par personne.`}
 					{/if}
-					{selectedSession.priceAmount === null
-						? 'Offert. Ce repas n’a pas encore de prix.'
-						: `Offert, au lieu de ${formatCurrency(selectedSession.priceAmount, selectedSession.currency, 'fr-FR')} par personne.`}
-				{/if}
+				</FieldRefusal>
 			</p>
 		</div>
 
@@ -133,6 +136,7 @@
 					bind:value={firstName}
 					class={FIELD}
 				/>
+				<FieldRefusal send={invite} name="firstName" of="firstName" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 			</div>
 			<div>
 				<label for="lastName" class={LABEL}>
@@ -148,6 +152,7 @@
 					bind:value={lastName}
 					class={FIELD}
 				/>
+				<FieldRefusal send={invite} name="lastName" of="lastName" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 			</div>
 			<!-- Where the Ticket goes: the address, or a mobile where texts are on. -->
 			<div>
@@ -162,15 +167,17 @@
 					autocomplete="off"
 					required={!byText}
 					bind:value={email}
-					aria-describedby="email-line"
+					aria-describedby="email-refusal"
 					class={FIELD}
 				/>
-				<p id="email-line" class="mt-1 min-h-4 text-sm leading-4 text-foreground-alt">
-					{#if byEmail || !data.textMessages}
-						Le billet part à cette adresse.
-					{:else if !byText}
-						Pas d’email ? Un mobile suffit.
-					{/if}
+				<p class="mt-1 min-h-8 text-sm leading-4 text-foreground-alt">
+					<FieldRefusal send={invite} name="email" of="email" class="">
+						{#if byEmail || !data.textMessages}
+							Le billet part à cette adresse.
+						{:else if !byText}
+							Pas d’email ? Un mobile suffit.
+						{/if}
+					</FieldRefusal>
 				</p>
 			</div>
 			<div>
@@ -184,6 +191,8 @@
 					autocomplete="off"
 					bind:value={phone}
 					forTexts={data.textMessages && !byEmail && phone.trim() !== ''}
+					refusal={invite.refusedAt('phone')}
+					oninput={invite.clear}
 					class={FIELD}
 				>
 					{#if byText && byEmail}
@@ -202,6 +211,7 @@
 					Quantité {@render star()}
 				</label>
 				<input id="quantity" name="quantity" type="number" min="1" bind:value={quantity} required class={FIELD} />
+				<FieldRefusal send={invite} name="quantity" of="quantity" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 			</div>
 			<div>
 				<label for="locale" class={LABEL}>Langue du billet</label>

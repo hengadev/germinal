@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -81,6 +82,35 @@
 	function getSelectedIds() {
 		return Array.from(selectedEntries);
 	}
+
+	let question = $state<Question>();
+
+	// The entries ticked at the click: the list may be read again before the answer.
+	const askDelete = (from: EventTarget | null) =>
+		question?.ask(
+			{
+				title: 'Supprimer les inscriptions sélectionnées ?',
+				text: `${selectedEntries.size} inscription${selectedEntries.size > 1 ? 's' : ''} à la liste d’attente. Cette suppression est définitive.`,
+				confirm: 'Supprimer les inscriptions',
+				doing: 'Suppression…',
+				action: '?/delete',
+				fields: { entryIds: getSelectedIds() },
+				done: () => (selectedEntries = new Set())
+			},
+			from
+		);
+
+	const askDeleteExpired = (from: EventTarget | null) =>
+		question?.ask(
+			{
+				title: 'Supprimer les inscriptions expirées ?',
+				text: 'Toutes les inscriptions expirées et déjà notifiées quittent la liste d’attente. Cette suppression est définitive.',
+				confirm: 'Supprimer les inscriptions',
+				doing: 'Suppression…',
+				action: '?/deleteExpired'
+			},
+			from
+		);
 </script>
 
 <svelte:head>
@@ -189,17 +219,14 @@
 							Marquer comme Notifié
 						</RowAction>
 
-						<RowAction
-							action="?/delete"
-							fields={{ entryIds: getSelectedIds() }}
-							doing="Suppression…"
-							ask="Êtes-vous sûr de vouloir supprimer {selectedEntries.size} entrées ?"
-							ondone={() => (selectedEntries = new Set())}
+						<button
+							type="button"
+							onclick={(event) => askDelete(event.currentTarget)}
 							class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm inline-flex items-center gap-2"
 						>
 							<Trash2 size={16} />
 							Supprimer la Sélection
-						</RowAction>
+						</button>
 					</div>
 				</div>
 			</div>
@@ -396,15 +423,16 @@
 	{#if data.waitlistEntries.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
 			<h2 class="text-sm font-semibold text-foreground mb-3">Actions de Nettoyage</h2>
-			<RowAction
-				action="?/deleteExpired"
-				doing="Suppression…"
-				ask="Êtes-vous sûr de vouloir supprimer toutes les entrées expirées qui ont déjà été notifiées ?"
+			<button
+				type="button"
+				onclick={(event) => askDeleteExpired(event.currentTarget)}
 				class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
 			>
 				<Trash2 size={16} />
 				Supprimer les Entrées Expirées et Notifiées
-			</RowAction>
+			</button>
 		</div>
 	{/if}
 </div>
+
+<Question bind:this={question} />

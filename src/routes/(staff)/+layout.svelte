@@ -258,7 +258,7 @@
         <BottomBar scanTargets={data.scanTargets} />
     </div>
 
-    <Toaster bottomOffset={aboveBottomBar} />
+    <Toaster bottomOffset={aboveBottomBar} errorsAtTop />
 </div>
 
 <!-- L'arrivée qu'on vient d'enregistrer, lue à voix haute, depuis un seul endroit. -->

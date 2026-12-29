@@ -11,6 +11,7 @@
     import type { PageData, ActionData } from "./$types";
     import type { EventStaffWithUser as EventStaff } from "#lib/server/services/event-staff.ts";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import Question from "#lib/components/admin/Question.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList, ROLES_NOT_LOADED, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
@@ -101,7 +102,6 @@
     /** What is done from a line of the list. */
     const row = sending({ says: 'button', toast });
     const processing = $derived(assign.busy || adjust.busy || row.busy);
-    let removing = $state('');
 
     onMount(() => {
         loadData();
@@ -193,18 +193,21 @@
             await loadData();
         });
 
-    async function removeStaff(staffUserId: string, firstName: string, lastName: string) {
-        if (!confirm(`Retirer ${firstName} ${lastName} de cet événement ?`)) {
-            return;
-        }
+    let question = $state<Question>();
 
-        removing = staffUserId;
-        await row.request(`${staffUrl}/${staffUserId}`, { method: 'DELETE' }, async () => {
-            toast.success('Succès', 'Staff retiré avec succès');
-            await loadData();
-        });
-        removing = '';
-    }
+    const removeStaff = ({ userId, user }: EventStaff, from: EventTarget | null) =>
+        question?.ask(
+            {
+                title: `Retirer ${user.firstName} ${user.lastName} de cet événement ?`,
+                text: 'Les permissions ajustées pour cet événement sont perdues : cela ne s’annule pas.',
+                confirm: 'Retirer du staff',
+                doing: 'Suppression…',
+                request: [`${staffUrl}/${userId}`, { method: 'DELETE' }],
+                saved: 'Staff retiré avec succès',
+                done: () => loadData(true),
+            },
+            from,
+        );
 
     function getAssignedStaffIds(): Set<string> {
         return new Set(eventStaff.map(s => s.userId));
@@ -414,18 +417,16 @@
                                             <SlidersHorizontal size={16} />
                                             <span>Ajuster</span>
                                         </button>
-                                        <SendButton
+                                        <button
                                             type="button"
-                                            busy={removing === staff.userId}
-                                            doing="Suppression…"
-                                            iconOnly
-                                            onclick={() => removeStaff(staff.userId, staff.user.firstName, staff.user.lastName)}
-                                            class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                                            data-asks="remove-staff"
+                                            onclick={(event) => removeStaff(staff, event.currentTarget)}
+                                            class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                                             title="Retirer de l'événement"
                                             disabled={processing}
                                         >
                                             <UserMinus size={16} />
-                                        </SendButton>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -483,3 +484,5 @@
     {/if}
 
 </div>
+
+<Question bind:this={question} />

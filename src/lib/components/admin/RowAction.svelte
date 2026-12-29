@@ -15,7 +15,6 @@
 		fields = {},
 		says = 'button',
 		doing,
-		ask,
 		told = 'Succès',
 		saved = '',
 		refusal,
@@ -28,8 +27,6 @@
 		fields?: Record<string, string | string[]>;
 		says?: Says;
 		doing: string;
-		/** The question asked first, if any. */
-		ask?: string;
 		/** The title of the toast, and its text when the server gives none. */
 		told?: string;
 		saved?: string;
@@ -51,7 +48,6 @@
 		says,
 		toast,
 		refusal,
-		before: () => !ask || confirm(ask),
 		done: ({ message, success }) => {
 			// Some actions answer with a sentence, others only that it is done.
 			toast.success(told, message ?? (typeof success === 'string' ? success : saved));
