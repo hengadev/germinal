@@ -47,7 +47,7 @@
 	const titleOf = (event: Row) => event.titleFr ?? event.titleEn ?? 'Sans titre';
 
 	/** What a card keeps folded: the other columns of the table, in their order. */
-	function rest(figures: typeof totals, checkInUsed: boolean) {
+	function rest(figures: Omit<typeof totals, 'fillRateEvents' | 'noShowRateEvents'>, checkInUsed: boolean) {
 		return [
 			{ name: 'Réservés', value: figures.booked },
 			{ name: 'Arrivés', value: checkInUsed ? figures.arrived : NOT_USED },
