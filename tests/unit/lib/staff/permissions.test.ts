@@ -4,15 +4,32 @@ import {
 	ACTS_ON_PARTIES_PERMISSIONS,
 	withImpliedPermissions,
 	STAFF_PERMISSION_LABELS_FR,
+	STAFF_PERMISSION_LINES_FR,
+	STAFF_PERMISSION_GROUPS,
+	neededFor,
 	STARTING_STAFF_ROLES,
 	isStaffPermission,
 } from '../../../../src/lib/staff/permissions';
 
 describe('staff permissions catalogue', () => {
-	it('has a French label for every permission', () => {
+	it('has a French name, a line and one group for every permission', () => {
 		for (const p of STAFF_PERMISSIONS) {
-			expect(STAFF_PERMISSION_LABELS_FR[p].length).toBeGreaterThan(0);
+			expect(STAFF_PERMISSION_LABELS_FR[p], p).toBeTruthy();
+			expect(STAFF_PERMISSION_LINES_FR[p], p).toBeTruthy();
+			expect(
+				STAFF_PERMISSION_GROUPS.filter((group) => group.permissions.includes(p)),
+				p
+			).toHaveLength(1);
 		}
+		expect(STAFF_PERMISSION_GROUPS.flatMap((group) => group.permissions)).toHaveLength(
+			STAFF_PERMISSIONS.length
+		);
+	});
+
+	it('names what keeps the guest list ticked, and nothing for the others', () => {
+		expect(neededFor('guest_list', ['move', 'tasks', 'scan_check_in'])).toEqual(['scan_check_in', 'move']);
+		expect(neededFor('guest_list', ['guest_list', 'contact'])).toEqual([]);
+		expect(neededFor('move', ['move'])).toEqual([]);
 	});
 
 	it('contains no cancel, refund or internal-notes permission', () => {

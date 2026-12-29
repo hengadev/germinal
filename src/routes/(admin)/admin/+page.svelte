@@ -11,6 +11,7 @@
 		AlertTriangle
 	} from '@lucide/svelte';
 	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
+	import InstallCard from '#lib/components/install/InstallCard.svelte';
 	import { formatAmounts } from '#lib/utils/analytics.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { dateTime, wholeHours } from '#lib/utils/french-dates.ts';
@@ -56,6 +57,37 @@
 			<p class="text-muted-foreground">Activité récente et aperçu de vos événements</p>
 		</div>
 
+		{#if data.moneyAlerts?.total !== 0}
+			<!-- Issue 042 : argent à traiter. Sous le titre sur un téléphone ; sur un ordinateur, où
+				 les raccourcis sont à côté du titre, sous les deux. -->
+			<div class="w-full lg:order-last lg:mt-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 p-5">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<div class="flex items-center gap-3">
+						<AlertTriangle size={18} class="shrink-0 text-red-600 dark:text-red-400" />
+						<p class="text-sm font-medium text-foreground">
+							{#if data.moneyAlerts}
+								{data.moneyAlerts.total}
+								{data.moneyAlerts.total > 1 ? 'réservations à traiter' : 'réservation à traiter'}
+								— dont {Object.entries(data.moneyAlerts.byKind)
+									.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
+									.map(([k, n]) => alertKindLabels[k](n ?? 0))
+									.join(', ')}
+							{:else}
+								Impossible de vérifier les réservations à traiter.
+							{/if}
+						</p>
+					</div>
+					<a
+						href="/admin/a-traiter"
+						class="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+					>
+						<ArrowRight size={15} />
+						<span class="whitespace-nowrap">À traiter</span>
+					</a>
+				</div>
+			</div>
+		{/if}
+
 		<!-- Quick Actions -->
 		<div class="flex flex-wrap gap-3">
 			<!-- Asks how the guests pay, then creates the Draft (ADR 0010). -->
@@ -90,36 +122,6 @@
 			</a>
 		</div>
 	</div>
-
-	{#if data.moneyAlerts?.total !== 0}
-		<!-- Issue 042 : argent à traiter -->
-		<div class="mb-8 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 p-5">
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex items-center gap-3">
-					<AlertTriangle size={18} class="text-red-600 dark:text-red-400" />
-					<p class="text-sm font-medium text-foreground">
-						{#if data.moneyAlerts}
-							{data.moneyAlerts.total}
-							{data.moneyAlerts.total > 1 ? 'réservations à traiter' : 'réservation à traiter'}
-							— dont {Object.entries(data.moneyAlerts.byKind)
-								.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
-								.map(([k, n]) => alertKindLabels[k](n ?? 0))
-								.join(', ')}
-						{:else}
-							Impossible de vérifier les réservations à traiter.
-						{/if}
-					</p>
-				</div>
-				<a
-					href="/admin/a-traiter"
-					class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
-				>
-					<ArrowRight size={15} />
-					<span class="whitespace-nowrap">À traiter</span>
-				</a>
-			</div>
-		</div>
-	{/if}
 
 	<!-- Stats -->
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -268,6 +270,9 @@
 			{/if}
 		</div>
 	</div>
+
+	<!-- Last: it comes once the page is there, and moves nothing. -->
+	<InstallCard app="admin" />
 </div>
 
 <NewEventDialog bind:isOpen={creating} />
