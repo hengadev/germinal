@@ -2,19 +2,31 @@
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { dateTime, PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
-	import { CalendarClock, Ban } from '@lucide/svelte';
-	import Modal from '#lib/components/ui/Modal.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { CalendarClock, Ban, Send } from '@lucide/svelte';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
+	import Question, { type Asked } from '#lib/components/admin/Question.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { formatGiftCardCode, giftCardState } from '#lib/utils/gift-card.ts';
+	import { dayOf } from '#lib/utils/event-time.ts';
+	import {
+		firstGiftCardDay,
+		formatGiftCardCode,
+		giftCardHolder,
+		giftCardLossText,
+		giftCardResendRefusal,
+		giftCardState
+	} from '#lib/utils/gift-card.ts';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let { data }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();
+	const toast = getToastContext();
 
 	const card = $derived(data.card);
 
@@ -35,23 +47,78 @@
 		{ cancelled: 'Annulée', expired: 'Expirée', used_up: 'Épuisée', active: 'Active' }[giftCardState(card)]
 	);
 
-	// « Prolonger » : one more year after the current expiry (or after
-	// today, for a card already expired), prefilled and editable.
+	// « Prolonger » : one year after the last day, or after today when it has passed, prefilled
+	// and editable.
 	const defaultExpiry = $derived.by(() => {
-		const from = Math.max(new Date(card.expiresAt).getTime(), Date.now());
-		const next = new Date(from);
-		next.setFullYear(next.getFullYear() + 1);
-		return next.toISOString().slice(0, 10);
+		const last = dayOf(card.expiresAt, PARIS);
+		const today = dayOf(new Date(), PARIS);
+		const [year, ...rest] = (last > today ? last : today).split('-');
+		const monthDay = rest.join('-');
+		return `${Number(year) + 1}-${monthDay === '02-29' ? '02-28' : monthDay}`;
 	});
 	let extendValue = $state('');
 	$effect.pre(() => {
 		extendValue = defaultExpiry;
 	});
 
-	const extend = sending({ says: 'button', reason: (answer) => answer.extendError, reset: false });
+	// The address the card goes to; what is typed stays until the card's own changes.
+	const holder = $derived(giftCardHolder(card));
+	const holderEmail = $derived(holder.email);
+	let email = $state('');
+	$effect.pre(() => {
+		email = holderEmail;
+	});
+	const resendRefusal = $derived(giftCardResendRefusal(card));
+	const goesTo = $derived(
+		holder.name
+			? `à ${holder.name} (${holder.who === 'buyer' ? 'acheteur' : 'destinataire'})`
+			: holder.who === 'buyer'
+				? 'à l’acheteur'
+				: 'au destinataire'
+	);
 
-	let cancelModalOpen = $state(false);
-	const cancel = sending({ says: 'button', reason: (answer) => answer.cancelError });
+	const said = ({ message }: Record<string, any>) => {
+		toast.success('Succès', message);
+	};
+	const extend = sending({ says: 'button', reason: (answer) => answer.extendError, done: said, reset: false });
+	const resend = sending({ says: 'once', reason: (answer) => answer.resendError, done: said, reset: false });
+
+	let question = $state<ReturnType<typeof Question>>();
+
+	const cancelQuestion = (balance: number): Asked => ({
+		title: 'Annuler la carte',
+		text: giftCardLossText(balance),
+		confirm: 'Annuler la carte',
+		back: 'Retour',
+		doing: 'Annulation…',
+		action: '?/cancel',
+		fields: { balance: String(balance) },
+		saved: 'Carte annulée.',
+		// The card has changed: the page too, and the question names what is left now.
+		again: (answer) => {
+			refreshAll();
+			return typeof answer.balance === 'number' ? cancelQuestion(answer.balance) : undefined;
+		}
+	});
+
+	let reading = false;
+
+	/** The amount named is the one of this moment. Without an answer, the page stays as it is:
+	 * `refreshAll` would put an error page in its place, and the server refuses an old amount. */
+	async function askCancel(from: HTMLElement) {
+		if (reading) return;
+		reading = true;
+		try {
+			const answers = await fetch(location.pathname, { method: 'HEAD' }).then(
+				(response) => response.ok && !response.redirected,
+				() => false
+			);
+			if (answers) await refreshAll();
+			if (card.status === 'active') question?.ask(cancelQuestion(card.balance), from);
+		} finally {
+			reading = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -70,7 +137,7 @@
 
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 		<!-- Card details -->
-		<div class="bg-background rounded-lg border border-border-card p-6">
+		<div class="min-w-0 bg-background rounded-lg border border-border-card p-4 sm:p-6 break-words">
 			<dl class="space-y-4">
 				<div>
 					<dt class="text-sm text-muted-foreground">Montant initial</dt>
@@ -88,7 +155,7 @@
 					<dt class="text-sm text-muted-foreground">Destinataire</dt>
 					<dd class="text-foreground font-medium">
 						{card.recipientName ?? '—'}
-						{#if card.recipientEmail}<p class="text-sm text-muted-foreground">{card.recipientEmail}</p>{/if}
+						{#if card.recipientEmail}<p class="text-sm text-muted-foreground break-all">{card.recipientEmail}</p>{/if}
 					</dd>
 				</div>
 				{#if card.buyerName || card.buyerEmail}
@@ -96,82 +163,99 @@
 						<dt class="text-sm text-muted-foreground">Acheteur</dt>
 						<dd class="text-foreground font-medium">
 							{card.buyerName ?? '—'}
-							{#if card.buyerEmail}<p class="text-sm text-muted-foreground">{card.buyerEmail}</p>{/if}
+							{#if card.buyerEmail}<p class="text-sm text-muted-foreground break-all">{card.buyerEmail}</p>{/if}
 						</dd>
 					</div>
 				{/if}
 				{#if card.stripeReference}
 					<div>
 						<dt class="text-sm text-muted-foreground">Référence Stripe</dt>
-						<dd class="text-foreground font-medium">{card.stripeReference}</dd>
+						<dd class="text-foreground font-medium break-all">{card.stripeReference}</dd>
 					</div>
 				{/if}
 				{#if card.message}
 					<div>
 						<dt class="text-sm text-muted-foreground">Message</dt>
-						<dd class="text-foreground whitespace-pre-wrap">{card.message}</dd>
+						<dd class="text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">{card.message}</dd>
 					</div>
 				{/if}
 			</dl>
 
 			{#if card.status === 'active'}
-				<div class="mt-6 flex flex-col gap-3">
-					<form
-						action="?/extend"
-						method="post"
-						use:enhance={extend.enhance}
-						class="flex flex-col gap-2"
-					>
-						<input
-							id="{uid}-extend"
-							name="expiresAt"
-							type="date"
-							bind:value={extendValue}
-							class="w-full px-4 py-2.5 border border-border-input rounded-lg text-sm bg-background text-foreground"
-							aria-label="Nouvelle date d'expiration"
-						/>
-						<SendButton busy={extend.busy} doing="Enregistrement…" class="px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
-							<CalendarClock size={16} /> Prolonger
-						</SendButton>
-					</form>
-					<!-- As high as a sentence on two lines: « Annuler » below does not move. -->
-					<div class="min-h-10">
-						{#if form?.extendSuccess && !extend.busy && !extend.problem}
-							<p role="status" class="text-sm text-muted-foreground">{form.message}</p>
-						{/if}
-						<SendProblem problem={extend.problem} place="" />
-					</div>
+				<form
+					action="?/extend"
+					method="post"
+					novalidate
+					use:enhance={extend.enhance}
+					class="mt-6 flex flex-col"
+				>
+					<label for="{uid}-extend" class="mb-1 text-sm font-medium text-foreground-alt">Nouvelle date d’expiration</label>
+					<input
+						id="{uid}-extend"
+						name="expiresAt"
+						type="date"
+						min={firstGiftCardDay()}
+						bind:value={extendValue}
+						class="w-full min-w-0 min-h-11 px-4 py-2.5 border border-border-input rounded-lg text-sm bg-background text-foreground"
+					/>
+					<FieldRefusal send={extend} name="expiresAt" of="{uid}-extend" class="min-h-5 pt-1 text-xs leading-4" />
+					<SendButton busy={extend.busy} doing="Enregistrement…" class="mt-1 min-h-11 px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
+						<CalendarClock size={16} /> Prolonger
+					</SendButton>
+					<SendProblem problem={extend.problem} place="mt-2 min-h-10" />
+				</form>
 
+				{#if resendRefusal}
+					<p class="mt-2 text-sm text-foreground-alt">{resendRefusal}</p>
+				{:else}
+					<form
+						action="?/resend"
+						method="post"
+						novalidate
+						use:enhance={resend.enhance}
+						class="mt-2 flex flex-col"
+					>
+						<label for="{uid}-email" class="mb-1 text-sm font-medium text-foreground-alt">Adresse email</label>
+						<input
+							id="{uid}-email"
+							name="email"
+							type="email"
+							autocomplete="off"
+							bind:value={email}
+							aria-describedby="{uid}-goes"
+							class="w-full min-w-0 min-h-11 px-4 py-2.5 border border-border-input rounded-lg text-sm bg-background text-foreground"
+						/>
+						<FieldRefusal send={resend} name="email" of="{uid}-email" class="min-h-5 pt-1 text-xs leading-4" />
+						<p id="{uid}-goes" class="mb-2 text-xs text-foreground-alt">
+							La carte, avec son code, part {goesTo}.
+							{#if card.buyerEmail || card.buyerName}Le reçu de l’acheteur n’est pas renvoyé.{/if}
+						</p>
+						<SendButton busy={resend.busy} doing="Envoi…" class="min-h-11 px-4 py-2.5 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">
+							<Send size={16} /> Renvoyer l’email
+						</SendButton>
+						<SendProblem problem={resend.problem} place="mt-2 min-h-10" />
+					</form>
+				{/if}
+
+				<div class="mt-4 border-t border-border-card pt-6">
 					<button
 						type="button"
-						class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-border-input text-foreground hover:bg-muted"
-						onclick={() => {
-							cancel.clear();
-							cancelModalOpen = true;
-						}}
+						data-asks="cancel"
+						class="inline-flex w-full min-h-11 items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-red-700 text-red-700 dark:border-red-300 dark:text-red-300 hover:bg-muted"
+						onclick={(event) => askCancel(event.currentTarget)}
 					>
-						<Ban size={16} /> Annuler
+						<Ban size={16} /> Annuler la carte
 					</button>
-					<Modal bind:isOpen={cancelModalOpen} title="Annuler la carte">
-						<p class="text-sm text-foreground mb-4">
-							La carte ne pourra plus être utilisée ; son relevé est conservé. Le code n'apparaît
-							jamais en entier dans le journal d'audit (quatre derniers caractères seulement).
-						</p>
-						<form action="?/cancel" method="post" use:enhance={cancel.enhance}>
-							<input type="hidden" name="balance" value={card.balance} />
-							<div class="flex justify-end gap-2">
-								<button type="button" class="px-4 py-2 rounded-lg text-sm border border-border-input text-foreground hover:bg-muted" onclick={() => (cancelModalOpen = false)}>Retour</button>
-								<SendButton busy={cancel.busy} doing="Enregistrement…" class="px-4 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">Annuler la carte</SendButton>
-							</div>
-							<SendProblem problem={cancel.problem} />
-						</form>
-					</Modal>
 				</div>
+			{:else}
+				<p class="mt-6 text-sm text-foreground-alt">
+					Cette carte est annulée : sa date ne change plus et son email ne part plus.
+				</p>
 			{/if}
 		</div>
 
 		<!-- Ledger -->
-		<div class="lg:col-span-2 bg-background rounded-lg border border-border-card overflow-hidden">
+		<div class="lg:col-span-2 min-w-0 bg-background rounded-lg border border-border-card overflow-hidden">
 			<div class="px-6 py-4 border-b border-border-card">
 				<h2 class="text-lg font-semibold text-foreground">Relevé</h2>
 				<p class="text-sm text-muted-foreground">Le solde vaut toujours le montant initial plus le relevé.</p>
@@ -232,3 +316,5 @@
 		</div>
 	</div>
 </div>
+
+<Question bind:this={question} />

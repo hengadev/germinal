@@ -32,7 +32,9 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const balance = Number(form.get('balance') ?? Number.NaN);
 		const result = await cancelGiftCard(params.id, locals.user!.id, balance);
-		if (!result.ok) return fail(400, { cancelError: result.error });
+		// With what is left now, for the question to name it again.
+		if (!result.ok)
+			return fail(400, { error: result.error, balance: (await getGiftCard(params.id))?.card.balance });
 		return { cancelSuccess: true };
 	},
 

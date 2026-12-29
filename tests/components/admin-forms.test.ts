@@ -153,15 +153,15 @@ describe('a gift card', () => {
 
 	it('« Prolonger » without an answer keeps the date chosen, then works', async () => {
 		answerWith(SILENCE);
-		const { rerender } = render(GiftCardPage, page());
-		await type('Nouvelle date d\'expiration', '2101-01-01');
+		const { rerender } = draw(GiftCardPage, page());
+		await type('Nouvelle date d’expiration', '2101-01-01');
 		await press('Prolonger');
-		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Réessayez.'));
-		expect(screen.getByLabelText('Nouvelle date d\'expiration')).toHaveValue('2101-01-01');
+		await waitFor(() => expect(screen.getByText('Pas de réponse du serveur. Réessayez.')).toHaveAttribute('role', 'alert'));
+		expect(screen.getByLabelText('Nouvelle date d’expiration')).toHaveValue('2101-01-01');
 		expect(update).not.toHaveBeenCalled();
 
 		answerWith({ type: 'success', status: 200, location: '/', data: { extendSuccess: true, message: 'Carte prolongée jusqu’au 1er juin 2028.' } });
-		update.mockImplementationOnce(() => rerender(page({ extendSuccess: true, message: 'Carte prolongée jusqu’au 1er juin 2028.' })));
+		update.mockImplementationOnce(() => rerender({ component: GiftCardPage, ...page({ extendSuccess: true, message: 'Carte prolongée jusqu’au 1er juin 2028.' }) }));
 		await press('Prolonger');
 		expect(await screen.findByText('Carte prolongée jusqu’au 1er juin 2028.')).toBeVisible();
 		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
@@ -169,10 +169,11 @@ describe('a gift card', () => {
 	});
 
 	it('says in the window why it was not cancelled', async () => {
-		answerWith({ type: 'failure', status: 400, location: '/', data: { cancelError: 'Carte déjà utilisée.' } });
-		render(GiftCardPage, page());
-		await press('Annuler');
+		answerWith({ type: 'failure', status: 400, location: '/', data: { error: 'Carte déjà utilisée.' } });
+		draw(GiftCardPage, page());
 		await press('Annuler la carte');
+		await screen.findByRole('dialog');
+		await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler la carte' }));
 		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Carte déjà utilisée.'));
 	});
 });
