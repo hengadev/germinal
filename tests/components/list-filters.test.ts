@@ -11,6 +11,7 @@ import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
 import Clients from '../../src/routes/(admin)/admin/clients/+page.svelte';
 import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
 import WithToasts from './WithToasts.svelte';
+import Waitlist from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
@@ -270,5 +271,26 @@ describe('Cartes cadeaux', () => {
 		await type('Rechercher', 'Marchetti Hélène');
 		await after(300);
 		expect(shown()).toBe('/admin/cartes-cadeaux?status=used_up&search=Marchetti Hélène');
+	});
+});
+
+describe('Liste d’attente', () => {
+	const entry = {
+		id: 'w1', name: 'Nora Bel', email: 'nora@example.com', phone: null, quantity: 2, notified: false, expiresAt: '2027-01-01T10:00:00Z',
+		createdAt: '2026-12-01T10:00:00Z', session: { id: 's1', title: 'Dîner', titled: false, startTime: '2026-12-30T18:00:00Z', timeZone: 'Europe/Paris', eventTitle: 'Table d’hiver' },
+	};
+	const data = { waitlistEntries: [entry], sessions: [{ id: 's1', title: 'Table d’hiver — Dîner' }], filters: { session: '', notified: '' } };
+
+	it('applies a filter at once, and forgets what was ticked', async () => {
+		goTo('/admin/waitlist');
+		const view = render(Waitlist, { data: data as never });
+		await fireEvent.click(screen.getAllByRole('checkbox')[1]);
+		expect(screen.getByText('entrées sélectionnées', { exact: false })).toBeInTheDocument();
+		await change('Filtrer par Statut', 'pending');
+		expect(shown()).toBe('/admin/waitlist?notified=pending');
+		await view.rerender({ data: { ...data, filters: { session: '', notified: 'pending' } } as never });
+		expect(screen.queryByText('entrées sélectionnées', { exact: false })).toBeNull();
+		expect(reset()).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
 	});
 });
