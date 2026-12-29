@@ -31,7 +31,7 @@ Every tool call resends the whole conversation, so calls and big outputs cost mo
 - Admin and Staff live on their own subdomains (`locals.isAdminDomain`, `locals.isStaffDomain`). The layouts' `+layout.server.ts` enforce it.
 - UI kit: `src/lib/components/ui/bits-components` (Tabs, …), `Modal.svelte`, `Drawer.svelte`, `src/lib/components/toast`, icons from `@lucide/svelte` (Instagram, which Lucide dropped, from `src/lib/components/icons/Instagram.svelte`). Copy the patterns of a neighbouring admin page.
 - `env.USE_MOCK_DATA`: some loaders have a mock branch. Keep existing ones compiling. New code doesn't need one unless its route already has one.
-- PWA: only Admin and Staff are installable; the public site has no manifest (its URL answers 404 there). `src/lib/server/site-head.ts` picks the icons and head links by site and environment (staging is amber), `src/routes/manifest.webmanifest/+server.ts` serves the manifests, and `vite.config.ts` configures the Workbox service worker, which every site has.
+- PWA: only Admin and Staff are installable; the public site has no manifest (its URL answers 404 there). `src/lib/server/site-head.ts` picks the icons and head links by site and environment (staging is amber), `src/routes/manifest.webmanifest/+server.ts` serves the manifests, and `vite.config.ts` configures the Workbox service worker, which every site has. Without a network it answers `static/offline.html`; in the Staff app, the same page with the door on top (`scripts/door-page.ts`, `src/lib/staff/door/`), where SvelteKit has not started: no `goto`, no form.
 - `PRODUCT.md` / `DESIGN.md` govern the **public** site only. Admin and Staff follow the existing back office.
 
 ## Commands

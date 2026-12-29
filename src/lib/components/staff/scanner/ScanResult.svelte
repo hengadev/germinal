@@ -17,13 +17,14 @@
 	import { countInSnapshot } from '#lib/staff/offline/snapshot-store.ts';
 	import { keepArrival } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { markOffline } from '#lib/staff/offline/online-state.svelte.ts';
-	import { holdTabAbove } from '#lib/actions/hold-tab.ts';
+	import { holdTab, holdTabAbove } from '#lib/actions/hold-tab.ts';
 	import { take } from '#lib/actions/focus-back.ts';
 
 	let {
 		eventId,
 		party,
 		offline,
+		method = 'scan',
 		onDone,
 		onDismiss
 	}: {
@@ -31,13 +32,17 @@
 		party: ScanParty;
 		/** Issue 060 : la fiche vient de la copie du téléphone, sans réseau. */
 		offline?: boolean;
+		/** By hand: the party was found by its name, in the phone's copy, and not by its Ticket. */
+		method?: 'scan' | 'manual';
 		onDone: (guests: number) => void;
 		onDismiss: () => void;
 	} = $props();
 
 	const uid = $props.id();
 	const toast = getToastContext();
-	const overScanner = holdTabAbove(() => document.querySelector('[data-scanner-close]'));
+	// The page that opens without a network has the scanner in it, and nothing to close.
+	const overScanner = holdTabAbove(() => document.querySelector('[data-scanner-close], [data-scanner-search]'));
+	const hold = $derived(method === 'scan' ? overScanner : holdTab);
 	// Nobody to let in, or not from here: the way back to the camera.
 	const takeEnter = (node: HTMLElement) => {
 		if (!take(node.querySelector('[data-enter]'))) take(node.querySelector('[data-dismiss]'));
@@ -58,7 +63,7 @@
 	function queueOffline(guests: number) {
 		if (!party.id) return;
 		void keepArrival(
-			{ clientId, eventId, reservationId: party.id, guestName: party.guestName, guests, method: 'scan' },
+			{ clientId, eventId, reservationId: party.id, guestName: party.guestName, guests, method },
 			toast
 		);
 		clientId = crypto.randomUUID();
@@ -75,7 +80,7 @@
 	aria-hidden="true"
 ></div>
 <div
-	{@attach overScanner}
+	{@attach hold}
 	{@attach takeEnter}
 	role="dialog"
 	aria-modal="true"
@@ -128,7 +133,7 @@
 				data-dismiss
 				type="button"
 				onclick={onDismiss}
-				aria-label="Fermer et reprendre le scan"
+				aria-label={method === 'scan' ? 'Fermer et reprendre le scan' : 'Fermer'}
 				class="min-h-11 min-w-11 rounded-full text-foreground hover:bg-muted"
 			>
 				<X size={20} aria-hidden="true" />

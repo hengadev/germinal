@@ -63,6 +63,16 @@ describe('the page asked for', () => {
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(again).toHaveBeenCalledOnce();
 	});
+
+	it('is left to the door, once the door has taken the place of this page', async () => {
+		server.mockClear().mockResolvedValue(new Response(null, { status: 200 }));
+		const again = openOffline();
+		document.body.innerHTML = '';
+		dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(server).not.toHaveBeenCalled();
+		expect(again).not.toHaveBeenCalled();
+	});
 });
 
 describe('what the Staff app keeps of the guests on the phone', () => {

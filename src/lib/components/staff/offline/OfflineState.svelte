@@ -20,7 +20,14 @@
 	import { queueState } from '#lib/staff/offline/arrival-queue.svelte.ts';
 	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 
-	let { onverify, children }: { onverify: () => void; children?: Snippet } = $props();
+	let {
+		onverify,
+		children
+	}: {
+		/** Missing where the refusals cannot be dealt with: they wait for the app. */
+		onverify?: () => void;
+		children?: Snippet;
+	} = $props();
 
 	// On the Event's clock, as the hours of the door.
 	const copyLabel = $derived(
@@ -28,7 +35,7 @@
 	);
 
 	const pending = $derived(queueState.pending);
-	const conflicts = $derived(queueState.conflicts.length);
+	const conflicts = $derived(onverify ? queueState.conflicts.length : 0);
 	const others = $derived(queueState.others.count);
 	/** Whose they are: « de Sofiane », « d’Alma ». */
 	const owner = $derived.by(() => {
