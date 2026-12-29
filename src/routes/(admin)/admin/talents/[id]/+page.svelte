@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { ArrowLeft, User, Briefcase, FileText, Link as LinkIcon, Tag } from '@lucide/svelte';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
@@ -174,6 +175,7 @@
 								class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent"
 							/>
 						</div>
+						<FieldRefusal send={save} name="firstName" of="firstName" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 					</div>
 
 					<div>
@@ -195,6 +197,7 @@
 								class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent"
 							/>
 						</div>
+						<FieldRefusal send={save} name="lastName" of="lastName" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 					</div>
 				</div>
 
@@ -218,6 +221,7 @@
 							class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent"
 						/>
 					</div>
+					<FieldRefusal send={save} name="roleFr" of="roleFr" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 				</div>
 
 				<!-- Bio (French) -->
@@ -240,6 +244,7 @@
 							class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-none"
 						></textarea>
 					</div>
+					<FieldRefusal send={save} name="bioFr" of="bioFr" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 				</div>
 
 				<!-- Category Selection -->
@@ -264,6 +269,7 @@
 							{/each}
 						</select>
 					</div>
+					<FieldRefusal send={save} name="categoryId" of="categoryId" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 					<p class="mt-1 text-xs text-muted-foreground">
 						Lier ce talent à une catégorie existante
 					</p>
@@ -285,6 +291,7 @@
 								placeholder="Tokyo"
 								class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 							/>
+							<FieldRefusal send={save} name="city" of="city" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 						<div>
 							<label for="country" class="block text-sm font-medium text-foreground-alt mb-2">
@@ -298,6 +305,7 @@
 								placeholder="Japon"
 								class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 							/>
+							<FieldRefusal send={save} name="country" of="country" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 					</div>
 				</div>
@@ -378,6 +386,7 @@
 								class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent"
 							/>
 						</div>
+						<FieldRefusal send={save} name="roleEn" of="roleEn" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 					</div>
 
 					<!-- Bio (English) -->
@@ -400,6 +409,7 @@
 								class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-none"
 							></textarea>
 						</div>
+						<FieldRefusal send={save} name="bioEn" of="bioEn" class="min-h-9 -mb-4 pt-1 text-xs leading-4" />
 					</div>
 
 					<!-- Quote (English) -->
@@ -481,6 +491,7 @@
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 								/>
 							</div>
+							<FieldRefusal send={save} name="instagram" of="instagram" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 
 						<div>
@@ -501,6 +512,7 @@
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 								/>
 							</div>
+							<FieldRefusal send={save} name="linkedin" of="linkedin" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 
 						<div>
@@ -521,6 +533,7 @@
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 								/>
 							</div>
+							<FieldRefusal send={save} name="twitter" of="twitter" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 
 						<div>
@@ -541,6 +554,7 @@
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 								/>
 							</div>
+							<FieldRefusal send={save} name="website" of="website" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
 						</div>
 					</div>
 				</div>

@@ -198,6 +198,12 @@ export function sending(options: Options) {
 		},
 		/** The same, about a field that the server names. */
 		refusedAt: (field: string) => (problem?.field === field ? problem.text : ''),
+		/** For `FieldRefusal`: a new one at each try, even with the same words. */
+		refusalAt: (field: string) => (problem?.field === field ? problem : null),
+		/** A field refused before anything leaves. */
+		refuse(field: string, text: string) {
+			problem = { field, text };
+		},
 		clear() {
 			problem = null;
 		}

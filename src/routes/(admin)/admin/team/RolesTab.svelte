@@ -3,6 +3,7 @@
     import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2 } from "@lucide/svelte";
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import Question from "#lib/components/admin/Question.svelte";
     import RowAction from "#lib/components/admin/RowAction.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
@@ -135,6 +136,7 @@
                     required
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+                <FieldRefusal send={create} name="name" of="new-role-name" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />
             </div>
             <div>
                 <span class="block text-sm font-medium text-foreground mb-2">Permissions</span>
@@ -191,12 +193,14 @@
                         <td class="px-6 py-4 text-sm font-medium text-foreground align-top">
                             {#if editingId === role.id}
                                 <input
+                                    id="edit-role-name-{role.id}"
                                     name="name"
                                     type="text"
                                     bind:value={editName}
                                     class="w-full px-2 py-1 border border-border-input rounded-lg"
                                     form="edit-role-{role.id}"
                                 />
+                                <FieldRefusal send={edit} name="name" of="edit-role-name-{role.id}" />
                             {:else}
                                 {role.name}
                             {/if}

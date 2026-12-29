@@ -92,7 +92,7 @@ export const actions: Actions = {
 		// Same schema as the Talent API (social links: absolute http(s) URLs only)
 		const form = parseTalentForm(formData);
 		if (!form.success) {
-			return fail(400, { error: form.error });
+			return fail(400, { error: form.error, field: form.field });
 		}
 		const { firstName, lastName } = form.data;
 		let stored: TalentText | null = null;
@@ -137,7 +137,7 @@ export const actions: Actions = {
 		// The category id is validated like the API's (mock data has non-UUID ids, so only here)
 		const ids = talentFormIdsSchema.safeParse({ categoryId: categoryId ?? undefined });
 		if (!ids.success) {
-			return fail(400, { error: 'Identifiant de catégorie invalide' });
+			return fail(400, { error: 'Identifiant de catégorie invalide', field: 'categoryId' });
 		}
 
 		try {

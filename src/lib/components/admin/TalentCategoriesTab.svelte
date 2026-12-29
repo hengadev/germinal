@@ -7,6 +7,7 @@
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
+    import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import Question from "#lib/components/admin/Question.svelte";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import { page } from "$app/state";
@@ -140,6 +141,9 @@
  );
  }
 
+ /** The fields that a refusal of the server can name. */
+ const REFUSABLE = ["name", "displayNameFr", "slug"];
+
  type InputSnippet = Snippet<[fieldName: string]>;
 </script>
 
@@ -205,15 +209,20 @@
  {/if}
 {/snippet}
 
-{#snippet field(name: string, label: string, inputSnippet: InputSnippet, error: string | null)}
+{#snippet field(name: string, label: string, inputSnippet: InputSnippet)}
  {@const form = inputSnippet === createInput ? "createTCat" : "editTCat"}
  <label for="{form}{name[0].toUpperCase()}{name.slice(1)}" class="block text-sm font-medium text-foreground-alt mb-1">{label}</label>
  <div class="relative w-full">
  {@render inputSnippet(name)}
- {#if error}
- <p class="text-xs text-red-600 mt-1">{error}</p>
- {/if}
  </div>
+ {#if REFUSABLE.includes(name)}
+ <FieldRefusal
+ send={form === "createTCat" ? create : edit}
+ {name}
+ of="{form}{name[0].toUpperCase()}{name.slice(1)}"
+ class="min-h-9 -mb-3 pt-1 text-xs leading-4"
+ />
+ {/if}
 {/snippet}
 
 {#if categories.length === 0}
@@ -376,14 +385,14 @@
  </div>
  <form method="POST" action="?/createCategory" use:enhance={create.enhance} class="grid gap-4 pt-4">
  <div class="grid grid-cols-1 gap-4 w-full pt-6">
- {@render field("name", "Nom", createInput, null)}
- {@render field("displayNameFr", "Nom d'affichage", createInput, null)}
-                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput, null)}
- {@render field("slug", "Slug", createInput, null)}
- {@render field("description", "Description (facultatif)", createInput, null)}
- {@render field("icon", "Icône (nom Lucide, facultatif)", createInput, null)}
- {@render field("color", "Couleur (facultatif)", createInput, null)}
- {@render field("sortOrder", "Ordre de tri", createInput, null)}
+ {@render field("name", "Nom", createInput)}
+ {@render field("displayNameFr", "Nom d'affichage", createInput)}
+                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput)}
+ {@render field("slug", "Slug", createInput)}
+ {@render field("description", "Description (facultatif)", createInput)}
+ {@render field("icon", "Icône (nom Lucide, facultatif)", createInput)}
+ {@render field("color", "Couleur (facultatif)", createInput)}
+ {@render field("sortOrder", "Ordre de tri", createInput)}
  <div class="flex items-center gap-3 p-3 bg-muted rounded-lg">
  <input id="createTCatPublishedM" name="published" type="checkbox" value="true" bind:checked={createPublished}
  class="w-4 h-4 text-foreground border-border-input rounded focus:ring-foreground" />
@@ -406,14 +415,14 @@
  <Modal bind:isOpen={createDialogOpen} title="Créer une Nouvelle Catégorie" description="Créer une nouvelle catégorie de talent">
  <form method="POST" action="?/createCategory" use:enhance={create.enhance}>
  <div class="grid grid-cols-2 gap-4 w-full pt-6">
- <div class="col-span-2">{@render field("name", "Nom", createInput, null)}</div>
- <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", createInput, null)}</div>
-                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput, null)}</div>
- <div class="col-span-2">{@render field("slug", "Slug", createInput, null)}</div>
- <div class="col-span-2">{@render field("description", "Description (facultatif)", createInput, null)}</div>
- <div>{@render field("icon", "Icône (facultatif)", createInput, null)}</div>
- <div>{@render field("color", "Couleur (facultatif)", createInput, null)}</div>
- <div>{@render field("sortOrder", "Ordre de tri", createInput, null)}</div>
+ <div class="col-span-2">{@render field("name", "Nom", createInput)}</div>
+ <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", createInput)}</div>
+                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput)}</div>
+ <div class="col-span-2">{@render field("slug", "Slug", createInput)}</div>
+ <div class="col-span-2">{@render field("description", "Description (facultatif)", createInput)}</div>
+ <div>{@render field("icon", "Icône (facultatif)", createInput)}</div>
+ <div>{@render field("color", "Couleur (facultatif)", createInput)}</div>
+ <div>{@render field("sortOrder", "Ordre de tri", createInput)}</div>
  </div>
  <div class="flex items-center gap-3 p-4 bg-muted rounded-lg">
  <input id="createTCatPublishedD" name="published" type="checkbox" value="true" bind:checked={createPublished}
@@ -449,14 +458,14 @@
  <form method="POST" action="?/updateCategory" use:enhance={edit.enhance} class="grid gap-4 pt-4">
  <input type="hidden" name="id" value={selectedCategory?.id} />
  <div class="grid grid-cols-1 gap-4 w-full pt-6">
- {@render field("name", "Nom", editInput, null)}
- {@render field("displayNameFr", "Nom d'affichage", editInput, null)}
-                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput, null)}
- {@render field("slug", "Slug", editInput, null)}
- {@render field("description", "Description (facultatif)", editInput, null)}
- {@render field("icon", "Icône (facultatif)", editInput, null)}
- {@render field("color", "Couleur (facultatif)", editInput, null)}
- {@render field("sortOrder", "Ordre de tri", editInput, null)}
+ {@render field("name", "Nom", editInput)}
+ {@render field("displayNameFr", "Nom d'affichage", editInput)}
+                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput)}
+ {@render field("slug", "Slug", editInput)}
+ {@render field("description", "Description (facultatif)", editInput)}
+ {@render field("icon", "Icône (facultatif)", editInput)}
+ {@render field("color", "Couleur (facultatif)", editInput)}
+ {@render field("sortOrder", "Ordre de tri", editInput)}
  <div class="flex items-center gap-3 p-3 bg-muted rounded-lg">
  <input id="editTCatPublishedM" name="published" type="checkbox" value="true" bind:checked={editPublished}
  class="w-4 h-4 text-foreground border-border-input rounded focus:ring-foreground" />
@@ -480,14 +489,14 @@
  <form method="POST" action="?/updateCategory" use:enhance={edit.enhance}>
  <input type="hidden" name="id" value={selectedCategory?.id} />
  <div class="grid grid-cols-2 gap-4 w-full pt-6">
- <div class="col-span-2">{@render field("name", "Nom", editInput, null)}</div>
- <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", editInput, null)}</div>
-                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput, null)}</div>
- <div class="col-span-2">{@render field("slug", "Slug", editInput, null)}</div>
- <div class="col-span-2">{@render field("description", "Description (facultatif)", editInput, null)}</div>
- <div>{@render field("icon", "Icône (facultatif)", editInput, null)}</div>
- <div>{@render field("color", "Couleur (facultatif)", editInput, null)}</div>
- <div>{@render field("sortOrder", "Ordre de tri", editInput, null)}</div>
+ <div class="col-span-2">{@render field("name", "Nom", editInput)}</div>
+ <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", editInput)}</div>
+                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput)}</div>
+ <div class="col-span-2">{@render field("slug", "Slug", editInput)}</div>
+ <div class="col-span-2">{@render field("description", "Description (facultatif)", editInput)}</div>
+ <div>{@render field("icon", "Icône (facultatif)", editInput)}</div>
+ <div>{@render field("color", "Couleur (facultatif)", editInput)}</div>
+ <div>{@render field("sortOrder", "Ordre de tri", editInput)}</div>
  </div>
  <div class="flex items-center gap-3 p-4 bg-muted rounded-lg">
  <input id="editTCatPublishedD" name="published" type="checkbox" value="true" bind:checked={editPublished}

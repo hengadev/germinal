@@ -38,7 +38,7 @@ export const actions: Actions = {
 		// Same schema as the Talent API (social links: absolute http(s) URLs only)
 		const form = parseTalentForm(formData);
 		if (!form.success) {
-			return fail(400, { error: form.error });
+			return fail(400, { error: form.error, field: form.field });
 		}
 		const english = await withEnglish(form.data, null);
 		const fields = english.value;
@@ -89,7 +89,8 @@ export const actions: Actions = {
 			categoryId: categoryId ?? undefined
 		});
 		if (!ids.success) {
-			return fail(400, { error: 'Identifiant de média ou de catégorie invalide' });
+			const field = ids.error.issues[0].path[0] === 'categoryId' ? 'categoryId' : undefined;
+			return fail(400, { error: 'Identifiant de média ou de catégorie invalide', field });
 		}
 
 		try {

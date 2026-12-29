@@ -63,6 +63,10 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+/** The area of the toasts for what was done: the Staff app has other lines that say something,
+ * and shows its errors in another corner. */
+const done = () => document.querySelector('[role="status"][aria-atomic="false"]') as HTMLElement;
+
 describe.each([
 	['admin', AdminLayout, ADMIN],
 	['staff', StaffLayout, STAFF],
@@ -127,9 +131,6 @@ describe.each([
 
 	describe('messages', () => {
 		const press = (name: string) => fireEvent.click(within(main()).getByRole('button', { name }));
-		/** The area of the toasts for what was done: the Staff app has other lines that say something. */
-		const done = () => screen.getByRole('alert').previousElementSibling as HTMLElement;
-
 		it('have their two areas before the first one', () => {
 			draw();
 			expect(done()).toHaveAttribute('role', 'status');
@@ -325,7 +326,7 @@ describe('the Staff layout', () => {
 
 	it('puts messages above the scan button when there is one', () => {
 		render(InLayout, { layout: StaffLayout as never, data: { ...STAFF, scanTargets: underWay } });
-		const stack = screen.getByRole('alert').parentElement!;
+		const stack = done().parentElement!;
 		expect(stack.style.getPropertyValue('--toasts-bottom')).toBe('calc(8.5rem + env(safe-area-inset-bottom))');
 	});
 });

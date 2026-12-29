@@ -27,6 +27,7 @@
 	 * list may be read again meanwhile. It stays while the action is on its way, and when the
 	 * action is refused or gets no answer, with the reason.
 	 */
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { rowButton } from '#lib/actions/focus-back.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -41,19 +42,22 @@
 	let asked = $state.raw<Asked | null>(null);
 	let goBack = () => {};
 
+	/** What is left to do of the question that has been answered: another may be asked meanwhile. */
+	let rest = async () => {};
+
 	function done({ message, success }: Record<string, any>) {
+		const { done: then, saved = '' } = asked!;
+		const back = goBack;
 		isOpen = false;
-		toast.success('Succès', message ?? (typeof success === 'string' ? success : (asked?.saved ?? '')));
+		toast.success('Succès', message ?? (typeof success === 'string' ? success : saved));
+		rest = async () => {
+			await then?.();
+			await tick();
+			if (!isOpen) back();
+		};
 	}
 
-	const send = sending({
-		says: () => asked?.says ?? 'button',
-		done,
-		after: async () => {
-			await asked?.done?.();
-			goBack();
-		}
-	});
+	const send = sending({ says: () => asked?.says ?? 'button', done, after: () => rest() });
 
 	/** `from`: the button that asks, where the keyboard goes back. */
 	export function ask(question: Asked, from: EventTarget | null) {
@@ -69,11 +73,10 @@
 
 	async function request() {
 		if (!asked || asked.action !== undefined) return;
-		const { request: [url, init], done: then } = asked;
+		const [url, init] = asked.request;
 		await send.request(url, init, async (answer) => {
 			done(answer);
-			await then?.();
-			goBack();
+			await rest();
 		});
 	}
 

@@ -83,6 +83,9 @@ function rolePermissionsOf(formData: FormData): string[] {
 	return formData.getAll('permissions').filter((v): v is string => typeof v === 'string');
 }
 
+/** The only field of a role that a refusal can be about. */
+const roleField = (code: string) => (code === 'INVALID_NAME' || code === 'NAME_TAKEN' ? 'name' : undefined);
+
 export const actions: Actions = {
 	createStaffRole: async ({ request, locals }) => {
 		requireAdmin(locals);
@@ -90,7 +93,7 @@ export const actions: Actions = {
 		const name = formData.get('name');
 
 		if (!name || typeof name !== 'string' || !name.trim()) {
-			return fail(400, { error: 'Le nom du rôle est requis' });
+			return fail(400, { error: 'Le nom du rôle est requis', field: 'name' });
 		}
 
 		const { createStaffRole, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
@@ -102,7 +105,7 @@ export const actions: Actions = {
 			return { success: `Rôle « ${role.name} » créé` };
 		} catch (error) {
 			if (error instanceof StaffRoleError) {
-				return fail(400, { error: error.message });
+				return fail(400, { error: error.message, field: roleField(error.code) });
 			}
 			logger.error({ err: error }, 'Error creating staff role');
 			return fail(500, { error: 'Impossible de créer le rôle' });
@@ -117,7 +120,7 @@ export const actions: Actions = {
 
 		if (!id || typeof id !== 'string') return fail(400, { error: "L'identifiant du rôle est requis" });
 		if (!name || typeof name !== 'string' || !name.trim()) {
-			return fail(400, { error: 'Le nom du rôle est requis' });
+			return fail(400, { error: 'Le nom du rôle est requis', field: 'name' });
 		}
 
 		const { updateStaffRole, StaffRoleError } = await import('#lib/server/services/staff-roles.ts');
@@ -130,7 +133,7 @@ export const actions: Actions = {
 			return { success: `Rôle « ${role.name} » mis à jour` };
 		} catch (error) {
 			if (error instanceof StaffRoleError) {
-				return fail(400, { error: error.message });
+				return fail(400, { error: error.message, field: roleField(error.code) });
 			}
 			logger.error({ err: error }, 'Error updating staff role');
 			return fail(500, { error: 'Impossible de mettre à jour le rôle' });
@@ -246,12 +249,12 @@ export const actions: Actions = {
 		const sortOrder = formData.get('sortOrder');
 		const published = formData.get('published') === 'true';
 
-		if (!name || typeof name !== 'string') return fail(400, { error: 'Le nom est requis' });
-		if (!displayNameFr || typeof displayNameFr !== 'string') return fail(400, { error: "Le nom d'affichage (français) est requis" });
+		if (!name || typeof name !== 'string') return fail(400, { error: 'Le nom est requis', field: 'name' });
+		if (!displayNameFr || typeof displayNameFr !== 'string') return fail(400, { error: "Le nom d'affichage (français) est requis", field: 'displayNameFr' });
 		// The English name is generated from the French unless typed here.
 		const displayNameEn = await englishCategoryName(displayNameFr, postedNameEn, null);
-		if (!slug || typeof slug !== 'string') return fail(400, { error: 'Le slug est requis' });
-		if (!/^[a-z0-9-]+$/.test(slug)) return fail(400, { error: 'Le slug ne doit contenir que des lettres minuscules, des chiffres et des tirets' });
+		if (!slug || typeof slug !== 'string') return fail(400, { error: 'Le slug est requis', field: 'slug' });
+		if (!/^[a-z0-9-]+$/.test(slug)) return fail(400, { error: 'Le slug ne doit contenir que des lettres minuscules, des chiffres et des tirets', field: 'slug' });
 
 		if (env.USE_MOCK_DATA) {
 			const newCategory = {
@@ -283,7 +286,7 @@ export const actions: Actions = {
 			return { success: `Catégorie "${displayNameEn}" créée avec succès` };
 		} catch (error) {
 			logger.error({ err: error }, 'Error creating talent category');
-			return fail(500, { error: 'Impossible de créer la catégorie. Le slug est peut-être déjà utilisé.' });
+			return fail(500, { error: 'Impossible de créer la catégorie. Le slug est peut-être déjà utilisé.', field: 'slug' });
 		}
 	},
 
@@ -302,12 +305,12 @@ export const actions: Actions = {
 		const published = formData.get('published') === 'true';
 
 		if (!id || typeof id !== 'string') return fail(400, { error: "L'identifiant de la catégorie est requis" });
-		if (!name || typeof name !== 'string') return fail(400, { error: 'Le nom est requis' });
-		if (!displayNameFr || typeof displayNameFr !== 'string') return fail(400, { error: "Le nom d'affichage (français) est requis" });
+		if (!name || typeof name !== 'string') return fail(400, { error: 'Le nom est requis', field: 'name' });
+		if (!displayNameFr || typeof displayNameFr !== 'string') return fail(400, { error: "Le nom d'affichage (français) est requis", field: 'displayNameFr' });
 		// The English name follows the French unless edited in this save.
 		const displayNameEn = await englishCategoryName(displayNameFr, postedNameEn, await storedCategory(id));
-		if (!slug || typeof slug !== 'string') return fail(400, { error: 'Le slug est requis' });
-		if (!/^[a-z0-9-]+$/.test(slug)) return fail(400, { error: 'Le slug ne doit contenir que des lettres minuscules, des chiffres et des tirets' });
+		if (!slug || typeof slug !== 'string') return fail(400, { error: 'Le slug est requis', field: 'slug' });
+		if (!/^[a-z0-9-]+$/.test(slug)) return fail(400, { error: 'Le slug ne doit contenir que des lettres minuscules, des chiffres et des tirets', field: 'slug' });
 
 		if (env.USE_MOCK_DATA) {
 			const idx = MOCK_TALENT_CATEGORIES.findIndex((c) => c.id === id);

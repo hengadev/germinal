@@ -104,6 +104,11 @@ describe('admin Talent form actions', () => {
 		expect(updateTalent).not.toHaveBeenCalled();
 	});
 
+	it('name the input at fault, a social link too', async () => {
+		expect(((await createAction({ bioFr: '' })) as any).data.field).toBe('bioFr');
+		expect(((await editAction({ website: UNSAFE[0] })) as any).data.field).toBe('website');
+	});
+
 	it('create saves what the API accepts', async () => {
 		const result = await createAction({ instagram: ' https://instagram.com/ada ', city: 'Paris' });
 
