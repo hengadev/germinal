@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ArrowLeft, Gift, User, Mail, Phone, Ticket } from '@lucide/svelte';
+	import BackLink from '#lib/components/admin/BackLink.svelte';
+	import { Gift, User, Mail, Phone, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -23,7 +24,8 @@
 			if (warning) toast.warning(warning, message, 12_000);
 			else toast.success('Invitation créée', message);
 			if (!reservationId) return;
-			await goto(`/admin/reservations/${reservationId}`);
+			// In place of the form: a way back must not find it sent.
+			await goto(`/admin/reservations/${reservationId}`, { replace: true });
 			return false;
 		}
 	});
@@ -64,15 +66,8 @@
 {#snippet star()}<span class="text-red-600">*</span>{/snippet}
 
 <div class="container mx-auto px-4 py-8 lg:py-12 max-w-2xl">
+	<BackLink href="/admin/reservations" />
 	<div class="flex items-start gap-3 mb-8">
-		<a
-			href="/admin/reservations"
-			aria-label="Retour aux réservations"
-			title="Retour aux réservations"
-			class="shrink-0 inline-flex items-center justify-center size-9 lg:size-10 -ml-2 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-		>
-			<ArrowLeft size={20} />
-		</a>
 		<div class="flex-1 min-w-0">
 			<h1 class="text-3xl lg:text-4xl font-bold mb-2 flex items-center gap-3">
 				<Gift size={32} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/admin/BackLink.svelte';
 	// The Event editor (ADR 0008, issue 036): one tabbed screen, always on a
 	// saved Event — « Nouvel événement » creates the Draft first (ADR 0010).
 	// Each tab saves through the save controller (issue 016): a Draft's by
@@ -6,7 +7,7 @@
 	// All panels stay mounted (just hidden) so what is typed survives
 	// switching tabs, and the open tab lives in the address hash (issue
 	// 011), so reloading or following a link lands where the Admin left off.
-	import { ArrowLeft, ChevronRight, Copy, Eye, X } from '@lucide/svelte';
+	import { ChevronRight, Copy, Eye, X } from '@lucide/svelte';
 	import { cn } from '#lib/utils/design-system.ts';
 	import SignIn from '#lib/components/admin/SignIn.svelte';
 	import { toastProblem } from '#lib/utils/sending.svelte.ts';
@@ -677,15 +678,8 @@
 	onsubmitcapture={submitForm}
 	class="container mx-auto px-4 py-8 lg:py-12"
 >
+	<BackLink href="/admin/events" />
 	<div class="relative flex flex-wrap items-start gap-3 mb-8">
-		<a
-			href="/admin/events"
-			aria-label="Retour aux événements"
-			title="Retour aux événements"
-			class="shrink-0 inline-flex items-center justify-center size-9 lg:size-10 -ml-2 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-		>
-			<ArrowLeft size={20} />
-		</a>
 		<div class="min-w-0 flex-1">
 			<h1 class="text-3xl lg:text-4xl font-bold mb-2">{headerTitle}</h1>
 			<p class="text-muted-foreground flex items-center gap-2 flex-wrap">

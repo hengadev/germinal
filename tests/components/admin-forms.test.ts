@@ -62,7 +62,7 @@ describe('a talent', () => {
 		expect(received.map((form) => form.get('firstName'))).toEqual(['Anna']);
 
 		reply({ type: 'success', status: 200, location: '/', data: { success: 'Talent ajouté' } });
-		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team'));
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team', { replace: true }));
 		expect(toastsShown()).toEqual(['Talent ajouté']);
 		expect(update).not.toHaveBeenCalled();
 	});
@@ -190,7 +190,7 @@ describe('a new invitation', () => {
 		expect(received).toHaveLength(1);
 
 		reply({ type: 'success', status: 200, location: '/', data: invited });
-		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/reservations/r1'));
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/reservations/r1', { replace: true }));
 		expect(toastsShown()).toEqual(['Son billet part par email.']);
 		expect(update).not.toHaveBeenCalled();
 	});
