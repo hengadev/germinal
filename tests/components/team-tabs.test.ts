@@ -1,5 +1,5 @@
 /**
- * The open tab of « Équipe » is in the address, for a Back from a talent to find it.
+ * The open tab of « Équipe » is in the address: a reload and a Back find it.
  */
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -11,7 +11,7 @@ import WithToasts from './WithToasts.svelte';
 const draw = (address: string) => {
 	vi.stubGlobal('fetch', async () => new Response('[]'));
 	history.replaceState(null, '', address);
-	const data = { talents: [], categories: [], staffRoles: [], textMessages: false, currentUserId: 'a1' };
+	const data = { staffRoles: [], textMessages: false, currentUserId: 'a1' };
 	render(WithToasts, { component: Team, data, form: null } as never);
 };
 const open = () => screen.getByRole('tab', { selected: true }).textContent?.trim();
@@ -23,12 +23,18 @@ afterEach(() => {
 
 describe('the tabs of Équipe', () => {
 	it.each([
-		['/admin/team', 'Talents'],
+		['/admin/team', 'Staff'],
+		['/admin/team?onglet=admin', 'Administrateurs'],
 		['/admin/team?onglet=roles', 'Rôles'],
-		['/admin/team?onglet=xyz', 'Talents'],
+		['/admin/team?onglet=xyz', 'Staff'],
 	])('opens %s on « %s »', (address, name) => {
 		draw(address);
 		expect(open()).toBe(name);
+	});
+
+	it('has Staff first, then the Admins and the roles', () => {
+		draw('/admin/team');
+		expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual(['Staff', 'Administrateurs', 'Rôles']);
 	});
 
 	it('writes the tab picked in the address, asking the server nothing', async () => {

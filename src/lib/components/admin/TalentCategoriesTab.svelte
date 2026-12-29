@@ -1,520 +1,311 @@
 <script lang="ts">
-    import { enhance } from "$app/forms";
-    import { Tag, Eye, EyeOff, Edit, Trash2, X, Hash } from "@lucide/svelte";
-    import type { Snippet } from "svelte";
-    import Drawer from "#lib/components/ui/Drawer.svelte";
-    import SendButton from "#lib/components/admin/SendButton.svelte";
-    import SendProblem from "#lib/components/admin/SendProblem.svelte";
-    import { sending } from "#lib/utils/sending.svelte.ts";
-    import Modal from "#lib/components/ui/Modal.svelte";
-    import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
-    import Question from "#lib/components/admin/Question.svelte";
-    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
-    import { page } from "$app/state";
+	import { enhance } from '$app/forms';
+	import { page } from '$app/state';
+	import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Tag, Trash2 } from '@lucide/svelte';
+	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
+	import Question from '#lib/components/admin/Question.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 
-    const toast = getToastContext();
-    // The English name is generated from the French when translation is on.
-    const englishAuto = $derived(page.data.englishAuto === true);
+	const toast = getToastContext();
+	// The English name is generated from the French when translation is on.
+	const englishAuto = $derived(page.data.englishAuto === true);
 
-    interface Category {
-        id: string;
-        name: string;
-        displayNameEn: string;
-        displayNameFr: string;
-        slug: string;
-        description?: string | null;
-        icon?: string | null;
-        color?: string | null;
-        sortOrder: number;
-        published: boolean;
-        talentCount?: number;
-    }
+	interface Category {
+		id: string;
+		displayNameEn: string;
+		displayNameFr: string;
+		published: boolean;
+		talentCount?: number;
+	}
 
-    let {
-        categories,
-        isMobile,
-        createDialogOpen = $bindable(false),
-    }: {
-        categories: Category[];
-        isMobile: boolean;
-        createDialogOpen?: boolean;
-    } = $props();
+	/** What a window asks of a category. */
+	interface Draft {
+		displayNameFr: string;
+		displayNameEn: string;
+		published: boolean;
+	}
 
-    let editDialogOpen = $state(false);
-    let question = $state<Question>();
-    let selectedCategory: Category | null = $state(null);
+	let { categories, createDialogOpen = $bindable(false) }: { categories: Category[]; createDialogOpen?: boolean } = $props();
 
-    // Create form state
-    let createName = $state("");
-    let createDisplayNameEn = $state("");
-    let createDisplayNameFr = $state("");
-    let createSlug = $state("");
-    let createDescription = $state("");
-    let createIcon = $state("");
-    let createColor = $state("#000000");
-    let createSortOrder = $state("0");
-    let createPublished = $state(true);
+	const NEW = 'talent-category-new';
+	const keyOf = (id: string) => `talent-category-${id}`;
 
-    $effect(() => {
-        if (createName) {
-            createSlug = createName
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/^-+|-+$/g, "");
-        }
-    });
+	// A window closed by accident keeps what was typed in it: « Annuler » empties it.
+	const newDraft = $derived(keptText<Draft>(NEW, () => ({ displayNameFr: '', displayNameEn: '', published: true })));
 
-    // Edit form state
-    let editName = $state("");
-    let editDisplayNameEn = $state("");
-    let editDisplayNameFr = $state("");
-    let editSlug = $state("");
-    let editDescription = $state("");
-    let editIcon = $state("");
-    let editColor = $state("#000000");
-    let editSortOrder = $state("0");
-    let editPublished = $state(true);
+	let editDialogOpen = $state(false);
+	let editingId = $state('');
+	const editing = $derived(categories.find((category) => category.id === editingId));
+	// Only what was typed is kept: the rest is what is stored, as it is now.
+	const editDraft = $derived.by((): Draft | null => {
+		const stored = editing;
+		if (!stored) return null;
+		const typed = keptText<Partial<Draft>>(keyOf(stored.id), () => ({ displayNameFr: undefined, displayNameEn: undefined, published: undefined }));
+		return {
+			get displayNameFr() { return typed.displayNameFr ?? stored.displayNameFr; },
+			set displayNameFr(value) { typed.displayNameFr = value; },
+			get displayNameEn() { return typed.displayNameEn ?? stored.displayNameEn; },
+			set displayNameEn(value) { typed.displayNameEn = value; },
+			get published() { return typed.published ?? stored.published; },
+			set published(value) { typed.published = value; }
+		};
+	});
 
-    const create = sending({
-        says: 'once',
-        reset: false,
-        done: ({ success }) => {
-            createDialogOpen = false;
-            resetCreateForm();
-            toast.success("Succès", success ?? 'Catégorie créée');
-        },
-    });
-    const edit = sending({
-        says: 'text',
-        reset: false,
-        done: ({ success }) => {
-            editDialogOpen = false;
-            toast.success("Succès", success ?? 'Catégorie mise à jour');
-        },
-    });
-    // What went wrong stays in its window until the next try, or the next opening.
-    $effect(() => {
-        if (createDialogOpen) create.clear();
-    });
-    $effect(() => {
-        if (editDialogOpen) edit.clear();
-    });
+	const create = sending({
+		says: 'once',
+		reset: false,
+		done: ({ success }) => {
+			createDialogOpen = false;
+			emptyKeptText(NEW);
+			toast.success('Succès', success ?? 'Catégorie créée');
+		}
+	});
+	const edit = sending({
+		says: 'text',
+		reset: false,
+		done: ({ success }) => {
+			editDialogOpen = false;
+			emptyKeptText(keyOf(editingId));
+			toast.success('Succès', success ?? 'Catégorie mise à jour');
+		}
+	});
+	// What went wrong stays in its window until the next try, or the next opening.
+	$effect(() => {
+		if (createDialogOpen) create.clear();
+	});
+	$effect(() => {
+		if (editDialogOpen) edit.clear();
+	});
 
- function resetCreateForm() {
- createName = "";
- createDisplayNameEn = "";
- createDisplayNameFr = "";
- createSlug = "";
- createDescription = "";
- createIcon = "";
- createColor = "#000000";
- createSortOrder = "0";
- createPublished = true;
- }
+	const order = sending({
+		says: 'button',
+		toast,
+		reset: false,
+		// An arrow that is switched off keeps the keyboard, so it is not `disabled`.
+		before: ({ submitter }) => submitter?.getAttribute('aria-disabled') !== 'true',
+		done: ({ success }) => toast.success('Succès', success ?? 'Ordre des catégories enregistré')
+	});
 
- function openEditDialog(category: Category) {
- selectedCategory = category;
- editName = category.name;
- editDisplayNameEn = category.displayNameEn;
- editDisplayNameFr = category.displayNameFr;
- editSlug = category.slug;
- editDescription = category.description ?? "";
- editIcon = category.icon ?? "";
- editColor = category.color ?? "#000000";
- editSortOrder = String(category.sortOrder);
- editPublished = category.published;
- editDialogOpen = true;
- }
+	function openEditDialog(category: Category, from: EventTarget | null) {
+		// Safari does not give a button the keyboard at a click: the window gives it back.
+		if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+		editingId = category.id;
+		editDialogOpen = true;
+	}
 
- function askDelete(category: Category, from: EventTarget | null) {
- question?.ask(
- {
- title: "Supprimer la Catégorie",
- text: `Êtes-vous sûr de vouloir supprimer « ${category.displayNameFr || category.displayNameEn} » ? Cette action ne peut pas être annulée.`,
- confirm: "Supprimer la catégorie",
- doing: "Suppression…",
- action: "?/deleteCategory",
- fields: { id: category.id },
- saved: "Catégorie supprimée",
- },
- from,
- );
- }
+	let question = $state<Question>();
+	/** A category that Talents are in: it is not deleted, and the window says so. */
+	let inUse = $state.raw<Category | null>(null);
+	let inUseOpen = $state(false);
 
- /** The fields that a refusal of the server can name. */
- const REFUSABLE = ["name", "displayNameFr", "slug"];
+	function inUseText({ displayNameFr, talentCount = 0 }: Category) {
+		return talentCount > 1
+			? `${talentCount} talents sont dans « ${displayNameFr} ». Une catégorie qui a des talents ne peut pas être supprimée : ils y restent. Pour la supprimer, donnez d’abord à chacun une autre catégorie, sur sa page.`
+			: `1 talent est dans « ${displayNameFr} ». Une catégorie qui a des talents ne peut pas être supprimée : il y reste. Pour la supprimer, donnez-lui d’abord une autre catégorie, sur sa page.`;
+	}
 
- type InputSnippet = Snippet<[fieldName: string]>;
+	function askDelete(category: Category, from: EventTarget | null) {
+		if (category.talentCount) {
+			if (from instanceof HTMLElement) from.focus({ preventScroll: true });
+			inUse = category;
+			inUseOpen = true;
+			return;
+		}
+		question?.ask(
+			{
+				title: 'Supprimer la catégorie',
+				text: `Aucun talent n’est dans « ${category.displayNameFr} ». Cette action ne peut pas être annulée.`,
+				confirm: 'Supprimer la catégorie',
+				doing: 'Suppression…',
+				action: '?/deleteCategory',
+				fields: { id: category.id },
+				saved: 'Catégorie supprimée'
+			},
+			from
+		);
+	}
+
+	const countOf = ({ talentCount = 0 }: Category) => `${talentCount} ${talentCount > 1 ? 'talents' : 'talent'}`;
+	const rowButton = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer';
+	const input = 'w-full px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 </script>
 
-{#snippet createInput(fieldName: string)}
- {#if fieldName === "name"}
- <input id="createTCatName" name="name" type="text" bind:value={createName} required placeholder="visual-arts"
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {:else if fieldName === "displayNameEn"}
- <input id="createTCatDisplayNameEn" name="displayNameEn" type="text" bind:value={createDisplayNameEn} required={!englishAuto} placeholder={englishAuto ? "Traduit depuis le français si vide" : "Visual Arts"}
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {:else if fieldName === "displayNameFr"}
- <input id="createTCatDisplayNameFr" name="displayNameFr" type="text" bind:value={createDisplayNameFr} required placeholder="Arts visuels"
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {:else if fieldName === "slug"}
- <input id="createTCatSlug" name="slug" type="text" bind:value={createSlug} required pattern="[a-z0-9\-]+" title="Lettres minuscules sans accent, chiffres et tirets, sans espace." placeholder="visual-arts"
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {:else if fieldName === "description"}
- <textarea id="createTCatDescription" name="description" bind:value={createDescription} rows="3" placeholder="Description facultative..."
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm resize-none"></textarea>
- {:else if fieldName === "icon"}
- <input id="createTCatIcon" name="icon" type="text" bind:value={createIcon} placeholder="palette (nom d'icône Lucide)"
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {:else if fieldName === "color"}
-        <div class="flex items-center gap-3">
-            <input id="createTCatColor" type="color" bind:value={createColor} class="w-12 h-10 shrink-0 border border-border-input rounded-lg cursor-pointer" />
-            <input name="color" type="text" bind:value={createColor} placeholder="#000000"
-                class="min-w-0 flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-        </div>
-    {:else if fieldName === "sortOrder"}
-        <input id="createTCatSortOrder" name="sortOrder" type="number" bind:value={createSortOrder} min="0"
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {/if}
+{#snippet arrow(category: Category, direction: 'up' | 'down', off: boolean)}
+	{@const name = direction === 'up' ? 'Monter' : 'Descendre'}
+	<form method="POST" action="?/moveCategory" use:enhance={order.enhance}>
+		<input type="hidden" name="id" value={category.id} />
+		<input type="hidden" name="direction" value={direction} />
+		<button
+			type="submit"
+			aria-disabled={off}
+			aria-label="{name} « {category.displayNameFr} »"
+			class="{rowButton} border border-border-input {off ? 'cursor-not-allowed! opacity-40' : 'text-foreground-alt hover:text-foreground hover:bg-muted'}"
+		>
+			{#if direction === 'up'}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown size={16} aria-hidden="true" />{/if}
+			{name}
+		</button>
+	</form>
 {/snippet}
 
-{#snippet editInput(fieldName: string)}
-    {#if fieldName === "name"}
-        <input id="editTCatName" name="name" type="text" bind:value={editName} required placeholder="visual-arts"
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {:else if fieldName === "displayNameEn"}
-        <input id="editTCatDisplayNameEn" name="displayNameEn" type="text" bind:value={editDisplayNameEn} required={!englishAuto} placeholder={englishAuto ? "Traduit depuis le français si vide" : "Visual Arts"}
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {:else if fieldName === "displayNameFr"}
-        <input id="editTCatDisplayNameFr" name="displayNameFr" type="text" bind:value={editDisplayNameFr} required placeholder="Arts visuels"
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {:else if fieldName === "slug"}
-        <input id="editTCatSlug" name="slug" type="text" bind:value={editSlug} required pattern="[a-z0-9\-]+" title="Lettres minuscules sans accent, chiffres et tirets, sans espace." placeholder="visual-arts"
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-    {:else if fieldName === "description"}
-        <textarea id="editTCatDescription" name="description" bind:value={editDescription} rows="3" placeholder="Description facultative..."
-            class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm resize-none"></textarea>
-    {:else if fieldName === "icon"}
-        <input id="editTCatIcon" name="icon" type="text" bind:value={editIcon} placeholder="palette (nom d'icône Lucide)"
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {:else if fieldName === "color"}
- <div class="flex items-center gap-3">
- <input id="editTCatColor" type="color" bind:value={editColor} class="w-12 h-10 shrink-0 border border-border-input rounded-lg cursor-pointer" />
- <input name="color" type="text" bind:value={editColor} placeholder="#000000"
- class="min-w-0 flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- </div>
- {:else if fieldName === "sortOrder"}
- <input id="editTCatSortOrder" name="sortOrder" type="number" bind:value={editSortOrder} min="0"
- class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
- {/if}
+{#snippet arrows(category: Category, index: number)}
+	<div class="flex flex-wrap gap-2">
+		{@render arrow(category, 'up', index === 0)}
+		{@render arrow(category, 'down', index === categories.length - 1)}
+	</div>
 {/snippet}
 
-{#snippet field(name: string, label: string, inputSnippet: InputSnippet)}
- {@const form = inputSnippet === createInput ? "createTCat" : "editTCat"}
- <label for="{form}{name[0].toUpperCase()}{name.slice(1)}" class="block text-sm font-medium text-foreground-alt mb-1">{label}</label>
- <div class="relative w-full">
- {@render inputSnippet(name)}
- </div>
- {#if REFUSABLE.includes(name)}
- <FieldRefusal
- send={form === "createTCat" ? create : edit}
- {name}
- of="{form}{name[0].toUpperCase()}{name.slice(1)}"
- class="min-h-9 -mb-3 pt-1 text-xs leading-4"
- />
- {/if}
+{#snippet status(published: boolean)}
+	{#if published}
+		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">
+			<Eye size={14} aria-hidden="true" /> Publié
+		</span>
+	{:else}
+		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
+			<EyeOff size={14} aria-hidden="true" /> Masqué
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet actions(category: Category)}
+	<button type="button" onclick={(e) => openEditDialog(category, e.currentTarget)} class="{rowButton} text-foreground-alt hover:text-foreground hover:bg-muted">
+		<Edit size={16} aria-hidden="true" />
+		Modifier
+	</button>
+	<button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)} class="{rowButton} text-red-700 dark:text-red-300 hover:bg-muted">
+		<Trash2 size={16} aria-hidden="true" />
+		Supprimer
+	</button>
 {/snippet}
 
 {#if categories.length === 0}
- <div class="bg-background rounded-lg border border-border-card p-12 text-center">
- <Tag size={48} class="mx-auto mb-4 text-muted-foreground" />
- <h2 class="text-xl font-semibold text-foreground mb-2">Aucune catégorie pour le moment</h2>
- <p class="text-muted-foreground mb-6">Créez votre première catégorie pour organiser vos talents</p>
- </div>
+	<div class="bg-background rounded-lg border border-border-card p-12 text-center">
+		<Tag size={48} class="mx-auto mb-4 text-muted-foreground" />
+		<h2 class="text-xl font-semibold text-foreground mb-2">Aucune catégorie pour le moment</h2>
+		<p class="text-muted-foreground">Créez votre première catégorie pour organiser vos talents</p>
+	</div>
 {:else}
- <!-- Table view for desktop -->
- <div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
- <table class="w-full">
- <thead class="bg-muted border-b border-border-card">
- <tr>
- <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Catégorie</th>
- <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Talents</th>
- <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Ordre</th>
- <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
- <th class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
- </tr>
- </thead>
- <tbody class="divide-y divide-border-card">
- {#each categories as category}
- <tr class="hover:bg-muted transition-colors">
- <td class="px-6 py-4">
- <div class="flex items-center gap-3">
- {#if category.color}
- <div class="w-10 h-10 rounded-lg flex items-center justify-center text-white text-sm font-medium"
- style="background-color: {category.color}">
- {(category.displayNameFr || category.displayNameEn).charAt(0).toUpperCase()}
- </div>
- {:else}
- <div class="w-10 h-10 bg-muted rounded-lg flex items-center justify-center">
- <Tag size={20} class="text-muted-foreground" />
- </div>
- {/if}
- <div>
- <div class="font-medium text-foreground">
- {category.displayNameFr || category.displayNameEn}
- <span class="text-muted-foreground font-normal"> / {category.displayNameEn}</span>
- </div>
- <div class="text-sm text-muted-foreground">{category.slug}</div>
- </div>
- </div>
- </td>
- <td class="px-6 py-4">
- <div class="flex items-center gap-2 text-sm text-foreground-alt">
- <Hash size={16} />
- <span>{category.talentCount ?? 0}</span>
- </div>
- </td>
- <td class="px-6 py-4">
- <span class="text-sm text-foreground-alt">{category.sortOrder}</span>
- </td>
- <td class="px-6 py-4">
- {#if category.published}
- <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">
- <Eye size={14} /> Publié
- </span>
- {:else}
- <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
- <EyeOff size={14} /> Masqué
- </span>
- {/if}
- </td>
- <td class="px-6 py-4">
- <div class="flex items-center justify-end gap-2">
- <button onclick={() => openEditDialog(category)}
- class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors" title="Modifier">
- <Edit size={18} />
- </button>
- <button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)}
- class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer">
- <Trash2 size={18} />
- </button>
- </div>
- </td>
- </tr>
- {/each}
- </tbody>
- </table>
- </div>
+	<!-- Table view for desktop -->
+	<div class="bg-background rounded-lg border border-border-card overflow-x-auto hidden lg:block">
+		<table class="w-full">
+			<thead class="bg-muted border-b border-border-card">
+				<tr>
+					{#each ['Catégorie', 'Talents', 'Ordre', 'Statut'] as heading (heading)}
+						<th class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">{heading}</th>
+					{/each}
+					<th class="px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-border-card">
+				{#each categories as category, index (category.id)}
+					<tr class="hover:bg-muted transition-colors">
+						<td class="px-4 py-3">
+							<div class="font-medium text-foreground">{category.displayNameFr}</div>
+							<div class="text-sm text-foreground-alt">{category.displayNameEn}</div>
+						</td>
+						<td class="px-4 py-3 text-sm text-foreground-alt whitespace-nowrap">{countOf(category)}</td>
+						<td class="px-4 py-3">{@render arrows(category, index)}</td>
+						<td class="px-4 py-3">{@render status(category.published)}</td>
+						<td class="px-4 py-3">
+							<div class="flex items-center justify-end gap-1">{@render actions(category)}</div>
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 
- <!-- Card view for mobile -->
- <div class="lg:hidden space-y-4">
- {#each categories as category}
- <div class="bg-background rounded-lg border border-border-card overflow-hidden">
- <div class="p-4">
- <div class="flex gap-3 mb-3">
- {#if category.color}
- <div class="w-12 h-12 rounded-lg flex items-center justify-center text-white text-lg font-medium flex-shrink-0"
- style="background-color: {category.color}">
- {(category.displayNameFr || category.displayNameEn).charAt(0).toUpperCase()}
- </div>
- {:else}
- <div class="w-12 h-12 bg-muted rounded-lg flex items-center justify-center flex-shrink-0">
- <Tag size={24} class="text-muted-foreground" />
- </div>
- {/if}
- <div class="min-w-0 flex-1">
- <h2 class="font-semibold text-foreground truncate">
- {category.displayNameFr || category.displayNameEn}
- </h2>
- <p class="text-sm text-muted-foreground truncate">
- {category.displayNameEn}
- </p>
- <p class="text-sm text-muted-foreground truncate">
- {category.slug}
- </p>
- </div>
- </div>
-
- <div class="flex flex-wrap items-center gap-2 mb-3">
- {#if category.published}
- <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">
- <Eye size={12} /> Publié
- </span>
- {:else}
- <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
- <EyeOff size={12} /> Masqué
- </span>
- {/if}
- <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
- <Hash size={12} /> {category.talentCount ?? 0}
- </span>
- <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
- Ordre: {category.sortOrder}
- </span>
- </div>
-
- <div class="flex items-center justify-between gap-2 pt-3 border-t border-border-card">
- <button onclick={() => openEditDialog(category)}
- class="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors">
- <Edit size={16} />
- Modifier
- </button>
- <button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)}
- class="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors">
- <Trash2 size={16} />
- Supprimer
- </button>
- </div>
- </div>
- </div>
- {/each}
- </div>
+	<!-- Card view for mobile -->
+	<div class="lg:hidden space-y-4">
+		{#each categories as category, index (category.id)}
+			<div class="bg-background rounded-lg border border-border-card p-4 space-y-3">
+				<div class="min-w-0 break-words">
+					<h2 class="font-semibold text-foreground">{category.displayNameFr}</h2>
+					<p class="text-sm text-foreground-alt">{category.displayNameEn}</p>
+				</div>
+				<div class="flex flex-wrap items-center gap-2 text-sm text-foreground-alt">
+					{@render status(category.published)}
+					<span>{countOf(category)}</span>
+				</div>
+				{@render arrows(category, index)}
+				<div class="flex flex-wrap justify-between gap-2 pt-3 border-t border-border-card">
+					{@render actions(category)}
+				</div>
+			</div>
+		{/each}
+	</div>
 {/if}
 
-<!-- Create Category Dialog/Drawer -->
-{#if isMobile}
- <Drawer bind:isOpen={createDialogOpen}>
- <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
- <div class="flex items-center justify-between mb-2">
- <h2 class="text-xl font-semibold tracking-tight">Créer une Nouvelle Catégorie</h2>
- <button type="button" onclick={() => (createDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
- <X class="text-foreground size-5" />
- </button>
- </div>
- <p class="text-muted-foreground text-sm">Créer une nouvelle catégorie de talent</p>
- </div>
- <form method="POST" action="?/createCategory" use:enhance={create.enhance} class="grid gap-4 pt-4">
- <div class="grid grid-cols-1 gap-4 w-full pt-6">
- {@render field("name", "Nom", createInput)}
- {@render field("displayNameFr", "Nom d'affichage", createInput)}
-                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput)}
- {@render field("slug", "Slug", createInput)}
- {@render field("description", "Description (facultatif)", createInput)}
- {@render field("icon", "Icône (nom Lucide, facultatif)", createInput)}
- {@render field("color", "Couleur (facultatif)", createInput)}
- {@render field("sortOrder", "Ordre de tri", createInput)}
- <div class="flex items-center gap-3 p-3 bg-muted rounded-lg">
- <input id="createTCatPublishedM" name="published" type="checkbox" value="true" bind:checked={createPublished}
- class="w-4 h-4 text-foreground border-border-input rounded focus:ring-foreground" />
- <div>
- <label for="createTCatPublishedM" class="block text-sm font-medium text-foreground cursor-pointer">Publié</label>
- <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
- </div>
- </div>
- </div>
- <div class="flex w-full justify-end gap-3 pt-2">
- <button type="button" onclick={() => (createDialogOpen = false)}
- class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <SendButton busy={create.busy} doing="Création…"
- class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Créer la Catégorie</SendButton>
- </div>
- <SendProblem problem={create.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
- </form>
- </Drawer>
-{:else}
- <Modal bind:isOpen={createDialogOpen} title="Créer une Nouvelle Catégorie" description="Créer une nouvelle catégorie de talent">
- <form method="POST" action="?/createCategory" use:enhance={create.enhance}>
- <div class="grid grid-cols-2 gap-4 w-full pt-6">
- <div class="col-span-2">{@render field("name", "Nom", createInput)}</div>
- <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", createInput)}</div>
-                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", createInput)}</div>
- <div class="col-span-2">{@render field("slug", "Slug", createInput)}</div>
- <div class="col-span-2">{@render field("description", "Description (facultatif)", createInput)}</div>
- <div>{@render field("icon", "Icône (facultatif)", createInput)}</div>
- <div>{@render field("color", "Couleur (facultatif)", createInput)}</div>
- <div>{@render field("sortOrder", "Ordre de tri", createInput)}</div>
- </div>
- <div class="flex items-center gap-3 p-4 bg-muted rounded-lg">
- <input id="createTCatPublishedD" name="published" type="checkbox" value="true" bind:checked={createPublished}
- class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground" />
- <div>
- <label for="createTCatPublishedD" class="block text-sm font-medium text-foreground cursor-pointer">Publié</label>
- <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
- </div>
- </div>
- <div class="flex w-full justify-end gap-3 pt-2">
- <button type="button" onclick={() => (createDialogOpen = false)}
- class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
- <SendButton busy={create.busy} doing="Création…"
- class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Créer la Catégorie</SendButton>
- </div>
- <SendProblem problem={create.problem} />
- </form>
- </Modal>
-{/if}
+{#snippet fields(send: typeof create, of: string, draft: Draft)}
+	<label for="{of}Fr" class="block text-sm font-medium text-foreground-alt mb-1">Nom</label>
+	<input id="{of}Fr" name="displayNameFr" type="text" required maxlength="100" bind:value={draft.displayNameFr} class={input} />
+	<FieldRefusal {send} name="displayNameFr" of="{of}Fr" />
 
-<!-- Edit Category Dialog/Drawer -->
-{#if isMobile}
- <Drawer bind:isOpen={editDialogOpen}>
- <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
- <div class="flex items-center justify-between mb-2">
- <h2 class="text-xl font-semibold tracking-tight">Modifier la Catégorie</h2>
- <button type="button" onclick={() => (editDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
- <X class="text-foreground size-5" />
- </button>
- </div>
- <p class="text-muted-foreground text-sm">Mettre à jour les détails de la catégorie</p>
- </div>
- <form method="POST" action="?/updateCategory" use:enhance={edit.enhance} class="grid gap-4 pt-4">
- <input type="hidden" name="id" value={selectedCategory?.id} />
- <div class="grid grid-cols-1 gap-4 w-full pt-6">
- {@render field("name", "Nom", editInput)}
- {@render field("displayNameFr", "Nom d'affichage", editInput)}
-                {@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput)}
- {@render field("slug", "Slug", editInput)}
- {@render field("description", "Description (facultatif)", editInput)}
- {@render field("icon", "Icône (facultatif)", editInput)}
- {@render field("color", "Couleur (facultatif)", editInput)}
- {@render field("sortOrder", "Ordre de tri", editInput)}
- <div class="flex items-center gap-3 p-3 bg-muted rounded-lg">
- <input id="editTCatPublishedM" name="published" type="checkbox" value="true" bind:checked={editPublished}
- class="w-4 h-4 text-foreground border-border-input rounded focus:ring-foreground" />
- <div>
- <label for="editTCatPublishedM" class="block text-sm font-medium text-foreground cursor-pointer">Publié</label>
- <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
- </div>
- </div>
- </div>
- <div class="flex w-full justify-end gap-3 pt-2">
- <button type="button" onclick={() => (editDialogOpen = false)}
- class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <SendButton busy={edit.busy} doing="Enregistrement…"
- class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Enregistrer les Modifications</SendButton>
- </div>
- <SendProblem problem={edit.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
- </form>
- </Drawer>
-{:else}
- <Modal bind:isOpen={editDialogOpen} title="Modifier la Catégorie" description="Mettre à jour les détails de la catégorie">
- <form method="POST" action="?/updateCategory" use:enhance={edit.enhance}>
- <input type="hidden" name="id" value={selectedCategory?.id} />
- <div class="grid grid-cols-2 gap-4 w-full pt-6">
- <div class="col-span-2">{@render field("name", "Nom", editInput)}</div>
- <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", editInput)}</div>
-                <div class="col-span-2">{@render field("displayNameEn", englishAuto ? "Nom d'affichage (Anglais, facultatif)" : "Nom d'affichage (Anglais)", editInput)}</div>
- <div class="col-span-2">{@render field("slug", "Slug", editInput)}</div>
- <div class="col-span-2">{@render field("description", "Description (facultatif)", editInput)}</div>
- <div>{@render field("icon", "Icône (facultatif)", editInput)}</div>
- <div>{@render field("color", "Couleur (facultatif)", editInput)}</div>
- <div>{@render field("sortOrder", "Ordre de tri", editInput)}</div>
- </div>
- <div class="flex items-center gap-3 p-4 bg-muted rounded-lg">
- <input id="editTCatPublishedD" name="published" type="checkbox" value="true" bind:checked={editPublished}
- class="w-5 h-5 text-foreground border-border-input rounded focus:ring-foreground" />
- <div>
- <label for="editTCatPublishedD" class="block text-sm font-medium text-foreground cursor-pointer">Publié</label>
- <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
- </div>
- </div>
- <div class="flex w-full justify-end gap-3 pt-2">
- <button type="button" onclick={() => (editDialogOpen = false)}
- class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
- <SendButton busy={edit.busy} doing="Enregistrement…"
- class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Enregistrer les Modifications</SendButton>
- </div>
- <SendProblem problem={edit.problem} />
- </form>
- </Modal>
-{/if}
+	<label for="{of}En" class="block text-sm font-medium text-foreground-alt mb-1">Nom en anglais</label>
+	<input
+		id="{of}En"
+		name="displayNameEn"
+		type="text"
+		required={!englishAuto}
+		maxlength="100"
+		placeholder={englishAuto ? 'Traduit depuis le français si vide' : ''}
+		bind:value={draft.displayNameEn}
+		class={input}
+	/>
+	<FieldRefusal {send} name="displayNameEn" of="{of}En" />
+
+	<label class="flex min-h-11 items-center gap-3 text-sm font-medium text-foreground cursor-pointer">
+		<input name="published" type="checkbox" value="true" bind:checked={draft.published} class="size-5 rounded border-border-input" />
+		Afficher sur le site
+	</label>
+{/snippet}
+
+{#snippet buttons(busy: boolean, doing: string, confirm: string, cancel: () => void)}
+	<div class="flex flex-wrap justify-end gap-3 mt-4">
+		<button type="button" onclick={cancel} class="min-h-11 px-5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
+			Annuler
+		</button>
+		<SendButton {busy} {doing} class="min-h-11 px-5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
+			{confirm}
+		</SendButton>
+	</div>
+{/snippet}
+
+<Modal bind:isOpen={createDialogOpen} title="Nouvelle catégorie">
+	<form method="POST" action="?/createCategory" use:enhance={create.enhance}>
+		{@render fields(create, 'newCategory', newDraft)}
+		{@render buttons(create.busy, 'Création…', 'Créer la catégorie', () => {
+			emptyKeptText(NEW);
+			createDialogOpen = false;
+		})}
+		<SendProblem problem={create.problem} />
+	</form>
+</Modal>
+
+<Modal bind:isOpen={editDialogOpen} title="Modifier la catégorie">
+	{#if editDraft}
+		<form method="POST" action="?/updateCategory" use:enhance={edit.enhance}>
+			<input type="hidden" name="id" value={editingId} />
+			{@render fields(edit, 'editCategory', editDraft)}
+			{@render buttons(edit.busy, 'Enregistrement…', 'Enregistrer les modifications', () => {
+				emptyKeptText(keyOf(editingId));
+				editDialogOpen = false;
+			})}
+			<SendProblem problem={edit.problem} />
+		</form>
+	{/if}
+</Modal>
+
+<Modal bind:isOpen={inUseOpen} title="Cette catégorie a des talents" description={inUse ? inUseText(inUse) : ''}>
+	<div class="flex justify-end">
+		<button type="button" onclick={() => (inUseOpen = false)} class="min-h-11 px-5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
+			Fermer
+		</button>
+	</div>
+</Modal>
 
 <Question bind:this={question} />

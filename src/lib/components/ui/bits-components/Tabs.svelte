@@ -21,7 +21,8 @@
     }: Props = $props();
 
     // Forward value binding to bits-ui Tabs primitive
-    let valueBinding = $state(value);
+    // Follows `value` too, which an address changes without a tab being pressed.
+    let valueBinding = $derived(value);
 </script>
 
 <TabsPrimitive.Root

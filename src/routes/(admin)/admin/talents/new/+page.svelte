@@ -35,11 +35,11 @@
 
     const create = sending({
         // This page holds only the form: read again, it would be empty and say nothing.
-        says: { then: 'Regardez dans «\u00a0Équipe\u00a0» si le talent est créé avant de réessayer.' },
+        says: { then: 'Regardez dans «\u00a0Talents\u00a0» si le talent est créé avant de réessayer.' },
         done: async ({ success }) => {
             toast.success('Succès', success ?? 'Talent créé');
             // In place of the form: a way back must not find it sent.
-            await goto('/admin/team', { replace: true });
+            await goto('/admin/talents', { replace: true });
             return false;
         },
     });
@@ -84,7 +84,7 @@
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
- <BackLink href="/admin/team" />
+ <BackLink href="/admin/talents" />
  <div class="flex items-start gap-3 mb-8">
   <div>
   <h1 class="text-3xl lg:text-4xl font-bold mb-2">Ajouter un Talent</h1>
@@ -599,7 +599,7 @@
                         Ajouter le Talent
                     </SendButton>
                     <a
-                        href="/admin/team"
+                        href="/admin/talents"
                         class="flex-1 px-6 py-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium text-center"
                     >
                         Annuler
