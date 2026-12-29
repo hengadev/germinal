@@ -563,7 +563,7 @@
 	<!-- Uploaded Media Grid (for multiple mode) -->
 	{#if mode === 'multiple' && uploadedMedia.length > 0}
 		{#if onReorder}
-			<p class="mt-4 text-xs text-foreground-alt">Changez l’ordre avec les flèches, ou en glissant à la souris.</p>
+			<p class="mt-4 text-xs text-foreground-alt">Changez l’ordre avec « Avancer » et « Reculer », ou en glissant à la souris.</p>
 		{/if}
 		<div class="media-grid">
 			{#each uploadedMedia as media, index (media.id)}

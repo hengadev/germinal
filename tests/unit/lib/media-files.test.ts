@@ -7,16 +7,16 @@ const bytes = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(
 describe('the sentences about sizes and formats', () => {
 	it('writes the limits before the choice', () => {
 		expect(limitsHint(['photo', 'video'], limits)).toEqual([
-			'JPEG, PNG, WebP ou GIF · 10 Mo maximum',
-			'MP4, WebM ou MOV · 50 Mo maximum',
+			'JPEG, PNG, WebP ou GIF · 10\u00a0Mo maximum',
+			'MP4, WebM ou MOV · 50\u00a0Mo maximum',
 		]);
-		expect(limitsHint(['photo'], { ...limits, photo: 2.5 * MO })).toEqual(['JPEG, PNG, WebP ou GIF · 2,5 Mo maximum']);
+		expect(limitsHint(['photo'], { ...limits, photo: 2.5 * MO })).toEqual(['JPEG, PNG, WebP ou GIF · 2,5\u00a0Mo maximum']);
 	});
 
 	it('names the weight and the maximum', () => {
-		expect(weightRefusal('video', 64 * MO, limits)).toBe('Cette vidéo est trop lourde : 64 Mo. Maximum : 50 Mo.');
+		expect(weightRefusal('video', 64 * MO, limits)).toBe('Cette vidéo est trop lourde : 64\u00a0Mo. Maximum : 50\u00a0Mo.');
 		// One byte over never reads as heavy as the maximum.
-		expect(weightRefusal('photo', 10 * MO + 1, limits)).toBe('Cette photo est trop lourde : 10,1 Mo. Maximum : 10 Mo.');
+		expect(weightRefusal('photo', 10 * MO + 1, limits)).toBe('Cette photo est trop lourde : 10,1\u00a0Mo. Maximum : 10\u00a0Mo.');
 	});
 
 	it('names the formats the field takes', () => {

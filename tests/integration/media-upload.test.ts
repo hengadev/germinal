@@ -67,11 +67,11 @@ describe('the limits, by kind of file', () => {
 		expect(mediaLimits()).toEqual({ photo: 10 * MO, video: 50 * MO });
 		expect(await send(fileOf(JPEG, 12 * MO, 'a.jpg', 'image/jpeg'))).toMatchObject({
 			status: 400,
-			message: 'Cette photo est trop lourde : 12 Mo. Maximum : 10 Mo.',
+			message: 'Cette photo est trop lourde : 12\u00a0Mo. Maximum : 10\u00a0Mo.',
 		});
 		expect((await send(fileOf(MP4, 12 * MO, 'a.mp4', 'video/mp4'))).status).toBe(201);
 		expect(await send(fileOf(MP4, 51 * MO, 'b.mp4', 'video/mp4'))).toMatchObject({
-			message: 'Cette vidéo est trop lourde : 51 Mo. Maximum : 50 Mo.',
+			message: 'Cette vidéo est trop lourde : 51\u00a0Mo. Maximum : 50\u00a0Mo.',
 		});
 	});
 
@@ -79,7 +79,7 @@ describe('the limits, by kind of file', () => {
 		env.MAX_FILE_SIZE = 10 * MO;
 		expect(mediaLimits()).toEqual({ photo: 10 * MO, video: 10 * MO });
 		expect(await send(fileOf(MP4, 12 * MO, 'a.mp4', 'video/mp4'))).toMatchObject({
-			message: 'Cette vidéo est trop lourde : 12 Mo. Maximum : 10 Mo.',
+			message: 'Cette vidéo est trop lourde : 12\u00a0Mo. Maximum : 10\u00a0Mo.',
 		});
 	});
 

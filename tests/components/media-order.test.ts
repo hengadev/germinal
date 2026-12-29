@@ -47,7 +47,7 @@ describe('the order without dragging', () => {
 	it('moves a photo, keeps the keyboard on it and says its new place', async () => {
 		const onReorder = vi.fn();
 		openField({ existingMedia: [photo('a'), photo('b'), photo('c')], coverId: 'c', onReorder });
-		expect(screen.getByText('Changez l’ordre avec les flèches, ou en glissant à la souris.')).toBeVisible();
+		expect(screen.getByText('Changez l’ordre avec « Avancer » et « Reculer », ou en glissant à la souris.')).toBeVisible();
 
 		const later = button('Reculer la photo 1 sur 3');
 		await fireEvent.click(later);

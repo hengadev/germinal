@@ -48,7 +48,8 @@ export function typeOfContent(head: Uint8Array): string | null {
 export const kindOfType = (type: string): MediaKind | null =>
 	MEDIA_TYPES.photo.includes(type) ? 'photo' : MEDIA_TYPES.video.includes(type) ? 'video' : null;
 
-const figure = (tenths: number) => `${String(tenths / 10).replace('.', ',')} Mo`;
+/** With a no-break space: the figure never stands alone at the end of a line. */
+const figure = (tenths: number) => `${String(tenths / 10).replace('.', ',')}\u00a0Mo`;
 
 /** « 10 Mo maximum », for each kind a field takes. */
 export function limitsHint(kinds: readonly MediaKind[], limits: MediaLimits): string[] {
