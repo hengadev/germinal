@@ -9,6 +9,9 @@
     import RowAction from "#lib/components/admin/RowAction.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
+    import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
+    import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import { isAdrift, take } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import PermissionList from "#lib/components/admin/PermissionList.svelte";
@@ -31,6 +34,8 @@
     let { form, roles }: Props = $props();
 
     const toast = getToastContext();
+    // The form of a role is under its row, or under its card: one of the two is drawn.
+    const wide = wideScreen();
 
     const activeRoles = $derived(roles.filter((r) => !r.archivedAt));
     const archivedRoles = $derived(roles.filter((r) => r.archivedAt));
@@ -110,8 +115,112 @@
     }
 </script>
 
+{#snippet permissionBadges(role: StaffRoleRow)}
+    <div class="flex flex-wrap gap-1">
+        {#if role.permissions.length === 0}
+            <span class="text-sm text-muted-foreground">Aucune permission</span>
+        {:else}
+            {#each role.permissions as perm (perm)}
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
+                    {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
+                </span>
+            {/each}
+        {/if}
+    </div>
+{/snippet}
+
+<!-- Pictures at the end of a row, words on a card. -->
+{#snippet roleActions(role: StaffRoleRow, written = false)}
+    {@const look = `inline-flex items-center justify-center min-h-11 rounded-lg transition-colors ${written ? "border border-border-input px-3 text-sm font-medium" : "min-w-9 p-2"}`}
+    {@const plain = `${look} text-foreground hover:bg-muted`}
+    <div class="flex items-center justify-end {written ? 'flex-wrap gap-2' : 'gap-1'}">
+        <button
+            type="button"
+            onclick={(event) => startEdit(role, event.currentTarget)}
+            class={plain}
+            title="Modifier" aria-label="Modifier le rôle"
+            aria-expanded={editingId === role.id}
+        >
+            {#if written}Modifier{:else}<Pencil size={16} />{/if}
+        </button>
+        {#if role.assignmentCount === 0}
+            <RowAction
+                action="?/archiveStaffRole"
+                fields={{ id: role.id }}
+                doing="Enregistrement…"
+                saved="Rôle mis à jour"
+                iconOnly={!written}
+                class={plain}
+                title="Archiver"
+                aria-label="Archiver le rôle"
+            >
+                {#if written}Archiver{:else}<Archive size={16} />{/if}
+            </RowAction>
+        {:else}
+            <button
+                type="button"
+                data-asks="archive-role"
+                onclick={(event) => askArchive(role, event.currentTarget)}
+                class={plain}
+                title="Archiver"
+                aria-label="Archiver le rôle"
+            >
+                {#if written}Archiver{:else}<Archive size={16} />{/if}
+            </button>
+        {/if}
+        {#if role.assignmentCount === 0}
+            <button
+                type="button"
+                data-asks="delete-role"
+                onclick={(event) => askDelete(role, event.currentTarget)}
+                class="{look} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+                title="Supprimer"
+                aria-label="Supprimer le rôle"
+            >
+                {#if written}Supprimer{:else}<Trash2 size={16} />{/if}
+            </button>
+        {/if}
+    </div>
+{/snippet}
+
+{#snippet editForm(role: StaffRoleRow, place: string)}
+    <form method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="space-y-4 p-4 sm:p-6 {place}">
+        <input type="hidden" name="id" value={role.id} />
+        <div>
+            <label for="edit-role-name-{role.id}" class="block text-sm font-medium text-foreground mb-2">Nom du rôle</label>
+            <input
+                id="edit-role-name-{role.id}"
+                name="name"
+                type="text"
+                bind:value={editName}
+                class="w-full min-h-11 px-3 py-2 border border-border-input rounded-lg"
+            />
+            <FieldRefusal send={edit} name="name" of="edit-role-name-{role.id}" />
+        </div>
+        <PermissionList bind:chosen={editPermissions} name="permissions" />
+        {#if role.peopleCount > 0}
+            <p class="text-sm text-foreground">
+                {role.peopleCount === 1
+                    ? 'S’applique tout de suite à la personne qui a ce rôle.'
+                    : `S’applique tout de suite aux ${role.peopleCount} personnes qui ont ce rôle.`}
+            </p>
+        {/if}
+        <div class="flex flex-wrap items-center gap-2">
+            <SendButton busy={edit.busy} doing="Enregistrement…" class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90">
+                <CheckCircle2 size={14} />
+                <span>Enregistrer</span>
+            </SendButton>
+            <button type="button" onclick={close} class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
+                <X size={14} />
+                <span>Annuler</span>
+            </button>
+        </div>
+        <SendProblem problem={edit.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
+    </form>
+{/snippet}
+
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h2>
             <p class="text-sm text-muted-foreground">
@@ -170,122 +279,34 @@
         </form>
     {/if}
 
-    <div class="bg-background border border-border-card rounded-lg overflow-hidden">
-        <!-- The width of what is seen, for the form under a row: the table may be wider. -->
-        <div class="@container overflow-x-auto">
+    {#if wide.current !== false}
+    <!-- `@container`: the width of what is seen, for the form under a row. -->
+    <SlidingBox label="Rôles" class="hidden lg:block bg-background border border-border-card rounded-lg" scrollerClass="@container">
         <table class="w-full">
             <thead class="bg-muted border-b border-border-card">
                 <tr>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Rôle</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Permissions</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Utilisation</th>
-                    <th class="px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
+                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Rôle</th>
+                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Permissions</th>
+                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Utilisation</th>
+                    <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border-card">
                 {#each activeRoles as role (role.id)}
                     <tr class="hover:bg-muted/50 transition-colors">
-                        <td class="px-6 py-4 text-sm font-medium text-foreground align-top">{role.name}</td>
-                        <td class="px-6 py-4 align-top">
-                            <div class="flex flex-wrap gap-1">
-                                {#if role.permissions.length === 0}
-                                    <span class="text-sm text-muted-foreground">Aucune permission</span>
-                                {:else}
-                                    {#each role.permissions as perm (perm)}
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
-                                            {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
-                                        </span>
-                                    {/each}
-                                {/if}
-                            </div>
+                        <td class="px-4 xl:px-6 py-4 text-sm font-medium text-foreground align-top">{role.name}</td>
+                        <td class="px-4 xl:px-6 py-4 align-top">
+                            {@render permissionBadges(role)}
                         </td>
-                        <td class="px-6 py-4 text-sm text-foreground-alt whitespace-nowrap align-top">{usage(role)}</td>
-                        <td class="px-6 py-4 align-top">
-                            <div class="flex items-center justify-end gap-1">
-                                <button
-                                    onclick={(event) => startEdit(role, event.currentTarget)}
-                                    class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
-                                    title="Modifier" aria-label="Modifier le rôle"
-                                    aria-expanded={editingId === role.id}
-                                >
-                                    <Pencil size={16} />
-                                </button>
-                                {#if role.assignmentCount === 0}
-                                    <RowAction
-                                        action="?/archiveStaffRole"
-                                        fields={{ id: role.id }}
-                                        doing="Enregistrement…"
-                                        saved="Rôle mis à jour"
-                                        iconOnly
-                                        class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
-                                        title="Archiver"
-                                        aria-label="Archiver le rôle"
-                                    >
-                                        <Archive size={16} />
-                                    </RowAction>
-                                {:else}
-                                    <button
-                                        type="button"
-                                        data-asks="archive-role"
-                                        onclick={(event) => askArchive(role, event.currentTarget)}
-                                        class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
-                                        title="Archiver"
-                                        aria-label="Archiver le rôle"
-                                    >
-                                        <Archive size={16} />
-                                    </button>
-                                {/if}
-                                {#if role.assignmentCount === 0}
-                                    <button
-                                        type="button"
-                                        data-asks="delete-role"
-                                        onclick={(event) => askDelete(role, event.currentTarget)}
-                                        class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                        title="Supprimer"
-                                        aria-label="Supprimer le rôle"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                {/if}
-                            </div>
+                        <td class="px-4 xl:px-6 py-4 text-sm text-foreground-alt whitespace-nowrap align-top">{usage(role)}</td>
+                        <td class="px-4 xl:px-6 py-4 align-top">
+                            {@render roleActions(role)}
                         </td>
                     </tr>
-                    {#if editingId === role.id}
+                    {#if editingId === role.id && wide.current}
                         <tr class="bg-muted/30">
                             <td colspan="4" class="p-0">
-                                <form method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="sticky left-0 w-[100cqw] space-y-4 p-4 sm:p-6">
-                                    <input type="hidden" name="id" value={role.id} />
-                                    <div>
-                                        <label for="edit-role-name-{role.id}" class="block text-sm font-medium text-foreground mb-2">Nom du rôle</label>
-                                        <input
-                                            id="edit-role-name-{role.id}"
-                                            name="name"
-                                            type="text"
-                                            bind:value={editName}
-                                            class="w-full min-h-11 px-3 py-2 border border-border-input rounded-lg"
-                                        />
-                                        <FieldRefusal send={edit} name="name" of="edit-role-name-{role.id}" />
-                                    </div>
-                                    <PermissionList bind:chosen={editPermissions} name="permissions" />
-                                    {#if role.peopleCount > 0}
-                                        <p class="text-sm text-foreground">
-                                            {role.peopleCount === 1
-                                                ? 'S’applique tout de suite à la personne qui a ce rôle.'
-                                                : `S’applique tout de suite aux ${role.peopleCount} personnes qui ont ce rôle.`}
-                                        </p>
-                                    {/if}
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <SendButton busy={edit.busy} doing="Enregistrement…" class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90">
-                                            <CheckCircle2 size={14} />
-                                            <span>Enregistrer</span>
-                                        </SendButton>
-                                        <button type="button" onclick={close} class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
-                                            <X size={14} />
-                                            <span>Annuler</span>
-                                        </button>
-                                    </div>
-                                    <SendProblem problem={edit.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
-                                </form>
+                                {@render editForm(role, "sticky left-0 w-[100cqw]")}
                             </td>
                         </tr>
                     {/if}
@@ -298,42 +319,75 @@
                 {/each}
             </tbody>
         </table>
+    </SlidingBox>
+    {/if}
+    {#if wide.current !== true}
+        <div class="space-y-3 lg:hidden">
+            {#each activeRoles as role (role.id)}
+                <div>
+                    {#snippet permissions()}
+                        {@render permissionBadges(role)}
+                    {/snippet}
+                    <ValuesCard
+                        title={role.name}
+                        level={3}
+                        values={[
+                            { name: "Permissions", value: permissions, wide: true },
+                            { name: "Utilisation", value: usage(role), wide: true },
+                        ]}
+                    >
+                        {#snippet actions()}
+                            {@render roleActions(role, true)}
+                        {/snippet}
+                    </ValuesCard>
+                    {#if editingId === role.id && wide.current === false}
+                        <div class="mt-1 rounded-lg border border-border-card bg-muted/30">
+                            {@render editForm(role, "")}
+                        </div>
+                    {/if}
+                </div>
+            {:else}
+                <p class="rounded-lg border border-border-card bg-background p-4 text-center text-sm text-muted-foreground">
+                    Aucun rôle actif. Créez-en un ou restaurez un rôle archivé.
+                </p>
+            {/each}
         </div>
-    </div>
+    {/if}
 
     {#if archivedRoles.length > 0}
         <div>
             <h3 class="text-md font-semibold mb-3">Rôles archivés</h3>
             <div class="bg-background border border-border-card rounded-lg divide-y divide-border-card">
                 {#each archivedRoles as role (role.id)}
-                    <div class="flex items-center justify-between px-6 py-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 xl:px-6">
                         <div>
                             <p class="text-sm font-medium text-muted-foreground">{role.name}</p>
                             <p class="text-xs text-foreground-alt">{usage(role)}</p>
                         </div>
-                        <div class="flex items-center gap-1">
+                        <div class="flex flex-wrap items-center gap-2 lg:gap-1">
                             <RowAction
                                 action="?/restoreStaffRole"
                                 fields={{ id: role.id }}
                                 doing="Enregistrement…"
                                 saved="Rôle mis à jour"
-                                iconOnly
-                                class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                                class="inline-flex items-center justify-center min-h-11 rounded-lg transition-colors border border-border-input px-3 text-sm font-medium lg:min-w-9 lg:border-0 lg:p-2 text-foreground hover:bg-muted"
                                 title="Restaurer"
                                 aria-label="Restaurer le rôle"
                             >
-                                <ArchiveRestore size={16} />
+                                <ArchiveRestore size={16} class="hidden lg:block" />
+                                <span class="lg:sr-only">Restaurer</span>
                             </RowAction>
                             {#if role.assignmentCount === 0}
                                 <button
                                     type="button"
                                     data-asks="delete-role"
                                     onclick={(event) => askDelete(role, event.currentTarget)}
-                                    class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                                    class="inline-flex items-center justify-center min-h-11 rounded-lg transition-colors border border-border-input px-3 text-sm font-medium lg:min-w-9 lg:border-0 lg:p-2 text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
                                     title="Supprimer"
                                     aria-label="Supprimer le rôle"
                                 >
-                                    <Trash2 size={16} />
+                                    <Trash2 size={16} class="hidden lg:block" />
+                                    <span class="lg:sr-only">Supprimer</span>
                                 </button>
                             {/if}
                         </div>

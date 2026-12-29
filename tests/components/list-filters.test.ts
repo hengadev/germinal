@@ -95,6 +95,15 @@ describe('Réservations', () => {
 		expect(screen.getByRole('link', { name: 'Exporter CSV' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
 	});
 
+	it('keeps its cards up to 1279 px, the table in its box from there', () => {
+		const row = { id: 'b1', guestName: 'Clémence Rault', quantity: 2, totalAmount: 5000, currency: 'EUR', status: 'confirmed', origin: 'online', paymentStatus: 'none', createdAt: '2026-12-22T10:00:00Z', arrived: 0 };
+		goTo('/admin/reservations');
+		render(Reservations, { data: { ...data, found: 1, reservations: [row] } as never });
+		const frame = screen.getByRole('table').parentElement!.parentElement!;
+		expect(frame).toHaveClass('hidden', 'xl:block');
+		expect(frame.nextElementSibling).toHaveClass('xl:hidden');
+	});
+
 	it('opens a booking from anywhere in its row, and leaves the name to its link', async () => {
 		goTo('/admin/reservations');
 		const row = {

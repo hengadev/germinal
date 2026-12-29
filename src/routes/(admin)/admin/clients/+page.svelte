@@ -5,6 +5,7 @@
 	import { guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import Pages from '#lib/components/admin/Pages.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -131,64 +132,62 @@
 		</div>
 	{:else}
 		<!-- Table view for desktop -->
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
-			<div class="overflow-x-auto">
-				<table class="w-full">
-					<thead class="bg-muted border-b border-border-card">
-						<tr>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Client</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Visites</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">No-shows</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Dernière visite</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">À venir</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Infolettre</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-border-card">
-						{#each data.guests as guest (guest.email)}
-							<tr class="hover:bg-muted/50">
-								<td class="px-6 py-4">
-									<a href="/admin/clients/{guestKeyFromEmail(guest.email)}" class="font-medium text-foreground hover:underline">{guest.name}</a>
-									<p class="text-sm text-muted-foreground">{guest.email}</p>
-									{#if guest.tags.length > 0}
-										<div class="mt-1 flex flex-wrap gap-1">
-											{#each guest.tags as tag (tag)}
-												<span class="inline-block px-2 py-0.5 rounded-full bg-muted text-xs text-foreground-alt">{tag}</span>
-											{/each}
-										</div>
-									{/if}
-								</td>
-								<td class="px-6 py-4 text-foreground">{guest.visits}</td>
-								<td class="px-6 py-4 text-foreground">{guest.guestsArrived}</td>
-								<td class="px-6 py-4 text-foreground">{guest.noShows}</td>
-								<td class="px-6 py-4 text-foreground">
-									{#if guest.amounts.length === 0}
-										—
-									{:else}
-										{#each guest.amounts as amount (amount.currency)}
-											<div>{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</div>
+		<SlidingBox label="Clients" class="bg-background rounded-lg border border-border-card hidden lg:block">
+			<table class="w-full">
+				<thead class="bg-muted border-b border-border-card">
+					<tr>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Client</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Visites</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">No-shows</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Dernière visite</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">À venir</th>
+							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Infolettre</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-border-card">
+					{#each data.guests as guest (guest.email)}
+						<tr class="hover:bg-muted/50">
+							<td class="px-6 py-4">
+								<a href="/admin/clients/{guestKeyFromEmail(guest.email)}" class="font-medium text-foreground hover:underline">{guest.name}</a>
+								<p class="text-sm text-muted-foreground">{guest.email}</p>
+								{#if guest.tags.length > 0}
+									<div class="mt-1 flex flex-wrap gap-1">
+										{#each guest.tags as tag (tag)}
+											<span class="inline-block px-2 py-0.5 rounded-full bg-muted text-xs text-foreground-alt">{tag}</span>
 										{/each}
-									{/if}
-								</td>
-								<td class="px-6 py-4 text-foreground">{guest.lastVisit ? shortDate(guest.lastVisit, guest.lastVisitTimeZone) : '—'}</td>
-								<td class="px-6 py-4 text-foreground">{guest.upcoming}</td>
-								<td class="px-6 py-4 text-foreground">
-									{#if guest.newsletter === null}
-										—
-									{:else if guest.newsletter.subscribed}
-										Abonné{#if guest.newsletter.since}<span class="block text-xs text-muted-foreground">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
-									{:else}
-										Désabonné
-									{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</div>
+									</div>
+								{/if}
+							</td>
+							<td class="px-6 py-4 text-foreground">{guest.visits}</td>
+							<td class="px-6 py-4 text-foreground">{guest.guestsArrived}</td>
+							<td class="px-6 py-4 text-foreground">{guest.noShows}</td>
+							<td class="px-6 py-4 text-foreground">
+								{#if guest.amounts.length === 0}
+									—
+								{:else}
+									{#each guest.amounts as amount (amount.currency)}
+										<div>{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</div>
+									{/each}
+								{/if}
+							</td>
+							<td class="px-6 py-4 text-foreground">{guest.lastVisit ? shortDate(guest.lastVisit, guest.lastVisitTimeZone) : '—'}</td>
+							<td class="px-6 py-4 text-foreground">{guest.upcoming}</td>
+							<td class="px-6 py-4 text-foreground">
+								{#if guest.newsletter === null}
+									—
+								{:else if guest.newsletter.subscribed}
+									Abonné{#if guest.newsletter.since}<span class="block text-xs text-muted-foreground">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
+								{:else}
+									Désabonné
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</SlidingBox>
 
 		<!-- Card view for mobile -->
 		<div class="lg:hidden space-y-4">

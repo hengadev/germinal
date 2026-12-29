@@ -170,7 +170,7 @@ describe('an Event of 1 000 € paid, 96 € given back in full and 28,50 € in
 	it('brings 875,50 € on Bilan, on its line and in the total', async () => {
 		const page = await readBilan();
 		expect(page).toMatch(/Braises Terminé le .*? — 875,50 € Total /);
-		expect(page).toMatch(/ Total \d.*? 875,50 € Moyennes/);
+		expect(page).toMatch(/ Total \d.*? 875,50 € /);
 	});
 
 	it('brings 875,50 € on its own tab', async () => {
@@ -233,7 +233,7 @@ describe('an Event paid in every way', () => {
 		expect(page).toMatch(/Table d’hiver Terminé le [^€]*? — 470,50 € 175,00 \$US /);
 		expect(page).toMatch(/Fournée Terminé le [^€]*? — 17,00 € /);
 		// 470,50 + 17,00.
-		expect(page).toMatch(/ Total \d[^€]*? 487,50 € 175,00 \$US Moyennes/);
+		expect(page).toMatch(/ Total \d[^€]*? 487,50 € 175,00 \$US /);
 	});
 
 	it('Bilan asks the database as many times for three Events as for two', async () => {

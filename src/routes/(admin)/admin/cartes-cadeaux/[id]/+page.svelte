@@ -6,6 +6,8 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
@@ -26,6 +28,8 @@
 		refund: 'Remboursement',
 		admin_adjustment: 'Ajustement admin'
 	};
+
+	const signedAmount = (cents: number) => `${cents < 0 ? '−' : '+'}${formatCurrency(Math.abs(cents), 'EUR', 'fr-FR')}`;
 
 	const statusLabel = $derived(
 		card.status === 'cancelled'
@@ -181,35 +185,54 @@
 			{#if data.ledger.length === 0}
 				<p class="px-6 py-12 text-center text-muted-foreground">Aucun mouvement. Solde intact.</p>
 			{:else}
-				<div class="overflow-x-auto">
+				<SlidingBox label="Relevé" class="hidden lg:block">
 					<table class="w-full">
 						<thead class="bg-muted border-b border-border-card">
 							<tr>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Date</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Motif</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Réservation</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Par</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Date</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Motif</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Réservation</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Par</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border-card">
 							{#each data.ledger as row (row.id)}
 								<tr>
-									<td class="px-6 py-4 text-foreground">{formatDateTime(row.createdAt)}</td>
-									<td class="px-6 py-4 text-foreground">{reasonLabels[row.reason] ?? row.reason}</td>
-									<td class="px-6 py-4 font-medium {row.amount < 0 ? 'text-foreground' : 'text-foreground'}">
-										{row.amount < 0 ? '−' : '+'}{formatCurrency(Math.abs(row.amount), 'EUR', 'fr-FR')}
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{formatDateTime(row.createdAt)}</td>
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{reasonLabels[row.reason] ?? row.reason}</td>
+									<td class="px-2.5 xl:px-6 py-4 font-medium {row.amount < 0 ? 'text-foreground' : 'text-foreground'}">
+										{signedAmount(row.amount)}
 									</td>
-									<td class="px-6 py-4 text-foreground">
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">
 										{#if row.reservationId}
 											<a href="/admin/reservations/{row.reservationId}" class="text-foreground hover:underline">Voir</a>
 										{:else}—{/if}
 									</td>
-									<td class="px-6 py-4 text-foreground">{row.actorName ?? '—'}</td>
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{row.actorName ?? '—'}</td>
 								</tr>
 							{/each}
 						</tbody>
 					</table>
+				</SlidingBox>
+				<div class="space-y-3 p-3 lg:hidden">
+					{#each data.ledger as row (row.id)}
+						{#snippet booking()}
+							{#if row.reservationId}
+								<a href="/admin/reservations/{row.reservationId}" class="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2">Voir</a>
+							{:else}—{/if}
+						{/snippet}
+						<ValuesCard
+							title={formatDateTime(row.createdAt)}
+							level={3}
+							values={[
+								{ name: 'Montant', value: signedAmount(row.amount), large: true },
+								{ name: 'Motif', value: reasonLabels[row.reason] ?? row.reason },
+								{ name: 'Réservation', value: booking },
+								{ name: 'Par', value: row.actorName }
+							]}
+						/>
+					{/each}
 				</div>
 			{/if}
 		</div>

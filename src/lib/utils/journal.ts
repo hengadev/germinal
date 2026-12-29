@@ -143,6 +143,7 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	// With the prices of an Event: a code is set in its editor.
 	'promo_code.create': 'evenements',
 	'promo_code.deactivate': 'evenements',
+	'promo_code.reactivate': 'evenements',
 	'account.create': 'comptes',
 	'account.update': 'comptes',
 	'account.deactivate': 'comptes',
@@ -672,10 +673,11 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 
 	switch (line.action) {
 		case 'promo_code.create':
-		case 'promo_code.deactivate': {
+		case 'promo_code.deactivate':
+		case 'promo_code.reactivate': {
 			const code = text(meta.code);
 			const off = line.action === 'promo_code.create' ? reduction(meta) : null;
-			const done = line.action === 'promo_code.create' ? 'créé' : 'désactivé';
+			const done = { 'promo_code.create': 'créé', 'promo_code.deactivate': 'désactivé', 'promo_code.reactivate': 'réactivé' }[line.action];
 			const what = `Code promo${code ? ` ${code}` : ''} ${done}${off ? ` (${off})` : ''}`;
 			return [{ text: `${what} · ` }, event(meta.eventId)];
 		}

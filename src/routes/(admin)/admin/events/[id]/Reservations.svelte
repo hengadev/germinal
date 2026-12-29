@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
+	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Ticket, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
+	import { dateTime, hourOf, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import {
 		balanceToCollect,
@@ -11,6 +11,8 @@
 	} from '#lib/utils/balance-due.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { oneOf } from '#lib/utils/one-of.ts';
 	import { depositRuleOf, paymentWayOf } from '#lib/utils/pricing.ts';
@@ -94,6 +96,9 @@
 	let seatingBalanceTotal = $derived(
 		seatingFilter ? totalBalanceToCollect(filteredReservations) : null
 	);
+
+	const th = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
+	const td = 'px-2 first:pl-4 last:pr-4 py-1.5';
 </script>
 
 <!-- Filters and Search -->
@@ -151,7 +156,7 @@
 	<!-- Results count -->
 	<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
 		<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-			<span>Affichage de {filteredReservations.length} sur {data.reservations.length} réservations</span>
+			<span>{filteredReservations.length} sur {data.reservations.length} réservations</span>
 			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations.length > 0}
 				<span>
 					Reste à encaisser sur place (réservations confirmées) :
@@ -176,85 +181,45 @@
 		<p class="text-muted-foreground">Aucune réservation n'a encore été faite</p>
 	</div>
 {:else}
-	<!-- Table view for desktop -->
-	<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
+	<!-- Table view for desktop: two lines per fact at most, so that every column fits. -->
+	<SlidingBox label="Réservations" class="bg-background rounded-lg border border-border-card hidden lg:block">
 		<table class="w-full">
 			<thead class="bg-muted border-b border-border-card">
 				<tr>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Invité
-					</th>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Session
-					</th>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Quantité & Total
-					</th>
+					<th class={th}>Invité</th>
+					<th class={th}>Session</th>
+					<th class={th}>Quantité & Total</th>
 					{#if showsBalance}
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Reste à régler
-						</th>
+						<th class={th}>Reste à régler</th>
 					{/if}
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Statut
-					</th>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Paiement
-					</th>
-					<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Date
-					</th>
-					<th class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-						Actions
-					</th>
+					<th class={th}>Statut</th>
+					<th class={th}>Paiement</th>
+					<th class={th}>Date</th>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border-card">
-				{#each filteredReservations as reservation}
-					{@const statusBadge = getStatusBadge(reservation.status)}
+				{#each filteredReservations as reservation (reservation.id)}
 					{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
 					{@const balance = balanceToCollect(reservation)}
-					<tr class="hover:bg-muted transition-colors">
-						<td class="px-6 py-4">
-							<div class="flex items-center gap-3">
-								<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-									<User size={18} class="text-muted-foreground" />
-								</div>
-								<div>
-									<div class="font-medium text-foreground">{reservation.guestName}</div>
-									<div class="text-sm text-muted-foreground flex items-center gap-1">
-										<Mail size={12} />
-										{reservation.guestEmail}
-									</div>
-								</div>
-							</div>
+					<tr class="hover:bg-muted transition-colors text-sm">
+						<td class={td}>
+							<a href="/admin/reservations/{reservation.id}" class="block max-w-44 break-words font-medium text-foreground underline underline-offset-2">{reservation.guestName}</a>
+							<div class="max-w-44 truncate text-muted-foreground" title={reservation.guestEmail}>{reservation.guestEmail}</div>
 						</td>
-						<td class="px-6 py-4">
-							<div class="text-sm">
-								<div class="font-medium text-foreground">{wholeHours(reservation.sessionTitle)}</div>
-								{#if reservation.titled}
-									<div class="text-muted-foreground text-xs mt-1">
-										{shortDate(reservation.sessionStartTime, data.event.timeZone)}
-									</div>
-								{/if}
-							</div>
+						<td class={td}>
+							<div class="max-w-44 line-clamp-2 break-words font-medium text-foreground" title={reservation.sessionTitle}>{wholeHours(reservation.sessionTitle)}</div>
+							{#if reservation.titled}
+								<div class="whitespace-nowrap text-xs text-muted-foreground">{shortDate(reservation.sessionStartTime, data.event.timeZone)}</div>
+							{/if}
 						</td>
-						<td class="px-6 py-4">
-							<div class="text-sm">
-								<div class="flex items-center gap-2 text-foreground">
-									<Ticket size={14} />
-									<span class="font-medium">{reservation.quantity}</span>
-								</div>
-								<div class="text-muted-foreground text-xs">
-									{reservation.arrived} / {reservation.quantity} arrivés
-								</div>
-								<div class="text-foreground">
-									{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
-								</div>
+						<td class="{td} whitespace-nowrap">
+							<div class="text-foreground">
+								<span class="font-medium">{reservation.quantity}</span> · {formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 							</div>
+							<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivés</div>
 						</td>
 						{#if showsBalance}
-							<td class="px-6 py-4 text-sm">
+							<td class="{td} whitespace-nowrap">
 								{#if balance === null}
 									<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
 								{:else}
@@ -262,160 +227,102 @@
 								{/if}
 							</td>
 						{/if}
-						<td class="px-6 py-4">
-							<div class="flex items-center gap-2">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {statusBadge.class} rounded-full">
-									{#if statusBadge.icon}
-										<svelte:component this={statusBadge.icon} size={12} />
-									{/if}
-									{statusBadge.text}
-								</span>
-								{#if reservation.origin === 'walk_in'}
-									<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-blue-50 text-blue-700 rounded-full">
-										<Footprints size={12} />
-										Walk-in
-									</span>
-								{/if}
-								{#if reservation.isComp}
-									<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-purple-50 text-purple-700 rounded-full">
-										<Gift size={12} />
-										Invitation
-									</span>
-								{/if}
-								{#if reservation.balanceSettledAt}
-									<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">
-										<BadgeCheck size={12} />
-										Solde réglé
-									</span>
-								{/if}
-								<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} />
+						<td class={td}>
+							<div class="flex min-w-32 flex-wrap items-center gap-1">
+								{@render badges(reservation)}
 							</div>
 						</td>
-						<td class="px-6 py-4">
-							<div class="flex items-center gap-2">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {paymentBadge.class} rounded-full">
-									{reservation.isComp ? 'Invitation' : paymentBadge.text}
-								</span>
-							</div>
+						<td class={td}>
+							<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
+								{reservation.isComp ? 'Invitation' : paymentBadge.text}
+							</span>
 						</td>
-						<td class="px-6 py-4">
-							<div class="text-sm text-foreground-alt">
-								{dateTime(reservation.createdAt, PARIS)}
-							</div>
-						</td>
-						<td class="px-6 py-4">
-							<div class="flex items-center justify-end gap-2">
-								<a
-									href="/admin/reservations/{reservation.id}"
-									class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-									title="Voir Détails"
-								>
-									<Eye size={18} />
-								</a>
-							</div>
+						<td class="{td} whitespace-nowrap text-foreground-alt">
+							<div>{shortDate(reservation.createdAt, PARIS)}</div>
+							<div class="text-muted-foreground">{hourOf(reservation.createdAt, PARIS)}</div>
 						</td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
-	</div>
+	</SlidingBox>
 
 	<!-- Card view for mobile -->
 	<div class="lg:hidden space-y-4">
-		{#each filteredReservations as reservation}
-			{@const statusBadge = getStatusBadge(reservation.status)}
+		{#each filteredReservations as reservation (reservation.id)}
 			{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
 			{@const balance = balanceToCollect(reservation)}
-			<div class="bg-background rounded-lg border border-border-card p-4">
-				<div class="flex items-start gap-3 mb-3">
-					<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
-						<User size={18} class="text-muted-foreground" />
-					</div>
-					<div class="flex-1 min-w-0">
-						<!-- The name has its own line: the labels never take its place. -->
-						<div class="mb-1">
-							<h2 class="font-semibold text-foreground break-words">
-								{reservation.guestName}
-							</h2>
-							<div class="mt-1 flex flex-wrap items-center gap-1">
-								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
-									{#if statusBadge.icon}
-										<svelte:component this={statusBadge.icon} size={10} />
-									{/if}
-									{statusBadge.text}
-								</span>
-								{#if reservation.origin === 'walk_in'}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-50 text-blue-700 rounded-full">
-										<Footprints size={10} />
-										Walk-in
-									</span>
-								{/if}
-								{#if reservation.isComp}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-50 text-purple-700 rounded-full">
-										<Gift size={10} />
-										Invitation
-									</span>
-								{/if}
-								{#if reservation.balanceSettledAt}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700 rounded-full">
-										<BadgeCheck size={10} />
-										Solde réglé
-									</span>
-								{/if}
-								<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} compact />
-							</div>
-						</div>
-						<p class="text-sm text-muted-foreground truncate">{reservation.guestEmail}</p>
-					</div>
+			{#snippet under()}
+				<div class="flex flex-wrap items-center gap-1">
+					{@render badges(reservation)}
 				</div>
-
-				<div class="grid grid-cols-2 gap-3 mb-3">
-					<div>
-						<div class="text-xs text-muted-foreground">Session</div>
-						<div class="text-sm font-medium text-foreground truncate">{wholeHours(reservation.sessionTitle)}</div>
-					</div>
-					<div>
-						<div class="text-xs text-muted-foreground">Tickets</div>
-						<div class="text-sm font-medium text-foreground">
-							{reservation.quantity}
-							<span class="font-normal text-muted-foreground">· {reservation.arrived} arrivés</span>
-						</div>
-					</div>
-					<div>
-						<div class="text-xs text-muted-foreground">Total</div>
-						<div class="text-sm font-medium text-foreground">
-							{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
-						</div>
-					</div>
-					{#if showsBalance}
-						<div>
-							<div class="text-xs text-muted-foreground">Reste à régler</div>
-							<div class="text-sm font-medium text-foreground">
-								{balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR')}
-							</div>
-						</div>
-					{/if}
-					<div>
-						<div class="text-xs text-muted-foreground">Paiement</div>
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
-							{paymentBadge.text}
-						</span>
-					</div>
-				</div>
-
-				<div class="flex items-center justify-between pt-3 border-t border-border-card">
-					<div class="text-xs text-muted-foreground">
-						{dateTime(reservation.createdAt, PARIS)}
-					</div>
-					<a
-						href="/admin/reservations/{reservation.id}"
-						class="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-					>
-						Voir Détails
-						<ArrowRight size={14} />
-					</a>
-				</div>
-			</div>
+				<p class="mt-1 break-all text-sm text-muted-foreground">{reservation.guestEmail}</p>
+			{/snippet}
+			{#snippet payment()}
+				<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
+					{reservation.isComp ? 'Invitation' : paymentBadge.text}
+				</span>
+			{/snippet}
+			{#snippet actions()}
+				<a
+					href="/admin/reservations/{reservation.id}"
+					class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+				>
+					Voir Détails
+					<ArrowRight size={14} />
+				</a>
+			{/snippet}
+			<ValuesCard
+				title={reservation.guestName}
+				href="/admin/reservations/{reservation.id}"
+				{under}
+				{actions}
+				values={[
+					{
+						name: 'Session',
+						value: reservation.titled
+							? `${wholeHours(reservation.sessionTitle)} · ${shortDate(reservation.sessionStartTime, data.event.timeZone)}`
+							: wholeHours(reservation.sessionTitle),
+						wide: true
+					},
+					{ name: 'Total', value: formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR'), large: true },
+					...(showsBalance
+						? [{ name: 'Reste à régler', value: balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR'), large: true }]
+						: []),
+					{ name: 'Tickets', value: `${reservation.quantity} · ${reservation.arrived} arrivés` },
+					{ name: 'Paiement', value: payment },
+					{ name: 'Date', value: dateTime(reservation.createdAt, PARIS), wide: true }
+				]}
+			/>
 		{/each}
 	</div>
 {/if}
+
+{#snippet badges(reservation: any)}
+	{@const statusBadge = getStatusBadge(reservation.status)}
+	<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
+		{#if statusBadge.icon}
+			<statusBadge.icon size={12} />
+		{/if}
+		{statusBadge.text}
+	</span>
+	{#if reservation.origin === 'walk_in'}
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-50 text-blue-700 rounded-full">
+			<Footprints size={12} />
+			Walk-in
+		</span>
+	{/if}
+	{#if reservation.isComp}
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-50 text-purple-700 rounded-full">
+			<Gift size={12} />
+			Invitation
+		</span>
+	{/if}
+	{#if reservation.balanceSettledAt}
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700 rounded-full">
+			<BadgeCheck size={12} />
+			Solde réglé
+		</span>
+	{/if}
+	<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} compact />
+{/snippet}

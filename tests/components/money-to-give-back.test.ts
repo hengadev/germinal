@@ -34,42 +34,44 @@ const alert = (changes: object) => ({
 	kind: 'refund_failed', reservationId: 'r1', guestName: 'Elio Conti', eventTitle: 'Dîner', seatingStart: '2026-12-20T19:00:00Z',
 	amount: 3500, currency: 'EUR', detail: 'Paiement déjà remboursé', stripeSays: null, guestWasTold: false, href: '/admin/reservations/r1', ...changes,
 });
+/** The page draws a table and cards, one hidden by the style sheet: these read the table. */
+const table = () => within(screen.getByRole('table'));
 const toDo = (changes: object) => render(WithToasts, { component: ToDo, data: { alerts: [alert(changes)] } });
 
 describe('À traiter', () => {
 	it('gives the reason in French, and nothing to unfold when it is known', () => {
 		toDo({});
-		expect(screen.getByText('Paiement déjà remboursé')).toBeVisible();
+		expect(table().getByText('Paiement déjà remboursé')).toBeVisible();
 		expect(document.querySelector('details')).toBeNull();
 	});
 
 	it('folds the sentence of Stripe under a reason that it does not know', async () => {
 		toDo({ detail: 'Refus de Stripe, voir le détail', stripeSays: 'Something went wrong.' });
-		expect(screen.getByText('Refus de Stripe, voir le détail')).toBeVisible();
-		const folded = screen.getByText('Something went wrong.').closest('details')!;
+		expect(table().getByText('Refus de Stripe, voir le détail')).toBeVisible();
+		const folded = table().getByText('Something went wrong.').closest('details')!;
 		expect(folded.open).toBe(false);
 	});
 
 	it('says that the guest was told of a refund that did not come', () => {
 		toDo({ guestWasTold: true });
-		expect(screen.getByText(/le client a été prévenu d’un remboursement qui n’est pas venu/)).toBeVisible();
+		expect(table().getByText(/le client a été prévenu d’un remboursement qui n’est pas venu/)).toBeVisible();
 	});
 
 	it('a dispute leads to Stripe, in a new tab, and to the booking', () => {
 		toDo({ kind: 'dispute_open', href: 'https://dashboard.stripe.com/disputes/dp_1' });
-		const answer = screen.getByRole('link', { name: 'Répondre dans Stripe ↗' });
+		const answer = table().getByRole('link', { name: 'Répondre dans Stripe ↗' });
 		expect(answer).toHaveAttribute('href', 'https://dashboard.stripe.com/disputes/dp_1');
 		expect(answer).toHaveAttribute('target', '_blank');
-		const booking = screen.getByRole('link', { name: 'Voir la réservation' });
+		const booking = table().getByRole('link', { name: 'Voir la réservation' });
 		expect(booking).toHaveAttribute('href', '/admin/reservations/r1');
 		expect(booking).not.toHaveAttribute('target');
-		expect(screen.queryByRole('link', { name: 'Ouvrir' })).toBeNull();
+		expect(table().queryByRole('link', { name: 'Ouvrir' })).toBeNull();
 	});
 });
 
 describe('« C’est rendu »', () => {
 	const open = async () => {
-		await fireEvent.click(screen.getByRole('button', { name: 'C’est rendu' }));
+		await fireEvent.click(screen.getAllByRole('button', { name: 'C’est rendu' })[0]); // the table's on À traiter
 		const dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByRole('heading')).toBeVisible());
 		return within(dialog);
@@ -132,7 +134,7 @@ describe('« C’est rendu »', () => {
 describe('« C’est rendu » on a refused refund', () => {
 	const refused = () => toDo({ refusedUpTo: 3500 });
 	const open = async () => {
-		await fireEvent.click(screen.getByRole('button', { name: 'C’est rendu' }));
+		await fireEvent.click(table().getByRole('button', { name: 'C’est rendu' }));
 		const dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByRole('heading')).toBeVisible());
 		return within(dialog);
@@ -140,10 +142,10 @@ describe('« C’est rendu » on a refused refund', () => {
 
 	it('is next to « Ouvrir », and not there for a request without an answer', () => {
 		refused();
-		expect(screen.getByRole('button', { name: 'C’est rendu' }).parentElement).toContainElement(screen.getByRole('link', { name: 'Ouvrir' }));
+		expect(table().getByRole('button', { name: 'C’est rendu' }).parentElement).toContainElement(table().getByRole('link', { name: 'Ouvrir' }));
 		cleanup();
 		toDo({ unanswered: true });
-		expect(screen.queryByRole('button', { name: 'C’est rendu' })).toBeNull();
+		expect(table().queryByRole('button', { name: 'C’est rendu' })).toBeNull();
 	});
 
 	it('names the amount and the Guest, has two answers, and « Retour » writes nothing', async () => {

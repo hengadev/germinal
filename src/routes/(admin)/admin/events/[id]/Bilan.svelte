@@ -9,6 +9,8 @@
 	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { paymentWayOf } from '#lib/utils/pricing.ts';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 
 	interface AttendanceCategory {
 		parties: number;
@@ -68,6 +70,21 @@
 	// As on the page Bilan: once it is over without a single arrival, nobody can tell who came.
 	const checkInUsed = $derived(!data.over || (data.attendance?.totals.arrived ?? 0) > 0);
 
+	const tables = (category: AttendanceCategory) => `${category.parties} · ${category.guests}`;
+
+	/** The columns of the table that a card says, in their order. */
+	function figures(row: { booked: number; walkIns: AttendanceCategory; comps: AttendanceCategory }, arrived: number | string, noShows: number | string) {
+		return [
+			{ name: 'Réservés', value: row.booked, large: true },
+			{ name: 'Arrivés', value: arrived, large: true },
+			{ name: 'No-shows', value: noShows },
+			{ name: 'Walk-ins', value: tables(row.walkIns) },
+			{ name: 'Invitations', value: tables(row.comps) }
+		];
+	}
+
+	const serviceName = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
+
 	function money(amount: number, currency: string): string {
 		return formatCurrency(amount, currency, 'fr-FR');
 	}
@@ -91,7 +108,7 @@
 			<h2 class="text-base font-semibold text-foreground">Fréquentation</h2>
 			<p class="text-sm text-muted-foreground">Comptes par Séance. Walk-ins et Invitations : tables · personnes.</p>
 		</div>
-		<div class="overflow-x-auto">
+		<SlidingBox label="Fréquentation" class="hidden lg:block">
 			<table class="w-full text-sm tabular-nums">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
@@ -115,14 +132,14 @@
 										<td rowspan={daySeatingCount} class="px-4 py-3 align-top font-medium text-foreground">{capital(longDay(day.date))}</td>
 									{/if}
 									{#if seatingIndex === 0}
-										<td rowspan={service.seatings.length} class="px-4 py-3 align-top text-foreground-alt">{service.kind === 'lunch' ? 'Déjeuner' : 'Dîner'}</td>
+										<td rowspan={service.seatings.length} class="px-4 py-3 align-top text-foreground-alt">{serviceName(service.kind)}</td>
 									{/if}
 									<td class="px-4 py-3 text-foreground-alt">{formatSeatingTime(seating.startTime)}</td>
 									<td class="px-4 py-3 text-right text-foreground">{seating.booked}</td>
 									<td class="px-4 py-3 text-right text-foreground">{checkInUsed ? seating.arrived : '—'}</td>
 									<td class="px-4 py-3 text-right text-foreground">{checkInUsed ? seating.noShows : '—'}</td>
-									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{seating.walkIns.parties} · {seating.walkIns.guests}</td>
-									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{seating.comps.parties} · {seating.comps.guests}</td>
+									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{tables(seating.walkIns)}</td>
+									<td class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{tables(seating.comps)}</td>
 								</tr>
 							{/each}
 						{/each}
@@ -138,11 +155,36 @@
 						{:else}
 							<td colspan="2" class="px-4 py-3 text-right whitespace-nowrap">Pointage non utilisé</td>
 						{/if}
-						<td class="px-4 py-3 text-right whitespace-nowrap">{data.attendance.totals.walkIns.parties} · {data.attendance.totals.walkIns.guests}</td>
-						<td class="px-4 py-3 text-right whitespace-nowrap">{data.attendance.totals.comps.parties} · {data.attendance.totals.comps.guests}</td>
+						<td class="px-4 py-3 text-right whitespace-nowrap">{tables(data.attendance.totals.walkIns)}</td>
+						<td class="px-4 py-3 text-right whitespace-nowrap">{tables(data.attendance.totals.comps)}</td>
 					</tr>
 				</tfoot>
 			</table>
+		</SlidingBox>
+		<div class="space-y-3 p-3 tabular-nums lg:hidden">
+			{#each data.attendance.days as day (day.date)}
+				{#each day.services as service (service.kind)}
+					{#each service.seatings as seating (seating.id)}
+						<ValuesCard
+							title="{capital(longDay(day.date))} · {formatSeatingTime(seating.startTime)}"
+							level={3}
+							values={[
+								{ name: 'Service', value: serviceName(service.kind), wide: true },
+								...figures(seating, checkInUsed ? seating.arrived : '—', checkInUsed ? seating.noShows : '—')
+							]}
+						/>
+					{/each}
+				{/each}
+			{/each}
+			<ValuesCard
+				title="Total événement"
+				level={3}
+				values={figures(
+					data.attendance.totals,
+					checkInUsed ? data.attendance.totals.arrived : 'Pointage non utilisé',
+					checkInUsed ? data.attendance.totals.noShows : 'Pointage non utilisé'
+				)}
+			/>
 		</div>
 	</div>
 {:else}
