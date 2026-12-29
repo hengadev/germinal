@@ -129,7 +129,7 @@
 						</h2>
 						<p class="text-sm text-muted-foreground">{group.whatToDo}</p>
 					</div>
-					<SlidingBox label={group.title} class="bg-background rounded-lg border border-border-card hidden lg:block">
+					<SlidingBox label={group.title} class="bg-background rounded-lg border border-border-card hidden xl:block">
 						<table class="w-full text-sm">
 							<thead>
 								<tr class="border-b border-border-card text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -164,7 +164,7 @@
 							</tbody>
 						</table>
 					</SlidingBox>
-					<div class="space-y-3 lg:hidden">
+					<div class="space-y-3 xl:hidden">
 						{#each alerts as alert (alert.reservationId)}
 							{@const red = alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}
 							{#snippet amount()}

@@ -3,7 +3,9 @@
 	it, names and values, and its actions. A screen reader hears a list of names and values.
 
 	With `href`, the name is a link and the whole card answers to a tap. What can be tapped in
-	`under`, in a value, in `actions` or in the folded part stays above it.
+	`under`, in a value, in `actions` or in the folded part stays above it: it is positioned and
+	comes later in the page. No z-index, which would make a layer of its own and keep a window
+	opened from the card under the header and the bar of a phone.
 
 	`level` is that of the name: one under the title above the cards, if there is one. An empty value is written « — »: a card never drops a line.
 -->
@@ -37,7 +39,7 @@
 	let { title, href, level = 2, under, values = [], folded = [], actions }: Props = $props();
 
 	const id = $props.id();
-	const above = '[&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10';
+	const above = '[&_a]:relative [&_button]:relative [&_summary]:relative';
 </script>
 
 {#snippet list(items: CardValue[])}
@@ -72,13 +74,13 @@
 		<div class="mt-3">{@render list(values)}</div>
 	{/if}
 	{#if folded.length}
-		<details class="relative z-10 mt-2">
+		<details class="relative mt-2">
 			<summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-foreground-alt">Plus de détails</summary>
 			{@render list(folded)}
 		</details>
 	{/if}
 	{#if actions}
-		<div class="relative z-10 mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border-card pt-3">
+		<div class="relative mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border-card pt-3">
 			{@render actions()}
 		</div>
 	{/if}

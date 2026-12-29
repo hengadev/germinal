@@ -38,7 +38,14 @@ describe('a card of names and values', () => {
 		const phone = createRawSnippet(() => ({ render: () => '<span><button>Appeler</button></span>' }));
 		render(ValuesCard, { title: 'Alice', href: '/a', under, values: [{ name: 'Téléphone', value: phone }] });
 		for (const block of [screen.getByRole('link', { name: 'a@example.com' }).parentElement!, screen.getByRole('button').closest('dd')!])
-			expect(block).toHaveClass('[&_a]:relative', '[&_a]:z-10', '[&_button]:relative', '[&_button]:z-10');
+			expect(block).toHaveClass('[&_a]:relative', '[&_button]:relative');
+	});
+
+	it('makes no layer around the actions, where a window of theirs would be kept', () => {
+		const actions = createRawSnippet(() => ({ render: () => '<button>Rendu</button>' }));
+		render(ValuesCard, { title: 'Alice', href: '/a', actions });
+		for (let at: Element | null = screen.getByRole('button'); at; at = at.parentElement)
+			expect(at.getAttribute('class') ?? '').not.toMatch(/(^|[\s:])-?z-/);
 	});
 
 	it('takes the level asked for, under a title of the page', () => {
