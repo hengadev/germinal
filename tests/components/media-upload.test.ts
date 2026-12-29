@@ -158,6 +158,15 @@ describe('the field of photos and videos', () => {
 		expect(screen.getAllByRole('alert')).toHaveLength(1);
 	});
 
+	it('shows no broken picture for a file that is none', async () => {
+		openField({ accept: 'image/*' });
+		await choose(input(), file('menu.jpg'));
+		const preview = await waitFor(() => document.querySelector('.progress-preview')!);
+		await fireEvent.error(preview);
+		expect(document.querySelector('.progress-preview')).toBeNull();
+		expect(screen.getByText('menu.jpg')).toBeVisible();
+	});
+
 	it('takes what the server refuses as refused for good', async () => {
 		openField();
 		await choose(input(), file('a.jpg'));

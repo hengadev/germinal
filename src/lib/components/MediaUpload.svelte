@@ -240,9 +240,15 @@
 		void fetch(`/api/media/${mediaId}`, { method: 'DELETE' }).catch(() => {});
 	}
 
+	function dropPreview(id: string) {
+		const item = find(id);
+		if (!item?.preview) return;
+		URL.revokeObjectURL(item.preview);
+		item.preview = undefined;
+	}
+
 	function forget(id: string) {
-		const preview = find(id)?.preview;
-		if (preview) URL.revokeObjectURL(preview);
+		dropPreview(id);
 		uploadingFiles = uploadingFiles.filter((p) => p.id !== id);
 	}
 
@@ -512,7 +518,7 @@
 		>
 			{#if onItsWay}
 				<RefreshCw size={16} class="animate-spin" />
-				<span class="tabular-nums">Envoi en cours… {beingSent?.progress ?? 0} %</span>
+				<span class="tabular-nums">Envoi en cours… {beingSent?.progress ?? 0}&nbsp;%</span>
 			{:else}
 				<Upload size={16} />
 				Remplacer la photo
@@ -550,7 +556,8 @@
 			{#each uploadingFiles as progress (progress.id)}
 				<div class="upload-progress-item" class:error={!!progress.error}>
 					{#if progress.preview}
-						<img src={progress.preview} alt="" class="progress-preview" />
+						<!-- A file that is no image after all, or one the browser cannot draw (HEIC). -->
+						<img src={progress.preview} alt="" class="progress-preview" onerror={() => dropPreview(progress.id)} />
 					{:else}
 						<div class="progress-placeholder">
 							<ImageIcon size={24} />
@@ -567,7 +574,7 @@
 							<div class="progress-bar-container">
 								<div class="progress-bar" style="width: {progress.progress}%"></div>
 							</div>
-							<p class="progress-percent">Envoi en cours… {progress.progress} %</p>
+							<p class="progress-percent">Envoi en cours… {progress.progress}&nbsp;%</p>
 						{:else}
 							<p class="progress-percent">En attente…</p>
 						{/if}
