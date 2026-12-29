@@ -73,8 +73,9 @@
 		}
 	}
 
-	// Filter reservations
-	let filteredReservations = $derived(() =>
+	// Filtered once for each letter typed, not once for each place that shows the result:
+	// thousands of bookings make that felt.
+	let filteredReservations = $derived(
 		filterReservations(data.reservations, {
 			status: statusFilter,
 			seatingId: seatingFilter,
@@ -91,7 +92,7 @@
 
 	// What the door collects for the selected Seating
 	let seatingBalanceTotal = $derived(
-		seatingFilter ? totalBalanceToCollect(filteredReservations()) : null
+		seatingFilter ? totalBalanceToCollect(filteredReservations) : null
 	);
 </script>
 
@@ -150,12 +151,12 @@
 	<!-- Results count -->
 	<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
 		<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-			<span>Affichage de {filteredReservations().length} sur {data.reservations.length} réservations</span>
-			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations().length > 0}
+			<span>Affichage de {filteredReservations.length} sur {data.reservations.length} réservations</span>
+			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations.length > 0}
 				<span>
 					Reste à encaisser sur place (réservations confirmées) :
 					<span class="font-semibold text-foreground">
-						{formatCurrency(seatingBalanceTotal, filteredReservations()[0].currency, 'fr-FR')}
+						{formatCurrency(seatingBalanceTotal, filteredReservations[0].currency, 'fr-FR')}
 					</span>
 				</span>
 			{/if}
@@ -164,9 +165,9 @@
 	</div>
 </div>
 
-{#if filteredReservations().length === 0 && filtered}
+{#if filteredReservations.length === 0 && filtered}
 	<NoResult onreset={showAll} />
-{:else if filteredReservations().length === 0}
+{:else if filteredReservations.length === 0}
 	<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 		<Ticket size={48} class="mx-auto mb-4 text-muted-foreground" />
 		<h2 class="text-xl font-semibold text-foreground mb-2">
@@ -209,7 +210,7 @@
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border-card">
-				{#each filteredReservations() as reservation}
+				{#each filteredReservations as reservation}
 					{@const statusBadge = getStatusBadge(reservation.status)}
 					{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
 					{@const balance = balanceToCollect(reservation)}
@@ -321,7 +322,7 @@
 
 	<!-- Card view for mobile -->
 	<div class="lg:hidden space-y-4">
-		{#each filteredReservations() as reservation}
+		{#each filteredReservations as reservation}
 			{@const statusBadge = getStatusBadge(reservation.status)}
 			{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
 			{@const balance = balanceToCollect(reservation)}
