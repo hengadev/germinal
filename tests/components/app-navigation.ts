@@ -37,9 +37,9 @@ export function afterNavigate(callback: (navigation: AfterNavigate) => void) {
 }
 
 /** Says that a page has opened, from the one at `location`. Shallow: only the address has changed. */
-export function arriveAt(path: string, { shallow = false } = {}) {
+export function arriveAt(path: string, { shallow = false, type = 'link' } = {}) {
 	const from = new URL(location.href), to = new URL(path, from);
-	const navigation = { type: 'link', shallow, from: { url: from }, to: { url: to } };
+	const navigation = { type, shallow, from: { url: from }, to: { url: to } };
 	for (const tell of [...arrived]) tell(navigation as unknown as AfterNavigate);
 }
 
