@@ -1182,10 +1182,10 @@ const editorActions: Actions = {
 		const maxRedemptionsRaw = formData.get('maxRedemptions')?.toString().trim();
 		const expiresAtRaw = formData.get('expiresAt')?.toString().trim();
 
-		if (!name) return fail(400, { error: 'Name is required', field: 'name' });
-		if (!code) return fail(400, { error: 'Code is required', field: 'code' });
-		if (!/^[A-Z0-9_-]+$/i.test(code)) return fail(400, { error: 'Code must contain only letters, numbers, hyphens, or underscores', field: 'code' });
-		if (discountType !== 'percent' && discountType !== 'amount') return fail(400, { error: 'Invalid discount type' });
+		if (!name) return fail(400, { error: 'Donnez un nom à ce code.', field: 'name' });
+		if (!code) return fail(400, { error: 'Écrivez le code.', field: 'code' });
+		if (!/^[A-Z0-9_-]+$/i.test(code)) return fail(400, { error: 'Lettres sans accent, chiffres et tirets, sans espace.', field: 'code' });
+		if (discountType !== 'percent' && discountType !== 'amount') return fail(400, { error: 'Choisissez un type de réduction.' });
 
 		// Cents for an amount, whole points for a percentage; a refusal goes under the field.
 		const refuseValue = (error: string) => fail(400, { error, field: 'discountValue' });
@@ -1203,7 +1203,7 @@ const editorActions: Actions = {
 
 		const maxRedemptions = maxRedemptionsRaw ? parseInt(maxRedemptionsRaw) : undefined;
 		if (maxRedemptionsRaw && (isNaN(maxRedemptions!) || maxRedemptions! <= 0)) {
-			return fail(400, { error: 'Max redemptions must be a positive number', field: 'maxRedemptions' });
+			return fail(400, { error: 'Écrivez un nombre entier à partir de 1, ou laissez vide.', field: 'maxRedemptions' });
 		}
 
 		// Typed on the Event's clock (ADR 0006), whatever the clock of the server.
@@ -1232,9 +1232,10 @@ const editorActions: Actions = {
 				: `${coupon.discountValue}\u00a0%`;
 			return { success: `Code ${code.toUpperCase()} créé : −${off}.` };
 		} catch (err) {
+			const { PromoCodeRefused } = await import('#lib/server/services/promo-codes.ts');
+			if (err instanceof PromoCodeRefused) return fail(400, { error: err.message, field: err.field });
 			logger.error({ err }, 'Create promo code error');
-			const error = err instanceof Error ? err.message : 'Failed to create promotion code';
-			return fail(400, { error, field: error.startsWith('Promotion code "') ? 'code' : undefined });
+			return fail(500, { error: 'Le code n’a pas pu être créé. Réessayez.' });
 		}
 	},
 
@@ -1247,15 +1248,40 @@ const editorActions: Actions = {
 
 		const formData = await request.formData();
 		const promoCodeId = formData.get('promoCodeId')?.toString();
-		if (!promoCodeId) return fail(400, { error: 'Promotion code ID is required' });
+		if (!promoCodeId) return fail(400, { error: 'Code promo introuvable. Rechargez la page.' });
 
 		try {
 			const { deactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
 			await deactivatePromoCode(promoCodeId, { actorId: locals.user!.id });
 			return { success: 'Code promo désactivé' };
 		} catch (err) {
+			const { PromoCodeRefused } = await import('#lib/server/services/promo-codes.ts');
+			if (err instanceof PromoCodeRefused) return fail(400, { error: err.message });
 			logger.error({ err }, 'Deactivate promo code error');
-			return fail(500, { error: err instanceof Error ? err.message : 'Failed to deactivate promotion code' });
+			return fail(500, { error: 'Le code n’a pas pu être désactivé. Réessayez.' });
+		}
+	},
+
+	// « Réactiver », and « Annuler » after « Désactiver »
+	reactivatePromoCode: async ({ request, locals }) => {
+		requireAdmin(locals);
+		if (env.USE_MOCK_DATA) {
+			return { success: 'Code promo réactivé (mode démo — non persisté)' };
+		}
+
+		const formData = await request.formData();
+		const promoCodeId = formData.get('promoCodeId')?.toString();
+		if (!promoCodeId) return fail(400, { error: 'Code promo introuvable. Rechargez la page.' });
+
+		try {
+			const { reactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
+			const code = await reactivatePromoCode(promoCodeId, { actorId: locals.user!.id });
+			return { success: `Code ${code} réactivé` };
+		} catch (err) {
+			const { PromoCodeRefused } = await import('#lib/server/services/promo-codes.ts');
+			if (err instanceof PromoCodeRefused) return fail(400, { error: err.message, another: err.another });
+			logger.error({ err }, 'Reactivate promo code error');
+			return fail(500, { error: 'Le code n’a pas pu être réactivé. Réessayez.' });
 		}
 	}
 };

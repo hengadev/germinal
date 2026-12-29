@@ -5,6 +5,7 @@
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { untrack } from 'svelte';
@@ -194,8 +195,8 @@
 			</div>
 		{/if}
 
-		<!-- Table view for desktop -->
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
+		<!-- Table view from 1280 px: beside the menu, a narrower window keeps the cards. -->
+		<SlidingBox label="Liste d’attente" class="bg-background rounded-lg border border-border-card hidden xl:block">
 			<table class="w-full">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
@@ -314,10 +315,10 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
 
 		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
+		<div class="xl:hidden space-y-4">
 			{#each data.waitlistEntries as entry}
 				{@const notifiedBadge = getNotifiedBadge(entry.notified)}
 				{@const expired = isExpired(entry.expiresAt)}

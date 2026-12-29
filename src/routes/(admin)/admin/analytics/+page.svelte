@@ -13,6 +13,8 @@
 		Gift
 	} from '@lucide/svelte';
 	import SalesChart from '#lib/components/admin/SalesChart.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { analyticsFigures, formatAmounts } from '#lib/utils/analytics.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { PHONE_WEEKS_BEYOND_DAYS, salesByDay, salesByWeek, WEEKS_BEYOND_DAYS } from '#lib/utils/sales-days.ts';
@@ -230,7 +232,7 @@
 				</div>
 			</div>
 		{:else}
-			<div class="overflow-x-auto">
+			<SlidingBox label="Payé en ligne par événement" class="hidden lg:block">
 				<table class="w-full">
 					<thead>
 						<tr class="border-b border-border-card">
@@ -284,6 +286,21 @@
 						{/each}
 					</tbody>
 				</table>
+			</SlidingBox>
+			<div class="space-y-3 tabular-nums lg:hidden">
+				{#each data.eventRevenue as event}
+					<ValuesCard
+						title={event.eventTitle}
+						level={3}
+						values={[
+							{ name: 'Payé en ligne', value: money(event.revenue, event.currency), large: true },
+							{ name: 'Part', value: `${event.share}\u00a0%` },
+							{ name: 'Places', value: event.places },
+							{ name: 'Commandes', value: event.payments },
+							{ name: 'Rang', value: event.rank }
+						]}
+					/>
+				{/each}
 			</div>
 		{/if}
 	</div>

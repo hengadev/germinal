@@ -6,6 +6,7 @@
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { JOURNAL_TYPES, type JournalEntry, type Part } from '#lib/utils/journal.ts';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -150,7 +151,7 @@
 		</div>
 	{:else}
 		<!-- Table view for desktop -->
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
+		<SlidingBox label="Journal" class="bg-background rounded-lg border border-border-card hidden lg:block">
 			<table class="w-full">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
@@ -175,7 +176,7 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
 
 		<!-- Card view for mobile -->
 		<ul class="lg:hidden space-y-4">

@@ -57,10 +57,11 @@ describe('Bilan', () => {
 
 	it('says « Pointage non utilisé », and leaves that Event out of the totals of the rates', () => {
 		render(Bilan, { data: { periode: 'tout', events: [event('a', 'Braises', 8), event('b', 'Fournée', 0)], averages: [] } as never });
-		const line = (title: string) => spaced(screen.getByRole('link', { name: title }).closest('tr')!.textContent);
+		const table = () => within(screen.getAllByRole('table')[0]); // the cards say it again
+		const line = (title: string) => spaced(table().getByRole('link', { name: title }).closest('tr')!.textContent);
 		expect(line('Fournée')).toContain('Pointage non utilisé');
 		expect(line('Braises')).not.toContain('Pointage non utilisé');
-		const total = spaced(screen.getByText('Total').closest('tr')!.textContent);
+		const total = spaced(table().getByText('Total').closest('tr')!.textContent);
 		expect(total).toContain('40 % sur 1 événement20 % sur 1 événement');
 	});
 });
