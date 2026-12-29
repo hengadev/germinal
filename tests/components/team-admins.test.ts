@@ -97,7 +97,7 @@ describe('Équipe, Admin', () => {
 		const fill = (label: RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
 		await fill(/^Prénom/, 'Zoé');
 		await fill(/^Nom/, 'Martin');
-		await fill(/^Email/, 'zoe@example.com');
+		await fill(/^Adresse email/, 'zoe@example.com');
 		await fill(/^Mot de passe/, 'a-long-password');
 		await create();
 		await waitFor(() => expect(alertsShown()).toEqual(['Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.']));
