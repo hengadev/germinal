@@ -5,6 +5,7 @@
 	import type { Media } from '#lib/types/media.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { holdSending } from '#lib/utils/media-sending.svelte.ts';
+	import MediaAltText from './MediaAltText.svelte';
 	import {
 		DEFAULT_LIMITS,
 		HEAD_BYTES,
@@ -22,15 +23,18 @@
 		accept?: string;
 		maxFiles?: number;
 		existingMedia?: Media[];
-		entityType: 'talent' | 'event';
+		entityType: 'talent' | 'event' | 'site';
 		entityId?: string;
 		/** What an Event's uploads are for (issue 045): Visuals (the
 		 * default) or Event Photos. */
-		role?: 'visual' | 'event_photo';
+		/** For the site, which of the home page's two it is. */
+		role?: 'visual' | 'event_photo' | 'hero_image' | 'hero_video';
+		/** The one shown as the cover among several. */
+		coverId?: string | null;
 		onUpload: (media: Media[]) => void;
 		onRemove: (mediaId: string) => void;
 		onReorder?: (mediaIds: string[]) => void;
-		onBeforeRemove?: (mediaId: string) => Promise<boolean>;
+		onBeforeRemove?: (mediaId: string, pressed: HTMLElement) => Promise<boolean>;
 		/** Called once an image's alt texts are saved (issue 043). */
 		onAltChange?: (mediaId: string, alt: { altEn: string | null; altFr: string | null }) => void;
 	}
@@ -43,6 +47,7 @@
 		entityType,
 		entityId,
 		role,
+		coverId,
 		onUpload,
 		onRemove,
 		onReorder,
@@ -79,10 +84,19 @@
 	const limits = $derived((page.data.mediaLimits as MediaLimits | undefined) ?? DEFAULT_LIMITS);
 	const hints = $derived(limitsHint(kinds, limits));
 
+	/** How a photo or a video is called. */
+	const nounOf = (media: Media) => (media.type === 'video' ? 'vidéo' : 'photo');
+	const videoOnly = $derived(kinds.length === 1 && kinds[0] === 'video');
+	const noun = $derived(videoOnly ? 'vidéo' : 'photo');
+
 	const onItsWay = $derived(uploadingFiles.some((p) => !p.error));
+	const sendingKind: MediaKind | null = $derived(
+		!onItsWay ? null : uploadingFiles.every((p) => p.error || p.file.type.startsWith('video/')) ? 'video' : 'photo'
+	);
 	const beingSent = $derived(uploadingFiles.find((p) => p.sending));
 	$effect(() => {
-		if (onItsWay) return untrack(holdSending);
+		const kind = sendingKind;
+		if (kind) return untrack(() => holdSending(kind));
 	});
 
 	const find = (id: string) => uploadingFiles.find((p) => p.id === id);
@@ -136,7 +150,7 @@
 				eventId: null,
 				talentId: null,
 				isCover: false,
-				role: entityType === 'event' ? (role ?? 'visual') : null,
+				role: entityType === 'event' ? ((role as 'visual' | 'event_photo') ?? 'visual') : null,
 				siteRole: null,
 				altEn: null,
 				altFr: null,
@@ -329,9 +343,9 @@
 		}
 	}
 
-	async function handleRemove(mediaId: string) {
+	async function handleRemove(mediaId: string, pressed: HTMLElement) {
 		if (onBeforeRemove) {
-			const confirmed = await onBeforeRemove(mediaId);
+			const confirmed = await onBeforeRemove(mediaId, pressed);
 			if (!confirmed) return;
 		}
 		uploadedMedia = uploadedMedia.filter((m) => m.id !== mediaId);
@@ -369,65 +383,36 @@
 		e.preventDefault();
 		const fromIndex = parseInt(e.dataTransfer!.getData('text/plain'));
 
-		if (fromIndex !== targetIndex) {
-			const newMedia = [...uploadedMedia];
-			const [moved] = newMedia.splice(fromIndex, 1);
-			newMedia.splice(targetIndex, 0, moved);
-			uploadedMedia = newMedia;
-			onReorder(newMedia.map((m) => m.id));
-		}
+		if (fromIndex !== targetIndex) move(fromIndex, targetIndex);
 	}
 
-	// Alt text per image (issue 043): typed under each image and saved on
-	// its own as soon as a field is left, so it is editable after upload.
-	type AltKey = 'altEn' | 'altFr';
-	let altSaving: Record<string, boolean> = $state({});
-	let altSaved: Record<string, boolean> = $state({});
+	function move(fromIndex: number, targetIndex: number) {
+		const newMedia = [...uploadedMedia];
+		const [moved] = newMedia.splice(fromIndex, 1);
+		newMedia.splice(targetIndex, 0, moved);
+		uploadedMedia = newMedia;
+		onReorder?.(newMedia.map((m) => m.id));
+	}
 
-	async function saveAlt(mediaId: string, key: AltKey, value: string) {
+	// The new place of what was moved with « Avancer » or « Reculer », said to screen readers.
+	let moved = $state('');
+
+	async function step(index: number, by: -1 | 1, pressed: HTMLButtonElement) {
+		const target = index + by;
+		if (target < 0 || target >= uploadedMedia.length) return;
+		const media = uploadedMedia[index];
+		move(index, target);
+		const name = media.type === 'video' ? 'Vidéo' : 'Photo';
+		moved = `${name} ${target + 1} sur ${uploadedMedia.length}${media.id === coverId ? ', couverture' : ''}`;
+		await tick();
+		// The browser lets the keyboard go when what holds it changes place.
+		pressed.focus();
+	}
+
+	function altSaved(mediaId: string, alt: { altEn: string | null; altFr: string | null }) {
 		const item = uploadedMedia.find((m) => m.id === mediaId);
-		if (!item) return;
-		const text = value.trim() === '' ? null : value.trim();
-		if ((item[key] ?? null) === text) return;
-
-		const previous = item[key] ?? null;
-		item[key] = text;
-		altSaved[mediaId] = false;
-
-		if (import.meta.env.VITE_USE_MOCK_DATA === 'true') {
-			onAltChange?.(mediaId, { altEn: item.altEn ?? null, altFr: item.altFr ?? null });
-			altSaved[mediaId] = true;
-			return;
-		}
-
-		altSaving[mediaId] = true;
-		try {
-			const res = await fetch(`/api/media/${mediaId}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ [key]: text })
-			});
-			if (!res.ok) {
-				let message = 'Échec de l’enregistrement du texte alternatif';
-				try {
-					const parsed = await res.json();
-					if (parsed?.message) message = parsed.message;
-				} catch {
-					// keep the default message
-				}
-				throw new Error(message);
-			}
-			// The English may have been generated from the French.
-			const saved = (await res.json()) as { altEn?: string | null };
-			if (key === 'altFr') item.altEn = saved.altEn ?? null;
-			onAltChange?.(mediaId, { altEn: item.altEn ?? null, altFr: item.altFr ?? null });
-			altSaved[mediaId] = true;
-		} catch (err) {
-			item[key] = previous;
-			toast?.error('Erreur', err instanceof Error ? err.message : 'Échec de l’enregistrement');
-		} finally {
-			altSaving[mediaId] = false;
-		}
+		if (item) Object.assign(item, alt);
+		onAltChange?.(mediaId, alt);
 	}
 
 	// Sync with existingMedia prop changes
@@ -436,41 +421,18 @@
 	});
 </script>
 
+{#snippet preview(media: Media)}
+	{#if media.type === 'video'}
+		<!-- svelte-ignore a11y_media_has_caption -->
+		<video src={media.url} class="media-preview" preload="metadata" muted playsinline></video>
+	{:else}
+		<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+	{/if}
+{/snippet}
+
 {#snippet altFields(media: Media)}
 	{#if media.type === 'image'}
-		<div class="media-alt">
-			<label class="alt-label">
-				<span>Texte alternatif (FR)</span>
-				<input
-					type="text"
-					class="alt-input"
-					maxlength="500"
-					value={media.altFr ?? ''}
-					placeholder="Décrire l’image"
-					onchange={(e) => saveAlt(media.id, 'altFr', e.currentTarget.value)}
-				/>
-			</label>
-			<label class="alt-label">
-				<span>Texte alternatif (EN)</span>
-				<input
-					type="text"
-					class="alt-input"
-					maxlength="500"
-					value={media.altEn ?? ''}
-					placeholder="Describe the image"
-					onchange={(e) => saveAlt(media.id, 'altEn', e.currentTarget.value)}
-				/>
-			</label>
-			<p class="alt-status" aria-live="polite">
-				{#if altSaving[media.id]}
-					Enregistrement…
-				{:else if altSaved[media.id]}
-					Texte alternatif enregistré
-				{:else if !media.altFr?.trim() || !media.altEn?.trim()}
-					Texte alternatif manquant
-				{/if}
-			</p>
-		</div>
+		<MediaAltText {media} onSaved={(alt) => altSaved(media.id, alt)} />
 	{/if}
 {/snippet}
 
@@ -493,16 +455,18 @@
 			{#each uploadedMedia as media (media.id)}
 				<div class="media-cell">
 				<div class="media-item">
-					<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+					{@render preview(media)}
 					<button
 						type="button"
 						class="remove-btn"
-						onclick={() => handleRemove(media.id)}
-						aria-label="Supprimer le média"
+						onclick={(e) => handleRemove(media.id, e.currentTarget)}
+						aria-label="Supprimer la {nounOf(media)}"
 					>
 						<X size={16} />
 					</button>
-					<div class="media-badge">Couverture</div>
+					{#if entityType !== 'site'}
+						<div class="media-badge">Couverture</div>
+					{/if}
 				</div>
 				{@render altFields(media)}
 				</div>
@@ -521,7 +485,7 @@
 				<span class="tabular-nums">Envoi en cours… {beingSent?.progress ?? 0}&nbsp;%</span>
 			{:else}
 				<Upload size={16} />
-				Remplacer la photo
+				Remplacer la {noun}
 			{/if}
 		</button>
 		<p class="mt-1 text-xs text-foreground-alt">
@@ -542,7 +506,7 @@
 		>
 			<Upload size={32} class="upload-icon" />
 			<p class="upload-text">
-				{mode === 'single' ? 'Cliquer ou glisser une photo' : maxFiles !== undefined ? `Cliquer ou glisser des fichiers (max ${maxFiles})` : 'Cliquer ou glisser des fichiers'}
+				{mode === 'single' ? `Cliquer ou glisser une ${noun}` : `Cliquer ou glisser des ${videoOnly ? 'vidéos' : 'fichiers'}${maxFiles !== undefined ? ` (max ${maxFiles})` : ''}`}
 			</p>
 			<p class="upload-hint">
 				{#each hints as hint (hint)}<span class="block">{hint}</span>{/each}
@@ -598,6 +562,9 @@
 
 	<!-- Uploaded Media Grid (for multiple mode) -->
 	{#if mode === 'multiple' && uploadedMedia.length > 0}
+		{#if onReorder}
+			<p class="mt-4 text-xs text-foreground-alt">Changez l’ordre avec les flèches, ou en glissant à la souris.</p>
+		{/if}
 		<div class="media-grid">
 			{#each uploadedMedia as media, index (media.id)}
 				<div class="media-cell">
@@ -608,16 +575,16 @@
 					ondragover={(e) => handleDragOverItem(e, index)}
 					ondrop={(e) => handleDropItem(e, index)}
 				>
-					<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+					{@render preview(media)}
 					<button
 						type="button"
 						class="remove-btn"
-						onclick={() => handleRemove(media.id)}
-						aria-label="Supprimer le média"
+						onclick={(e) => handleRemove(media.id, e.currentTarget)}
+						aria-label="Supprimer la {nounOf(media)} {index + 1}"
 					>
 						<X size={16} />
 					</button>
-					{#if index === 0}
+					{#if media.id === coverId}
 						<div class="media-badge cover-badge">Couverture</div>
 					{:else}
 						<div class="media-badge">{index + 1}</div>
@@ -628,11 +595,28 @@
 						</div>
 					{/if}
 				</div>
+				{#if onReorder}
+					<div class="order-actions">
+						{#each [{ by: -1, verb: 'Avancer', off: index === 0 }, { by: 1, verb: 'Reculer', off: index === uploadedMedia.length - 1 }] as const as { by, verb, off } (by)}
+							<!-- Switched off, it keeps the keyboard. -->
+							<button
+								type="button"
+								class="order-btn"
+								aria-disabled={off}
+								aria-label="{verb} la {nounOf(media)} {index + 1} sur {uploadedMedia.length}"
+								onclick={(e) => step(index, by, e.currentTarget)}
+							>
+								{verb}
+							</button>
+						{/each}
+					</div>
+				{/if}
 				{@render altFields(media)}
 				</div>
 			{/each}
 		</div>
 	{/if}
+	<p class="sr-only" aria-live="polite">{moved}</p>
 </div>
 
 <style>
@@ -835,39 +819,31 @@
 		min-width: 0;
 	}
 
-	.media-alt {
+	.order-actions {
 		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
+		gap: 0.5rem;
 	}
 
-	.alt-label {
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-		font-size: 0.75rem;
-		color: #6b7280;
-	}
-
-	.alt-input {
-		width: 100%;
+	.order-btn {
+		flex: 1;
 		padding: 0.25rem 0.5rem;
-		font-size: 0.8125rem;
-		border: 1px solid #e5e7eb;
-		border-radius: 0.375rem;
-		background-color: #fff;
-		color: #111827;
-	}
-
-	.alt-input:focus {
-		outline: 2px solid #111827;
-		outline-offset: 1px;
-	}
-
-	.alt-status {
-		min-height: 1rem;
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: #374151;
+		background-color: white;
+		border: 1px solid #d1d5db;
+		border-radius: 0.25rem;
+		cursor: pointer;
+	}
+
+	.order-btn[aria-disabled='true'] {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	@media (max-width: 1023px) {
+		.order-btn {
+			min-height: 44px;
+		}
 	}
 
 	.media-item:active {

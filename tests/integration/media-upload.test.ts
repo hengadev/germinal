@@ -4,7 +4,7 @@
 // Real test database; the storage is stood in for.
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { media } from '../../src/lib/server/db/schema';
+import { media, siteSettings } from '../../src/lib/server/db/schema';
 import { getTestDatabase, setupTestDatabase, closeTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -25,6 +25,7 @@ vi.mock('../../src/lib/server/services/s3', () => ({ uploadStreamToS3: stored, d
 
 const { POST } = await import('../../src/routes/api/media/upload/+server');
 const { mediaLimits } = await import('../../src/lib/server/media-limits');
+const { setHeroMedia } = await import('../../src/lib/server/services/site-settings');
 
 const JPEG = '\xff\xd8\xff\xe0';
 const MP4 = '\0\0\0\x18ftypisom';
@@ -121,5 +122,42 @@ describe('the same file sent twice', () => {
 		expect([second.media[0].id, third.media[0].id]).toEqual([first.media[0].id, first.media[0].id]);
 		expect(await testDb.select().from(media)).toHaveLength(1);
 		expect(stored).toHaveBeenCalledOnce();
+	});
+});
+
+describe('the home page’s photo and video', () => {
+	async function sendToSite(file: File, role: 'hero_image' | 'hero_video') {
+		const body = new FormData();
+		body.append('file', file);
+		body.append('entityType', 'site');
+		body.append('role', role);
+		body.append('uploadId', randomUUID());
+		const request = new Request('http://admin.test/api/media/upload', { method: 'POST', body });
+		try {
+			const answer = await POST({ request, locals: { user: { id: 'a', role: 'admin' } } } as never);
+			return ((await answer.json()) as { media: { id: string }[] }).media[0].id;
+		} catch (err) {
+			return (err as { body: { message: string } }).body.message;
+		}
+	}
+	const rows = () => testDb.select().from(media);
+
+	it('takes each by its own limit, and belongs to nothing until it is kept', async () => {
+		expect(await sendToSite(fileOf(MP4, MO, 'a.mp4', 'video/mp4'), 'hero_image')).toContain('Ce format n’est pas accepté');
+		expect(await sendToSite(fileOf(JPEG, 100, 'a.jpg', 'image/jpeg'), 'hero_video')).toContain('Ce format n’est pas accepté');
+		await sendToSite(fileOf(MP4, 12 * MO, 'a.mp4', 'video/mp4'), 'hero_video');
+		expect(await rows()).toMatchObject([{ siteRole: null, eventId: null, talentId: null, role: null }]);
+	});
+
+	it('removes the former file once the new one is saved, and may be asked twice', async () => {
+		const first = await sendToSite(fileOf(JPEG, 100, 'a.jpg', 'image/jpeg'), 'hero_image');
+		const second = await sendToSite(fileOf(JPEG, 100, 'b.jpg', 'image/jpeg'), 'hero_image');
+		expect(await setHeroMedia('hero_image', first)).toBe(true);
+		expect(await setHeroMedia('hero_video', first)).toBe(false);
+		expect(await setHeroMedia('hero_image', second)).toBe(true);
+		expect(await setHeroMedia('hero_image', second)).toBe(true);
+		expect(await setHeroMedia('hero_image', first)).toBe(false);
+		expect((await rows()).map((row) => [row.id, row.siteRole])).toEqual([[second, 'hero_image']]);
+		expect((await testDb.select().from(siteSettings))[0].heroImageId).toBe(second);
 	});
 });

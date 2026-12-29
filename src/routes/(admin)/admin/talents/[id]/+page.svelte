@@ -580,7 +580,7 @@
 					<div {@attach raisesToasts} class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
 						<SendButton
 							busy={save.busy || mediaSending.busy}
-							doing={mediaSending.busy ? 'Envoi de la photo…' : 'Enregistrement…'}
+							doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 							class="w-full lg:w-auto lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 						>
 							Mettre à jour le Talent

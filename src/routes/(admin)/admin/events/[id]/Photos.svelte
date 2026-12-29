@@ -223,7 +223,7 @@
 		<div>
 			<h2 class="text-base font-semibold text-foreground mb-1">Galerie</h2>
 			<p class="text-sm text-muted-foreground mb-4">
-				Photos supplémentaires. Glissez pour réorganiser. Le texte alternatif de chaque
+				Photos supplémentaires. Le texte alternatif de chaque
 				image, en français et en anglais, est enregistré dès qu’un champ est quitté.
 			</p>
 			<MediaUpload
@@ -232,6 +232,7 @@
 				entityId={event.id}
 				role="visual"
 				existingMedia={existingGalleryMedia}
+				coverId={coverMediaId}
 				onUpload={handleGalleryUpload}
 				onRemove={handleGalleryRemove}
 				onReorder={handleGalleryReorder}
@@ -243,7 +244,7 @@
 
 		<!-- Hidden on a Draft, which saves itself (issue 018). -->
 		<div data-editor-save class="pt-4 border-t border-border-card">
-			<SendButton busy={save.busy || mediaSending.busy} doing={mediaSending.busy ? 'Envoi de la photo…' : 'Enregistrement…'}
+			<SendButton busy={save.busy || mediaSending.busy} doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 				class="px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 			>
 				Enregistrer les photos

@@ -1108,7 +1108,7 @@
 					aria-haspopup="dialog"
 					class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors disabled:opacity-60"
 				>
-					{mediaSending.busy ? 'Envoi de la photo…' : savingAll ? 'Enregistrement…' : 'Enregistrer'}
+					{mediaSending.busy ? mediaSending.doing : savingAll ? 'Enregistrement…' : 'Enregistrer'}
 				</button>
 			</div>
 		</section>

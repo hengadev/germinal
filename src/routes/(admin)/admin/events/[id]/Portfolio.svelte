@@ -246,6 +246,7 @@
 				entityId={event?.id}
 				role="event_photo"
 				existingMedia={existingPhotos}
+				{coverId}
 				onUpload={handleUpload}
 				onRemove={handleRemove}
 				onReorder={handleReorder}
@@ -303,7 +304,7 @@
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex pt-4 border-t border-border-card">
-				<SendButton busy={savePhotos.busy || mediaSending.busy} doing={mediaSending.busy ? 'Envoi de la photo…' : 'Enregistrement…'}
+				<SendButton busy={savePhotos.busy || mediaSending.busy} doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 				>
 					Enregistrer les photos

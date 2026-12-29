@@ -596,7 +596,7 @@
                 >
                     <SendButton
                         busy={create.busy || mediaSending.busy}
-                        doing={mediaSending.busy ? 'Envoi de la photo…' : 'Création…'}
+                        doing={mediaSending.busy ? mediaSending.doing : 'Création…'}
                         name="action"
                         value="create"
                         class="flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"

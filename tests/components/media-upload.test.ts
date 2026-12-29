@@ -126,7 +126,7 @@ describe('a photo of a Talent taken away', () => {
 		FakeUpload.sent[0].arrive('m1');
 		await waitFor(() => expect(value('newMediaId')).toBe('m1'));
 		expect(screen.getAllByRole('img', { name: 'Média envoyé' })).toHaveLength(1);
-		await fireEvent.click(button('Supprimer le média'));
+		await fireEvent.click(button('Supprimer la photo'));
 		expect(value('newMediaId')).toBe('');
 		expect(value('mediaAction')).toBe('removed');
 	});

@@ -39,17 +39,20 @@ export const POST: RequestHandler = async (event) => {
     return error(400, 'No files provided');
   }
 
-  const entityType = formData.get('entityType') as 'event' | 'talent' | null;
+  const entityType = formData.get('entityType') as 'event' | 'talent' | 'site' | null;
   const entityId = formData.get('entityId') as string | null;
   const uploadId = String(formData.get('uploadId') ?? '');
 
   // An Event's media is a Visual (the default) or an Event Photo (issue
   // 045); Talent media have no role.
   const rawRole = formData.get('role');
-  if (rawRole !== null && rawRole !== 'visual' && rawRole !== 'event_photo') {
+  // The home page's photo and video are kept by Paramètres once they have arrived: until
+  // then they belong to nothing, like any other file.
+  const roles = entityType === 'site' ? ['hero_image', 'hero_video'] : ['visual', 'event_photo'];
+  if (entityType === 'site' ? !roles.includes(String(rawRole)) : rawRole !== null && !roles.includes(String(rawRole))) {
     return error(400, 'Invalid media role');
   }
-  const role = entityType === 'event' ? (rawRole ?? 'visual') : null;
+  const role = entityType === 'event' ? ((rawRole ?? 'visual') as 'visual' | 'event_photo') : null;
 
   logger.info({ entityType, entityId, role }, 'Upload entity info');
 
@@ -70,7 +73,8 @@ export const POST: RequestHandler = async (event) => {
 
     // The content says what the file is: its name and the browser may both be wrong.
     const type = typeOfContent(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
-    const kinds: MediaKind[] = entityType === 'event' ? ['photo', 'video'] : ['photo'];
+    const kinds: MediaKind[] =
+      entityType === 'event' ? ['photo', 'video'] : rawRole === 'hero_video' ? ['video'] : ['photo'];
     const allowedTypes = [...env.ALLOWED_IMAGE_TYPES, ...env.ALLOWED_VIDEO_TYPES];
     const refusal = refusalOf(
       { size: file.size, type: type && allowedTypes.includes(type) ? type : null },
@@ -83,7 +87,7 @@ export const POST: RequestHandler = async (event) => {
     }
 
     try {
-      const folder = entityType === 'event' ? 'events' : 'talents';
+      const folder = entityType === 'site' ? 'site' : entityType === 'event' ? 'events' : 'talents';
       // The page names each sending: sent again, it gives the same file and the same record.
       const name = isUuid(uploadId) && filesToUpload.length === 1 ? uploadId : randomUUID();
       const key = `${folder}/${name}${getExtensionFromMimeType(type)}`;
