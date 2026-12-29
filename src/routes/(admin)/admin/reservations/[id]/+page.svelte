@@ -899,18 +899,6 @@ END:VCALENDAR`;
 	</div>
 </div>
 
-<style>
-	@media print {
-		:global(body) {
-			background: white;
-		}
-		:global(.container) {
-			max-width: 100%;
-			padding: 0;
-		}
-	}
-</style>
-
 {#if data.refundOwed?.upTo}
 	<RefusedClosed
 		trigger={false}
@@ -922,3 +910,15 @@ END:VCALENDAR`;
 		currency={data.reservation.currency}
 	/>
 {/if}
+
+<style>
+	@media print {
+		:global(body) {
+			background: white;
+		}
+		:global(.container) {
+			max-width: 100%;
+			padding: 0;
+		}
+	}
+</style>
