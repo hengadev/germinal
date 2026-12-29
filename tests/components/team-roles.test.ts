@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamPage from '../../src/routes/(admin)/admin/team/+page.svelte';
 import RolesTab from '../../src/routes/(admin)/admin/team/RolesTab.svelte';
 import WithToasts from './WithToasts.svelte';
@@ -91,5 +91,35 @@ describe('Équipe, when the roles do not come', () => {
 		await fireEvent.click(button('Réessayer'));
 		expect(await screen.findByText('Porte')).toBeVisible();
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('Équipe, Rôles on a phone', () => {
+	const long = 'Responsable de l’accueil des invités du soir et du vestiaire';
+	const used = { id: 'long', name: long, permissions: [], archivedAt: null, assignmentCount: 12345, peopleCount: 3 };
+	beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false })));
+	afterEach(() => vi.unstubAllGlobals());
+	const card = (name: string) => within(screen.getByRole('article', { name }));
+
+	it('says the name, the permissions and the use on a card, with the actions written in full', () => {
+		render(WithToasts, { component: RolesTab, roles: [used, roles[0]] });
+
+		expect(screen.queryByRole('table')).toBeNull();
+		expect(card(long).getAllByRole('term').map((term) => [term.textContent!.trim(), term.nextElementSibling!.textContent!.trim()])).toEqual([
+			['Permissions', 'Aucune permission'],
+			['Utilisation', 'Utilisé 12345 fois']
+		]);
+		expect(card(long).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Modifier', 'Archiver']);
+		expect(card('Porte').getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Modifier', 'Archiver', 'Supprimer']);
+		// One form for « Archiver », not one in the table and one on the card.
+		expect(document.querySelectorAll('form')).toHaveLength(1);
+	});
+
+	it('opens the form of a role once, under its card', async () => {
+		render(WithToasts, { component: RolesTab, roles: [used] });
+		await fireEvent.click(card(long).getByRole('button', { name: 'Modifier le rôle' }));
+
+		expect(screen.getAllByLabelText('Nom du rôle')).toHaveLength(1);
+		expect(screen.getByLabelText('Nom du rôle')).toHaveValue(long);
 	});
 });
