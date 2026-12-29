@@ -757,7 +757,7 @@ describe('a photo of an Event on its way', () => {
 		await type('titleFr', 'Table d’été');
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled());
 		await send();
-		expect(screen.getByRole('button', { name: 'Envoi de la photo…' })).toBeDisabled();
+		expect(await screen.findByRole('button', { name: 'Envoi de la photo…' })).toBeDisabled();
 		FakeUpload.sent[0].arrive('m1');
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled());
 	});
