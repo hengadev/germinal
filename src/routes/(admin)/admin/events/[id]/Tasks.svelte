@@ -15,6 +15,11 @@
     } from "@lucide/svelte";
     import type { PageData, ActionData } from "./$types";
     import type { EventStaffWithUser } from "#lib/server/services/event-staff.ts";
+    import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { readList } from "#lib/utils/read-list.ts";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import Drawer from "#lib/components/ui/Drawer.svelte";
@@ -66,7 +71,6 @@
     let taskSummary = $state<TaskSummary>({ total: 0, pending: 0, inProgress: 0, done: 0 });
     let loading = $state(true);
     let showCreateForm = $state(false);
-    let processing = $state(false);
     let deleteDialogOpen = $state(false);
     let editDialogOpen = $state(false);
     let selectedTask = $state<Task | null>(null);
@@ -121,23 +125,26 @@
         return wallClockToInstant(day, hours * 60 + minutes, zone);
     }
 
+    /** Nothing is known of the tasks: not the same as none. */
+    let unread = $state(false);
+
     async function loadData(quiet = false) {
         if (!quiet) loading = true;
-        try {
-            // Load tasks for this event
-            const tasksResponse = await fetch(`/api/admin/events/${data.event.id}/tasks`);
-            if (tasksResponse.ok) {
-                const tasksData = await tasksResponse.json();
-                tasks = tasksData.tasks || [];
-                taskSummary = tasksData.summary || { total: 0, pending: 0, inProgress: 0, done: 0 };
-            }
-        } catch (error) {
-            console.error('Failed to load tasks:', error);
-            if (!quiet) toast.error('Erreur', 'Échec du chargement des tâches');
-        } finally {
-            loading = false;
+        const answer = await readList<{ tasks?: Task[]; summary?: TaskSummary }>(`/api/admin/events/${data.event.id}/tasks`);
+        if (answer) {
+            tasks = answer.tasks || [];
+            taskSummary = answer.summary || { total: 0, pending: 0, inProgress: 0, done: 0 };
         }
+        if (answer || !quiet) unread = !answer;
+        loading = false;
     }
+
+    const JSON_HEADERS = { 'Content-Type': 'application/json' };
+    // Whoever gets the task is told.
+    const create = sending({ says: 'once' });
+    const edit = sending({ says: () => (editPerson && !samePerson && editNotify ? 'once' : 'text') });
+    const remove = sending({ says: 'button' });
+    const processing = $derived(create.busy || edit.busy || remove.busy);
 
     onMount(() => {
         loadData();
@@ -148,6 +155,7 @@
 
     function closeCreateForm() {
         showCreateForm = false;
+        create.clear();
         taskTitle = '';
         taskDescription = '';
         taskAssignedTo = '';
@@ -162,73 +170,36 @@
             return;
         }
 
-        processing = true;
-
-        try {
-            const response = await fetch('/api/admin/tasks', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    eventId: data.event.id,
-                    assignedTo: taskAssignedTo || null,
-                    title: taskTitle.trim(),
-                    description: taskDescription.trim() || null,
-                    dueDate: fromField(taskDueDate),
-                    priority: taskPriority,
-                    notify: taskNotify,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de la création de la tâche');
-            }
-
+        const body = JSON.stringify({
+            eventId: data.event.id,
+            assignedTo: taskAssignedTo || null,
+            title: taskTitle.trim(),
+            description: taskDescription.trim() || null,
+            dueDate: fromField(taskDueDate),
+            priority: taskPriority,
+            notify: taskNotify,
+        });
+        await create.request('/api/admin/tasks', { method: 'POST', headers: JSON_HEADERS, body }, async () => {
             toast.success(
                 'Tâche créée',
                 taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est assignée à personne.',
             );
             closeCreateForm();
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec de la création de la tâche';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
+        });
     }
 
-    async function deleteTask(taskId: string, taskTitle: string) {
-        processing = true;
-
-        try {
-            const response = await fetch(`/api/admin/tasks/${taskId}`, {
-                method: 'DELETE',
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de la suppression de la tâche');
-            }
-
+    const deleteTask = (task: Task) =>
+        remove.request(`/api/admin/tasks/${task.id}`, { method: 'DELETE' }, async () => {
             toast.success('Succès', 'Tâche supprimée avec succès');
             deleteDialogOpen = false;
             selectedTask = null;
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec de la suppression de la tâche';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
-    }
+        });
 
     function openDeleteDialog(task: Task) {
         selectedTask = task;
+        remove.clear();
         deleteDialogOpen = true;
     }
 
@@ -252,6 +223,7 @@
 
     function openEditDialog(task: Task) {
         selectedTask = task;
+        edit.clear();
         ({
             title: editTitle,
             description: editDescription,
@@ -292,32 +264,17 @@
             return;
         }
 
-        processing = true;
         const edited = selectedTask;
-
-        try {
-            const response = await fetch(`/api/admin/tasks/${edited.id}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    assignedTo: editAssignedTo || null,
-                    title: editTitle.trim(),
-                    description: editDescription.trim() || null,
-                    dueDate: fromField(editDueDate),
-                    priority: editPriority,
-                    status: editStatus,
-                    notify: editNotify,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(result.error || 'Échec de la mise à jour de la tâche');
-            }
-
+        const body = JSON.stringify({
+            assignedTo: editAssignedTo || null,
+            title: editTitle.trim(),
+            description: editDescription.trim() || null,
+            dueDate: fromField(editDueDate),
+            priority: editPriority,
+            status: editStatus,
+            notify: editNotify,
+        });
+        await edit.request(`/api/admin/tasks/${edited.id}`, { method: 'PUT', headers: JSON_HEADERS, body }, async () => {
             toast.success(
                 'Tâche modifiée',
                 editPerson && !samePerson ? whatWasSent(editPerson, data.textMessages, editNotify) : `« ${editTitle.trim()} »`,
@@ -325,12 +282,7 @@
             emptyKeptText(editKey(edited));
             editDialogOpen = false;
             await loadData();
-        } catch (error) {
-            const errorMsg = error instanceof Error ? error.message : 'Échec de la mise à jour de la tâche';
-            toast.error('Erreur', errorMsg);
-        } finally {
-            processing = false;
-        }
+        });
     }
 
     function getStatusBadge(status: string) {
@@ -375,19 +327,19 @@
     <!-- Summary -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-foreground">{taskSummary.total}</p>
+            <p class="text-2xl font-bold text-foreground">{unread ? '—' : taskSummary.total}</p>
             <p class="text-sm text-muted-foreground">Total des tâches</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-muted-foreground">{taskSummary.pending}</p>
+            <p class="text-2xl font-bold text-muted-foreground">{unread ? '—' : taskSummary.pending}</p>
             <p class="text-sm text-muted-foreground">En attente</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-blue-600">{taskSummary.inProgress}</p>
+            <p class="text-2xl font-bold text-blue-600">{unread ? '—' : taskSummary.inProgress}</p>
             <p class="text-sm text-muted-foreground">En cours</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-green-600">{taskSummary.done}</p>
+            <p class="text-2xl font-bold text-green-600">{unread ? '—' : taskSummary.done}</p>
             <p class="text-sm text-muted-foreground">Terminées</p>
         </div>
     </div>
@@ -490,23 +442,11 @@
                 <TellPerson person={taskPerson} textMessages={data.textMessages} bind:notify={taskNotify} disabled={processing} />
 
                 <div class="flex items-center gap-3">
-                    {#if processing}
-                        <button
-                            disabled
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg opacity-50"
-                        >
-                            <Loader2 size={16} class="animate-spin" />
-                            <span>Création...</span>
-                        </button>
-                    {:else}
-                        <button
-                            onclick={createTask}
-                            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
-                        >
-                            <CheckCircle2 size={16} />
-                            <span>Créer la tâche</span>
-                        </button>
-                    {/if}
+                    <SendButton type="button" busy={create.busy} disabled={processing} doing="Création…"
+                        onclick={createTask} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
+                        <CheckCircle2 size={16} />
+                        <span>Créer la tâche</span>
+                    </SendButton>
                     <button
                         onclick={closeCreateForm}
                         class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
@@ -516,6 +456,7 @@
                         <span>Annuler</span>
                     </button>
                 </div>
+                <SendProblem problem={create.problem} />
             </div>
         </div>
     {/if}
@@ -525,6 +466,10 @@
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
             <p class="text-muted-foreground mt-4">Chargement des tâches...</p>
+        </div>
+    {:else if unread}
+        <div class="bg-background border border-border-card rounded-lg p-8">
+            <ListNotLoaded text="Les tâches n’ont pas pu être chargées." retry={() => loadData(true)} class="justify-center" />
         </div>
     {:else if tasks.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
@@ -606,19 +551,12 @@
                     class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
-                {#if processing}
-                    <button disabled
-                        class="px-4 py-2 bg-red-600 text-white rounded-lg opacity-50 font-medium text-sm inline-flex items-center gap-2">
-                        <Loader2 size={16} class="animate-spin" />
-                        Suppression...
-                    </button>
-                {:else}
-                    <button type="button" onclick={() => selectedTask && deleteTask(selectedTask.id, selectedTask.title)}
-                        class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
-                        Supprimer
-                    </button>
-                {/if}
+                <SendButton type="button" busy={remove.busy} disabled={processing} doing="Suppression…"
+                    onclick={() => selectedTask && deleteTask(selectedTask)} class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
+                    Supprimer
+                </SendButton>
             </div>
+            <SendProblem problem={remove.problem} />
         </div>
     </Drawer>
 {:else}
@@ -632,19 +570,12 @@
                 class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
                 Annuler
             </button>
-            {#if processing}
-                <button disabled
-                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg opacity-50 font-medium inline-flex items-center gap-2">
-                    <Loader2 size={16} class="animate-spin" />
-                    Suppression...
-                </button>
-            {:else}
-                <button type="button" onclick={() => selectedTask && deleteTask(selectedTask.id, selectedTask.title)}
-                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">
-                    Supprimer
-                </button>
-            {/if}
+            <SendButton type="button" busy={remove.busy} disabled={processing} doing="Suppression…"
+                onclick={() => selectedTask && deleteTask(selectedTask)} class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">
+                Supprimer
+            </SendButton>
         </div>
+        <SendProblem problem={remove.problem} />
     </Modal>
 {/if}
 
@@ -761,19 +692,12 @@
                     class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
-                {#if processing}
-                    <button disabled
-                        class="px-4 py-2 bg-foreground text-background rounded-lg opacity-50 font-medium text-sm inline-flex items-center gap-2">
-                        <Loader2 size={16} class="animate-spin" />
-                        Mise à jour...
-                    </button>
-                {:else}
-                    <button type="button" onclick={updateTask}
-                        class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
-                        Enregistrer
-                    </button>
-                {/if}
+                <SendButton type="button" busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                    onclick={updateTask} class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
+                    Enregistrer
+                </SendButton>
             </div>
+            <SendProblem problem={edit.problem} />
         </div>
     </Drawer>
 {:else}
@@ -886,18 +810,11 @@
                 class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">
                 Annuler
             </button>
-            {#if processing}
-                <button disabled
-                    class="px-6 py-2.5 bg-foreground text-background rounded-lg opacity-50 font-medium inline-flex items-center gap-2">
-                    <Loader2 size={16} class="animate-spin" />
-                    Mise à jour...
-                </button>
-            {:else}
-                <button type="button" onclick={updateTask}
-                    class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
-                    Enregistrer
-                </button>
-            {/if}
+            <SendButton type="button" busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                onclick={updateTask} class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
+                Enregistrer
+            </SendButton>
         </div>
+        <SendProblem problem={edit.problem} />
     </Modal>
 {/if}

@@ -13,9 +13,10 @@
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { reportSave } from '#lib/utils/editor-save-form.ts';
 	import { adoptSavedSeatings, keepEdits } from '#lib/utils/editor-refresh.ts';
-	import { AUTOSAVE_ATTRIBUTE, handleTabResult } from './editor-forms';
+	import { AUTOSAVE_ATTRIBUTE, tabSaving } from './editor-forms';
 	import type { PickedDay } from '#lib/components/admin/DaysServicesPicker.svelte';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
 	import {
@@ -74,7 +75,6 @@
 	let services: DraftSeatingService[] = $state(toSeatingDrafts(data.schedule ?? []));
 	let schedule: ReturnType<typeof ProgrammeEditor> | undefined = $state();
 	let venueCapacity: number | null = $state(data.venueCapacity ?? null);
-	let saving = $state(false);
 
 	// The Booking Window (issue 035): the opening is typed and shown on the
 	// Event's clock (`YYYY-MM-DDTHH:MM`), whatever the Admin's own zone.
@@ -331,33 +331,32 @@
 
 	const windowFields = () => ({ venueCapacity, bookingOpensAt, bookingClosesHoursBefore });
 
-	function saveSeatingsEnhance({ cancel, formElement }: { cancel: () => void; formElement: HTMLFormElement }) {
+	/** What a save sends, as it is typed then. */
+	const held = () => ({ services: $state.snapshot(services), fields: windowFields() });
+	let sent: ReturnType<typeof held>;
+	/** « Menus & tarifs » saves next: its new meals then need their ids. */
+	let newMeals = false;
+	function beforeSave({ formElement }: { formElement: HTMLFormElement }) {
 		const blocking = blockingField();
 		if (blocking) {
-			cancel();
 			reportSave(formElement, { ok: false, reason: 'invalid', message: blocking.message });
 			if (formElement.closest(`[${AUTOSAVE_ATTRIBUTE}]`)) {
 				refused = true;
-				return;
+				return false;
 			}
 			toast.error('Erreur', blocking.message);
 			requestAnimationFrame(() => focusField(blocking));
-			return;
+			return false;
 		}
 		refused = false;
-		saving = true;
-		const sent = { services: $state.snapshot(services), fields: windowFields() };
-		// « Menus & tarifs » saves next: its new meals then need their ids.
-		const newMeals = serviceRefs !== '[]';
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			const adopt = () => {
-				const seatingIds = (result as { data?: { seatingIds?: Record<string, string[]> } }).data?.seatingIds;
-				adoptSaved(sent, seatingIds);
-			};
-			await handleTabResult(result, toast, 'Séances enregistrées', formElement, adopt, newMeals);
-		};
+		sent = held();
+		newMeals = serviceRefs !== '[]';
 	}
+	const save = tabSaving(toast, 'Séances enregistrées', {
+		before: beforeSave,
+		refresh: ({ seatingIds }) => adoptSaved(sent, seatingIds),
+		atOnce: () => newMeals,
+	});
 
 	/**
 	 * Take what a save made into the drafts, keeping what was typed since it
@@ -426,7 +425,7 @@
 	{/if}
 </div>
 
-<form data-editor-form="seatings" method="POST" action="?/saveSeatings" use:enhance={saveSeatingsEnhance} novalidate class="space-y-8">
+<form data-editor-form="seatings" method="POST" action="?/saveSeatings" use:enhance={save.enhance} novalidate class="space-y-8">
 	<!-- Days & meals: the Event's dates are derived from its Days (ADR 0005) -->
 	<input type="hidden" name="days" value={JSON.stringify(days)} />
 	<input type="hidden" name="serviceRefs" value={serviceRefs} />
@@ -525,12 +524,10 @@
 	<!-- Hidden on a Draft, which saves itself (issue 019), and on a published
 	     Event, which saves through its bar (issue 020). -->
 	<div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-		<button
-			type="submit"
-			disabled={saving}
-			class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+		<SendButton busy={save.busy} doing="Enregistrement…"
+			class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 		>
-			{saving ? 'Enregistrement…' : 'Enregistrer les jours et séances'}
-		</button>
+			Enregistrer les jours et séances
+		</SendButton>
 	</div>
 </form>

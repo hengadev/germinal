@@ -1,6 +1,8 @@
 import { refreshAll } from '$app/navigation';
 import { tick } from 'svelte';
 import type { ActionResult } from '$app/forms';
+import type { ToastState } from '#lib/components/toast/state.svelte.ts';
+import { sending, toastProblem, unanswered, type Options, type Says } from '#lib/utils/sending.svelte.ts';
 import { clearFieldErrors, showFieldErrors } from '#lib/utils/editor-field-errors.ts';
 import { EDITOR_OWN_CHANGE_EVENT, reportSave, type OwnChange } from '#lib/utils/editor-save-form.ts';
 import type { SaveOutcome } from '#lib/utils/editor-save.ts';
@@ -10,10 +12,7 @@ import type { SaveOutcome } from '#lib/utils/editor-save.ts';
  * form, always on a saved Event (ADR 0010).
  */
 
-interface Toast {
-	success: (title: string, message: string) => void;
-	error: (title: string, message: string) => void;
-}
+type Toast = Pick<ToastState, 'success' | 'error'>;
 
 /**
  * How a save action answered, for the editor's save controller (issue
@@ -37,7 +36,8 @@ export function saveOutcomeOf(result: ActionResult): SaveOutcome {
 			...(fields && fields.length > 0 ? { fields } : {}),
 		};
 	}
-	return { ok: false, reason: 'failed' };
+	const problem = unanswered(result, 'text');
+	return { ok: false, reason: 'failed', message: problem?.text, ...(problem?.signIn ? { signIn: true } : {}) };
 }
 
 /**
@@ -61,6 +61,8 @@ export const EDITOR_ROOT_ATTRIBUTE = 'data-editor-root';
 // Refreshes put off until a save of every held tab is over (issue 020),
 // per editor root: one editor can open over another (« Dupliquer »).
 const batches = new WeakMap<Element, (() => void)[]>();
+// Those of a save that could not read the page again: they wait for the next one.
+const owed = new WeakMap<Element, (() => void)[]>();
 
 /**
  * A published Event's tabs are about to be saved all at once (issue 020):
@@ -68,18 +70,21 @@ const batches = new WeakMap<Element, (() => void)[]>();
  * data, so the whole save refreshes once.
  */
 export function startSaveBatch(root: Element): void {
-	batches.set(root, []);
+	batches.set(root, owed.get(root) ?? []);
 }
 
 /**
  * The save of every held tab is over: reload the page data once — if
  * anything was saved — then let each saved tab take back what the server
- * made of it.
+ * made of it. Not once the session has ended (`signedOut`): reading the page
+ * would put the login page in its place, and lose the tabs not saved.
  */
-export async function finishSaveBatch(root: Element, anySaved: boolean): Promise<void> {
+export async function finishSaveBatch(root: Element, anySaved: boolean, signedOut = false): Promise<void> {
 	const refreshes = batches.get(root) ?? [];
 	batches.delete(root);
-	if (!anySaved) return;
+	owed.set(root, refreshes);
+	if (!anySaved || signedOut) return;
+	owed.delete(root);
 	await refreshAll();
 	for (const refresh of refreshes) refresh();
 	await tick();
@@ -125,7 +130,8 @@ export async function handleTabResult(
 	successFallback: string,
 	form?: HTMLFormElement,
 	refresh?: () => void,
-	atOnce = false
+	atOnce = false,
+	says: Says = 'text'
 ): Promise<boolean> {
 	reportOwnChange(form, result);
 	if (result.type === 'success') {
@@ -145,9 +151,9 @@ export async function handleTabResult(
 	}
 	if (result.type === 'failure') {
 		toast.error('Erreur', (result.data as { error?: string } | undefined)?.error ?? 'Une erreur est survenue');
-	} else if (result.type === 'error') {
-		toast.error('Erreur', 'Une erreur est survenue');
 	}
+	const problem = unanswered(result, says);
+	if (problem) toastProblem(toast, problem);
 	// A refusal that names its fields shows under them (issue 017); any
 	// other answer clears what an earlier refusal showed there.
 	if (form && !outcome.ok && outcome.fields !== undefined) {
@@ -157,6 +163,31 @@ export async function handleTabResult(
 	}
 	reportSave(form, outcome);
 	return false;
+}
+
+/**
+ * The save of a tab's form, answered by `handleTabResult`. `refresh` is given
+ * what the server answered.
+ */
+export function tabSaving(
+	toast: Toast,
+	successFallback: string,
+	{ before, saved, refresh, atOnce }: {
+		before?: Options['before'];
+		saved?: () => void;
+		refresh?: (answer: Record<string, any>) => void;
+		atOnce?: () => boolean;
+	} = {}
+) {
+	return sending({
+		says: 'text',
+		before,
+		answered: (result, form) => {
+			const answer = result.type === 'success' ? (result.data ?? {}) : {};
+			if (result.type === 'success') saved?.();
+			return handleTabResult(result, toast, successFallback, form, refresh && (() => refresh(answer)), atOnce?.());
+		},
+	});
 }
 
 /** The saved Event as the editor's tabs read it. */

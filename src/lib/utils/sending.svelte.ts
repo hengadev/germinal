@@ -54,6 +54,8 @@ export function unanswered(result: ActionResult, says: Says): Problem | null {
 	return result.type === 'error' ? problemOf(statusOf(result), says) : null;
 }
 
+const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+
 function statusOf({ status, error }: Extract<ActionResult, { type: 'error' }>): number | undefined {
 	if (status) return status;
 	// A page in place of an answer (a proxy's 502) has its status on the error. SvelteKit writes
@@ -71,7 +73,8 @@ type Answer = Record<string, any>;
 type Submission = Parameters<SubmitFunction>[0];
 
 export interface Options {
-	says: Says;
+	/** A function, when it depends on what the form holds. */
+	says: Says | (() => Says);
 	/** For an action without fields: said by an error toast, not in the page. */
 	toast?: Pick<ToastState, 'error'>;
 	/** What is said of a refusal without a reason. */
@@ -88,6 +91,8 @@ export interface Options {
 	leaving?: (location: string) => void;
 	/** Not done. `answer`: only when the server has refused. `true`: said there already. */
 	failed?: (problem: Problem, answer?: Answer) => unknown;
+	/** A tab of the event editor answers in its own way: none of the above then. */
+	answered?: (result: ActionResult, form: HTMLFormElement) => unknown;
 	/** Free again, whatever happened. */
 	settled?: () => void;
 	/** The page takes something of a refusal too, from its `form`. */
@@ -99,7 +104,8 @@ export interface Options {
 }
 
 export function sending(options: Options) {
-	const { says, toast, refusal = 'Une erreur est survenue.', reason, before, done, after, leaving, failed, reset } = options;
+	const { toast, refusal = 'Une erreur est survenue.', reason, before, done, after, leaving, failed, reset } = options;
+	const says = () => (typeof options.says === 'function' ? options.says() : options.says);
 	let busy = $state(false);
 	let problem = $state.raw<Problem | null>(options.refused ? { text: options.refused } : null);
 
@@ -113,20 +119,25 @@ export function sending(options: Options) {
 	}
 
 	/** A button disabled while it worked has lost the keyboard. */
-	async function free(button: HTMLElement | null) {
+	async function free(pressed: HTMLElement | null) {
 		busy = false;
 		options.settled?.();
 		await tick();
-		if (button?.isConnected && document.activeElement === document.body) button.focus({ preventScroll: true });
+		if (pressed?.isConnected && document.activeElement === document.body) pressed.focus({ preventScroll: true });
 	}
 
 	const enhance: SubmitFunction = (submission) => {
 		if (busy || before?.(submission) === false) return submission.cancel();
 		busy = true;
 		problem = null;
-		return async ({ result, update }) => {
+		const pressed = submission.submitter ?? focused();
+		return async ({ result, update, formElement }) => {
 			try {
-				if (result.type === 'success') {
+				if (options.answered) {
+					// Free first: a change made meanwhile is saved as soon as this one is told.
+					busy = false;
+					await options.answered(result, formElement);
+				} else if (result.type === 'success') {
 					const answer = result.data ?? {};
 					// Without `navigate: false`, the page would lose its filters: SvelteKit would
 					// open the form's own address.
@@ -141,10 +152,10 @@ export function sending(options: Options) {
 					if (options.inPage) await update({ navigate: false });
 					await fail({ text, field: answer.field }, answer);
 				} else {
-					await fail(problemOf(statusOf(result), says));
+					await fail(problemOf(statusOf(result), says()));
 				}
 			} finally {
-				await free(submission.submitter);
+				await free(pressed);
 			}
 		};
 	};
@@ -154,7 +165,7 @@ export function sending(options: Options) {
 		if (busy) return;
 		busy = true;
 		problem = null;
-		const button = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const pressed = focused();
 		try {
 			const response = await fetch(url, init).catch(() => null);
 			const answer = await response?.json().catch(() => undefined);
@@ -167,9 +178,9 @@ export function sending(options: Options) {
 			// Beyond 500, the reason is written for whoever reads the logs.
 			const text = status && answer && (reason ? reason(answer, status) : status < 500 ? answer.error : undefined);
 			if (text && status !== 401) await fail({ text, field: answer.field }, answer);
-			else await fail(problemOf(status, says));
+			else await fail(problemOf(status, says()));
 		} finally {
-			await free(button);
+			await free(pressed);
 		}
 	}
 

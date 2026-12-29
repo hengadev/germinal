@@ -34,7 +34,7 @@ export type EditorSaveMode = 'draft' | 'published';
  * filled, at `changedAt`; the tab keeps its changes. */
 export type SaveOutcome =
 	| { ok: true }
-	| { ok: false; reason: 'invalid' | 'failed' | 'cancelled' | 'outdated'; message?: string; fields?: string[]; changedAt?: string };
+	| { ok: false; reason: 'invalid' | 'failed' | 'cancelled' | 'outdated'; message?: string; signIn?: boolean; fields?: string[]; changedAt?: string };
 
 export interface EditorTab {
 	/** What the tab would save, comparable as a string. */

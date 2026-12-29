@@ -3,6 +3,10 @@
 	import { refreshAll } from '$app/navigation';
 	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
+	import RowAction from '#lib/components/admin/RowAction.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -50,6 +54,7 @@
 
 	function openCreate() {
 		valueRefusal = '';
+		create.clear();
 		percentLeft = false;
 		createDialogOpen = true;
 	}
@@ -59,37 +64,27 @@
 		createDialogOpen = false;
 	}
 
-	const createPromoCodeEnhance: import('$app/forms').SubmitFunction = ({ cancel }) => {
-		valueRefusal = '';
-		if (draft.discountType === 'percent' && 'error' in percentRead) {
-			valueRefusal = percentRead.error;
-			cancel();
-			return;
+	// The codes are read again without `update()`: the editor has words of its own for what
+	// it finds in the `form` of the page.
+	const create = sending({
+		says: 'once',
+		before: () => {
+			valueRefusal = draft.discountType === 'percent' && 'error' in percentRead ? percentRead.error : '';
+			return valueRefusal === '';
+		},
+		done: ({ success }) => {
+			createDialogOpen = false;
+			emptyKeptText(draftKey);
+			toast.success('Succès', success ?? 'Code promo créé');
+			return false;
+		},
+		after: () => refreshAll(),
+		failed: ({ field, text }) => {
+			if (field !== 'discountValue') return;
+			valueRefusal = text;
+			return true;
 		}
-		return async ({ result }) => {
-			if (result.type === 'success') {
-				createDialogOpen = false;
-				emptyKeptText(draftKey);
-				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code promo créé');
-				await refreshAll();
-			} else if (result.type === 'failure') {
-				const data = result.data as { error?: string; field?: string } | undefined;
-				if (data?.field === 'discountValue') valueRefusal = data.error ?? '';
-				else toast.error('Erreur', data?.error ?? 'Une erreur est survenue');
-			}
-		};
-	};
-
-	function deactivatePromoCodeEnhance() {
-		return () => async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			if (result.type === 'success') {
-				toast.success('Succès', (result.data as { success?: string })?.success ?? 'Code désactivé');
-				await refreshAll();
-			} else if (result.type === 'failure') {
-				toast.error('Erreur', (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
-			}
-		};
-	}
+	});
 
 	// Fixed-amount codes are in the Event's currency (issue 042), chosen in
 	// « Menus & tarifs ».
@@ -219,19 +214,16 @@
 							<!-- Actions -->
 							<td class="px-4 py-3 text-right">
 								{#if promoCode.active && !isExpired(promoCode.expiresAt)}
-									<form
-										method="POST"
+									<RowAction
 										action="?/deactivatePromoCode"
-										use:enhance={deactivatePromoCodeEnhance()}
+										fields={{ promoCodeId: promoCode.id }}
+										doing="Enregistrement…"
+										saved="Code désactivé"
+										onlyRead
+										class="text-xs text-muted-foreground hover:text-red-600 transition-colors font-medium"
 									>
-										<input type="hidden" name="promoCodeId" value={promoCode.id} />
-										<button
-											type="submit"
-											class="text-xs text-muted-foreground hover:text-red-600 transition-colors font-medium"
-										>
-											Désactiver
-										</button>
-									</form>
+										Désactiver
+									</RowAction>
 								{/if}
 							</td>
 						</tr>
@@ -247,7 +239,7 @@
 	<form
 		method="POST"
 		action="?/createPromoCode"
-		use:enhance={createPromoCodeEnhance}
+		use:enhance={create.enhance}
 		class="space-y-4"
 	>
 		<!-- Internal name -->
@@ -396,12 +388,12 @@
 			>
 				Annuler
 			</button>
-			<button
-				type="submit"
+			<SendButton busy={create.busy} doing="Création…"
 				class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium"
 			>
 				Créer le code
-			</button>
+			</SendButton>
 		</div>
+		<SendProblem problem={create.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
 	</form>
 </Modal>

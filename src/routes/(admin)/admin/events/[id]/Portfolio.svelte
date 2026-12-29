@@ -7,6 +7,8 @@
 	// itself is set in « Essentiel », once the Event is over.
 	import { enhance, deserialize } from '$app/forms';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
+	import DeletePhoto from './DeletePhoto.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import type { Media } from '#lib/types/media.ts';
@@ -14,7 +16,7 @@
 	import { projectPhotosOf, projectVideosOf } from '#lib/utils/event-photos.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { canJoinPortfolio } from '#lib/utils/event-access.ts';
-	import { handleTabResult, reportOwnChange, type EditorEvent } from './editor-forms';
+	import { tabSaving, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { reportChange } from '#lib/utils/editor-save-form.ts';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
@@ -39,20 +41,18 @@
 	// ---- Recap -------------------------------------------------------------
 	let recapFr = $state(event?.recapFr ?? '');
 	let recapEn = $state(event?.recapEn ?? '');
-	let savingRecap = $state(false);
 
 	// The English may have been generated from the French on save: it is
 	// taken back, unless edited since the save started (issue 018).
-	function recapEnhance() {
-		savingRecap = true;
-		const sent = { recapEn };
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			savingRecap = false;
-			await handleTabResult(result, toast, 'Récap enregistré', formElement, () => {
-				({ recapEn } = keepEdits(sent, { recapEn }, { recapEn: event?.recapEn ?? '' }));
-			});
-		};
-	}
+	let sent: { recapEn: string };
+	const saveRecap = tabSaving(toast, 'Récap enregistré', {
+		before: () => {
+			sent = { recapEn };
+		},
+		refresh: () => {
+			({ recapEn } = keepEdits(sent, { recapEn }, { recapEn: event?.recapEn ?? '' }));
+		},
+	});
 
 	// ---- Event Photos and project videos --------------------------------
 	// What the uploaders start from: replaced as a whole to put it back as
@@ -63,7 +63,6 @@
 	let photos: Media[] = $state([...existingPhotos]);
 	let videos: Media[] = $state([...existingVideos]);
 	let coverId: string | null = $state(existingPhotos.find((photo) => photo.isCover)?.id ?? null);
-	let savingPhotos = $state(false);
 	let photosFormEl: HTMLFormElement | undefined = $state();
 
 	function handleUpload(uploaded: Media[]) {
@@ -99,55 +98,11 @@
 		reportChange(photosFormEl);
 	}
 
-	function photosEnhance() {
-		savingPhotos = true;
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			savingPhotos = false;
-			await handleTabResult(result, toast, 'Photos de l’événement enregistrées', formElement);
-		};
-	}
+	const savePhotos = tabSaving(toast, 'Photos de l’événement enregistrées');
 
 	// Removing a saved photo deletes it at once, after confirmation.
-	let pendingDeleteId: string | null = $state(null);
-	let resolveDelete: ((ok: boolean) => void) | null = null;
-	let showDeleteModal = $derived(pendingDeleteId !== null);
-
-	function beforeRemove(mediaId: string): Promise<boolean> {
-		pendingDeleteId = mediaId;
-		return new Promise((resolve) => {
-			resolveDelete = resolve;
-		});
-	}
-
-	async function confirmDelete() {
-		const mediaId = pendingDeleteId!;
-		pendingDeleteId = null;
-		const fd = new FormData();
-		fd.set('mediaId', mediaId);
-		try {
-			const res = await fetch('?/deletePhoto', { method: 'POST', body: fd });
-			const result = deserialize(await res.text());
-			reportOwnChange(photosFormEl, result);
-			if (result.type === 'success') {
-				toast.success('Succès', 'Photo supprimée');
-				resolveDelete?.(true);
-			} else {
-				const errData = (result as { data?: { error?: string } }).data;
-				toast.error('Erreur', errData?.error ?? 'Échec de la suppression');
-				resolveDelete?.(false);
-			}
-		} catch {
-			toast.error('Erreur', 'Échec de la suppression');
-			resolveDelete?.(false);
-		}
-		resolveDelete = null;
-	}
-
-	function closeDeleteModal() {
-		resolveDelete?.(false);
-		pendingDeleteId = null;
-		resolveDelete = null;
-	}
+	let deletion: DeletePhoto | undefined = $state();
+	const beforeRemove = (mediaId: string) => deletion?.ask(mediaId) ?? Promise.resolve(false);
 
 	const inPortfolio = $derived(event?.isPortfolio === true);
 	// The Recap and Event Photos are written after the Event (ADR 0007): the
@@ -227,7 +182,7 @@
 
 	<!-- Recap -->
 	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-		<form method="POST" action="?/updateEvent" data-editor-form="recap" use:enhance={recapEnhance} class="space-y-6">
+		<form method="POST" action="?/updateEvent" data-editor-form="recap" use:enhance={saveRecap.enhance} class="space-y-6">
 			<div>
 				<h3 class="text-base font-semibold text-foreground mb-1">Récap</h3>
 				<p class="text-xs text-muted-foreground">
@@ -263,20 +218,18 @@
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex pt-4 border-t border-border-card">
-				<button
-					type="submit"
-					disabled={savingRecap}
-					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+				<SendButton busy={saveRecap.busy} doing="Enregistrement…"
+					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 				>
-					{savingRecap ? 'Enregistrement…' : 'Enregistrer le récap'}
-				</button>
+					Enregistrer le récap
+				</SendButton>
 			</div>
 		</form>
 	</div>
 
 	<!-- Event Photos -->
 	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-		<form bind:this={photosFormEl} method="POST" action="?/updateEventPhotos" data-editor-form="event-photos" use:enhance={photosEnhance} class="space-y-6">
+		<form bind:this={photosFormEl} method="POST" action="?/updateEventPhotos" data-editor-form="event-photos" use:enhance={savePhotos.enhance} class="space-y-6">
 			<div>
 				<h3 class="text-base font-semibold text-foreground mb-1">Photos de l’événement</h3>
 				<p class="text-xs text-muted-foreground">
@@ -350,34 +303,15 @@
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex pt-4 border-t border-border-card">
-				<button
-					type="submit"
-					disabled={savingPhotos}
-					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+				<SendButton busy={savePhotos.busy} doing="Enregistrement…"
+					class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 				>
-					{savingPhotos ? 'Enregistrement…' : 'Enregistrer les photos'}
-				</button>
+					Enregistrer les photos
+				</SendButton>
 			</div>
 		</form>
 	</div>
 </div>
 {/if}
 
-<Modal bind:isOpen={showDeleteModal} title="Supprimer la photo" description="Cette action est irréversible. La photo sera définitivement supprimée.">
-	<div class="flex justify-end gap-3 mt-4">
-		<button
-			type="button"
-			onclick={closeDeleteModal}
-			class="px-4 py-2 text-sm font-medium text-foreground-alt bg-background border border-border-card rounded-lg hover:bg-surface transition-colors"
-		>
-			Annuler
-		</button>
-		<button
-			type="button"
-			onclick={confirmDelete}
-			class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-		>
-			Supprimer
-		</button>
-	</div>
-</Modal>
+<DeletePhoto bind:this={deletion} form={photosFormEl} />

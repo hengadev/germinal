@@ -5,6 +5,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { sending, type Says } from '#lib/utils/sending.svelte.ts';
 	import SendButton from './SendButton.svelte';
@@ -19,6 +20,7 @@
 		saved = '',
 		refusal,
 		ondone,
+		onlyRead = false,
 		...button
 	}: {
 		action: string;
@@ -33,6 +35,8 @@
 		saved?: string;
 		refusal?: string;
 		ondone?: () => void;
+		/** The page has words of its own for its `form`: it is read again without it. */
+		onlyRead?: boolean;
 		iconOnly?: boolean;
 		disabled?: boolean;
 		title?: string;
@@ -51,7 +55,9 @@
 		done: ({ message, success }) => {
 			toast.success(told, message ?? success ?? saved);
 			ondone?.();
-		}
+			return !onlyRead;
+		},
+		after: () => (onlyRead ? refreshAll() : undefined)
 	});
 </script>
 

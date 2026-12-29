@@ -4,7 +4,8 @@
 	// fields posted here.
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { handleTabResult, type EditorEvent } from './editor-forms';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import { tabSaving, type EditorEvent } from './editor-forms';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import {
 		adoptLineEnglish,
@@ -27,7 +28,6 @@
 	} = $props();
 
 	const toast = getToastContext();
-	let saving = $state(false);
 
 	const uid = $props.id();
 
@@ -59,23 +59,24 @@
 	// The English may have been generated from the French on save: it is
 	// taken back, unless edited since the save started (issue 018).
 	const english = () => ({ curatorEn, admissionInfoEn });
-	function saveEnhance() {
-		saving = true;
-		const sent = english();
-		const sentCollaborators = $state.snapshot(writtenCollaborators);
-		const sentTimings = $state.snapshot(writtenTimings);
-		return async ({ result, formElement }: { result: import('$app/forms').ActionResult; formElement: HTMLFormElement }) => {
-			saving = false;
-			await handleTabResult(result, toast, 'Modifications enregistrées', formElement, () => {
-				({ curatorEn, admissionInfoEn } = keepEdits(sent, english(), {
-					curatorEn: event?.curatorEn ?? '',
-					admissionInfoEn: event?.admissionInfoEn ?? '',
-				}));
-				adoptLineEnglish(collaborators, sentCollaborators, parseCollaborators(event?.collaborators), 'roleEn');
-				adoptLineEnglish(timings, sentTimings, parseTimings(event?.timings), 'labelEn');
-			});
-		};
-	}
+	let sent: ReturnType<typeof english>;
+	let sentCollaborators: typeof collaborators;
+	let sentTimings: typeof timings;
+	const save = tabSaving(toast, 'Modifications enregistrées', {
+		before: () => {
+			sent = english();
+			sentCollaborators = $state.snapshot(writtenCollaborators);
+			sentTimings = $state.snapshot(writtenTimings);
+		},
+		refresh: () => {
+			({ curatorEn, admissionInfoEn } = keepEdits(sent, english(), {
+				curatorEn: event?.curatorEn ?? '',
+				admissionInfoEn: event?.admissionInfoEn ?? '',
+			}));
+			adoptLineEnglish(collaborators, sentCollaborators, parseCollaborators(event?.collaborators), 'roleEn');
+			adoptLineEnglish(timings, sentTimings, parseTimings(event?.timings), 'labelEn');
+		},
+	});
 
 	/** The select's value: a Talent, someone else, or nothing yet. */
 	function choose(line: Collaborator, value: string) {
@@ -119,7 +120,7 @@
 </script>
 
 <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
-    <form method="POST" action="?/updateEvent" use:enhance={saveEnhance} class="space-y-6">
+    <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
         <!-- Collaborators -->
         <div>
             <p class="block text-sm font-medium text-foreground-alt mb-2">Collaborateurs (Optionnel)</p>
@@ -252,13 +253,11 @@
 
         <!-- Hidden on a Draft, which saves itself (issue 018). -->
         <div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">
-            <button
-                type="submit"
-                disabled={saving}
-                class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium disabled:opacity-60"
+            <SendButton busy={save.busy} doing="Enregistrement…"
+                class="sm:ml-auto px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
             >
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
+                Enregistrer
+            </SendButton>
         </div>
     </form>
 </div>

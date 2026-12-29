@@ -9,6 +9,7 @@
 	import { enhance } from '$app/forms';
 	import { Popover } from 'bits-ui';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { handleTabResult, reportOwnChange, type EditorEvent } from './editor-forms';
 	import { Sparkles, LayoutGrid } from '@lucide/svelte';
@@ -42,7 +43,6 @@
 
 	const toast = getToastContext();
 	let publicationFormEl: HTMLFormElement | undefined = $state();
-	let publishing = $state(false);
 	let visibility = $state<Visibility>(event?.visibility ?? 'draft');
 	let isSpotlight = $state(event?.isSpotlight ?? false);
 	let isPortfolio = $state(event?.isPortfolio ?? false);
@@ -79,7 +79,7 @@
 	$effect(() => {
 		void [event.visibility, event.isSpotlight, event.isPortfolio];
 		untrack(() => {
-			if (!publishing && !publishDialogOpen) resetPublication();
+			if (!publish.busy && !publishDialogOpen) resetPublication();
 		});
 	});
 
@@ -126,40 +126,29 @@
 		publicationFormEl?.requestSubmit();
 	}
 
-	function publicationEnhance({
-		formData,
-		cancel,
-	}: {
-		formData: FormData;
-		cancel: () => void;
-	}) {
-		if (
-			!publishConfirmed &&
-			event?.visibility === 'draft' &&
-			visibility !== 'draft' &&
-			warnings.length > 0
-		) {
-			cancel();
-			publishDialogOpen = true;
-			return;
-		}
-		// The control's state, not the DOM, decides what is posted: the
-		// radios and checkboxes may not have re-rendered yet when the change
-		// submits the form.
-		formData.set('visibility', visibility);
-		formData.set('isSpotlight', spotlightAllowed && isSpotlight ? 'true' : 'false');
-		formData.set('isPortfolio', isPortfolio ? 'true' : 'false');
-		publishing = true;
-		return async ({ result }: { result: import('$app/forms').ActionResult }) => {
-			publishing = false;
+	const publish = sending({
+		says: 'button',
+		before: ({ formData }) => {
+			if (!publishConfirmed && event?.visibility === 'draft' && visibility !== 'draft' && warnings.length > 0) {
+				publishDialogOpen = true;
+				return false;
+			}
+			// The control's state, not the DOM, decides what is posted: the
+			// radios and checkboxes may not have re-rendered yet when the change
+			// submits the form.
+			formData.set('visibility', visibility);
+			formData.set('isSpotlight', spotlightAllowed && isSpotlight ? 'true' : 'false');
+			formData.set('isPortfolio', isPortfolio ? 'true' : 'false');
+		},
+		answered: async (result) => {
 			reportOwnChange(publicationFormEl, result);
 			// No form passed: this save is not the save controller's to hear.
-			await handleTabResult(result, toast, 'Publication enregistrée');
+			await handleTabResult(result, toast, 'Publication enregistrée', undefined, undefined, false, 'button');
 			// Follow what the server saved — or, after a refusal, what is
 			// still saved — not what was clicked.
 			resetPublication();
-		};
-	}
+		},
+	});
 
 	function publishAnyway() {
 		publishDialogOpen = false;
@@ -188,6 +177,7 @@
 				form="{uid}-publication"
 				value={option}
 				bind:group={visibility}
+				disabled={publish.busy}
 				onchange={() => chooseVisibility(option)}
 				class="sr-only"
 			/>
@@ -209,7 +199,7 @@
 			type="checkbox"
 			bind:checked={isSpotlight}
 			value="true"
-			disabled={!spotlightAllowed}
+			disabled={!spotlightAllowed || publish.busy}
 			onchange={() => publicationFormEl?.requestSubmit()}
 			class="w-4 h-4 text-amber-900 border-amber-300 rounded focus:ring-amber-900 disabled:opacity-50"
 		/>
@@ -231,7 +221,7 @@
 			type="checkbox"
 			bind:checked={isPortfolio}
 			value="true"
-			disabled={!portfolioJoinable}
+			disabled={!portfolioJoinable || publish.busy}
 			onchange={() => publicationFormEl?.requestSubmit()}
 			class="w-4 h-4 text-indigo-900 border-indigo-300 rounded focus:ring-indigo-900 disabled:opacity-50"
 		/>
@@ -261,13 +251,13 @@
 {/snippet}
 
 <!-- The control's state, not the DOM, decides what is posted (see
-     publicationEnhance), so the form itself holds no field. -->
+     `publish`), so the form itself holds no field. -->
 <form
 	id="{uid}-publication"
 	bind:this={publicationFormEl}
 	method="POST"
 	action="?/updatePublication"
-	use:enhance={publicationEnhance}
+	use:enhance={publish.enhance}
 	data-editor-skip
 	hidden
 ></form>
@@ -285,7 +275,7 @@
 		{VISIBILITY_LABELS[visibility]}
 		{#if spotlightAllowed && isSpotlight}<Sparkles size={13} aria-hidden="true" class="text-amber-500" aria-label="À la une" />{/if}
 		{#if isPortfolio}<LayoutGrid size={13} aria-hidden="true" class="text-indigo-500" aria-label="Portfolio" />{/if}
-		{#if publishing}<span class="text-xs text-muted-foreground" aria-live="polite">…</span>{/if}
+		{#if publish.busy}<span class="text-xs text-muted-foreground" aria-live="polite">…</span>{/if}
 	</Popover.Trigger>
 	<Popover.Portal>
 		<Popover.Content
@@ -297,7 +287,7 @@
 		>
 			<p class="text-base font-semibold text-foreground mb-1">
 				Publication
-				{#if publishing}
+				{#if publish.busy}
 					<span class="text-sm font-normal text-muted-foreground" aria-live="polite">— enregistrement…</span>
 				{/if}
 			</p>
@@ -311,7 +301,8 @@
 					<button
 						type="button"
 						onclick={addToPortfolio}
-						class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-background bg-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-700 hover:border-indigo-700 transition-colors cursor-pointer"
+						disabled={publish.busy}
+						class="disabled:opacity-50 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-background bg-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-700 hover:border-indigo-700 transition-colors cursor-pointer"
 					>
 						<LayoutGrid size={15} aria-hidden="true" />
 						Ajouter au Portfolio
