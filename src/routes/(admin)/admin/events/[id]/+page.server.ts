@@ -171,6 +171,9 @@ async function englishPricing(payload: PricingPayload, stored: StoredPricingText
 	return english;
 }
 
+const otherSpotlightTitle = (other: { titleFr?: string | null; titleEn?: string | null } | null | undefined) =>
+	other ? adminEventTitle(other) : null;
+
 export const load: PageServerLoad = async ({ params, locals }) => {
 	requireAdmin(locals);
 	const { id } = params;
@@ -318,11 +321,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const seatingStarts = sessions.map((s) => new Date(s.startTime).getTime());
 		const lastSeatingStart = seatingStarts.length > 0 ? new Date(Math.max(...seatingStarts)) : null;
 
-		return { event, sessions, reservations, promoCodes: [], talents, days, schedule, venueCapacity, pricing, timeZones: listTimeZones(), timeZoneLocked: reservations.length > 0, hasReservations: reservations.length > 0, lastSeatingStart, englishAuto: isTranslationEnabled(), textMessages: isTwilioEnabled(), staffBrief: { general: null, roles: [] } };
+		return { event, sessions, reservations, promoCodes: [], talents, days, schedule, venueCapacity, pricing, timeZones: listTimeZones(), timeZoneLocked: reservations.length > 0, hasReservations: reservations.length > 0, lastSeatingStart, englishAuto: isTranslationEnabled(), textMessages: isTwilioEnabled(), staffBrief: { general: null, roles: [] }, otherSpotlight: otherSpotlightTitle(MOCK_EVENTS.find((e) => e.isSpotlight && e.id !== id)) };
 	}
 
 	// Database mode - fetch from database
-	const { getEventById } = await import('#lib/server/services/events.ts');
+	const { getEventById, getOtherSpotlight } = await import('#lib/server/services/events.ts');
 	const { getAllSessionsByEventId } = await import('#lib/server/services/event-sessions.ts');
 	const { getPromoCodesForEvent } = await import('#lib/server/services/promo-codes.ts');
 	const { db } = await import('#lib/server/db/index.ts');
@@ -481,6 +484,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			timeZoneLocked: reservationsData.length > 0,
 			hasReservations: reservationsData.length > 0,
 			lastSeatingStart,
+			// Making this Event the Spotlight takes the place from that one.
+			otherSpotlight: otherSpotlightTitle(await getOtherSpotlight(id)),
 			// The English is generated from the French on save (DeepL).
 			englishAuto: isTranslationEnabled(),
 			// Whether the team can be told by SMS (Team, Tasks).
@@ -743,6 +748,17 @@ const editorActions: Actions = {
 				updatedAt: new Date()
 			} as typeof MOCK_EVENTS[number];
 			return { success: 'Publication enregistrée (mode démo — non persistée)' };
+		}
+
+		// Taken off the site, the Event keeps its Reservations and nobody is told: the Admin
+		// agrees to a number of them, and is asked again if it is no longer that one.
+		const told = formData.get('reservationsTold');
+		if (told !== null && visibility === 'draft') {
+			const { countConfirmedToCome } = await import('#lib/server/services/event-sessions.ts');
+			const count = await countConfirmedToCome(id);
+			if (count > 0 && count !== Number(told)) {
+				return fail(409, { error: 'Le nombre de réservations a changé.', reservations: count });
+			}
 		}
 
 		const { updateEvent } = await import('#lib/server/services/events.ts');

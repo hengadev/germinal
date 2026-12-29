@@ -30,6 +30,7 @@
 	import { Popover } from 'bits-ui';
 	import DuplicateEventDialog from '#lib/components/admin/DuplicateEventDialog.svelte';
 	import { servedKinds } from '#lib/utils/schedule-pattern.ts';
+	import { confirmedAt, confirmedByDay, confirmedToCome, movedSeatings } from '#lib/utils/reservations-to-come.ts';
 	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import NewVersion from '#lib/components/NewVersion.svelte';
 	import { isReloading, newVersion, reloadForNewVersion } from '#lib/pwa/new-version.svelte.ts';
@@ -37,7 +38,7 @@
 	import { EDITOR_OWN_CHANGE_EVENT, EDITOR_SAVE_EVENT, formTab, type FormTab, type OwnChange } from '#lib/utils/editor-save-form.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
 	import { readPage } from '#lib/utils/read-page.ts';
-	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
+	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, movedNotice, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
 	import { setEnglishAuto } from '#lib/components/admin/EnglishVersion.svelte';
 
 	import Essentiel from './Essentiel.svelte';
@@ -496,9 +497,31 @@
 		confirmWasOpen = false;
 	});
 
+	// The Seatings whose hour is typed anew, and who is booked on them: the guests are told
+	// nothing, so the question says how many they are.
+	const moved = $derived(
+		movedSeatings(seatingsTab?.warningValues().services ?? [], data.schedule ?? [])
+	);
+	const movedGuests = $derived(movedNotice(confirmedAt(moved, data.sessions ?? [])));
+
 	function askSaveAll() {
 		if (savingAll || discarding) return;
 		confirmSaveOpen = true;
+	}
+
+	/** « Enregistrer » of the question. With hours moved, the Reservations are counted again
+	 * first: a number that has changed is said, and confirmed, again. Without a network the
+	 * save goes on, and says itself that it failed. */
+	let counting = $state(false);
+	async function confirmSave() {
+		if (moved.length > 0) {
+			const said = movedGuests;
+			counting = true;
+			const read = await readPage();
+			counting = false;
+			if (!confirmSaveOpen || (read && movedGuests !== said)) return;
+		}
+		void saveAllHeld();
 	}
 
 	// A save found the Event changed since the page was filled: nothing was
@@ -580,7 +603,7 @@
 		: saveState.status === 'failed' ? 'Échec de l’enregistrement'
 		: saveState.status === 'invalid' ? 'Non enregistré — à corriger'
 		: saveState.status === 'dirty' ? (held ? '' : unsavedLabel)
-		: saveState.status === 'saved' ? 'Enregistré'
+		: saveState.status === 'saved' ? (event.visibility === 'draft' ? 'Enregistré · pas encore en ligne' : 'Enregistré')
 		: ''
 	);
 
@@ -649,6 +672,12 @@
 	let duplicateDialogOpen = $state(false);
 	const duplicateKinds = $derived(servedKinds(data.schedule ?? []));
 
+	// « Publication »: its menu also opens from under the title and from « À vérifier ».
+	let publication: ReturnType<typeof Publication> | undefined = $state();
+	let publicationOpen = $state(false);
+	let publishAfterList = false;
+	const bookedDays = $derived(confirmedByDay(data.schedule ?? [], data.sessions ?? []));
+
 	const headerTitle = $derived(event.titleFr || event.titleEn || 'Sans titre');
 </script>
 
@@ -698,11 +727,26 @@
 					<Eye size={14} />
 					Aperçu
 				</a>
-				<span aria-hidden="true">·</span>
+				{#if event.visibility === 'draft'}
+					<!-- On a phone, in the place of « Dupliquer » (see below the tabs). Its target is
+					     larger than it looks, so that the line stays as high. -->
+					<span aria-hidden="true" class="sm:hidden">·</span>
+					<button
+						type="button"
+						data-publishes
+						aria-haspopup="dialog"
+						aria-expanded={publicationOpen}
+						onclick={(press) => (publicationOpen ? (publicationOpen = false) : publication?.openFrom(press.currentTarget))}
+						class="sm:hidden relative rounded-md bg-foreground px-2.5 text-sm font-medium leading-6 text-background after:absolute after:-inset-y-2.5 after:inset-x-0 cursor-pointer"
+					>
+						Publier
+					</button>
+				{/if}
+				<span aria-hidden="true" class="max-sm:hidden">·</span>
 				<button
 					type="button"
 					onclick={() => (duplicateDialogOpen = true)}
-					class="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
+					class="max-sm:hidden inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
 					title="Créer une copie de cet événement sur d’autres jours"
 				>
 					<Copy size={14} />
@@ -733,6 +777,12 @@
 						<Popover.Portal>
 							<Popover.Content
 								onCloseAutoFocus={(closing) => {
+									if (publishAfterList) {
+										publishAfterList = false;
+										closing.preventDefault();
+										publication?.openFrom(null);
+										return;
+									}
 									const warning = goingTo;
 									goingTo = null;
 									if (!warning) return;
@@ -744,6 +794,7 @@
 								align="start"
 								sideOffset={8}
 								collisionPadding={16}
+								role="dialog"
 								aria-label="À vérifier"
 								class="back-office z-[10000] w-[min(32rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto border border-border-input rounded-lg p-4 bg-background shadow-lg"
 							>
@@ -779,6 +830,20 @@
 										</li>
 									{/each}
 								</ul>
+								{#if event.visibility === 'draft'}
+									<div class="flex justify-end pt-3 border-t border-border-card">
+										<button
+											type="button"
+											onclick={() => {
+												publishAfterList = true;
+												warningsOpen = false;
+											}}
+											class="min-h-11 px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
+										>
+											Publier quand même
+										</button>
+									</div>
+								{/if}
 							</Popover.Content>
 						</Popover.Portal>
 					</Popover.Root>
@@ -811,12 +876,24 @@
 					<span aria-hidden="true">·</span>
 					<span>Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
 				{/if}
+				{#if event.visibility === 'draft' && (UNSAVED_STATES.has(saveState.status) || saveState.lastSavedAt !== null)}
+					<span>· pas encore en ligne</span>
+				{/if}
 				<span role="status" class="sr-only">{saveAnnouncement}</span>
 			</p>
 		</div>
 		<!-- Publication (issue 077): on the title row, from every tab. -->
 		<div class="shrink-0 ml-auto pt-1.5">
-			<Publication {event} lastSeatingStart={data.lastSeatingStart ?? null} warnings={portfolioOnly ? portfolioOnlyWarnings(publishingWarnings) : publishingWarnings} {portfolioOnly} />
+			<Publication
+				bind:this={publication}
+				bind:open={publicationOpen}
+				{event}
+				lastSeatingStart={data.lastSeatingStart ?? null}
+				warnings={portfolioOnly ? portfolioOnlyWarnings(publishingWarnings) : publishingWarnings}
+				{portfolioOnly}
+				confirmedToCome={confirmedToCome(data.sessions ?? [])}
+				otherSpotlight={data.otherSpotlight ?? null}
+			/>
 		</div>
 		<!-- In the margin under the title: nothing moves when it comes. -->
 		<div role="status" class="absolute top-full left-0 mt-1.5">
@@ -915,7 +992,7 @@
 		<Lieu bind:this={lieuTab} {event} zones={data.timeZones ?? []} locked={data.timeZoneLocked ?? false} bind:timeZone />
 	{/snippet}
 	{#snippet seatings()}
-		<Seatings bind:this={seatingsTab} {data} timeZone={data.event.timeZone} {portfolioOnly} />
+		<Seatings bind:this={seatingsTab} {data} timeZone={data.event.timeZone} {portfolioOnly} reserved={bookedDays} />
 	{/snippet}
 	{#snippet pricing()}
 		<Pricing bind:this={pricingTab} {data} meals={seatingsTab?.pickedMeals()} menusOnly={portfolioOnly} />
@@ -958,6 +1035,17 @@
 	{@render panel('bilan', bilan, false)}
 	{@render panel('promotions', promotions, false)}
 	{/if}
+
+	<div class="sm:hidden mt-6 border-t border-border-card pt-4">
+		<button
+			type="button"
+			onclick={() => (duplicateDialogOpen = true)}
+			class="inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground-alt hover:text-foreground transition-colors cursor-pointer"
+		>
+			<Copy size={14} aria-hidden="true" />
+			Dupliquer
+		</button>
+	</div>
 
 	{#if held && heldTabs.length > 0}
 		<!-- Held edits of a published Event (issue 020): nothing reaches
@@ -1018,7 +1106,7 @@
 <Modal
 	bind:isOpen={confirmSaveOpen}
 	title="Enregistrer les modifications ?"
-	description={saveConsequence(heldTabs)}
+	description={[saveConsequence(heldTabs), movedGuests].filter(Boolean).join(' ')}
 >
 	<p class="text-sm text-foreground-alt">
 		{heldTabs.length === 1 ? 'Onglet modifié :' : 'Onglets modifiés :'}
@@ -1047,8 +1135,9 @@
 		</button>
 		<button
 			type="button"
-			onclick={() => void saveAllHeld()}
-			class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors"
+			onclick={() => void confirmSave()}
+			disabled={counting}
+			class="px-4 py-2 text-sm font-medium text-background bg-foreground rounded-lg hover:opacity-90 transition-colors disabled:opacity-60"
 		>
 			Enregistrer
 		</button>
