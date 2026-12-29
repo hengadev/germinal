@@ -1,4 +1,7 @@
 <script lang="ts">
+	// The panel that comes from the bottom of a phone. Taller than the screen lets it be, it
+	// scrolls under the finger. Its last buttons go in a `<div data-drawer-end>`, at the very end
+	// of what it holds: they stay in sight.
 	import { onDestroy, getContext } from 'svelte';
 	import { browser } from '$app/env';
 	import { trapTab } from '#lib/actions/hold-tab.ts';
@@ -95,14 +98,17 @@
 	let height = $state(0);
 	/** Taller than the screen lets it be: a finger scrolls it. */
 	const scrolls = $derived.by(() => height > 0 && drawerEl !== null && drawerEl.scrollHeight > drawerEl.clientHeight);
-	/** Pulled down from its top, it closes; from lower, it goes back up. */
-	let fromTop = true;
+	/** What has its own gesture: its text to select or to scroll, its list to open. */
+	const FIELDS = 'input, textarea, select, [contenteditable]';
 
 	const onSwipe = (direction: 'top' | 'bottom') => {
-		if (direction === 'bottom' && fromTop) isOpen = false;
+		if (direction === 'bottom') isOpen = false;
 	};
 
-	const closeSwipeAction = createVerticalSwipeHandler(onSwipe);
+	const closeSwipeAction = createVerticalSwipeHandler(onSwipe, {
+		// Pulled down from its top, it closes; from lower, it goes back up.
+		counts: (event) => (drawerEl?.scrollTop ?? 0) <= 0 && !(event.target as Element).closest(FIELDS)
+	});
 </script>
 
 <!--
@@ -125,7 +131,6 @@
 	class:visible={isOpen}
 	bind:clientHeight={height}
 	style:touch-action={scrolls ? 'pan-y' : 'none'}
-	ontouchstart={() => (fromTop = (drawerEl?.scrollTop ?? 0) <= 0)}
 	use:closeSwipeAction.action
 	role="dialog"
 	aria-label={label}
@@ -163,10 +168,14 @@
 		bottom: 0;
 		left: 0;
 		width: 100%;
+		/* `vh` counts what the bars of a phone's browser hide: the top would be under them. */
 		max-height: 90vh;
+		max-height: 90dvh;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 1rem;
+		padding: 1rem 1rem 0;
+		/* A field reached with the keyboard is not left under the title or the last buttons. */
+		scroll-padding-block: 6rem 5rem;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
 		border-top-left-radius: var(--border-top-radius);
 		border-top-right-radius: var(--border-top-radius);
@@ -180,5 +189,21 @@
 	.drawer.visible {
 		pointer-events: auto;
 		transform: translateY(0);
+	}
+	/* The space at the end, and not a padding: some browsers hold what is `sticky` above a
+	   padding, and the fields would show under the buttons. */
+	.drawer::after {
+		content: '';
+		display: block;
+		height: 1rem;
+	}
+	.drawer :global([data-drawer-end]) {
+		position: sticky;
+		bottom: 0;
+		z-index: 10;
+		margin: 0 -1rem -1rem;
+		padding: 0.75rem 1rem 1rem;
+		border-top: 1px solid var(--color-border-card);
+		background: var(--color-background);
 	}
 </style>
