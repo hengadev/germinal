@@ -15,7 +15,6 @@ import {
 	dayEnd,
 	dayOf,
 	dayStart,
-	formatDayKey,
 	isValidTimeZone,
 	LUNCH_DINNER_CUTOFF_HOUR,
 	reconvertInstants,
@@ -24,6 +23,7 @@ import {
 	wallClockToInstant,
 	type ServiceKind,
 } from '#lib/utils/event-time.ts';
+import { clockText, longDay, wholeHours } from '#lib/utils/french-dates.ts';
 import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { resolveSeatingPrice, type SeatingPrice } from '#lib/utils/seating-price.ts';
 
@@ -368,7 +368,7 @@ export class ScheduleRemovalRefusedError extends ScheduleSaveRefusedError {
 }
 
 function blockerDateLabel(date: string): string {
-	return formatDayKey(date, 'fr');
+	return longDay(date);
 }
 
 function formatRemovalRefusal(blockers: ScheduleRemovalBlocker[]): string {
@@ -844,7 +844,7 @@ export function findPlannedSeatingOverlaps(
 }
 
 function frClock(time: string): string {
-	return time.replace(':', 'h');
+	return wholeHours(clockText(time));
 }
 
 /** French admin copy for reported overlaps (a warning, not a refusal). */
@@ -944,8 +944,8 @@ function formatSeatingServiceMismatch(mismatches: SeatingServiceMismatch[]): str
 	const parts = mismatches.map((mismatch) => {
 		const meal = mismatch.kind === 'lunch' ? 'déjeuner' : 'dîner';
 		const window = mismatch.kind === 'lunch'
-			? 'avant 16h00'
-			: 'à partir de 16h00';
+			? wholeHours('avant 16 h 00')
+			: wholeHours('à partir de 16 h 00');
 		return `la séance de ${frClock(mismatch.start)} du ${meal} du ${blockerDateLabel(mismatch.date)} doit commencer ${window}`;
 	});
 	return `Un horaire ne correspond pas à son repas : ${parts.join(' ; ')}.`;

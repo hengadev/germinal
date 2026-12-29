@@ -13,6 +13,7 @@
  * séances » edits whether a meal is served, its Seating start times,
  * duration and capacity; « Menus & tarifs » its Menu and price.
  */
+import { clockText, formatDay, wholeHours } from '#lib/utils/french-dates.ts';
 import type { ServiceKind } from '#lib/utils/seating-times.ts';
 import type { SeatingBadge } from '#lib/types/seatings-editor.ts';
 
@@ -340,8 +341,7 @@ export function weekdayOf(key: string): number {
 }
 
 export function frDay(key: string, style: 'short' | 'long' = 'short'): string {
-	return fromKey(key).toLocaleDateString('fr-FR', {
-		timeZone: 'UTC',
+	return formatDay(key, {
 		weekday: style === 'short' ? 'short' : 'long',
 		day: 'numeric',
 		month: style === 'short' ? 'short' : 'long',
@@ -349,10 +349,12 @@ export function frDay(key: string, style: 'short' | 'long' = 'short'): string {
 }
 
 export function frMonth(year: number, month: number): string {
-	return new Date(Date.UTC(year, month, 1)).toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+	const middle = new Date(Date.UTC(year, month, 15)).toISOString().slice(0, 10);
+	return formatDay(middle, { month: 'long', year: 'numeric' });
 }
 
-export const frClock = (time: string) => time.replace(':', 'h');
+/** « 19 h 30 », with ordinary spaces: it names buttons. */
+export const frClock = (time: string) => clockText(time);
 
 export function endOf(start: string, duration: number): string {
 	const [h, m] = start.split(':').map(Number);
@@ -402,15 +404,15 @@ export function capacityLabel(capacity: number | null, venueCapacity: number | n
 	return venueCapacity == null ? 'sans limite' : `${venueCapacity} places (lieu)`;
 }
 
-/** One line: « 12h30 » or « 19h00 · 21h30 », or « Pas de dîner ». */
+/** One line: « 12 h 30 » or « 19 h 00 · 21 h 30 », or « Pas de dîner ». */
 export function mealLine(meal: MealPlan, kind: Kind, facet: Facet, words: Wording): string {
 	if (!meal.served) return `Pas de ${MEAL[kind].toLowerCase()}`;
 	if (facet === 'tarifs')
 		return [words.menuName(meal.menu), words.drinksName?.(meal.drinks), words.price(meal.price)].filter(Boolean).join(' · ');
-	return meal.starts.length === 0 ? 'Aucune séance' : meal.starts.map(frClock).join(' · ');
+	return meal.starts.length === 0 ? 'Aucune séance' : wholeHours(meal.starts.map(frClock).join(' · '));
 }
 
-/** What sets a Day apart, a few words per meal: « Dîner : 18h30 · 20h45, 40 places ». */
+/** What sets a Day apart, a few words per meal: « Dîner : 18 h 30 · 20 h 45, 40 places ». */
 export function describeException(programme: Programme, date: string, words: Wording): string[] {
 	return KINDS.flatMap((kind) => {
 		const fields = programme.differences(date, kind);
@@ -422,7 +424,7 @@ export function describeException(programme: Programme, date: string, words: Wor
 				case 'served':
 					return 'servi';
 				case 'starts':
-					return meal.starts.length ? meal.starts.map(frClock).join(' · ') : 'aucune séance';
+					return meal.starts.length ? wholeHours(meal.starts.map(frClock).join(' · ')) : 'aucune séance';
 				case 'duration':
 					return durationLabel(meal.duration);
 				case 'capacity':

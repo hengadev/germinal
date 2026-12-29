@@ -292,7 +292,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	/** The Event with its team: a cook and a waiter, and what the Brief says to the cook. */
 	const briefed = (visibility: 'draft' | 'public') => {
 		server.mockImplementation(async (url) =>
-			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, user: { firstName: 'Ada', lastName: 'Roux' }, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
+			Response.json(String(url).endsWith('/staff') ? ['Cuisine', 'Salle'].map((name) => ({ id: name, createdAt: LATER, user: { firstName: 'Ada', lastName: 'Roux' }, staffRole: { id: name, name, permissions: [] }, grantedPermissions: [], withdrawnPermissions: [] })) : [])
 		);
 		return { ...saved('briefed', 'Table d’hiver', visibility, ['2099-12-27']), staffBrief: { general: 'Portes à 18 h', roles: [{ staffRoleId: 'Cuisine', body: 'Pain au four' }] } };
 	};
@@ -371,7 +371,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		answer({ outdated: LATER }, 409);
 		await saveAll();
 
-		const question = await screen.findByRole('dialog', { name: CHANGED });
+		const question = await screen.findByRole('dialog', { name: CHANGED.replace('17 h 47', '17\u00a0h\u00a047') });
 		expect(question).toHaveTextContent(`${CHANGED} Enregistrer remplacera ces changements.`);
 		// One tab was refused: the other was not even sent.
 		expect(known()).toEqual([OPENED]);
@@ -494,7 +494,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	it('keeps an hour being typed when the Event as it is now comes in', async () => {
 		const show = open(at(OPENED));
 		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19 h 30');
 		hour.focus();
 		await key(hour, '20:00');
 		await show(at(LATER, 'Table d’automne'));
@@ -609,7 +609,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		const [first] = times();
 		const second = times()[1];
 		expect(first).toBe('19:30');
-		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19 h 30');
 		hour.focus();
 
 		// What a browser gives while « 2200 » is typed: a whole time at each key.
@@ -622,13 +622,13 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		await looked();
 		expect(times()).toEqual([second, '22:00']);
 		// The same field, gone to its place.
-		expect(panel('dates-seances').getByLabelText('Séance de 22h00')).toBe(hour);
+		expect(panel('dates-seances').getByLabelText('Séance de 22 h 00')).toBe(hour);
 	});
 
 	it('saves by itself, on a draft, an hour typed once its field is left', async () => {
 		openKept(copy);
 		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19 h 30');
 		hour.focus();
 		await key(hour, '20:00');
 		hour.blur();
@@ -639,7 +639,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	it('saves an hour still being typed when the page is hidden or closed', async () => {
 		openKept(copy);
 		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19h30');
+		const hour = panel('dates-seances').getByLabelText<HTMLInputElement>('Séance de 19 h 30');
 		hour.focus();
 		await key(hour, '20:00');
 		expect(received).toHaveLength(0);
@@ -681,7 +681,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	it('keeps an hour typed when the page reads its data again', async () => {
 		const show = open(original);
 		await press(panel('dates-seances').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const hour = panel('dates-seances').getByLabelText('Séance de 19h30');
+		const hour = panel('dates-seances').getByLabelText('Séance de 19 h 30');
 		await fireEvent.focusIn(hour);
 		await fireEvent.change(hour, { target: { value: '20:00' } });
 		await fireEvent.blur(hour);

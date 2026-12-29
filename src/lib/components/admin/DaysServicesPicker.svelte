@@ -12,7 +12,8 @@
 	// Event's start/end dates are derived from the first and last Day.
 	import { Popover } from 'bits-ui';
 	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
-	import { DEFAULT_EVENT_TIME_ZONE, dayOf, formatDayKey } from '#lib/utils/event-time.ts';
+	import { DEFAULT_EVENT_TIME_ZONE, dayOf } from '#lib/utils/event-time.ts';
+	import { capital, formatDay, longDay, plain } from '#lib/utils/french-dates.ts';
 
 	let {
 		days = $bindable(),
@@ -59,7 +60,7 @@
 	}
 
 	function monthLabel(): string {
-		return formatDayKey(toKey(view.year, view.month, 15), 'fr', { month: 'long', year: 'numeric' });
+		return capital(formatDay(toKey(view.year, view.month, 15), { month: 'long', year: 'numeric' }));
 	}
 
 	interface CalendarCell {
@@ -144,15 +145,12 @@
 		if (dinnerAllEl) dinnerAllEl.indeterminate = dinner && !allHave('dinner');
 	});
 
-	function frDate(key: string, options: Intl.DateTimeFormatOptions): string {
-		return formatDayKey(key, 'fr', options);
-	}
 
 	// The Event's window follows from its first and last Day (ADR 0005).
 	const summary = $derived.by(() => {
 		if (sortedDays.length === 0) return null;
-		const first = frDate(sortedDays[0].date, { day: 'numeric', month: 'long', year: 'numeric' });
-		const last = frDate(
+		const first = formatDay(sortedDays[0].date, { day: 'numeric', month: 'long', year: 'numeric' });
+		const last = formatDay(
 			sortedDays[sortedDays.length - 1].date,
 			{ day: 'numeric', month: 'long', year: 'numeric' }
 		);
@@ -216,7 +214,7 @@
 				>
 					<ChevronLeft size={18} />
 				</button>
-				<span class="text-sm font-medium capitalize">{monthLabel()}</span>
+				<span class="text-sm font-medium">{monthLabel()}</span>
 				<button
 					type="button"
 					onclick={() => shiftMonth(1)}
@@ -237,7 +235,7 @@
 						<button
 							type="button"
 							aria-pressed={Boolean(picked)}
-							aria-label={frDate(cell.key, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+							aria-label={plain(longDay(cell.key))}
 							onclick={() => toggleDay(cell.key)}
 							class="h-9 w-full text-sm rounded-md transition-colors cursor-pointer {picked
 								? 'bg-foreground text-background font-semibold'
@@ -305,7 +303,7 @@
 			<ul class="divide-y divide-border-card border border-border-input rounded-lg">
 				{#each sortedDays as day (day.date)}
 					<li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5">
-						<span class="text-sm capitalize">{frDate(day.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+						<span class="text-sm">{capital(longDay(day.date))}</span>
 						<span class="flex items-center gap-4">
 							<label for="{idPrefix}-{day.date}-lunch" class="inline-flex items-center gap-1.5 text-sm cursor-pointer">
 								<input

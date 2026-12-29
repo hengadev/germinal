@@ -7,6 +7,7 @@
 	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
+	import { wholeHours } from '#lib/utils/french-dates.ts';
 	import {
 		BADGES,
 		FACET_FIELDS,
@@ -144,7 +145,8 @@
 	 * `derivedSeatingTitle` builds it): its meal, Day and time. */
 	function builtName(start: string): string {
 		const day = dates.length === 0 ? '<jour>' : formatDayKey(dates[0], 'fr');
-		return `${MEAL[kind]} — ${day}, ${frClock(start)}`;
+		// The public's words, which this previews.
+		return `${MEAL[kind]} — ${day}, ${start.replace(':', 'h')}`;
 	}
 
 	/** A title goes on this Seating, or on every Seating of the meal those
@@ -173,7 +175,7 @@
 			case 'served':
 				return base.served ? 'servi' : 'non servi';
 			case 'starts':
-				return base.starts.length ? base.starts.map(frClock).join(' · ') : 'aucune séance';
+				return base.starts.length ? wholeHours(base.starts.map(frClock).join(' · ')) : 'aucune séance';
 			case 'duration':
 				return durationLabel(base.duration);
 			case 'capacity':
@@ -272,7 +274,7 @@
 								class="bg-transparent pl-3 py-1.5 text-sm tabular-nums focus:outline-none"
 							/>
 							{#if value.duration !== null}
-								<span class="px-1 text-xs text-muted-foreground tabular-nums" aria-hidden="true">→ {frClock(endOf(start, value.duration))}</span>
+								<span class="px-1 text-xs text-muted-foreground tabular-nums" aria-hidden="true">→ {wholeHours(frClock(endOf(start, value.duration)))}</span>
 							{/if}
 							{#if onsetinfo}
 								<button
@@ -322,7 +324,7 @@
 					<div id="{idPrefix}-info" class="mt-3 rounded-lg border border-border-card bg-muted/40 p-3 space-y-3">
 						<div class="flex items-start justify-between gap-2">
 							<p class="text-sm font-semibold text-foreground">
-								Séance de {frClock(start)}
+								Séance de {wholeHours(frClock(start))}
 								{#if infoDiffers(start)}
 									<span class="ml-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
 										<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>personnalisée

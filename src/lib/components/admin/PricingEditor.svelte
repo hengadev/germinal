@@ -258,7 +258,7 @@
 	import MenuCardEditor from '#lib/components/admin/MenuCardEditor.svelte';
 	import PaymentWayChoices from '#lib/components/admin/PaymentWayChoices.svelte';
 	import { EVENT_CURRENCIES, formatCurrency, getCurrencySymbol } from '#lib/utils/currency.ts';
-	import { formatDayKey } from '#lib/utils/event-time.ts';
+		import { clockText, longDay, wholeHours } from '#lib/utils/french-dates.ts';
 	import type { PricingPayload } from '#lib/types/pricing-editor.ts';
 	import {
 		MAX_FIXED_DEPOSIT,
@@ -565,7 +565,7 @@
 	const MEAL_LABEL = { lunch: 'Déjeuner', dinner: 'Dîner' } as const;
 
 	function dayLabel(date: string): string {
-		return formatDayKey(date, 'fr');
+		return longDay(date);
 	}
 
 	function menuLabel(menu: DraftMenu, index: number): string {
@@ -1342,7 +1342,7 @@
 									qu’elle{service.legacySeatings.length > 1 ? 's avaient' : ' avait'} avant la mise en place des
 									prix par repas :
 									{service.legacySeatings
-										.map((seating) => `${seating.start.replace(':', 'h')} (${formatCurrency(seating.priceAmount, seating.currency, 'fr-FR')})`)
+										.map((seating) => `${wholeHours(clockText(seating.start))} (${formatCurrency(seating.priceAmount, seating.currency, 'fr-FR')})`)
 										.join(', ')}.
 								</p>
 								<label class="flex items-center gap-2 text-xs text-amber-900">

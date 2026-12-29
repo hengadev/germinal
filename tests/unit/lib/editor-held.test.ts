@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { plain } from '../../../src/lib/utils/french-dates';
 import { describe, it, expect } from 'vitest';
 import {
 	changedElsewhere,
@@ -152,15 +153,15 @@ describe('saveAllToast', () => {
 describe('changedElsewhere', () => {
 	it('says the hour on the clock of the Event', () => {
 		const now = '2099-01-10T17:00:00.000Z';
-		expect(changedElsewhere('2099-01-10T16:47:12.345Z', 'Europe/Paris', now)).toBe(
+		expect(plain(changedElsewhere('2099-01-10T16:47:12.345Z', now))).toBe(
 			'Cet événement a été modifié sur un autre écran à 17 h 47.'
 		);
-		expect(changedElsewhere('2099-01-10T08:05:00.000Z', 'Europe/Paris', now)).toMatch(/écran à 9 h 05\.$/);
+		expect(plain(changedElsewhere('2099-01-10T08:05:00.000Z', now))).toMatch(/écran à 9 h 05\.$/);
 	});
 
 	it('says the day too when the page has stayed open since', () => {
 		// 23 h 30 in Paris on the 9th, read the next morning.
-		expect(changedElsewhere('2099-01-09T22:30:00.000Z', 'Europe/Paris', '2099-01-10T08:00:00.000Z')).toBe(
+		expect(plain(changedElsewhere('2099-01-09T22:30:00.000Z', '2099-01-10T08:00:00.000Z'))).toBe(
 			'Cet événement a été modifié sur un autre écran le 9 janvier à 23 h 30.'
 		);
 	});

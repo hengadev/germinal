@@ -10,7 +10,9 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { DEFAULT_EVENT_TIME_ZONE, formatSeatingDate, formatSeatingTime } from '#lib/utils/event-time.ts';
+	import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+	import { dateTime } from '#lib/utils/french-dates.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { readPercent } from '#lib/utils/promo-code.ts';
 	import type { PromoCodeForAdmin } from '#lib/server/services/promo-codes.ts';
 
@@ -93,19 +95,15 @@
 	function formatDiscount(promoCode: PromoCodeForAdmin): string {
 		const { discountType, discountValue, currency } = promoCode.coupon;
 		if (discountType === 'percent') {
-			return `${discountValue}% off`;
+			return `-${discountValue}\u00a0%`;
 		}
-		const amount = (discountValue / 100).toFixed(2);
-		return `-${amount} ${(currency ?? 'EUR').toUpperCase()}`;
+		return `-${formatCurrency(discountValue, currency ?? 'EUR', 'fr-FR')}`;
 	}
 
 	// The day and the hour on the Event's clock, as they were typed (ADR 0006).
 	const timeZone: string = $derived(data.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE);
 
-	function formatExpiry(iso: string): string {
-		const day = formatSeatingDate(iso, timeZone, 'fr', { day: 'numeric', month: 'short', year: 'numeric' });
-		return `${day} à ${formatSeatingTime(iso, timeZone, 'fr')}`;
-	}
+	const formatExpiry = (iso: string): string => dateTime(iso, timeZone);
 
 	const VALUE_INPUT = 'w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm';
 

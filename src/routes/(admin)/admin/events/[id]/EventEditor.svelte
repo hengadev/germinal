@@ -1055,7 +1055,7 @@
 
 <Modal
 	bind:isOpen={outdatedOpen}
-	title={outdated ? changedElsewhere(outdated.changedAt, event.timeZone, new Date(now)) : undefined}
+	title={outdated ? changedElsewhere(outdated.changedAt, new Date(now)) : undefined}
 	description="Enregistrer remplacera ces changements."
 >
 	<div class="flex flex-wrap justify-end gap-3 mt-4">

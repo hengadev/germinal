@@ -137,11 +137,11 @@
 	} from '#lib/utils/seating-times.ts';
 	import {
 		DEFAULT_EVENT_TIME_ZONE,
-		formatDayKey,
 		serviceKindOfMinutes,
 		wallClockToInstant,
 	} from '#lib/utils/event-time.ts';
 	import { derivedSeatingTitle } from '#lib/utils/seating-title.ts';
+	import { clockText, longDay, wholeHours } from '#lib/utils/french-dates.ts';
 	import {
 		reviewSeatingTemplate,
 		startsToAdd,
@@ -217,11 +217,11 @@
 	const DEFAULT_START = { lunch: '12:00', dinner: '19:30' } as const;
 
 	function dayLabel(date: string): string {
-		return formatDayKey(date, 'fr');
+		return longDay(date);
 	}
 
 	function frClock(minutes: number): string {
-		return formatTimeOfDay(minutes).replace(':', 'h');
+		return wholeHours(clockText(formatTimeOfDay(minutes)));
 	}
 
 	/** The end shown in a row: the override, else the one filled from the duration. */
@@ -309,8 +309,8 @@
 				return 'Saisissez chaque heure de début au format HH:MM.';
 			case 'meal':
 				return kind === 'lunch'
-					? 'Une séance du déjeuner doit commencer avant 16h00.'
-					: 'Une séance du dîner doit commencer à partir de 16h00.';
+					? wholeHours('Une séance du déjeuner doit commencer avant 16 h 00.')
+					: wholeHours('Une séance du dîner doit commencer à partir de 16 h 00.');
 			case 'midnight':
 				return `Avec cette durée, la séance de ${starts[error.index]} dépasserait minuit.`;
 		}
@@ -432,8 +432,8 @@
 					return {
 						id: `seating-${seating.key}-start`,
 						message: service.kind === 'lunch'
-							? `Une séance du déjeuner doit commencer avant 16h00 (${label}).`
-							: `Une séance du dîner doit commencer à partir de 16h00 (${label}).`,
+							? wholeHours(`Une séance du déjeuner doit commencer avant 16 h 00 (${label}).`)
+							: wholeHours(`Une séance du dîner doit commencer à partir de 16 h 00 (${label}).`),
 					};
 				}
 				if (!seating.capacityOverridden) {
@@ -772,8 +772,8 @@
 													<p class="flex items-center gap-1.5 text-xs text-red-600">
 														<AlertTriangle size={14} class="shrink-0" />
 														{service.kind === 'lunch'
-															? 'Une séance du déjeuner doit commencer avant 16h00.'
-															: 'Une séance du dîner doit commencer à partir de 16h00.'}
+															? wholeHours('Une séance du déjeuner doit commencer avant 16 h 00.')
+															: wholeHours('Une séance du dîner doit commencer à partir de 16 h 00.')}
 													</p>
 												{/if}
 												{#if review?.overlapsPreviousEndingAt != null}

@@ -40,7 +40,8 @@
 		type DraftSeatingService,
 	} from '#lib/components/admin/SeatingsEditor.svelte';
 	import type { EditorService } from '#lib/types/seatings-editor.ts';
-	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE, formatDayKey } from '#lib/utils/event-time.ts';
+	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
+	import { clockText, formatDay, wholeHours } from '#lib/utils/french-dates.ts';
 	import type { SeatingsValues } from '#lib/utils/event-warnings-live.ts';
 
 	let {
@@ -189,7 +190,7 @@
 			} else if (field === 'starts') {
 				const target = new Set(value as string[]);
 				const blocked = service.seatings.filter((seating) => !target.has(seating.start) && seating.reservationCount > 0);
-				if (blocked.length) kept = `${blocked.map((seating) => seating.start.replace(':', 'h')).join(', ')} (${date})`;
+				if (blocked.length) kept = wholeHours(`${blocked.map((seating) => clockText(seating.start)).join(', ')} (${date})`);
 				const staying = service.seatings.filter((seating) => target.has(seating.start) || seating.reservationCount > 0);
 				const latest = staying.at(-1) ?? service.seatings.at(-1);
 				const have = new Set(staying.map((seating) => seating.start));
@@ -278,7 +279,7 @@
 		if (empty) {
 			return {
 				date: empty.date,
-				message: `Le ${formatDayKey(empty.date, 'fr', { weekday: 'long', day: 'numeric', month: 'long' })} n’a ni déjeuner ni dîner : servez-en un, ou retirez ce jour.`,
+				message: `Le ${formatDay(empty.date, { weekday: 'long', day: 'numeric', month: 'long' })} n’a ni déjeuner ni dîner : servez-en un, ou retirez ce jour.`,
 			};
 		}
 		return null;
