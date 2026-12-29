@@ -608,6 +608,10 @@
 		: ''
 	);
 
+	const hasSaveStatus = $derived(UNSAVED_STATES.has(saveState.status) || saveState.lastSavedAt !== null);
+	/** Something is left to do before it is saved: this comes before the notice of a new version. */
+	const needsSaving = $derived(saveState.status === 'failed' || saveState.status === 'invalid');
+
 	// Unsaved-changes guard (issue 037): leaving with an edited tab asks
 	// first. Switching tabs is not leaving. Only what the save controller
 	// saves is guarded, not the other operational tabs.
@@ -846,35 +850,40 @@
 					</Popover.Root>
 				{/if}
 				<!-- The save status (issue 016). Screen readers hear each change
-				     of state once, not every tick of « il y a … ». -->
-				{#if saveState.status === 'saving'}
-					<span aria-hidden="true">·</span>
-					<span aria-hidden="true">Enregistrement…</span>
-				{:else if saveState.status === 'failed'}
-					<span aria-hidden="true">·</span>
-					<span class="text-red-700">
-						<span aria-hidden="true">Échec —</span>
-						<!-- A published Event retries through the bar's confirmation. -->
-						<button
-							type="button"
-							onclick={() => (held ? askSaveAll() : void saves.retry())}
-							class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer"
-						>
-							Réessayer
-						</button>
+				     of state once, not every tick of « il y a … ». Where this line
+				     has no room for it, it stands in the margin above the tabs,
+				     and they do not move when it comes. -->
+				{#if hasSaveStatus}
+					<span
+						class="max-xl:absolute max-xl:top-full max-xl:left-0 max-xl:mt-1 max-xl:flex max-xl:gap-1 max-xl:text-sm max-xl:leading-6 max-xl:whitespace-nowrap xl:contents {newVersion.ready && !needsSaving ? 'max-xl:hidden' : ''}"
+					>
+						<span aria-hidden="true" class="max-xl:hidden">·</span>
+						{#if saveState.status === 'saving'}
+							<span aria-hidden="true">Enregistrement…</span>
+						{:else if saveState.status === 'failed'}
+							<span class="text-red-700">
+								<span aria-hidden="true">Échec —</span>
+								<!-- A published Event retries through the bar's confirmation. -->
+								<button
+									type="button"
+									onclick={() => (held ? askSaveAll() : void saves.retry())}
+									class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer"
+								>
+									Réessayer
+								</button>
+							</span>
+						{:else if saveState.status === 'invalid'}
+							<span aria-hidden="true" class="text-red-700">Non enregistré — à corriger</span>
+						{:else if saveState.status === 'dirty'}
+							<span aria-hidden="true">{unsavedLabel}</span>
+						{:else if saveState.lastSavedAt !== null}
+							<span>Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
+						{/if}
+						{#if event.visibility === 'draft'}
+							<!-- Beside the longest sentences, a phone has no room for it. -->
+							<span class={saveState.status === 'dirty' || saveState.status === 'invalid' ? 'max-sm:hidden' : ''}>· pas encore en ligne</span>
+						{/if}
 					</span>
-				{:else if saveState.status === 'invalid'}
-					<span aria-hidden="true">·</span>
-					<span aria-hidden="true" class="text-red-700">Non enregistré — à corriger</span>
-				{:else if saveState.status === 'dirty'}
-					<span aria-hidden="true">·</span>
-					<span aria-hidden="true">{unsavedLabel}</span>
-				{:else if saveState.lastSavedAt !== null}
-					<span aria-hidden="true">·</span>
-					<span>Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
-				{/if}
-				{#if event.visibility === 'draft' && (UNSAVED_STATES.has(saveState.status) || saveState.lastSavedAt !== null)}
-					<span>· pas encore en ligne</span>
 				{/if}
 				<span role="status" class="sr-only">{saveAnnouncement}</span>
 			</p>
@@ -893,7 +902,7 @@
 			/>
 		</div>
 		<!-- In the margin under the title: nothing moves when it comes. -->
-		<div role="status" class="absolute top-full left-0 mt-1.5">
+		<div role="status" class="absolute top-full left-0 mt-1.5 {needsSaving ? 'max-xl:hidden' : ''}">
 			{#if newVersion.ready}<NewVersion onreload={reloadForNewVersion} />{/if}
 		</div>
 	</div>
