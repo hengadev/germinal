@@ -434,7 +434,7 @@ export type ResendResult =
 /**
  * Send the card itself again, to the address typed, which is kept on the card only once the
  * email has left. It takes the card's turn, so that no card leaves that another Admin is
- * cancelling or moving; a payment changes nothing the email says, and goes on meanwhile.
+ * cancelling or moving; a payment goes on meanwhile.
  */
 export async function resendGiftCardEmail(
 	cardId: string,
@@ -461,6 +461,7 @@ export async function resendGiftCardEmail(
 					recipientName: holder.name,
 					code: formatGiftCardCode(card.code),
 					amount: card.initialAmount,
+					balance: card.balance,
 					expiry: card.expiresAt,
 					message: card.message,
 					printUrl: giftCardPrintUrl(card.id)

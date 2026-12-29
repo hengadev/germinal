@@ -283,6 +283,20 @@ describe('sending the card again', () => {
 		expect(JSON.stringify(Object.values(log).map((spy) => spy.mock.calls))).not.toContain(rules.formatGiftCardCode(held.code));
 	});
 
+	it('says what is left on a card that has been used', async () => {
+		const held = await card();
+		const text = async () => {
+			await svc.resendGiftCardEmail(held.id, 'camille@example.com', ACTOR);
+			const [, sent] = brevo.send.mock.calls.at(-1)!;
+			return `${sent.textContent} ${sent.htmlContent}`.replace(/\s/g, ' ');
+		};
+		expect(await text()).not.toMatch(/reste|utilisée/);
+		await svc.redeemGiftCard(held.code, { amount: 1500, reason: 'door' });
+		expect((await text()).match(/35,00 €(<\/strong>)?\. Il vous reste 20,00 € à utiliser\./g)).toHaveLength(2);
+		await svc.redeemGiftCard(held.code, { amount: 2000, reason: 'door' });
+		expect((await text()).match(/Elle a déjà été utilisée en entier\./g)).toHaveLength(2);
+	});
+
 	it('goes to the buyer when the card was sent to them, and keeps a correction as theirs', async () => {
 		const held = await card({ recipientEmail: null, buyerFirstName: 'Paul', buyerEmail: 'paul@example.com' });
 		expect((await svc.resendGiftCardEmail(held.id, 'paul.b@example.com', ACTOR)).ok).toBe(true);

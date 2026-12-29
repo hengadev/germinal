@@ -1494,10 +1494,20 @@ export interface GiftCardEmailData {
 	code: string;
 	/** Minor units (cents). */
 	amount: number;
+	/** What is left on it, for a card sent again: part of it may have been spent. */
+	balance?: number;
 	expiry: Date;
 	message: string | null;
 	/** The printable card page (issue 064), included when present. */
 	printUrl?: string | null;
+}
+
+/** Said right after the card's value, which would mislead alone once part of it is spent. */
+function giftCardLeftText({ amount, balance = amount }: GiftCardEmailData): string {
+	if (balance >= amount) return '';
+	return balance > 0
+		? ` Il vous reste ${formatCurrency(balance, 'EUR', 'fr-FR')} à utiliser.`
+		: ' Elle a déjà été utilisée en entier.';
 }
 
 export function generateGiftCardTextTemplate(data: GiftCardEmailData): string {
@@ -1514,7 +1524,7 @@ Votre carte cadeau Germinal
 
 ${intro}
 
-Voici votre carte cadeau d'une valeur de ${formatCurrency(data.amount, 'EUR', 'fr-FR')}.
+Voici votre carte cadeau d'une valeur de ${formatCurrency(data.amount, 'EUR', 'fr-FR')}.${giftCardLeftText(data)}
 
 Code : ${data.code}
 Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })}.
@@ -1545,7 +1555,7 @@ function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
   <div style="max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff;">
     <h1 style="margin: 0 0 24px 0; font-size: 22px; color: #212529;">Votre carte cadeau Germinal</h1>
     <p style="margin: 0 0 16px 0; color: #212529;">${data.recipientName ? escapeHtml(`Bonjour ${data.recipientName},`) : 'Bonjour,'}</p>
-    <p style="margin: 0 0 16px 0; color: #212529;">Voici votre carte cadeau d'une valeur de <strong>${formatCurrency(data.amount, 'EUR', 'fr-FR')}</strong>.</p>
+    <p style="margin: 0 0 16px 0; color: #212529;">Voici votre carte cadeau d'une valeur de <strong>${formatCurrency(data.amount, 'EUR', 'fr-FR')}</strong>.${giftCardLeftText(data)}</p>
     <p style="margin: 24px 0; padding: 16px; background-color: #f8f9fa; border-radius: 8px; text-align: center; font-size: 20px; letter-spacing: 2px; color: #212529;"><strong>${escapeHtml(data.code)}</strong></p>
     <p style="margin: 0 0 16px 0; color: #212529;">Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })}.</p>
     ${data.printUrl ? `<p style="margin: 0 0 16px 0;"><a href="${data.printUrl}" style="color: #212529;">Imprimer la carte</a></p>` : ''}
