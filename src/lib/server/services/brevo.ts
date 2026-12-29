@@ -50,7 +50,10 @@ export async function sendBrevoEmail(
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 	} catch (err) {
-		throw new BrevoError(`Brevo unreachable: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+		// The code says whether anything was handed over: the message is all that is kept of it.
+		const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+		const why = `${err instanceof Error ? err.message : String(err)}${typeof code === 'string' ? ` (${code})` : ''}`;
+		throw new BrevoError(`Brevo unreachable: ${why}`, { cause: err });
 	}
 
 	const body = (await response.json().catch(() => null)) as

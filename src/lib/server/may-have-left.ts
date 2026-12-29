@@ -7,7 +7,24 @@ const NEVER_LEFT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREA
  * up) nobody knows: whoever must not write twice takes it as sent.
  */
 export function mayHaveLeft(error: unknown): boolean {
-	const { status, code, cause } = (error ?? {}) as { status?: unknown; code?: unknown; cause?: { code?: unknown } };
-	if (typeof status === 'number') return status === 502 || status === 504;
-	return !NEVER_LEFT.has(String(cause?.code ?? code));
+	const { status } = (error ?? {}) as { status?: unknown };
+	if (typeof status === 'number') return gaveUp(status);
+	// `fetch` keeps the code of the connection two errors down: BrevoError, « fetch failed », the code.
+	for (let one = error, deep = 0; one && deep < 5; one = (one as { cause?: unknown }).cause, deep++) {
+		if (NEVER_LEFT.has(String((one as { code?: unknown }).code))) return false;
+	}
+	return true;
 }
+
+const gaveUp = (status: number) => status === 502 || status === 504;
+
+/** The same, of an email of the queue, where only the message of a BrevoError is kept. */
+export function noteMayHaveLeft(lastError: string | null): boolean {
+	const status = brevoStatus(lastError);
+	if (status) return gaveUp(status);
+	return !NEVER_LEFT.has(lastError?.match(/^Brevo unreachable: .*\((\w+)\)$/)?.[1] ?? '');
+}
+
+/** What Brevo answered, null when it did not. */
+export const brevoStatus = (lastError: string | null): number | null =>
+	Number(lastError?.match(/^Brevo answered (\d{3})\b/)?.[1]) || null;
