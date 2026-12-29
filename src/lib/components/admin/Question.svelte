@@ -11,8 +11,10 @@
 		says?: Says;
 		/** Said by a toast when the server gives no words of its own. */
 		saved?: string;
-		/** Once it is done: what the page has left to do. */
-		done?: () => unknown;
+		/** Once it is done: what the page has left to do, with what the server answered. */
+		done?: (answer: Record<string, any>) => unknown;
+		/** Refused because what it said is no longer so: the question to ask in its place. */
+		again?: (answer: Record<string, any>) => Asked | undefined;
 		/** Nothing is taken away: the button is not red. */
 		plain?: boolean;
 	} & (
@@ -50,13 +52,14 @@
 	/** What is left to do of the question that has been answered: another may be asked meanwhile. */
 	let rest = async () => {};
 
-	function done({ message, success }: Record<string, any>) {
+	function done(answer: Record<string, any>) {
+		const { message, success } = answer;
 		const { done: then, saved = '' } = asked!;
 		const back = goBack;
 		isOpen = false;
 		toast.success('Succès', message ?? (typeof success === 'string' ? success : saved));
 		rest = async () => {
-			await then?.();
+			await then?.(answer);
 			await tick();
 			if (!isOpen) back();
 		};
@@ -66,7 +69,12 @@
 		says: () => asked?.says ?? 'button',
 		reason: ({ error }, status) => (asked?.action !== undefined || asked?.saysWhy || status < 500 ? error : undefined),
 		done,
-		after: () => rest()
+		after: () => rest(),
+		// Said all the same, under the new question.
+		failed: (_problem, answer) => {
+			const next = answer && asked?.again?.(answer);
+			if (next) asked = next;
+		}
 	});
 
 	/** `from`: the button that asks, where the keyboard goes back. */
