@@ -278,7 +278,7 @@
 					</span>
 					{#if reserved[date]}
 						<!-- Said in full in the cell's name. On a phone the word does not fit: it is under the calendar. -->
-						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-xs leading-none tabular-nums">{reserved[date]}<span class="max-sm:hidden"> rés.</span></span>
+						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-xs leading-none tabular-nums">{reserved[date]}<span class="max-sm:hidden">&nbsp;rés.</span></span>
 					{/if}
 					{#if isDay && programme.isCustom(date)}
 						<span class="absolute {reserved[date] ? 'top-1 left-1.5' : 'bottom-1.5 left-1/2 -translate-x-1/2'} size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
