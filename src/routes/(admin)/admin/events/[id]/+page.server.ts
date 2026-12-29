@@ -779,7 +779,7 @@ const editorActions: Actions = {
 		const { updateEvent } = await import('#lib/server/services/events.ts');
 
 		try {
-			await updateEvent(id, { visibility, isSpotlight, isPortfolio });
+			await updateEvent(id, { visibility, isSpotlight, isPortfolio }, { actorId: locals.user!.id });
 			return { success: 'Publication enregistrée.' };
 		} catch (error) {
 			const { SpotlightRequiresPublicError, PortfolioRequiresOverEventError } = await import('#lib/server/services/events.ts');
@@ -1015,7 +1015,7 @@ const editorActions: Actions = {
 				...english.value.filter((service) => !placeholderIds.has(service.serviceId)),
 				...resolveServiceRefs(english.value.filter((service) => placeholderIds.has(service.serviceId)), refs, realIds),
 			];
-			const result = await saveServiceSeatings(id, services, venue.venueCapacity);
+			const result = await saveServiceSeatings(id, services, venue.venueCapacity, { actorId: locals.user!.id });
 			await saveBookingWindow(id, bookingWindow.window);
 
 			if (result.removedSeatingIds.length > 0) {
@@ -1134,7 +1134,7 @@ const editorActions: Actions = {
 
 		try {
 			const english = await englishPricing(payload, stored, id);
-			const { menuIds, drinkCardIds } = await savePricing(id, english.value);
+			const { menuIds, drinkCardIds } = await savePricing(id, english.value, { actorId: locals.user!.id });
 			const englishExtras = extrasParsed
 				? await translateExtras(extrasParsed.payload.extras, await loadExtrasEditor(id), getTranslator())
 				: null;
@@ -1143,7 +1143,7 @@ const editorActions: Actions = {
 			}
 			const translationFailed = english.translationFailed || (englishExtras?.translationFailed ?? false);
 			const { extraIds } = englishExtras
-				? await saveExtras(id, { extras: englishExtras.value })
+				? await saveExtras(id, { extras: englishExtras.value }, { actorId: locals.user!.id })
 				: { extraIds: undefined };
 			// The new Menus' and extras' ids, for the editor's drafts (issue 019); a
 			// Draft's autosave shows no success toast, except for this warning.
@@ -1226,7 +1226,7 @@ const editorActions: Actions = {
 				discountValue,
 				maxRedemptions,
 				expiresAt,
-			});
+			}, { actorId: locals.user!.id });
 			const off = coupon.discountType === 'amount'
 				? formatCurrency(coupon.discountValue, coupon.currency ?? 'EUR', 'fr-FR')
 				: `${coupon.discountValue}\u00a0%`;
@@ -1251,7 +1251,7 @@ const editorActions: Actions = {
 
 		try {
 			const { deactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
-			await deactivatePromoCode(promoCodeId);
+			await deactivatePromoCode(promoCodeId, { actorId: locals.user!.id });
 			return { success: 'Code promo désactivé' };
 		} catch (err) {
 			logger.error({ err }, 'Deactivate promo code error');

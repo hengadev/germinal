@@ -39,7 +39,10 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
 		}
 
-		const staff = await assignStaff(params.id, userId, staffRoleId, { notify: notify !== false });
+		const staff = await assignStaff(params.id, userId, staffRoleId, {
+			notify: notify !== false,
+			actorId: locals.user!.id,
+		});
 		return Response.json(staff, { status: 201 });
 	} catch (error) {
 		if (error instanceof StaffAssignmentError) {
@@ -73,7 +76,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 			if (!permissions.every(isStaffPermission)) {
 				return Response.json({ error: 'Unknown staff permission' }, { status: 400 });
 			}
-			await adjustAssignmentPermissions(params.id, userId, permissions);
+			await adjustAssignmentPermissions(params.id, userId, permissions, { actorId: locals.user!.id });
 			return Response.json({ success: true });
 		}
 
@@ -81,7 +84,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
 		}
 
-		await changeAssignmentRole(params.id, userId, staffRoleId);
+		await changeAssignmentRole(params.id, userId, staffRoleId, { actorId: locals.user!.id });
 		return Response.json({ success: true });
 	} catch (error) {
 		if (error instanceof StaffAssignmentError) {

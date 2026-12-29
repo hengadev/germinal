@@ -15,6 +15,7 @@ import { eventDays, events, eventServices, eventStaff, users } from '#lib/server
 import { isNotChosen, markNotChosen, passwordNotChosen } from '#lib/server/auth.ts';
 import { FORMER_MEMBER_EMAIL_DOMAIN } from '#lib/server/jobs/purge-personal-data.ts';
 import { logger } from '#lib/server/logger.ts';
+import { recordAuditLog, recordAuditLogIn } from '#lib/server/services/audit-log.ts';
 import { revokeUserSessions } from '#lib/server/session.ts';
 import { generateResetToken, hashResetToken } from '#lib/server/utils/password.ts';
 import { senderEmailSchema } from '#lib/server/validators/site-settings.ts';
@@ -205,6 +206,20 @@ function checkIds(callerId: string, id: string | null) {
 	if (id !== null && !isUuid(id)) find([], id, 'staff');
 }
 
+/** What the Journal keeps of what an Admin does to an account: the account by its id, so that
+ * no line holds a name, an address, a phone or a link. */
+const accountLine = (callerId: string, id: string) => ({ adminId: callerId, entityType: 'user', entityId: id });
+
+/** Which things a correction changed, without their values. */
+function corrected(before: Row, typed: TypedAccount): ('name' | 'email' | 'phone')[] {
+	const same = (stored: string | null, given: string) => (stored ?? '').trim() === given;
+	const changed: ('name' | 'email' | 'phone')[] = [];
+	if (!same(before.firstName, typed.firstName) || !same(before.lastName, typed.lastName)) changed.push('name');
+	if (normaliseEmail(before.email) !== typed.email) changed.push('email');
+	if (!same(before.phone, typed.phone)) changed.push('phone');
+	return changed;
+}
+
 // ---------------------------------------------------------------------------
 // What is typed
 // ---------------------------------------------------------------------------
@@ -380,6 +395,7 @@ export async function createAccount(list: TeamList, callerId: string, typed: Typ
 			.insert(users)
 			.values({ firstName, lastName, email, phone: phone || null, passwordHash, ...stored, role: list })
 			.returning();
+		await recordAuditLogIn(tx, { ...accountLine(callerId, created.id), action: 'account.create', metadata: { role: list } });
 		return created;
 	}).catch(orTaken);
 
@@ -421,6 +437,10 @@ export async function editAccount(list: TeamList, callerId: string, id: string, 
 			})
 			.where(eq(users.id, id))
 			.returning();
+		const changed = corrected(before, { firstName, lastName, email, phone });
+		if (changed.length) {
+			await recordAuditLogIn(tx, { ...accountLine(callerId, id), action: 'account.update', metadata: { role: list, changed } });
+		}
 		return {
 			account: after,
 			oldEmail: moved ? before.email : null,
@@ -455,6 +475,8 @@ export async function sendNewLink(list: TeamList, callerId: string, id: string):
 		return { account: found, link: await replaceLink(tx, found) };
 	});
 	if (!(await emailLink(account, link))) throw new TeamAccountError('Le lien n’a pas pu être envoyé. Réessayez.', 500);
+	// Only now that the message has left.
+	await recordAuditLog({ ...accountLine(callerId, id), action: 'account.link', metadata: { role: list, kind: link.kind } });
 	return { success: link.kind === 'invitation' ? `Invitation envoyée à ${account.email}` : `Un email est parti à ${account.email}` };
 }
 
@@ -477,6 +499,7 @@ export async function deactivateAccount(list: TeamList, callerId: string, id: st
 			.set({ role: 'user', formerRole: list, deactivatedAt: new Date(), ...closedLink(account), updatedAt: new Date() })
 			.where(eq(users.id, id));
 		await revokeUserSessions(id, { tx });
+		await recordAuditLogIn(tx, { ...accountLine(callerId, id), action: 'account.deactivate', metadata: { role: list } });
 		return { success: `Le compte de ${account.firstName} ${account.lastName} est désactivé.` };
 	});
 }
@@ -498,6 +521,7 @@ export async function reactivateAccount(list: TeamList, callerId: string, id: st
 			.where(eq(users.id, id));
 		// A sign-in under way when it was deactivated may have left a session behind.
 		await revokeUserSessions(id, { tx });
+		await recordAuditLogIn(tx, { ...accountLine(callerId, id), action: 'account.reactivate', metadata: { role: list } });
 		return { success: `Le compte de ${account.firstName} ${account.lastName} est réactivé.` };
 	});
 }

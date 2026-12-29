@@ -366,6 +366,43 @@ describe('purgePersonalData', () => {
 		expect((await purgePersonalData(NOW)).reservationsAnonymised).toBe(0);
 	});
 
+	it('takes the name out of an older invitation line when its Reservation loses it, and not before', async () => {
+		const invite = async (endedDaysAgo: number) => {
+			const session = await seedSession(endedDaysAgo);
+			const [reservation] = await testDb
+				.insert(reservations)
+				.values({ eventSessionId: session.id, guestName: 'Ana Rivière', guestEmail: 'ana@example.com', quantity: 2, totalAmount: 0, status: 'confirmed', accessToken: crypto.randomUUID(), expiresAt: NOW, depositAmount: 0, balanceAmount: 0 })
+				.returning();
+			await testDb.insert(auditLog).values({
+				action: 'reservation.invite',
+				entityType: 'reservation',
+				entityId: reservation.id,
+				metadata: { name: 'Ana Rivière', quantity: 2 },
+				createdAt: daysBefore(endedDaysAgo),
+			});
+			return reservation.id;
+		};
+		const old = await invite(500);
+		const recent = await invite(10);
+		// The party was removed since: the line is all there is, and goes by its age.
+		await testDb.insert(auditLog).values({
+			action: 'reservation.invite',
+			entityType: 'reservation',
+			entityId: '00000000-0000-4000-8000-000000000001',
+			metadata: { name: 'Ana Rivière', quantity: 1 },
+			createdAt: daysBefore(500),
+		});
+
+		await purgePersonalData(NOW);
+
+		const lines = await testDb.select().from(auditLog);
+		expect(Object.fromEntries(lines.map((line) => [line.entityId, line.metadata]))).toEqual({
+			[old]: { quantity: 2 },
+			[recent]: { name: 'Ana Rivière', quantity: 2 },
+			'00000000-0000-4000-8000-000000000001': { quantity: 1 },
+		});
+	});
+
 	it('deletes audit log entries older than 3 years', async () => {
 		for (const createdAt of [daysBefore(3 * 365 + 1), daysBefore(30)]) {
 			await testDb.insert(auditLog).values({ action: 'test', entityType: 'event', createdAt });

@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { recordAuditLogIn } from './audit-log.ts';
 import { events, media, eventSessions, eventDays, reservations } from '../db/schema';
 import { eq, ne, desc, and, inArray, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
 import type { Event, CreateEventInput, UpdateEventInput } from '#lib/types/events.ts';
@@ -309,7 +310,7 @@ export class PortfolioRequiresOverEventError extends Error {
   }
 }
 
-export async function createEvent(input: CreateEventInput) {
+export async function createEvent(input: CreateEventInput, { actorId }: { actorId?: string } = {}) {
   const visibility = input.visibility ?? 'draft';
   if (input.isSpotlight && !canBeSpotlight({ visibility })) {
     throw new SpotlightRequiresPublicError();
@@ -322,6 +323,7 @@ export async function createEvent(input: CreateEventInput) {
 
   return await db.transaction(async (tx: typeof db) => {
     // If new event is spotlight, unset any existing spotlight first
+    const replacedEventId = actorId && input.isSpotlight ? await spotlightIdOf(tx) : undefined;
     if (input.isSpotlight) {
       await tx.update(events)
         .set({ isSpotlight: false, updatedAt: new Date() })
@@ -375,23 +377,43 @@ export async function createEvent(input: CreateEventInput) {
       isSpotlight: input.isSpotlight ?? false,
     }).returning();
 
+    // Created as a Draft, nothing is shown yet: there is nothing to tell.
+    if (actorId && visibility !== 'draft') {
+      const line = { adminId: actorId, entityType: 'event', entityId: event.id };
+      await recordAuditLogIn(tx, { ...line, action: 'event.publication', metadata: { before: null, after: visibility } });
+      if (input.isSpotlight) {
+        await recordAuditLogIn(tx, { ...line, action: 'event.spotlight', metadata: { enabled: true, replacedEventId } });
+      }
+    }
+
     invalidateCacheTags([CACHE_TAGS.EVENTS]);
     return event;
   });
 }
 
-export async function updateEvent(id: string, input: UpdateEventInput) {
+/** The Event that is « à la une », read before another takes its place. */
+async function spotlightIdOf(tx: typeof db): Promise<string | undefined> {
+  const [current] = await tx.select({ id: events.id }).from(events).where(eq(events.isSpotlight, true)).limit(1);
+  return current?.id;
+}
+
+export async function updateEvent(id: string, input: UpdateEventInput, { actorId }: { actorId?: string } = {}) {
   return await db.transaction(async (tx: typeof db) => {
     // Only a Public Event can be the Spotlight (issue 032): making any other
     // the Spotlight is refused, and moving the Spotlight to Draft or Private
     // clears it. The Portfolio (issue 044) is joined only once the Event's
     // last Seating has started; the server refuses it earlier.
     let spotlight = input.isSpotlight;
-    if (input.isSpotlight === true || input.visibility !== undefined || input.isPortfolio === true) {
-      const [current] = await tx.select({ visibility: events.visibility })
+    // What the Journal compares with: locked, so that two saves at once do not tell it twice.
+    let was: { visibility: Visibility; isSpotlight: boolean; isPortfolio: boolean } | undefined;
+    const journals = !!actorId && (input.visibility !== undefined || input.isSpotlight !== undefined || input.isPortfolio !== undefined);
+    if (journals || input.isSpotlight === true || input.visibility !== undefined || input.isPortfolio === true) {
+      const query = tx.select({ visibility: events.visibility, isSpotlight: events.isSpotlight, isPortfolio: events.isPortfolio })
         .from(events)
         .where(eq(events.id, id))
         .limit(1);
+      const [current] = journals ? await query.for('update') : await query;
+      if (journals) was = current;
       if (!current) {
         throw new Error('Event not found');
       }
@@ -411,6 +433,7 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
     }
 
     // If event is being set to spotlight, unset others
+    const replacedEventId = was && spotlight === true && !was.isSpotlight ? await spotlightIdOf(tx) : undefined;
     if (spotlight === true) {
       await tx.update(events)
         .set({ isSpotlight: false, updatedAt: new Date() })
@@ -445,6 +468,19 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
 
     if (!updated) {
       throw new Error('Event not found');
+    }
+
+    if (actorId && was) {
+      const line = { adminId: actorId, entityType: 'event', entityId: id };
+      if (input.visibility !== undefined && input.visibility !== was.visibility) {
+        await recordAuditLogIn(tx, { ...line, action: 'event.publication', metadata: { before: was.visibility, after: input.visibility } });
+      }
+      if (spotlight !== undefined && spotlight !== was.isSpotlight) {
+        await recordAuditLogIn(tx, { ...line, action: 'event.spotlight', metadata: { enabled: spotlight, replacedEventId } });
+      }
+      if (input.isPortfolio != null && input.isPortfolio !== was.isPortfolio) {
+        await recordAuditLogIn(tx, { ...line, action: 'event.portfolio', metadata: { enabled: input.isPortfolio } });
+      }
     }
 
     invalidateCacheTags([CACHE_TAGS.EVENTS]);

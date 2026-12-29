@@ -8,7 +8,7 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
 	requireAdmin(locals);
 
 	try {
-		await removeStaff(params.id, params.userId);
+		await removeStaff(params.id, params.userId, { actorId: locals.user!.id });
 		return Response.json({ success: true });
 	} catch (error) {
 		console.error('Failed to remove staff:', error);
