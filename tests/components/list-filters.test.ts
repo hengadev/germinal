@@ -7,6 +7,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Reservations from '../../src/routes/(admin)/admin/reservations/+page.svelte';
 import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
+import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
@@ -181,5 +182,38 @@ describe('the talents', () => {
 		await after();
 		expect(shown()).toBe('/admin/team?onglet=talents');
 		expect(screen.getAllByText('Nora Bel').length).toBeGreaterThan(0);
+	});
+});
+
+describe('Demandes', () => {
+	const data = { demandes: [], inquiryType: '', status: '', search: '', period: '', from: '', to: '', linked: '', sort: '', filtered: false };
+	const draw = (address: string, given: Partial<typeof data> = {}) => {
+		goTo(address);
+		return render(Demandes, { data: { ...data, ...given } as never });
+	};
+
+	it('applies a menu as soon as it is changed, with no button to apply', async () => {
+		draw('/admin/demandes');
+		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
+		await change('Statut', 'lost');
+		expect(shown()).toBe('/admin/demandes?status=lost');
+		expect(goto.mock.calls[0][1]).toEqual({ replace: true, reset: false });
+	});
+
+	it('shows in the menus what the answer was asked, and empties them when reset', async () => {
+		const view = draw('/admin/demandes?type=private_event&status=lost&sort=oldest', { inquiryType: 'private_event', status: 'lost', sort: 'oldest', filtered: true });
+		expect([value('Type'), value('Statut'), value('Tri')]).toEqual(['private_event', 'lost', 'oldest']);
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		expect(shown()).toBe('/admin/demandes?sort=oldest');
+		await view.rerender({ data: { ...data, sort: 'oldest' } as never });
+		expect([value('Type'), value('Statut'), value('Tri')]).toEqual(['', '', 'oldest']);
+		expect(reset()).toBeNull();
+	});
+
+	it('empties the dates with the custom period', async () => {
+		draw('/admin/demandes?period=custom&from=2026-01-01&to=2026-01-31', { period: 'custom', from: '2026-01-01', to: '2026-01-31', filtered: true });
+		await change('Période reçue', '7d');
+		await after(300);
+		expect(shown()).toBe('/admin/demandes?period=7d');
 	});
 });
