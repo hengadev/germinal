@@ -17,6 +17,8 @@ import {
 import type { DepositHeld, DoorCredit } from '#lib/utils/deposit-refund.ts';
 import { guestReach } from '#lib/utils/guest-notice.ts';
 import type { MoneyAlert } from '#lib/server/services/money-alerts.ts';
+import type { MoveChoices } from '#lib/server/services/moves.ts';
+import { placesLeftFr } from '#lib/utils/moves.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { guestKeyFromEmail, normaliseEmail } from '#lib/utils/guest-email.ts';
 import { nameOf as namePartsOf } from '#lib/utils/person-name.ts';
@@ -87,6 +89,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				ways: { email: reservation.guestEmail as string | null, sms: null as string | null },
 				lastSent: null as { at: string; by: string | null } | null,
 			},
+			move: null as MoveChoices | null,
 			extraChoices: [] as ReservationExtraChoice[],
 			refundOwed: null as RefundOwed | null,
 			party: {
@@ -179,6 +182,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const { lastAuditEntry } = await import('#lib/server/services/audit-log.ts');
 	const { tagsByEmail } = await import('#lib/server/services/guest-notes.ts');
 	const { ticketWays } = await import('#lib/server/services/ticket-ways.ts');
+	const { moveChoices } = await import('#lib/server/services/moves.ts');
 	const { ANONYMISED_EMAIL } = await import('#lib/server/jobs/purge-personal-data.ts');
 
 	if (!isUuid(params.id)) throw error(404, 'Reservation not found');
@@ -297,6 +301,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				ways: ticketWays(reservation),
 				lastSent: lastSent && { at: lastSent.at.toISOString(), by: lastSent.by },
 			},
+			// The other times of the meal; null when « Déplacer » has nothing to offer.
+			move: await moveChoices(reservation),
 			extraChoices: await loadReservationExtraChoices(params.id, reservation.eventSession.event.id),
 			party: {
 				depositPaid: heldTotal(deposit.held),
@@ -597,6 +603,50 @@ export const actions: Actions = {
 			const { logger } = await import('#lib/server/logger.ts');
 			logger.error({ err, reservationId: params.id }, 'Sending a Ticket again failed');
 			return fail(500, { error: 'Le billet n’est pas parti.' });
+		}
+	},
+
+	/**
+	 * « Déplacer »: to another time of the same meal. `fromSeatingId` is the time the page
+	 * showed as the present one, so that a Guest moved meanwhile is not moved again.
+	 */
+	move: async ({ params, request, locals }) => {
+		requireAdmin(locals);
+
+		const formData = await request.formData();
+		const fromSeatingId = String(formData.get('fromSeatingId') ?? '');
+		const toSeatingId = String(formData.get('toSeatingId') ?? '');
+		const refused = (error: string) => fail(400, { error, field: 'toSeatingId' });
+		if (!toSeatingId) return refused('Choisissez un horaire.');
+		if (![params.id, fromSeatingId, toSeatingId].every(isUuid)) {
+			return refused('Cette page n’est plus à jour. Rechargez-la.');
+		}
+
+		if (env.USE_MOCK_DATA) {
+			return { success: true, message: 'Réservation déplacée (données fictives)', email: null, seatsLeft: null };
+		}
+
+		try {
+			const { moveReservationAsAdmin } = await import('#lib/server/services/moves.ts');
+			const result = await moveReservationAsAdmin({
+				reservationId: params.id,
+				fromSeatingId,
+				toSeatingId,
+				actorId: locals.user!.id,
+			});
+			if (!result.ok) return refused(result.error);
+			// The places as they are now, which may not be what the panel showed.
+			const exceeded = result.seatsLeft !== null && result.seatsLeft < 0;
+			const message = [
+				`On attend ${result.guestName} à ${result.hour}.`,
+				exceeded && `${placesLeftFr(result.seatsLeft)}.`,
+				result.email === 'failed' && 'L’email n’est pas parti.',
+			].filter(Boolean).join(' ');
+			return { success: true, message, email: result.email, seatsLeft: result.seatsLeft };
+		} catch (err) {
+			const { logger } = await import('#lib/server/logger.ts');
+			logger.error({ err, reservationId: params.id }, 'Admin move failed');
+			return fail(500, { error: 'La réservation n’a pas pu être déplacée. Réessayez dans un instant.' });
 		}
 	},
 
