@@ -6,6 +6,8 @@
 	import AmountField from '#lib/components/AmountField.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -31,6 +33,8 @@
 		{ value: 'cancelled', label: 'Annulées' },
 		{ value: 'all', label: 'Toutes, annulées comprises' }
 	];
+
+	const originOf = (card: PageData['cards'][number]) => (card.origin === 'admin' ? 'Émise à la main' : 'Achat en ligne');
 
 	function cardStatus(card: PageData['cards'][number]): { label: string; classes: string } {
 		if (card.status === 'cancelled')
@@ -154,50 +158,72 @@
 			<p class="text-muted-foreground">Émettez une première carte.</p>
 		</div>
 	{:else}
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="w-full">
-					<thead class="bg-muted border-b border-border-card">
-						<tr>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Code</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Destinataire</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant initial</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Solde</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Expiration</th>
+		<SlidingBox label="Cartes cadeaux" class="bg-background rounded-lg border border-border-card hidden lg:block">
+			<table class="w-full">
+				<thead class="bg-muted border-b border-border-card">
+					<tr>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Code</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Destinataire</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant initial</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Solde</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Expiration</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-border-card">
+					{#each data.cards as card (card.id)}
+						<tr
+							class="hover:bg-muted transition-colors cursor-pointer"
+							onclick={(e) => {
+								// The code is a real link (keyboard, middle-click): let it navigate alone.
+								if ((e.target as HTMLElement).closest('a')) return;
+								goto(`/admin/cartes-cadeaux/${card.id}`);
+							}}
+						>
+							<td class="px-6 py-4">
+								<a href="/admin/cartes-cadeaux/{card.id}" class="font-medium text-foreground hover:underline whitespace-nowrap">{formatGiftCardCode(card.code)}</a>
+								<p class="text-xs text-muted-foreground">{originOf(card)}</p>
+							</td>
+							<td class="px-6 py-4 text-foreground">
+								{card.recipientName ?? '—'}
+								{#if card.recipientEmail}
+									<p class="text-sm text-muted-foreground">{card.recipientEmail}</p>
+								{/if}
+							</td>
+							<td class="px-6 py-4">
+								<span class="inline-block px-2 py-0.5 rounded-full text-xs {cardStatus(card).classes}">{cardStatus(card).label}</span>
+							</td>
+							<td class="px-6 py-4 text-foreground">{formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}</td>
+							<td class="px-6 py-4 text-foreground">{formatCurrency(card.balance, 'EUR', 'fr-FR')}</td>
+							<td class="px-6 py-4 text-foreground">{formatDate(card.expiresAt)}</td>
 						</tr>
-					</thead>
-					<tbody class="divide-y divide-border-card">
-						{#each data.cards as card (card.id)}
-							<tr
-								class="hover:bg-muted transition-colors cursor-pointer"
-								onclick={(e) => {
-									// The code is a real link (keyboard, middle-click): let it navigate alone.
-									if ((e.target as HTMLElement).closest('a')) return;
-									goto(`/admin/cartes-cadeaux/${card.id}`);
-								}}
-							>
-								<td class="px-6 py-4">
-									<a href="/admin/cartes-cadeaux/{card.id}" class="font-medium text-foreground hover:underline whitespace-nowrap">{formatGiftCardCode(card.code)}</a>
-									<p class="text-xs text-muted-foreground">{card.origin === 'admin' ? 'Émise à la main' : 'Achat en ligne'}</p>
-								</td>
-								<td class="px-6 py-4 text-foreground">
-									{card.recipientName ?? '—'}
-									{#if card.recipientEmail}
-										<p class="text-sm text-muted-foreground">{card.recipientEmail}</p>
-									{/if}
-								</td>
-								<td class="px-6 py-4">
-									<span class="inline-block px-2 py-0.5 rounded-full text-xs {cardStatus(card).classes}">{cardStatus(card).label}</span>
-								</td>
-								<td class="px-6 py-4 text-foreground">{formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}</td>
-								<td class="px-6 py-4 text-foreground">{formatCurrency(card.balance, 'EUR', 'fr-FR')}</td>
-								<td class="px-6 py-4 text-foreground">{formatDate(card.expiresAt)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+					{/each}
+				</tbody>
+			</table>
+		</SlidingBox>
+		<div class="space-y-3 lg:hidden">
+			{#each data.cards as card (card.id)}
+				{#snippet under()}
+					<span class="inline-block px-2 py-0.5 rounded-full text-xs {cardStatus(card).classes}">{cardStatus(card).label}</span>
+					<p class="mt-1 text-xs text-muted-foreground">{originOf(card)}</p>
+				{/snippet}
+				{#snippet recipient()}
+					<span class="break-words">{card.recipientName ?? '—'}</span>
+					{#if card.recipientEmail}
+						<span class="block break-all font-normal text-muted-foreground">{card.recipientEmail}</span>
+					{/if}
+				{/snippet}
+				<ValuesCard
+					title={formatGiftCardCode(card.code)}
+					href="/admin/cartes-cadeaux/{card.id}"
+					{under}
+					values={[
+						{ name: 'Solde', value: `${formatCurrency(card.balance, 'EUR', 'fr-FR')} sur ${formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}`, large: true, wide: true },
+						{ name: 'Destinataire', value: recipient, wide: true },
+						{ name: 'Expiration', value: formatDate(card.expiresAt) }
+					]}
+				/>
+			{/each}
 		</div>
 	{/if}
 </div>

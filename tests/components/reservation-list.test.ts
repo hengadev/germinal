@@ -27,14 +27,30 @@ afterEach(() => {
 	history.replaceState(null, '', '/');
 });
 
+describe('the name of a client', () => {
+	it('is the link to their Reservation, in the table and on the card', () => {
+		draw('percent', 100, PAID);
+		const links = screen.getAllByRole('link', { name: 'Alice Fontaine' });
+		expect(links).toHaveLength(2);
+		for (const link of links) expect(link).toHaveAttribute('href', '/admin/reservations/a');
+	});
+
+	it('leads a card that says every column, with no email and a total of five figures', () => {
+		draw('percent', 30, [booking('a', 'Alice Fontaine', 1000000, { totalAmount: 1250000, guestEmail: '' })]);
+		const card = screen.getByRole('article', { name: 'Alice Fontaine' });
+		expect([...card.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['Session', 'Total', 'Reste à régler', 'Tickets', 'Paiement', 'Date']);
+		expect(card.textContent!.replace(/\s/g, ' ')).toContain('12 500,00 €');
+	});
+});
+
 describe('an Event paid online', () => {
 	it('with nothing due: neither the column nor the total, on a computer and on a phone', async () => {
 		draw('percent', 100, PAID);
 		expect(column()).toBe(0);
 		await oneSeating();
 		expect(total()).toBeNull();
-		expect(screen.getAllByRole('columnheader')).toHaveLength(7);
-		expect(screen.getAllByRole('row')[1].querySelectorAll('td')).toHaveLength(7);
+		expect(screen.getAllByRole('columnheader')).toHaveLength(6);
+		expect(screen.getAllByRole('row')[1].querySelectorAll('td')).toHaveLength(6);
 	});
 
 	it('with a guest who came without a booking: both, as before', async () => {

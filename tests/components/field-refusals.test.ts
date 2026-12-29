@@ -120,14 +120,14 @@ describe('a promo code', () => {
 	});
 
 	it('refused by the server, is said under the field it names', async () => {
-		refusal('Promotion code "NOEL10" already exists', 'code');
+		refusal('Le code NOEL10 existe déjà.', 'code');
 		await open();
 		await type(/^Code \*/, 'noel10');
 		await press('Créer le code');
 
 		expect(received.map((form) => form.get('code'))).toEqual(['NOEL10']);
 		await waitFor(() => expect(field(/^Code \*/)).toHaveFocus());
-		expect(field(/^Code \*/)).toHaveAccessibleDescription('Promotion code "NOEL10" already exists');
+		expect(field(/^Code \*/)).toHaveAccessibleDescription('Le code NOEL10 existe déjà.');
 	});
 });
 

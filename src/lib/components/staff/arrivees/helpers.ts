@@ -6,6 +6,7 @@ import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { searchScore, searchTerms } from '#lib/utils/fuzzy-search.ts';
 import { hourOf } from '#lib/utils/french-dates.ts';
+import { placesLeftFr } from '#lib/utils/moves.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 import type { ScanMeal } from '#lib/components/staff/scanner/types.ts';
 
@@ -28,9 +29,7 @@ export function capacityLabel(seating: DayGuestSeating): { text: string; over: b
 /** What is left of a Seating, for whoever moves a party there; empty when it has no limit. */
 export function seatsLeftLabel(seating: DayGuestSeating): string {
 	if (seating.totalCapacity === null) return '';
-	const left = seating.totalCapacity - seating.booked;
-	if (left > 0) return `${left} ${left === 1 ? 'place libre' : 'places libres'}`;
-	return left === 0 ? 'Complet' : `Complet, ${guests(-left)} de trop`;
+	return placesLeftFr(seating.totalCapacity - seating.booked);
 }
 
 /** « 1 personne », « 4 personnes ». */

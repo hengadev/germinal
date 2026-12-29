@@ -9,6 +9,7 @@ import {
 	hourOf,
 	longDate,
 	longDay,
+	dayRange,
 	plain,
 	shortDate,
 	shortDay,
@@ -105,5 +106,23 @@ describe('adminSeatingTitle', () => {
 		expect(adminSeatingTitle({ ...untitled, startTime: '2027-01-01T12:00:00Z' }, { timeZone: LONDON })).toBe(
 			'Déjeuner, vendredi 1er janvier 2027, 12 h 00'
 		);
+	});
+});
+
+describe('the days of an Event, on one line', () => {
+	const range = (start: string, end: string, zone = 'Europe/Paris') => plain(dayRange(start, end, zone));
+
+	it.each([
+		['2026-12-29T18:00:00Z', '2026-12-30T22:00:00Z', '29–30 déc. 2026'],
+		['2026-12-29T11:00:00Z', '2026-12-29T22:00:00Z', '29 déc. 2026'],
+		['2026-11-30T18:00:00Z', '2026-12-02T18:00:00Z', '30 nov. – 2 déc. 2026'],
+		['2026-12-31T18:00:00Z', '2027-01-01T18:00:00Z', '31 déc. 2026 – 1er janv. 2027'],
+		['2027-01-01T11:00:00Z', '2027-01-02T11:00:00Z', '1er–2 janv. 2027'],
+	])('%s to %s: %s', (start, end, text) => expect(range(start, end)).toBe(text));
+
+	it('is counted on the clock of the Event, and no space in it breaks a line', () => {
+		expect(range('2026-12-29T23:30:00Z', '2026-12-30T22:00:00Z', 'Europe/London')).toBe('29–30 déc. 2026');
+		expect(range('2026-12-29T23:30:00Z', '2026-12-30T22:00:00Z')).toBe('30 déc. 2026');
+		expect(dayRange('2026-12-31T18:00:00Z', '2027-01-01T18:00:00Z', 'Europe/Paris')).not.toContain(' ');
 	});
 });

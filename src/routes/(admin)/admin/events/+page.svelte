@@ -22,13 +22,14 @@
     import { cannotDeleteEvent } from "#lib/utils/event-deletion.ts";
     import SearchInput from "#lib/components/admin/SearchInput.svelte";
     import NoResult from "#lib/components/admin/NoResult.svelte";
+    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
     import ListFilters from "#lib/components/admin/ListFilters.svelte";
     import { listAddress } from "#lib/utils/list-address.svelte.ts";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
     import { VISIBILITY_LABELS } from "#lib/utils/event-access.ts";
     import { adminEventTitle } from "#lib/utils/event-text.ts";
     import { dayOf } from "#lib/utils/event-time.ts";
-    import { formatDay, plain, shortDate } from "#lib/utils/french-dates.ts";
+    import { dayRange, formatDay, plain, shortDate } from "#lib/utils/french-dates.ts";
     import type { EventCompleteness } from "#lib/utils/event-warnings.ts";
     import { DEFAULT_EVENT_LIST_SORT, EVENT_LIST_SORTS } from "#lib/utils/event-list-sort.ts";
 
@@ -50,6 +51,7 @@
             event.titleEn,
             event.locationFr,
             event.locationEn,
+            plain(datesOf(event)),
             // As shown, then in figures: « 30/12/2026 ».
             ...[event.startDate, event.endDate].flatMap((date) =>
                 date
@@ -130,6 +132,12 @@
  // A Draft may have no Days, hence no dates (issue 036). Its Days are on the Event's clock.
  function formatDate(date: Date | string | null, timeZone: string): string {
  return date ? shortDate(date, timeZone) : "—";
+ }
+
+ // The dates of an Event in one piece: « 29–30 déc. 2026 ».
+ function datesOf(event: Event): string {
+     const { startDate, endDate, timeZone } = event;
+     return startDate && endDate ? dayRange(startDate, endDate, timeZone) : formatDate(startDate ?? endDate, timeZone);
  }
 
  // The filter, the order and the search share the URL: changing one keeps the others.
@@ -276,34 +284,32 @@
  </div>
  {:else}
  <!-- Table view for desktop -->
- <div
- class="bg-background rounded-lg border border-border-card overflow-x-auto hidden lg:block"
- >
- <table class="w-full">
+ <SlidingBox label="Événements" class="bg-background rounded-lg border border-border-card hidden lg:block">
+            <table class="w-full">
  <thead class="bg-muted border-b border-border-card">
  <tr>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Événement
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
- Date
+ Dates
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Lieu
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Visibilité
  </th>
  <th
- class="px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Actions
  </th>
@@ -313,19 +319,17 @@
  <tbody class="divide-y divide-border-card border-t border-border-card">
  {#if group.title}
  <tr>
- <th colspan="5" scope="colgroup" class="px-4 pt-5 pb-2 text-left">
+ <th colspan="5" scope="colgroup" class="px-3 xl:px-4 pt-5 pb-2 text-left">
  <h2 class="text-base font-semibold text-foreground">{group.title}</h2>
  </th>
  </tr>
  {/if}
  {#each group.events as event (event.id)}
- {@const firstDay = formatDate(event.startDate, event.timeZone)}
- {@const lastDay = formatDate(event.endDate, event.timeZone)}
  <tr
  class="hover:bg-muted transition-colors cursor-pointer"
  onclick={(click) => openRow(click, event.id)}
  >
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-start gap-3">
  {#if event.coverMedia?.url}
  <img
@@ -346,23 +350,16 @@
  </div>
  </div>
  </td>
- <td class="px-4 py-4">
- <div class="text-sm whitespace-nowrap">
- <p class="font-medium text-foreground">
- {firstDay}
- </p>
- {#if lastDay !== firstDay}
- <p class="text-foreground-alt">{lastDay}</p>
- {/if}
- </div>
+ <td class="px-3 xl:px-4 py-4">
+ <p class="text-sm font-medium whitespace-nowrap text-foreground">{datesOf(event)}</p>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-center gap-1 text-sm text-foreground-alt">
  <MapPin size={16} class="flex-shrink-0" />
  <span class="min-w-0 break-words">{event.locationFr ?? event.locationEn ?? "—"}</span>
  </div>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
@@ -399,7 +396,7 @@
  {/if}
  </div>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-center justify-end gap-2">
  <a
  href="/admin/events/{event.id}"
@@ -433,7 +430,7 @@
  </tbody>
  {/each}
  </table>
- </div>
+ </SlidingBox>
 
  <!-- Card view for mobile -->
  <div class="lg:hidden space-y-8">
@@ -497,10 +494,10 @@
  {/if}
  {@render spotlight(event)}
  <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
+ class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
  >
  <Calendar size={12} />
- {formatDate(event.startDate, event.timeZone)}
+ {datesOf(event)}
  </span>
  {#if event.visibility === 'draft' && data.completeness[event.id]}
  {@const completeness = data.completeness[event.id]}

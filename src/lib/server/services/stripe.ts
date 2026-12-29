@@ -285,6 +285,12 @@ export async function deactivateStripePromotionCode(stripePromotionCodeId: strin
 	await stripe.promotionCodes.update(stripePromotionCodeId, { active: false });
 }
 
+/** Switch a promotion code on again. Stripe refuses when its coupon is over. */
+export async function reactivateStripePromotionCode(stripePromotionCodeId: string): Promise<void> {
+	const stripe = getStripeClient();
+	await stripe.promotionCodes.update(stripePromotionCodeId, { active: true });
+}
+
 /**
  * Verify webhook signature
  */

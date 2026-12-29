@@ -4,6 +4,8 @@
 	import type { PageData } from './$types';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -57,6 +59,45 @@
 		'inline-flex min-h-11 items-center px-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium whitespace-nowrap';
 </script>
 
+{#snippet afterDetail(alert: Alert)}
+	{#if alert.guestWasTold}
+		<p class="mt-1">Stripe l’avait d’abord accepté : le client a été prévenu d’un remboursement qui n’est pas venu.</p>
+	{/if}
+	{#if alert.stripeSays}
+		<details class="text-foreground-alt">
+			<summary class="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 lg:min-h-8">Détail</summary>
+			<p class="break-words" lang="en">{alert.stripeSays}</p>
+		</details>
+	{/if}
+{/snippet}
+
+{#snippet buttons(alert: Alert)}
+	{#if alert.kind === 'dispute_open'}
+		<a href={alert.href} target="_blank" rel="noopener" class={BUTTON}>Répondre dans Stripe ↗</a>
+		<a href="/admin/reservations/{alert.reservationId}" class={BUTTON}>Voir la réservation</a>
+	{:else}
+		{#if alert.owedUpTo}
+			<GivenOtherwise
+				reservationId={alert.reservationId}
+				guestName={alert.guestName}
+				amount={alert.amount}
+				upTo={alert.owedUpTo}
+				currency={alert.currency}
+			/>
+		{/if}
+		{#if alert.refusedUpTo}
+			<RefusedClosed
+				reservationId={alert.reservationId}
+				guestName={alert.guestName}
+				amount={alert.amount}
+				upTo={alert.refusedUpTo}
+				currency={alert.currency}
+			/>
+		{/if}
+		<a href={alert.href} class={BUTTON}>Ouvrir</a>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>À traiter | Germinal Admin</title>
 </svelte:head>
@@ -88,7 +129,7 @@
 						</h2>
 						<p class="text-sm text-muted-foreground">{group.whatToDo}</p>
 					</div>
-					<div class="bg-background rounded-lg border border-border-card overflow-x-auto">
+					<SlidingBox label={group.title} class="bg-background rounded-lg border border-border-card hidden xl:block">
 						<table class="w-full text-sm">
 							<thead>
 								<tr class="border-b border-border-card text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -111,48 +152,46 @@
 										<td class="px-4 py-3 whitespace-nowrap">{dateTime(alert.seatingStart, alert.timeZone)}</td>
 										<td class="px-4 py-3 min-w-64 max-w-md">
 											<span class="line-clamp-2">{alert.detail}</span>
-											{#if alert.guestWasTold}
-												<p class="mt-1">Stripe l’avait d’abord accepté : le client a été prévenu d’un remboursement qui n’est pas venu.</p>
-											{/if}
-											{#if alert.stripeSays}
-												<details class="text-foreground-alt">
-													<summary class="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-2 lg:min-h-8">Détail</summary>
-													<p class="break-words" lang="en">{alert.stripeSays}</p>
-												</details>
-											{/if}
+											{@render afterDetail(alert)}
 										</td>
 										<td class="px-4 py-3 text-right">
 											<div class="flex justify-end gap-2 text-left">
-												{#if alert.kind === 'dispute_open'}
-													<a href={alert.href} target="_blank" rel="noopener" class={BUTTON}>Répondre dans Stripe ↗</a>
-													<a href="/admin/reservations/{alert.reservationId}" class={BUTTON}>Voir la réservation</a>
-												{:else}
-													{#if alert.owedUpTo}
-														<GivenOtherwise
-															reservationId={alert.reservationId}
-															guestName={alert.guestName}
-															amount={alert.amount}
-															upTo={alert.owedUpTo}
-															currency={alert.currency}
-														/>
-													{/if}
-													{#if alert.refusedUpTo}
-														<RefusedClosed
-															reservationId={alert.reservationId}
-															guestName={alert.guestName}
-															amount={alert.amount}
-															upTo={alert.refusedUpTo}
-															currency={alert.currency}
-														/>
-													{/if}
-													<a href={alert.href} class={BUTTON}>Ouvrir</a>
-												{/if}
+												{@render buttons(alert)}
 											</div>
 										</td>
 									</tr>
 								{/each}
 							</tbody>
 						</table>
+					</SlidingBox>
+					<div class="space-y-3 xl:hidden">
+						{#each alerts as alert (alert.reservationId)}
+							{@const red = alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}
+							{#snippet amount()}
+								<span class={red}>{formatCurrency(alert.amount, alert.currency, 'fr-FR')}</span>
+							{/snippet}
+							{#snippet detail()}
+								<div class="font-normal {red}">
+									{alert.detail}
+									{@render afterDetail(alert)}
+								</div>
+							{/snippet}
+							{#snippet actions()}
+								{@render buttons(alert)}
+							{/snippet}
+							<ValuesCard
+								title={alert.guestName || '—'}
+								level={3}
+								href={alert.kind === 'dispute_open' ? `/admin/reservations/${alert.reservationId}` : alert.href}
+								values={[
+									{ name: 'Montant', value: amount, large: true },
+									{ name: 'Séance', value: dateTime(alert.seatingStart, alert.timeZone) },
+									{ name: 'Événement', value: alert.eventTitle, wide: true },
+									{ name: 'Détail', value: detail, wide: true }
+								]}
+								{actions}
+							/>
+						{/each}
 					</div>
 				</section>
 			{/if}

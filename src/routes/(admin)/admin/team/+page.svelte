@@ -59,13 +59,13 @@
             {/each}
         </TabsList>
 
-        <TabsContent value="staff" class="p-6">
+        <TabsContent value="staff" class="py-6 lg:px-6">
             <StaffTab bind:this={staffTab} {form} textMessages={data.textMessages} onelsewhere={(id) => adminTab?.welcomeBack(id)} />
         </TabsContent>
-        <TabsContent value="admin" class="p-6">
+        <TabsContent value="admin" class="py-6 lg:px-6">
             <AdminTab bind:this={adminTab} {form} currentUserId={data.currentUserId} onelsewhere={(id) => staffTab?.welcomeBack(id)} />
         </TabsContent>
-        <TabsContent value="roles" class="p-6">
+        <TabsContent value="roles" class="py-6 lg:px-6">
             {#if data.staffRoles}
                 <RolesTab {form} roles={data.staffRoles} />
             {:else}
