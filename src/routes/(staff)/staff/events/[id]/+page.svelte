@@ -310,7 +310,7 @@ import {
 	     (issue 032) pour tout membre du staff assigné -->
 	<div class="border-b border-border-card mb-6">
 			<nav
-				class="flex gap-6 -mb-px overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				class="flex gap-6 -mx-1 -mt-1 -mb-[5px] p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 				aria-label="Sections de l'événement"
 				bind:this={tabBar}
 			>

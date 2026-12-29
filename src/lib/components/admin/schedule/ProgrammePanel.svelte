@@ -159,9 +159,9 @@
 				aria-selected={active}
 				aria-controls="{idPrefix}-meal"
 				onclick={() => (open = kind)}
-				class="min-w-0 rounded-md px-3 py-2 text-left transition-colors cursor-pointer {active
-					? 'bg-background ring-1 ring-border-card'
-					: 'hover:bg-background/60'}"
+				class="min-w-0 rounded-md border px-3 py-2 text-left transition-colors cursor-pointer {active
+					? 'bg-background border-border-card'
+					: 'border-transparent hover:bg-background/60'}"
 			>
 				<span class="flex flex-wrap items-center justify-between gap-x-2">
 					<span class="text-sm font-semibold {active ? 'text-foreground' : 'text-foreground-alt'}">{MEAL[kind]}</span>

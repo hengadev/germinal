@@ -386,8 +386,18 @@
 	*:not(body):not(.focus-override) {
 		outline: none !important;
 		&:focus-visible {
-			@apply focus-visible:ring-foreground focus-visible:ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-1;
+			@apply focus-visible:ring-foreground focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-1;
+			/* The ring is a shadow, which the high contrast setting of Windows removes: it draws
+			   this outline, in one of its colours. On another screen it shows nothing. */
+			outline: 2px solid transparent !important;
+			outline-offset: 2px;
 		}
+	}
+
+	/* A control hidden behind what stands for it: the outline is on that. */
+	input.peer:focus-visible + * {
+		outline: 2px solid transparent !important;
+		outline-offset: 2px;
 	}
 
 	.link {
