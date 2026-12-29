@@ -315,7 +315,7 @@
                             aria-describedby="senderEmail-refusal"
                             class="w-full px-4 py-2 text-sm border border-border-input rounded-lg bg-background focus:ring-foreground focus:outline-none focus:ring-2"
                         />
-                        <FieldRefusal send={sender} name="senderEmail" of="senderEmail" class="min-h-9 pt-1 text-xs leading-4 text-foreground-alt break-words">
+                        <FieldRefusal send={sender} name="senderEmail" of="senderEmail" class="min-h-13 min-[360px]:min-h-9 pt-1 text-xs leading-4 text-foreground-alt break-words">
                             Adresse utilisée : {savedSender || data.defaultSender}{savedSender ? '' : ' (par défaut)'}
                         </FieldRefusal>
                     </form>
