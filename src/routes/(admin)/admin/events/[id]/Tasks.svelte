@@ -491,8 +491,8 @@
                 <div class="bg-background border border-border-card rounded-lg p-4 hover:bg-muted/50 transition-colors">
                     <div class="flex items-start justify-between gap-4">
                         <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 mb-1">
-                                <h3 class="text-base font-semibold text-foreground truncate">{task.title}</h3>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
+                                <h3 class="min-w-0 basis-full break-words text-base font-semibold text-foreground lg:basis-auto">{task.title}</h3>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {getPriorityBadge(task.priority)}">
                                     {task.priority}
                                 </span>

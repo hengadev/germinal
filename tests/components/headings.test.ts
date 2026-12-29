@@ -77,7 +77,7 @@ describe('elsewhere', () => {
 	});
 
 	it('the list of Reservations, empty', () => {
-		render(Bookings, { data: { reservations: [], events: [], sessions: [], seatings: [] } } as never);
+		render(Bookings, { data: { reservations: [], total: 0, found: 0, page: 1, pageCount: 1, balance: null, seatings: { upcoming: [], past: [] }, filters: { search: '', status: '', seating: '', sort: '' } } } as never);
 		expect(outline()).toEqual(['1 Réservations', '2 Aucune réservation trouvée']);
 	});
 });

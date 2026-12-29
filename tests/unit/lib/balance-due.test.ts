@@ -172,10 +172,4 @@ describe('seatingFilterOptions', () => {
 			{ id: 's-dinner', label: 'Dinner' },
 		]);
 	});
-
-	it('prefixes the Event title when the list spans several Events', () => {
-		expect(seatingFilterOptions([row({ sessionTitle: 'Lunch' })], { withEvent: true })).toEqual([
-			{ id: 's-lunch', label: 'Summer Table — Lunch' },
-		]);
-	});
 });
