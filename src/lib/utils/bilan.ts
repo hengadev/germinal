@@ -2,6 +2,10 @@
  * Bilan across Events (issue 058): pure rates and averages computed from
  * per-Seating rows, so the Admin page, the CSV export and the tests all
  * agree. Rates are ratios (0–1), null when they cannot be computed.
+ *
+ * An Event without a single arrival did not use the check-in, or nobody booked
+ * it: nobody can tell who came, so it is left out of the rates, of their totals
+ * and of the averages.
  */
 
 /** One Seating's figures, as summed by the attendance service. */
@@ -27,6 +31,10 @@ export interface EventBilanSummary {
 	compGuests: number;
 	/** Sum of the Seatings' capacities; null when none has one. */
 	capacity: number | null;
+	/** Somebody was let in at this Event, at any of its Seatings. */
+	checkInUsed: boolean;
+	/** Arrived at the Seatings that have a capacity. */
+	arrivedWithCapacity: number;
 	/** Arrived ÷ capacity, over the Seatings that have a capacity only;
 	 * null when none has one. */
 	fillRate: number | null;
@@ -71,6 +79,7 @@ export function summarizeEvent(rows: BilanSeatingRow[]): EventBilanSummary {
 			arrivedWithCapacity += row.arrived;
 		}
 	}
+	const checkInUsed = arrived > 0;
 	return {
 		booked,
 		arrived,
@@ -78,8 +87,46 @@ export function summarizeEvent(rows: BilanSeatingRow[]): EventBilanSummary {
 		walkInGuests,
 		compGuests,
 		capacity,
-		fillRate: capacity !== null && capacity > 0 ? arrivedWithCapacity / capacity : null,
-		noShowRate: booked > 0 ? noShows / booked : null
+		checkInUsed,
+		arrivedWithCapacity,
+		fillRate: checkInUsed && capacity !== null && capacity > 0 ? arrivedWithCapacity / capacity : null,
+		noShowRate: checkInUsed && booked > 0 ? noShows / booked : null
+	};
+}
+
+/** The totals row of Bilan, with the number of Events each rate is over. */
+export interface BilanTotals {
+	booked: number;
+	arrived: number;
+	/** Of the Events that used the check-in; null when none did. */
+	noShows: number | null;
+	walkInGuests: number;
+	compGuests: number;
+	capacity: number | null;
+	fillRate: number | null;
+	fillRateEvents: number;
+	noShowRate: number | null;
+	noShowRateEvents: number;
+}
+
+/** The counts of all the Events, and each rate over those for which it means something. */
+export function totalOfEvents(summaries: EventBilanSummary[]): BilanTotals {
+	const sum = (list: EventBilanSummary[], of: (s: EventBilanSummary) => number) =>
+		list.reduce((total, summary) => total + of(summary), 0);
+	const used = summaries.filter((s) => s.checkInUsed);
+	const filled = used.filter((s) => s.fillRate !== null);
+	const booked = used.filter((s) => s.noShowRate !== null);
+	return {
+		booked: sum(summaries, (s) => s.booked),
+		arrived: sum(summaries, (s) => s.arrived),
+		noShows: used.length > 0 ? sum(used, (s) => s.noShows) : null,
+		walkInGuests: sum(summaries, (s) => s.walkInGuests),
+		compGuests: sum(summaries, (s) => s.compGuests),
+		capacity: summaries.some((s) => s.capacity !== null) ? sum(summaries, (s) => s.capacity ?? 0) : null,
+		fillRate: filled.length > 0 ? sum(filled, (s) => s.arrivedWithCapacity) / sum(filled, (s) => s.capacity ?? 0) : null,
+		fillRateEvents: filled.length,
+		noShowRate: booked.length > 0 ? sum(booked, (s) => s.noShows) / sum(booked, (s) => s.booked) : null,
+		noShowRateEvents: booked.length
 	};
 }
 
@@ -109,11 +156,13 @@ export const MIN_SEATINGS_FOR_AVERAGE = 3;
 /**
  * No-show rate and Walk-ins per Service kind × weekday over the given
  * Seatings, weighted by guests. Cells with fewer than three Seatings keep
- * their count but their values stay null (rendered blank).
+ * their count but their values stay null (rendered blank). The Events without
+ * an arrival are left out, whole: not one meal of theirs.
  */
 export function computeAverages(rows: BilanSeatingRow[]): AveragesCell[] {
 	const groups = new Map<string, { kind: 'lunch' | 'dinner'; weekday: number; seatings: number; booked: number; noShows: number; walkInGuests: number }>();
-	for (const row of rows) {
+	const used = new Set(rows.filter((row) => row.arrived > 0).map((row) => row.eventId));
+	for (const row of rows.filter((row) => used.has(row.eventId))) {
 		const weekday = weekdayFromDayDate(row.date);
 		const key = `${row.kind}:${weekday}`;
 		let g = groups.get(key);

@@ -360,19 +360,19 @@ export async function exportAnalyticsToCSV(range: DateRange) {
 	return BOM + [
 		arrayToCSV([{ 'Indicateur': 'Période', 'Valeur': periodCell }, ...figures], ['Indicateur', 'Valeur', 'Devise']),
 		arrayToCSV(
-			dailyRevenue.map((day) => ({ 'Jour': day.date, 'Revenus': amountCell(day.revenue), 'Devise': day.currency })),
-			['Jour', 'Revenus', 'Devise']
+			dailyRevenue.map((day) => ({ 'Jour': day.date, 'Payé en ligne': amountCell(day.revenue), 'Devise': day.currency })),
+			['Jour', 'Payé en ligne', 'Devise']
 		),
 		arrayToCSV(
 			eventRevenue.map((event) => ({
 				'Événement': event.eventTitle,
-				'Revenus': amountCell(event.revenue),
+				'Payé en ligne': amountCell(event.revenue),
 				'Devise': event.currency,
-				'Billets': event.ticketsSold,
+				'Places': event.places,
 				'Commandes': event.payments,
-				'Part': `${event.share.toFixed(0)}%`,
+				'Part': `${event.share}%`,
 			})),
-			['Événement', 'Revenus', 'Devise', 'Billets', 'Commandes', 'Part']
+			['Événement', 'Payé en ligne', 'Devise', 'Places', 'Commandes', 'Part']
 		),
 	].join('\n\n');
 }
@@ -411,7 +411,7 @@ export async function exportSubscribersToCSV(options: { limit?: number } = {}) {
 /**
  * Export the Admin Bilan page's filtered table to CSV (issue 058): one
  * row per Event × currency, in the same order as the page (newest first).
- * « Remboursements » is out of « Acomptes conservés » already: « Total » is
+ * « Remboursements » is out of « Acomptes conservés » already: « Argent » is
  * what the page shows.
  */
 export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
@@ -428,13 +428,13 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 		'Walk-ins',
 		'Invitations',
 		'Capacité',
-		'Taux de remplissage',
-		'Taux de no-show',
+		'Remplissage',
+		'No-show',
 		'Devise',
 		'Acomptes conservés',
 		'Remboursements',
 		'Soldes encaissés',
-		'Total',
+		'Argent',
 	];
 
 	const csvData: Record<string, unknown>[] = [];
@@ -446,18 +446,18 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 				'Événement': event.titleFr ?? event.titleEn ?? 'Sans titre',
 				'Dernière séance': event.lastSeatingEnd.toISOString().slice(0, 10),
 				'Réservés': summary.booked,
-				'Arrivés': summary.arrived,
-				'No-shows': summary.noShows,
+				'Arrivés': summary.checkInUsed ? summary.arrived : 'Pointage non utilisé',
+				'No-shows': summary.checkInUsed ? summary.noShows : 'Pointage non utilisé',
 				'Walk-ins': summary.walkInGuests,
 				'Invitations': summary.compGuests,
 				'Capacité': summary.capacity ?? '',
-				'Taux de remplissage': summary.fillRate === null ? '' : summary.fillRate.toFixed(4),
-				'Taux de no-show': summary.noShowRate === null ? '' : summary.noShowRate.toFixed(4),
+				'Remplissage': summary.fillRate === null ? '' : summary.fillRate.toFixed(4),
+				'No-show': summary.noShowRate === null ? '' : summary.noShowRate.toFixed(4),
 				'Devise': money?.currency ?? '',
 				'Acomptes conservés': money ? amountCell(money.depositsKept) : '',
 				'Remboursements': money ? amountCell(money.refunds) : '',
 				'Soldes encaissés': money ? amountCell(money.balancesCollected) : '',
-				'Total': money ? amountCell(netMoney(money)) : '',
+				'Argent': money ? amountCell(netMoney(money)) : '',
 			});
 		}
 	}

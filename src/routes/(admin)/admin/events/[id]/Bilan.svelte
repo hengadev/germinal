@@ -7,6 +7,7 @@
 	 */
 	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { paymentWayOf } from '#lib/utils/pricing.ts';
 
 	interface AttendanceCategory {
 		parties: number;
@@ -69,6 +70,13 @@
 			timeZone: data.event?.timeZone
 		});
 	}
+
+	// Paid entirely online, what was kept is no Deposit: it is said as on Analytiques.
+	const keptLabel = $derived(
+		paymentWayOf({ type: data.event?.depositType, value: data.event?.depositValue }) === 'online'
+			? 'Payé en ligne'
+			: 'Acomptes conservés'
+	);
 
 	function money(amount: number, currency: string): string {
 		return formatCurrency(amount, currency, 'fr-FR');
@@ -151,7 +159,7 @@
 <div class="bg-background rounded-lg border border-border-card overflow-hidden">
 	<div class="px-6 py-4 border-b border-border-card">
 		<h2 class="text-base font-semibold text-foreground">Argent</h2>
-		<p class="text-sm text-muted-foreground">Acomptes conservés, remboursements et Soldes encaissés, par devise.</p>
+		<p class="text-sm text-muted-foreground">{keptLabel}, remboursements et Soldes encaissés, par devise.</p>
 	</div>
 	{#if data.money && data.money.length > 0}
 		<div class="divide-y divide-border-card">
@@ -160,7 +168,7 @@
 					<h3 class="text-sm font-semibold text-foreground mb-3">{m.currency}</h3>
 					<dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 						<div class="rounded-lg border border-border-card p-3">
-							<dt class="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><Wallet size={13} class="shrink-0" /> Acomptes conservés</dt>
+							<dt class="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><Wallet size={13} class="shrink-0" /> {keptLabel}</dt>
 							<dd class="text-base font-semibold text-foreground tabular-nums">{money(m.depositsKept, m.currency)}</dd>
 						</div>
 						<div class="rounded-lg border border-border-card p-3">

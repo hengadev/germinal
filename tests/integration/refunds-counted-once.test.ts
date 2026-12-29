@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { events, eventSessions, giftCardLedger, giftCards, payments, reservations } from '../../src/lib/server/db/schema';
+import { addDays, dayOf } from '../../src/lib/utils/event-time';
 import { closeTestDatabase, getTestDatabase, seedServiceForSession, setupTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -37,8 +38,8 @@ afterAll(async () => {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
-/** As the files and the days of Analytiques write it. */
-const dateOf = (days: number) => daysAgo(days).toISOString().slice(0, 10);
+/** As the files and the days of Analytiques write it: a day in Paris. */
+const dateOf = (days: number) => addDays(dayOf(new Date(), 'Europe/Paris'), -days);
 
 /** An Event that ended two days ago, with one Seating. */
 async function pastEvent(titleFr: string) {
@@ -154,7 +155,7 @@ async function analytiquesFile(range = 'all') {
 
 describe('an Event of 1 000 € paid, 96 € given back in full and 28,50 € in part', () => {
 	// 400,00 + 96,00 + 504,00 = 1 000,00 received; 96,00 + 28,50 = 124,50 given back; 875,50 left.
-	// Places kept: 4 + 5 = 9, in 2 orders; the 2 places of the one given back in full leave.
+	// In 2 orders. The three Reservations are still confirmed: 4 + 2 + 5 = 11 places.
 	let id: string;
 	beforeEach(async () => {
 		const event = await pastEvent('Braises');
@@ -166,7 +167,7 @@ describe('an Event of 1 000 € paid, 96 € given back in full and 28,50 € in
 
 	it('brings 875,50 € on Bilan, on its line and in the total', async () => {
 		const page = await readBilan();
-		expect(page).toMatch(/Braises Terminé le .*? % 875,50 € Total /);
+		expect(page).toMatch(/Braises Terminé le .*? — 875,50 € Total /);
 		expect(page).toMatch(/ Total \d.*? 875,50 € Moyennes/);
 	});
 
@@ -176,21 +177,21 @@ describe('an Event of 1 000 € paid, 96 € given back in full and 28,50 € in
 
 	it('brings 875,50 € on Analytiques, with its places and its orders', async () => {
 		const page = await readAnalytiques();
-		expect(page).toContain('875,50 € Revenu Net');
-		expect(page).toContain('9 Billets Vendus');
+		expect(page).toContain('875,50 € Payé en ligne');
+		expect(page).toContain('11 Places vendues');
 		expect(page).toContain('2 Paiements Réussis');
-		expect(page).toContain('1 Braises 875,50 € 9 2 100%');
+		expect(page).toContain('1 Braises 875,50 € 11 2 100%');
 	});
 
 	it('brings 875.50 in both files', async () => {
 		const [header, line] = (await bilanFile()).lines;
-		expect(header.split(',').slice(-5)).toEqual(['Devise', 'Acomptes conservés', 'Remboursements', 'Soldes encaissés', 'Total']);
+		expect(header.split(',').slice(-5)).toEqual(['Devise', 'Acomptes conservés', 'Remboursements', 'Soldes encaissés', 'Argent']);
 		expect(line.split(',').slice(-5)).toEqual(['EUR', '875.50', '124.50', '0.00', '875.50']);
 
 		const { lines } = await analytiquesFile();
-		expect(lines).toContain('Revenu Net,875.50,EUR');
-		expect(lines).toContain('Billets Vendus,9,');
-		expect(lines).toContain('Braises,875.50,EUR,9,2,100%');
+		expect(lines).toContain('Payé en ligne,875.50,EUR');
+		expect(lines).toContain('Places vendues,11,');
+		expect(lines).toContain('Braises,875.50,EUR,11,2,100%');
 	});
 });
 
@@ -227,8 +228,8 @@ describe('an Event paid in every way', () => {
 
 	it('Bilan: each currency apart, on the line and in the total', async () => {
 		const page = await readBilan();
-		expect(page).toMatch(/Table d’hiver Terminé le [^€]*? % 470,50 € 175,00 \$US /);
-		expect(page).toMatch(/Fournée Terminé le [^€]*? % 17,00 € /);
+		expect(page).toMatch(/Table d’hiver Terminé le [^€]*? — 470,50 € 175,00 \$US /);
+		expect(page).toMatch(/Fournée Terminé le [^€]*? — 17,00 € /);
 		// 470,50 + 17,00.
 		expect(page).toMatch(/ Total \d[^€]*? 487,50 € 175,00 \$US Moyennes/);
 	});
@@ -253,14 +254,15 @@ describe('an Event paid in every way', () => {
 
 	it('Analytiques, with no limit of time: what the Event kept online, and the places still held', async () => {
 		const page = await readAnalytiques();
-		// 375,50 + 10,00 of the other one. Places 8 + 1 + 2, orders 5 + 1 + 1.
-		expect(page).toContain('385,50 € · 150,00 $US Revenu Net');
-		// 385,50 / 6 orders, and 150,00 / 1.
-		expect(page).toContain('64,25 € · 150,00 $US Panier Moyen');
-		expect(page).toContain('11 Billets Vendus');
+		// 375,50 + 10,00 of the other one.
+		expect(page).toContain('385,50 € · 150,00 $US Payé en ligne');
+		// The full price of the confirmed ones: 215 + 114 + 96 + 50 + 100 + 17 over 6, and 225 over 1.
+		expect(page).toContain('98,67 € · 225,00 $US Réservation moyenne');
+		// Their places: 2 + 3 + 4 + 1 + 2, 1 of the other one, 2 in USD.
+		expect(page).toContain('15 Places vendues');
 		// The one given back in full, the one that failed and the one under way are not among them.
 		expect(page).toContain('7 Paiements Réussis sur 10 total');
-		expect(page).toContain('Table d’hiver 375,50 € 8 5 100%');
+		expect(page).toContain('Table d’hiver 375,50 € 12 5 97%');
 		expect(page).toContain('Table d’hiver 150,00 $US 2 1 100%');
 	});
 
@@ -268,7 +270,7 @@ describe('an Event paid in every way', () => {
 		const { mark, lines } = await bilanFile();
 		expect(mark).toEqual([0xef, 0xbb, 0xbf]);
 		expect(lines[0]).toBe(
-			'Événement,Dernière séance,Réservés,Arrivés,No-shows,Walk-ins,Invitations,Capacité,Taux de remplissage,Taux de no-show,Devise,Acomptes conservés,Remboursements,Soldes encaissés,Total'
+			'Événement,Dernière séance,Réservés,Arrivés,No-shows,Walk-ins,Invitations,Capacité,Remplissage,No-show,Devise,Acomptes conservés,Remboursements,Soldes encaissés,Argent'
 		);
 		const money = (title: string) => lines.filter((line) => line.startsWith(title)).map((line) => line.split(',').slice(-5).join(','));
 		expect(money('Table d’hiver')).toEqual(['EUR,375.50,134.50,95.00,470.50', 'USD,150.00,50.00,25.00,175.00']);
@@ -278,22 +280,20 @@ describe('an Event paid in every way', () => {
 	it('the file of Analytiques: the figures of the page, for its period', async () => {
 		// The 30 days leave out the two payments of 40 days ago: 375,50 - 30,00 = 345,50 in 4 orders.
 		const { body, text } = await drawAnalytiques('30d');
-		expect(text).toContain('345,50 € · 150,00 $US Revenu Net');
+		expect(text).toContain('345,50 € · 150,00 $US Payé en ligne');
 		expect(body).toContain('href="/admin/export/analytics?range=30d"');
 
 		const { mark, lines } = await analytiquesFile('30d');
 		expect(mark).toEqual([0xef, 0xbb, 0xbf]);
 		expect(lines).toEqual([
 			'Indicateur,Valeur,Devise',
-			`Période,30 jours (du ${dateOf(30)} au ${dateOf(0)}),`,
-			'Revenu Net,345.50,EUR',
-			'Revenu Net,150.00,USD',
-			// 345,50 / 4 = 86,375.
-			'Panier Moyen,86.38,EUR',
-			'Panier Moyen,150.00,USD',
-			'Billets Vendus,10,',
-			// 5 out of 8 payments.
-			'Taux de Réussite,62.5%,',
+			`Période,30 jours (du ${dateOf(29)} au ${dateOf(0)}),`,
+			'Payé en ligne,345.50,EUR',
+			'Payé en ligne,150.00,USD',
+			// 575,00 / 5 Reservations.
+			'Réservation moyenne,115.00,EUR',
+			'Réservation moyenne,225.00,USD',
+			'Places vendues,14,',
 			'Paiements Réussis,5,',
 			'Paiements Échoués,1,',
 			// 1 out of 5.
@@ -301,15 +301,15 @@ describe('an Event paid in every way', () => {
 			'Billets / Commande,2.0,',
 			'Invitations,0,',
 			'',
-			'Jour,Revenus,Devise',
+			'Jour,Payé en ligne,Devise',
 			// 120,00 + 85,50.
 			`${dateOf(10)},205.50,EUR`,
 			`${dateOf(10)},150.00,USD`,
 			// 50,00 + 90,00.
 			`${dateOf(5)},140.00,EUR`,
 			'',
-			'Événement,Revenus,Devise,Billets,Commandes,Part',
-			'Table d’hiver,345.50,EUR,8,4,100%',
+			'Événement,Payé en ligne,Devise,Places,Commandes,Part',
+			'Table d’hiver,345.50,EUR,12,4,100%',
 			'Table d’hiver,150.00,USD,2,1,100%',
 		]);
 	});

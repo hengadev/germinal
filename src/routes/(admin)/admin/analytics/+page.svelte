@@ -5,7 +5,6 @@
 		CheckCircle,
 		XCircle,
 		AlertCircle,
-		TrendingUp,
 		Ticket,
 		BarChart3,
 		Calendar,
@@ -13,8 +12,10 @@
 		Download,
 		Gift
 	} from '@lucide/svelte';
-	import { analyticsFigures, type CurrencyAmount } from '#lib/utils/analytics.ts';
-	import { DEFAULT_EVENT_CURRENCY, formatCurrency } from '#lib/utils/currency.ts';
+	import SalesChart from '#lib/components/admin/SalesChart.svelte';
+	import { analyticsFigures, formatAmounts } from '#lib/utils/analytics.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { PHONE_WEEKS_BEYOND_DAYS, salesByDay, salesByWeek, WEEKS_BEYOND_DAYS } from '#lib/utils/sales-days.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -32,18 +33,6 @@
 		return formatCurrency(amount, currency, 'fr-FR');
 	}
 
-	/** Two currencies side by side, never added up. */
-	function amounts(list: CurrencyAmount[]): string {
-		return list.map((a) => money(a.amount, a.currency)).join(' · ') || money(0, DEFAULT_EVENT_CURRENCY);
-	}
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric'
-		});
-	}
-
 	function getStatusLabel(status: string): string {
 		switch (status) {
 			case 'succeeded': return 'Réussi';
@@ -56,27 +45,20 @@
 		}
 	}
 
-	const chartHeight = 200;
-	const chartPadding = 40;
-
-	/** The highest day of a currency: its bars are only compared with one another. */
-	function maxRevenue(currency: string): number {
-		return Math.max(...data.dailyRevenue.filter((d) => d.currency === currency).map((d) => d.revenue));
-	}
-
-	function getX(index: number, total: number): number {
-		return chartPadding + (index / (total - 1 || 1)) * (600 - chartPadding * 2);
-	}
-
-	function getBarHeight(revenue: number, currency: string): number {
-		return (revenue / maxRevenue(currency)) * (chartHeight - chartPadding * 2);
-	}
+	/** One chart per currency, each with its own scale: two are never added up. */
+	const charts = $derived.by(() => {
+		// « Tout » has no first day of its own: it starts at the first sale.
+		const from = data.period?.from ?? data.dailyRevenue[0]?.date;
+		return [...new Set(data.dailyRevenue.map((day) => day.currency))].sort().map((currency) => {
+			const days = salesByDay(data.dailyRevenue.filter((day) => day.currency === currency), from, data.today);
+			return { currency, days, weeks: salesByWeek(days) };
+		});
+	});
 
 	const ICONS: Record<string, typeof DollarSign> = {
 		revenue: DollarSign,
 		average: CreditCard,
-		tickets: Ticket,
-		'success-rate': TrendingUp,
+		places: Ticket,
 		successful: CheckCircle,
 		failed: XCircle,
 		'refund-rate': AlertCircle,
@@ -89,7 +71,8 @@
 			icon: ICONS[figure.key],
 			label: figure.label,
 			sub: figure.sub,
-			value: 'money' in figure ? amounts(figure.money) : figure.text
+			href: figure.href,
+			value: 'money' in figure ? formatAmounts(figure.money) : figure.text
 		}))
 	);
 </script>
@@ -132,18 +115,20 @@
 	</div>
 
 	<!-- Metrics Grid -->
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 mb-8">
 		{#each metrics as metric}
 			{@const Icon = metric.icon}
-			<div class="bg-background rounded-lg border border-border-card p-6 hover:shadow-mini transition-shadow">
+			<div class="min-w-0 bg-background rounded-lg border border-border-card p-3 sm:p-6 hover:shadow-mini transition-shadow">
 				<div class="flex items-center justify-between mb-4">
 					<div class="p-2 bg-muted rounded-lg">
 						<Icon size={18} class="text-foreground-alt" />
 					</div>
 				</div>
-				<div class="text-2xl font-bold text-foreground mb-1">{metric.value}</div>
+				<div class="text-lg sm:text-2xl font-bold text-foreground mb-1 break-words">{metric.value}</div>
 				<div class="text-sm font-medium text-foreground">{metric.label}</div>
-				{#if metric.sub}
+				{#if metric.href}
+					<a href={metric.href} class="flex min-h-11 lg:min-h-0 items-center text-xs text-foreground-alt underline mt-0.5">{metric.sub}</a>
+				{:else}
 					<div class="text-xs text-muted-foreground mt-0.5">{metric.sub}</div>
 				{/if}
 			</div>
@@ -151,17 +136,17 @@
 	</div>
 
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-		<!-- Revenue Over Time Chart -->
-		<div class="bg-background rounded-lg border border-border-card p-6">
+		<!-- What was paid online over time -->
+		<div class="min-w-0 bg-background rounded-lg border border-border-card p-4 sm:p-6">
 			<div class="flex items-center justify-between mb-6">
 				<div>
-					<h2 class="text-lg font-semibold text-foreground">Revenus au fil du temps</h2>
-					<p class="text-sm text-muted-foreground">Revenus quotidiens des paiements réussis</p>
+					<h2 class="text-lg font-semibold text-foreground">Payé en ligne au fil du temps</h2>
+					<p class="text-sm text-muted-foreground">Au jour du paiement, remboursements déduits</p>
 				</div>
 				<BarChart3 size={20} class="text-muted-foreground" />
 			</div>
 
-			{#if data.dailyRevenue.length === 0}
+			{#if charts.length === 0}
 				<div class="flex items-center justify-center h-64 text-muted-foreground">
 					<div class="text-center">
 						<BarChart3 size={48} class="mx-auto mb-4 opacity-30" />
@@ -169,68 +154,18 @@
 					</div>
 				</div>
 			{:else}
-				<div class="relative">
-					<svg viewBox="0 0 600 200" class="w-full h-auto" preserveAspectRatio="none">
-						<!-- Y-axis grid lines -->
-						{#each [0, 0.25, 0.5, 0.75, 1] as tick}
-							<line
-								x1={chartPadding}
-								y1={chartPadding + tick * (chartHeight - chartPadding * 2)}
-								x2={600 - chartPadding}
-								y2={chartPadding + tick * (chartHeight - chartPadding * 2)}
-								stroke="currentColor"
-								stroke-opacity="0.08"
-								stroke-dasharray="4"
-							/>
-						{/each}
-
-						<!-- Bars -->
-						{#each data.dailyRevenue as day, index}
-							{@const x = getX(index, data.dailyRevenue.length)}
-							{@const barWidth = Math.max(600 / data.dailyRevenue.length - chartPadding, 2)}
-							{@const barHeight = getBarHeight(day.revenue, day.currency)}
-							{@const y = chartHeight - chartPadding - barHeight}
-							<rect
-								x={x - barWidth / 2}
-								y={y}
-								width={barWidth}
-								height={barHeight}
-								style="fill: var(--foreground)"
-								fill-opacity="0.85"
-								rx="2"
-							>
-								<title>{formatDate(day.date)}: {money(day.revenue, day.currency)}</title>
-							</rect>
-						{/each}
-
-						<!-- X-axis labels -->
-						{#if data.dailyRevenue.length > 2}
-							<text
-								x={getX(0, data.dailyRevenue.length)}
-								y={chartHeight - 10}
-								text-anchor="middle"
-								style="fill: var(--muted-foreground); font-size: 10px"
-							>
-								{formatDate(data.dailyRevenue[0].date)}
-							</text>
-							<text
-								x={getX(Math.floor(data.dailyRevenue.length / 2), data.dailyRevenue.length)}
-								y={chartHeight - 10}
-								text-anchor="middle"
-								style="fill: var(--muted-foreground); font-size: 10px"
-							>
-								{formatDate(data.dailyRevenue[Math.floor(data.dailyRevenue.length / 2)].date)}
-							</text>
-							<text
-								x={getX(data.dailyRevenue.length - 1, data.dailyRevenue.length)}
-								y={chartHeight - 10}
-								text-anchor="middle"
-								style="fill: var(--muted-foreground); font-size: 10px"
-							>
-								{formatDate(data.dailyRevenue[data.dailyRevenue.length - 1].date)}
-							</text>
+				<div class="space-y-8">
+					{#each charts as chart (chart.currency)}
+						{#if chart.days.length > WEEKS_BEYOND_DAYS}
+							<SalesChart bars={chart.weeks} currency={chart.currency} by="week" />
+						{:else if chart.days.length > PHONE_WEEKS_BEYOND_DAYS}
+							<!-- A phone has less room: weeks, chosen by the style so that nothing is redrawn. -->
+							<div class="max-lg:hidden"><SalesChart bars={chart.days} currency={chart.currency} by="day" /></div>
+							<div class="lg:hidden"><SalesChart bars={chart.weeks} currency={chart.currency} by="week" /></div>
+						{:else}
+							<SalesChart bars={chart.days} currency={chart.currency} by="day" />
 						{/if}
-					</svg>
+					{/each}
 				</div>
 			{/if}
 		</div>
@@ -260,7 +195,7 @@
 								<span class="text-sm font-medium text-foreground">{getStatusLabel(status.status)}</span>
 								<div class="flex items-center gap-4 text-sm">
 									<span class="text-muted-foreground">{status.count} paiement{status.count > 1 ? 's' : ''}</span>
-									<span class="font-semibold text-foreground tabular-nums">{amounts(status.amounts)}</span>
+									<span class="font-semibold text-foreground tabular-nums">{formatAmounts(status.amounts)}</span>
 									<span class="text-muted-foreground w-8 text-right tabular-nums">{status.percentage.toFixed(0)}%</span>
 								</div>
 							</div>
@@ -303,10 +238,10 @@
 								Événement
 							</th>
 							<th class="pb-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-								Revenus
+								Payé en ligne
 							</th>
 							<th class="pb-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-								Billets
+								Places
 							</th>
 							<th class="pb-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
 								Commandes
@@ -317,12 +252,11 @@
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-border-card">
-						{#each data.eventRevenue as event, index}
-							{@const share = event.share.toFixed(0)}
+						{#each data.eventRevenue as event}
 							<tr class="hover:bg-muted/50 transition-colors">
 								<td class="py-3 pr-4">
 									<div class="flex items-center gap-3">
-										<span class="text-xs tabular-nums text-muted-foreground w-4">{index + 1}</span>
+										<span class="text-xs tabular-nums text-muted-foreground w-4">{event.rank}</span>
 										<span class="font-medium text-foreground">{event.eventTitle}</span>
 									</div>
 								</td>
@@ -330,7 +264,7 @@
 									{money(event.revenue, event.currency)}
 								</td>
 								<td class="py-3 text-right text-foreground-alt tabular-nums">
-									{event.ticketsSold}
+									{event.places}
 								</td>
 								<td class="py-3 text-right text-foreground-alt tabular-nums">
 									{event.payments}
@@ -340,10 +274,10 @@
 										<div class="w-20 bg-muted rounded-full h-1">
 											<div
 												class="h-1 rounded-full"
-												style="width: {share}%; background: var(--foreground); opacity: 0.7"
+												style="width: {event.share}%; background: var(--foreground); opacity: 0.7"
 											></div>
 										</div>
-										<span class="text-xs text-muted-foreground tabular-nums w-7 text-right">{share}%</span>
+										<span class="text-xs text-muted-foreground tabular-nums w-7 text-right">{event.share}%</span>
 									</div>
 								</td>
 							</tr>
