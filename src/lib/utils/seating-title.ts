@@ -80,18 +80,23 @@ export function seatingTitle(
 	return stored ?? derivedSeatingTitle(seating.startTime, context, locale);
 }
 
-const ownTitle = (seating: Pick<TitledSeating, 'titleFr' | 'titleEn'>) =>
-	clean(seating.titleFr) ?? clean(seating.titleEn);
+/** Both titles, null or not: a query that forgets the French one would show the English one. */
+export interface BothTitles {
+	titleFr: string | null | undefined;
+	titleEn: string | null | undefined;
+}
+
+const ownTitle = (seating: BothTitles) => clean(seating.titleFr) ?? clean(seating.titleEn);
 
 /** Whether a Seating has a title of its own: without one, its name says its Day and hour. */
-export const hasOwnTitle = (seating: Pick<TitledSeating, 'titleFr' | 'titleEn'>): boolean => Boolean(ownTitle(seating));
+export const hasOwnTitle = (seating: BothTitles): boolean => Boolean(ownTitle(seating));
 
 /**
  * A Seating's name in Admin, files included: its French title, else its English
  * one, else « Dîner, mercredi 30 décembre 2026, 19 h 30 ». The public site and
  * the messages to Guests keep {@link seatingTitle}.
  */
-export function adminSeatingTitle(seating: TitledSeating, context: SeatingLabelContext): string {
+export function adminSeatingTitle(seating: TitledSeating & BothTitles, context: SeatingLabelContext): string {
 	const stored = ownTitle(seating);
 	if (stored) return stored;
 	const { timeZone } = context;

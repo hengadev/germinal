@@ -111,6 +111,8 @@ const load = {
 		(await import('../../src/routes/(admin)/admin/reservations/[id]/+page.server')).load(asAdmin(`/admin/reservations/${id}`, { id })) as Promise<any>,
 	invitation: async () => (await import('../../src/routes/(admin)/admin/reservations/new/+page.server')).load(asAdmin('/admin/reservations/new')) as Promise<any>,
 	events: async () => (await import('../../src/routes/(admin)/admin/events/+page.server')).load(asAdmin('/admin/events')) as Promise<any>,
+	event: async (id: string) =>
+		(await import('../../src/routes/(admin)/admin/events/[id]/+page.server')).load(asAdmin(`/admin/events/${id}`, { id })) as Promise<any>,
 	waitlist: async () => (await import('../../src/routes/(admin)/admin/waitlist/+page.server')).load(asAdmin('/admin/waitlist')) as Promise<any>,
 };
 
@@ -233,10 +235,12 @@ describe('the Day of a Seating, after its name', () => {
 	});
 
 	it('follows a title of its own', async () => {
-		await booked({}, new Date('2099-02-11T18:00:00Z'), 'Second service');
+		const { eventId } = await booked({}, new Date('2099-02-11T18:00:00Z'), 'Second service');
 		const { dashboard, reservations, waitlist } = await pages();
 		expect(dashboard).toContain('Second service · 11 févr. 2099 à 19 h 00');
 		for (const page of [reservations, waitlist]) expect(page).toContain('Second service 11 févr. 2099');
+		// The same bookings, in the Event's own page.
+		expect((await load.event(eventId)).reservations).toMatchObject([{ sessionTitle: 'Second service', titled: true }]);
 	});
 });
 

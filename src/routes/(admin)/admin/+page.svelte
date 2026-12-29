@@ -26,9 +26,9 @@
 		const hours = Math.floor(diff / 3600000);
 		const days = Math.floor(diff / 86400000);
 		if (minutes < 1) return "à l'instant";
-		if (minutes < 60) return `il y a ${minutes}m`;
-		if (hours < 24) return `il y a ${hours}h`;
-		return `il y a ${days}j`;
+		if (minutes < 60) return `il y a ${minutes}\u00a0min`;
+		if (hours < 24) return `il y a ${hours}\u00a0h`;
+		return `il y a ${days}\u00a0j`;
 	}
 
 	function fillRate(total: number, reserved: number): number {

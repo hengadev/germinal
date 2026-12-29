@@ -349,6 +349,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 						columns: {
 							id: true,
 							titleEn: true,
+							titleFr: true,
 							startTime: true
 						}
 					},

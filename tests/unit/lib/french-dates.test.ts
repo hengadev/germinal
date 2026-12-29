@@ -100,8 +100,9 @@ describe('adminSeatingTitle', () => {
 	});
 
 	it('names a Seating without a title by its meal, Day and hour, in French', () => {
-		expect(adminSeatingTitle({ startTime }, paris)).toBe('Dîner, mercredi 30 décembre 2026, 19 h 30');
-		expect(adminSeatingTitle({ startTime: '2027-01-01T12:00:00Z' }, { timeZone: LONDON })).toBe(
+		const untitled = { titleFr: null, titleEn: null };
+		expect(adminSeatingTitle({ ...untitled, startTime }, paris)).toBe('Dîner, mercredi 30 décembre 2026, 19 h 30');
+		expect(adminSeatingTitle({ ...untitled, startTime: '2027-01-01T12:00:00Z' }, { timeZone: LONDON })).toBe(
 			'Déjeuner, vendredi 1er janvier 2027, 12 h 00'
 		);
 	});
