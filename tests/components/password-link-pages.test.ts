@@ -33,7 +33,9 @@ describe.each([
 
 		expect(screen.getByRole('heading', { name: 'Ce lien ne fonctionne plus' })).toBeVisible();
 		expect(screen.getByText(/^Une invitation est valable 7 jours, un lien pour un nouveau mot de passe 24 heures\./)).toBeVisible();
-		expect(screen.getByText(`Demandez un nouveau lien à ${askWho}.`)).toBeVisible();
+		// Whoever missed the invitation asks for it again: an Admin is for an address that is not the right one.
+		expect(screen.getByRole('link', { name: 'Recevoir un nouveau lien' })).toHaveAttribute('href', loginUrl.replace('/login', '/forgot-password'));
+		expect(screen.getByText(new RegExp(`S’il n’arrive pas, adressez-vous à ${askWho}\\.$`))).toBeVisible();
 		expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', loginUrl);
 		expect(screen.queryByLabelText('Nouveau mot de passe')).toBeNull();
 	});
