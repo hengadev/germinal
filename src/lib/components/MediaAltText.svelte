@@ -112,37 +112,37 @@
 		flex-direction: column;
 		gap: 0.125rem;
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: var(--muted-foreground);
 	}
 
 	.alt-input {
 		width: 100%;
 		padding: 0.25rem 0.5rem;
 		font-size: 0.8125rem;
-		border: 1px solid #e5e7eb;
+		border: 1px solid var(--border-input);
 		border-radius: 0.375rem;
-		background-color: #fff;
-		color: #111827;
+		background-color: var(--background);
+		color: var(--foreground);
 	}
 
 	.alt-input:focus {
-		outline: 2px solid #111827;
+		outline: 2px solid var(--foreground);
 		outline-offset: 1px;
 	}
 
 	.alt-status {
 		min-height: 1rem;
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: var(--muted-foreground);
 	}
 
 	.alt-retry {
 		margin-top: 0.25rem;
 		padding: 0.25rem 0.5rem;
 		font-size: 0.75rem;
-		color: #374151;
-		background-color: white;
-		border: 1px solid #d1d5db;
+		color: var(--foreground-alt);
+		background-color: var(--background);
+		border: 1px solid var(--border-input);
 		border-radius: 0.25rem;
 		cursor: pointer;
 	}
