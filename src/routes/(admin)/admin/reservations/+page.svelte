@@ -37,7 +37,7 @@
 
 	const selectClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
-	const thClass = 'px-3 py-3 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
+	const thClass = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
 
 	// Get status badge
 	function getStatusBadge(status: string) {
@@ -209,28 +209,28 @@
 							class="hover:bg-muted transition-colors cursor-pointer text-sm"
 							onclick={(event) => openFromRow(event, reservation.id)}
 						>
-							<td class="px-3 py-2.5 whitespace-nowrap">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap">
 								<a href="/admin/reservations/{reservation.id}" class="block font-medium text-foreground">{reservation.guestName}</a>
 								<div class="max-w-64 truncate text-muted-foreground" title={reservation.guestEmail}>{reservation.guestEmail}</div>
 							</td>
-							<td class="px-3 py-2.5 whitespace-nowrap">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap">
 								<div class="max-w-72 truncate font-medium text-foreground" title={reservation.eventTitle}>{reservation.eventTitle}</div>
 								<div class="max-w-72 truncate text-muted-foreground" title={reservation.meal}>{reservation.meal}</div>
 							</td>
-							<td class="px-3 py-2.5 whitespace-nowrap">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap">
 								<div class="text-foreground">
 									<span class="font-medium">{reservation.quantity}</span> · {formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 								</div>
 								<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivés</div>
 							</td>
-							<td class="px-3 py-2.5 whitespace-nowrap">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap">
 								{#if balance === null}
 									<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
 								{:else}
 									<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency, 'fr-FR')}</span>
 								{/if}
 							</td>
-							<td class="px-3 py-2.5">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5">
 								<div class="flex min-w-32 flex-wrap items-center gap-1">
 									<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
 										{#if statusBadge.icon}
@@ -256,15 +256,15 @@
 											Solde réglé
 										</span>
 									{/if}
-									<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} />
+									<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} compact />
 								</div>
 							</td>
-							<td class="px-3 py-2.5">
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5">
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
 									{reservation.isComp ? 'Invitation' : paymentBadge.text}
 								</span>
 							</td>
-							<td class="px-3 py-2.5 whitespace-nowrap text-foreground-alt" title={dateTime(reservation.createdAt, PARIS)}>
+							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap text-foreground-alt" title={dateTime(reservation.createdAt, PARIS)}>
 								<div>{reservation.bookedOn}</div>
 								<div class="text-muted-foreground">{hourOf(reservation.createdAt, PARIS)}</div>
 							</td>
