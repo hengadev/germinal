@@ -11,6 +11,7 @@ import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
 import Clients from '../../src/routes/(admin)/admin/clients/+page.svelte';
 import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
 import WithToasts from './WithToasts.svelte';
+import Emails from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import Waitlist from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
@@ -291,6 +292,19 @@ describe('Liste d’attente', () => {
 		await view.rerender({ data: { ...data, filters: { session: '', notified: 'pending' } } as never });
 		expect(screen.queryByText('entrées sélectionnées', { exact: false })).toBeNull();
 		expect(reset()).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
+	});
+});
+
+describe('Emails', () => {
+	it('applies a filter at once, and offers the whole list when nothing is found', async () => {
+		goTo('/admin/emails?status=failed');
+		render(Emails, { data: { emails: [], filters: { status: 'failed', type: '' } } as never });
+		expect(value('Filtrer par Statut')).toBe('failed');
+		await change('Filtrer par Type', 'event_reminder');
+		expect(shown()).toBe('/admin/emails?status=failed&type=event_reminder');
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		expect(shown()).toBe('/admin/emails');
 		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
 	});
 });

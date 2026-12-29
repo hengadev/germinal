@@ -2,6 +2,7 @@ import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
+import { oneOf } from '#lib/utils/one-of.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	requireAdmin(locals);
@@ -9,10 +10,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		// Mock mode - return empty array
 		return {
 			emails: [],
-			filters: {
-				status: url.searchParams.get('status') || 'all',
-				type: url.searchParams.get('type') || 'all'
-			}
+			filters: { status: '', type: '' }
 		};
 	}
 
@@ -21,18 +19,18 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const { emailQueue } = await import('#lib/server/db/schema.ts');
 	const { desc, eq, and, isNull } = await import('drizzle-orm');
 
-	// Get filter parameters
-	const statusFilter = url.searchParams.get('status') || 'all';
-	const typeFilter = url.searchParams.get('type') || 'all';
+	// A value written by hand in the address is not a filter.
+	const statusFilter = oneOf(url.searchParams.get('status'), ['pending', 'sent', 'failed']);
+	const typeFilter = oneOf(url.searchParams.get('type'), ['ticket_confirmation', 'contact_notification', 'event_reminder', 'dispute_alert']);
 
 	// Build query conditions
 	const conditions = [];
 
-	if (statusFilter !== 'all') {
+	if (statusFilter) {
 		conditions.push(eq(emailQueue.status, statusFilter));
 	}
 
-	if (typeFilter !== 'all') {
+	if (typeFilter) {
 		conditions.push(eq(emailQueue.type, typeFilter));
 	}
 
