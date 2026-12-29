@@ -264,6 +264,8 @@ describe('staff roles', () => {
 
 		const role = await createStaffRole({ name: `Test audit ${crypto.randomUUID()}`, permissions: ['tasks'] }, admin.id);
 		await updateStaffRole(role.id, { permissions: ['tasks', 'dietary'] }, admin.id);
+		// Saved as it is: nothing to tell.
+		await updateStaffRole(role.id, { name: role.name, permissions: ['dietary', 'tasks'] }, admin.id);
 		await setStaffRoleArchived(role.id, true, admin.id);
 		await setStaffRoleArchived(role.id, false, admin.id);
 		await deleteStaffRole(role.id, admin.id);
