@@ -7,9 +7,9 @@
  * tags row, the subscriber row and the waitlist entries are deleted.
  * Amounts, dates, statuses and Stripe ids stay for accounting.
  */
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { eventSessions, guestNotes, reservations, subscribers, waitlist } from '../db/schema';
+import { auditLog, eventSessions, guestNotes, reservations, subscribers, waitlist } from '../db/schema';
 import { ANONYMISED_EMAIL, ANONYMISED_NAME } from '../jobs/purge-personal-data';
 
 export interface EraseGuestResult {
@@ -22,6 +22,40 @@ export interface EraseGuestResult {
 		subscribersDeleted: number;
 		waitlistDeleted: number;
 	};
+}
+
+/**
+ * Lines of the Journal written before hold a name: an invitation beside its Reservation, a
+ * party removed at the door only by itself, since its Reservation is deleted. That one has
+ * no address to be found by, so it goes by the name: better one name too many than one left.
+ */
+async function forgetNamesInJournal(tx: typeof db, theirs: { id: string; guestName: string | null }[]) {
+	if (theirs.length === 0) return;
+	await tx
+		.update(auditLog)
+		.set({ metadata: sql`${auditLog.metadata} - 'name'` })
+		.where(
+			and(
+				eq(auditLog.action, 'reservation.invite'),
+				inArray(
+					auditLog.entityId,
+					theirs.map((reservation) => reservation.id)
+				)
+			)
+		);
+	const names = theirs.flatMap(({ guestName }) =>
+		guestName && guestName !== ANONYMISED_NAME ? [guestName.trim().toLowerCase()] : []
+	);
+	if (names.length === 0) return;
+	await tx
+		.update(auditLog)
+		.set({ metadata: sql`jsonb_set(${auditLog.metadata}, '{guestName}', to_jsonb(${ANONYMISED_NAME}::text))` })
+		.where(
+			and(
+				eq(auditLog.action, 'reservation.remove'),
+				inArray(sql`lower(btrim(${auditLog.metadata}->>'guestName'))`, names)
+			)
+		);
 }
 
 /**
@@ -55,6 +89,13 @@ export async function eraseGuest(rawEmail: string, now: Date = new Date()): Prom
 		}
 
 		const matchEmail = sql`lower(btrim(${reservations.guestEmail})) = ${email}`;
+
+		// Read before they are emptied: the Journal's older lines hold them.
+		const theirs: { id: string; guestName: string | null }[] = await tx
+			.select({ id: reservations.id, guestName: reservations.guestName })
+			.from(reservations)
+			.where(matchEmail);
+		await forgetNamesInJournal(tx, theirs);
 
 		const anonymised = await tx
 			.update(reservations)

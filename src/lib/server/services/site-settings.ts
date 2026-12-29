@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { siteSettings, media } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { deleteMedia } from './media';
 import { env } from '../env';
 import { logger } from '#lib/server/logger.ts';
@@ -40,22 +40,27 @@ async function getOrCreateSettings() {
 
 /**
  * Makes a file that has arrived the home page's photo or video. The former file leaves the
- * storage once the new one is saved. False when the file is gone, or is not one for this place.
+ * storage once the new one is saved. Null when the file is gone, or is not one for this place;
+ * `changed` is false when it was the home page's already.
  */
-export async function setHeroMedia(siteRole: 'hero_image' | 'hero_video', mediaId: string): Promise<boolean> {
+export async function setHeroMedia(
+    siteRole: 'hero_image' | 'hero_video',
+    mediaId: string
+): Promise<{ changed: boolean } | null> {
     const [found] = await db.select().from(media).where(eq(media.id, mediaId)).limit(1);
     const type = siteRole === 'hero_image' ? 'image' : 'video';
     if (!found || found.type !== type || found.eventId || found.talentId || (found.siteRole && found.siteRole !== siteRole)) {
-        return false;
+        return null;
     }
 
     const column = siteRole === 'hero_image' ? 'heroImageId' : 'heroVideoId';
     const current = await getOrCreateSettings();
 
     await db.update(media).set({ siteRole }).where(eq(media.id, mediaId));
-    await db.update(siteSettings)
+    const changed = await db.update(siteSettings)
         .set({ [column]: mediaId, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
+        .where(and(eq(siteSettings.id, 1), or(isNull(siteSettings[column]), ne(siteSettings[column], mediaId))))
+        .returning({ id: siteSettings.id });
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
 
     const former = current[column];
@@ -66,15 +71,17 @@ export async function setHeroMedia(siteRole: 'hero_image' | 'hero_video', mediaI
             logger.warn({ err }, '[SiteSettings] Failed to delete the former home page file');
         }
     }
-    return true;
+    return { changed: changed.length > 0 };
 }
 
-export async function clearHeroImage() {
+/** False when there was none to take away. */
+export async function clearHeroImage(): Promise<boolean> {
     const current = await getOrCreateSettings();
 
-    await db.update(siteSettings)
+    const changed = await db.update(siteSettings)
         .set({ heroImageId: null, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
+        .where(and(eq(siteSettings.id, 1), isNotNull(siteSettings.heroImageId)))
+        .returning({ id: siteSettings.id });
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
 
     if (current.heroImageId) {
@@ -84,14 +91,17 @@ export async function clearHeroImage() {
             logger.warn({ err }, '[SiteSettings] Failed to delete hero image on clear');
         }
     }
+    return changed.length > 0;
 }
 
-export async function clearHeroVideo() {
+/** False when there was none to take away. */
+export async function clearHeroVideo(): Promise<boolean> {
     const current = await getOrCreateSettings();
 
-    await db.update(siteSettings)
+    const changed = await db.update(siteSettings)
         .set({ heroVideoId: null, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
+        .where(and(eq(siteSettings.id, 1), isNotNull(siteSettings.heroVideoId)))
+        .returning({ id: siteSettings.id });
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
 
     if (current.heroVideoId) {
@@ -101,6 +111,7 @@ export async function clearHeroVideo() {
             logger.warn({ err }, '[SiteSettings] Failed to delete hero video on clear');
         }
     }
+    return changed.length > 0;
 }
 
 /**
@@ -120,27 +131,33 @@ export async function updateSenderEmail(senderEmail: string | null) {
 /**
  * Enable/disable maintenance mode. When enabled, hooks.server.ts shows a maintenance
  * page to non-admin/staff traffic and blocks new Guest bookings.
+ * False when the site was so already.
  */
-export async function setMaintenanceMode(enabled: boolean) {
+export async function setMaintenanceMode(enabled: boolean): Promise<boolean> {
     await getOrCreateSettings();
 
-    await db.update(siteSettings)
+    const changed = await db.update(siteSettings)
         .set({ maintenanceMode: enabled, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
+        .where(and(eq(siteSettings.id, 1), ne(siteSettings.maintenanceMode, enabled)))
+        .returning({ id: siteSettings.id });
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
+    return changed.length > 0;
 }
 
 /**
  * Open or close the gift card page (« Cartes cadeaux »). Closed, its footer
  * link is gone and /carte-cadeau answers 404; cards already sold still work.
+ * False when the sale was so already.
  */
-export async function setGiftCardsEnabled(enabled: boolean) {
+export async function setGiftCardsEnabled(enabled: boolean): Promise<boolean> {
     await getOrCreateSettings();
 
-    await db.update(siteSettings)
+    const changed = await db.update(siteSettings)
         .set({ giftCardsEnabled: enabled, updatedAt: new Date() })
-        .where(eq(siteSettings.id, 1));
+        .where(and(eq(siteSettings.id, 1), ne(siteSettings.giftCardsEnabled, enabled)))
+        .returning({ id: siteSettings.id });
     invalidateCacheTags([CACHE_TAGS.SETTINGS]);
+    return changed.length > 0;
 }
 
 /**

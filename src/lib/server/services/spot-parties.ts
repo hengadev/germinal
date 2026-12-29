@@ -97,7 +97,8 @@ export async function withRemovable(access: StaffAccess, list: DayGuestList, act
 }
 
 export type RemovalResult =
-	| { ok: true; guestName: string; message: string; alreadyRemoved?: true }
+	/** Without a name once the party is gone: whoever asked has it on screen. */
+	| { ok: true; guestName?: string; message: string; alreadyRemoved?: true }
 	| { ok: false; error: string };
 
 const NOT_ALLOWED = { ok: false as const, error: 'Vous n’avez pas la permission de retirer ce groupe.' };
@@ -105,7 +106,7 @@ const NOT_ALLOWED = { ok: false as const, error: 'Vous n’avez pas la permissio
 /** The answer to the second of two removals: the party is gone, as was asked. */
 async function removedBefore(tx: typeof db, eventId: string, reservationId: string): Promise<RemovalResult> {
 	const [line] = await tx
-		.select({ metadata: auditLog.metadata })
+		.select({ id: auditLog.id })
 		.from(auditLog)
 		.where(
 			and(
@@ -115,8 +116,7 @@ async function removedBefore(tx: typeof db, eventId: string, reservationId: stri
 			)
 		);
 	if (!line) return { ok: false, error: 'Réservation introuvable.' };
-	const { guestName } = line.metadata as { guestName: string };
-	return { ok: true, guestName, message: 'Ce groupe avait déjà été retiré.', alreadyRemoved: true };
+	return { ok: true, message: 'Ce groupe avait déjà été retiré.', alreadyRemoved: true };
 }
 
 /**
@@ -169,7 +169,8 @@ export async function removeSpotParty(input: {
 		}
 
 		await removeReservationTransition(tx, reservationId);
-		// In the same transaction: the line of the Journal is all that is left of the party.
+		// In the same transaction: the line of the Journal is all that is left of the party. It
+		// keeps no name, as no line does.
 		await tx.insert(auditLog).values({
 			adminId: actorId,
 			action: REMOVED,
@@ -177,7 +178,6 @@ export async function removeSpotParty(input: {
 			entityId: reservationId,
 			metadata: {
 				eventId,
-				guestName: party.guestName,
 				quantity: party.quantity,
 				seatingId: party.eventSessionId,
 				seatingStart: seating.startTime.toISOString(),

@@ -6,7 +6,7 @@
 // note updates work; the sidebar badge counts only « nouvelle » demandes.
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 import { count, eq } from 'drizzle-orm';
-import { contactSubmissions, events as eventsTable, users } from '../../src/lib/server/db/schema';
+import { auditLog, contactSubmissions, events as eventsTable, users } from '../../src/lib/server/db/schema';
 import {
 	getTestDatabase,
 	setupTestDatabase,
@@ -399,6 +399,30 @@ describe('« Créer l’événement » saves the note and the status first', () 
 		)[0];
 	const events = async () => Number((await testDb.select({ value: count() }).from(eventsTable))[0].value);
 	const stored = async (id: string) => (await testDb.select().from(contactSubmissions).where(eq(contactSubmissions.id, id)))[0];
+
+	it('writes a demande in the Journal when its note or its status changes, not otherwise', async () => {
+		const { id } = await demande();
+		const [admin] = await testDb
+			.insert(users)
+			.values({ email: `admin-${crypto.randomUUID()}@example.com`, firstName: 'Ada', lastName: 'Roux', passwordHash: 'x', role: 'admin' })
+			.returning();
+		const { actions } = await import('../../src/routes/(admin)/admin/demandes/[id]/+page.server');
+		const save = (fields: Record<string, string>) =>
+			actions.save!({
+				locals: { user: { id: admin.id, role: 'admin' } },
+				params: { id },
+				request: new Request('http://x/admin/demandes?/save', { method: 'POST', body: new URLSearchParams(fields) }),
+			} as never);
+		const written = async () => (await testDb.select().from(auditLog).where(eq(auditLog.entityId, id))).length;
+
+		await save({ status: 'new', adminNote: '' });
+		expect(await written()).toBe(0);
+		await save({ status: 'new', adminNote: 'Rappeler lundi' });
+		await save({ status: 'new', adminNote: 'Rappeler lundi' });
+		expect(await written()).toBe(1);
+		await save({ status: 'discussing', adminNote: 'Rappeler lundi' });
+		expect(await written()).toBe(2);
+	});
 
 	it('keeps the note typed, and moves a new demande to « en discussion »', async () => {
 		const { id } = await demande();

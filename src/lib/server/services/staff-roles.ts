@@ -146,13 +146,16 @@ export async function updateStaffRole(
 			.set({ ...values, updatedAt: new Date() })
 			.where(eq(staffRoles.id, id))
 			.returning();
-		await recordAuditLog({
-			adminId,
-			action: 'staff_role.update',
-			entityType: 'staff_role',
-			entityId: id,
-			metadata: { name: row.name, permissions: row.permissions },
-		});
+		const held = (permissions: string[] | null) => parsePermissions(permissions).sort().join();
+		if (row.name !== existing.name || held(row.permissions) !== held(existing.permissions)) {
+			await recordAuditLog({
+				adminId,
+				action: 'staff_role.update',
+				entityType: 'staff_role',
+				entityId: id,
+				metadata: { name: row.name, permissions: row.permissions },
+			});
+		}
 		return { ...row, permissions: parsePermissions(row.permissions) };
 	} catch (error) {
 		if (isUniqueNameViolation(error)) {

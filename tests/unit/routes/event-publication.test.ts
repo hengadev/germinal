@@ -74,7 +74,7 @@ describe('updatePublication', () => {
 			visibility: 'public',
 			isSpotlight: true,
 			isPortfolio: true,
-		});
+		}, { actorId: 'admin-1' });
 	});
 
 	it.each(['draft', 'private'] as const)(

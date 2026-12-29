@@ -5,6 +5,7 @@ import { getGuest } from '#lib/server/services/guest-summary.ts';
 import {
 	guestAuditId,
 	parseTags,
+	getGuestNotes,
 	saveGuestNotes,
 	tagSuggestions
 } from '#lib/server/services/guest-notes.ts';
@@ -31,17 +32,24 @@ export const actions: Actions = {
 		const note = String(form.get('note') ?? '');
 		const tags = parseTags(String(form.get('tags') ?? ''));
 
+		const kept = async () => {
+			const row = await getGuestNotes(guest.email);
+			return JSON.stringify([row?.note ?? null, row?.tags ?? []]);
+		};
+		const before = await kept();
 		const result = await saveGuestNotes(guest.email, { note, tags }, adminId);
 		if (!result.ok) return fail(400, { error: result.error, note, tags });
 
-		await recordAuditLog({
-			adminId,
-			action: 'guest.notes.update',
-			entityType: 'guest',
-			// A hash: the URL key decodes back to the email.
-			entityId: guestAuditId(guest.email),
-			metadata: { tagCount: tags.length, noteCleared: note.trim().length === 0 }
-		});
+		if ((await kept()) !== before) {
+			await recordAuditLog({
+				adminId,
+				action: 'guest.notes.update',
+				entityType: 'guest',
+				// A hash: the URL key decodes back to the email.
+				entityId: guestAuditId(guest.email),
+				metadata: { tagCount: tags.length, noteCleared: note.trim().length === 0 }
+			});
+		}
 		return { success: true, note: undefined, tags: undefined };
 	},
 

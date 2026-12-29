@@ -1,98 +1,91 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { snapshot } from '$app/navigation';
+	import { ScrollText } from '@lucide/svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2, UserPen, MailCheck } from '@lucide/svelte';
+	import { JOURNAL_TYPES, type JournalEntry, type Part } from '#lib/utils/journal.ts';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
-	// Human-readable label + icon for each tracked action type.
-	function getActionInfo(action: string) {
-		switch (action) {
-			case 'reservation.cancel':
-				return { text: 'Réservation annulée', class: 'bg-red-50 text-red-700', icon: CalendarX };
-			case 'reservation.refund':
-				return { text: 'Remboursement traité', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'reservation.refund_failed':
-				return { text: 'Remboursement non abouti', class: 'bg-red-50 text-red-700', icon: RotateCcw };
-			case 'reservation.given_otherwise':
-				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'reservation.refund_given_otherwise':
-				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'reservation.refund_dropped':
-				return { text: 'Plus rien à rendre', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'reservation.refunded_by_stripe':
-				return { text: 'Déjà remboursé par Stripe', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'reservation.details_corrected':
-				return { text: 'Informations du client modifiées', class: 'bg-blue-50 text-blue-700', icon: UserPen };
-			case 'reservation.ticket_sent':
-				return { text: 'Billet renvoyé', class: 'bg-blue-50 text-blue-700', icon: MailCheck };
-			case 'reservation.remove':
-				return { text: 'Groupe retiré', class: 'bg-orange-50 text-orange-700', icon: CalendarX };
-			case 'reservation.balance_settled_undo':
-				return { text: 'Règlement du solde annulé', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
-			case 'event.delete':
-				return { text: 'Événement supprimé', class: 'bg-red-50 text-red-700', icon: XCircle };
-			case 'session.delete':
-				return { text: 'Séance supprimée', class: 'bg-red-50 text-red-700', icon: Calendar };
-			case 'talent.delete':
-				return { text: 'Talent supprimé', class: 'bg-red-50 text-red-700', icon: XCircle };
-			case 'settings.update':
-				return { text: 'Paramètres modifiés', class: 'bg-blue-50 text-blue-700', icon: Settings2 };
-			default:
-				return { text: action, class: 'bg-muted text-foreground-alt', icon: ScrollText };
-		}
+	const list = listAddress();
+	const showAll = () => list.clear('par', 'type');
+
+	// The lines of the page, then those that « Afficher plus » added. Another choice starts again.
+	let lines = $derived<JournalEntry[]>(data.entries);
+	let next = $derived<string | null>(data.next);
+	const chosen = $derived(`${data.par}|${data.type}`);
+	const added = $derived(lines.length > data.entries.length);
+
+	const more = sending({ says: 'button' });
+	let end = $state<HTMLElement>();
+
+	function showMore() {
+		if (!next) return;
+		const asked = chosen;
+		const query = new URLSearchParams({ par: data.par, type: data.type, apres: next });
+		return more.request<{ entries: JournalEntry[]; next: string | null }>(
+			`/api/admin/audit-log?${query}`,
+			{},
+			async (answer) => {
+				// The filters may have changed while the answer was on its way.
+				if (asked !== chosen) return;
+				lines = [...lines, ...answer.entries];
+				next = answer.next;
+				if (next) return;
+				// The button is gone: the keyboard stays where it was.
+				await tick();
+				end?.focus({ preventScroll: true });
+			}
+		);
 	}
 
-	// Stripe and the Guests act without an account: nobody was removed.
-	function whoDid(entry: PageData['entries'][number]) {
-		if (entry.admin) return entry.admin.email;
-		const by = (entry.metadata as { by?: string } | null)?.by;
-		return by === 'stripe' ? 'Stripe' : by === 'guest' ? 'Client' : 'Administrateur supprimé';
-	}
-
-	function formatEntity(entityType: string) {
-		switch (entityType) {
-			case 'reservation':
-				return 'Réservation';
-			case 'event':
-				return 'Événement';
-			case 'session':
-				return 'Séance';
-			case 'talent':
-				return 'Talent';
-			case 'settings':
-				return 'Paramètres';
-			default:
-				return entityType;
+	// A Back gives back the lines that were added, then the place among them: the page's own
+	// scrolling is given before those lines are there.
+	snapshot({
+		id: 'admin-journal-lines',
+		capture: () =>
+			added
+				? {
+						chosen,
+						lines: $state.snapshot(lines),
+						next,
+						main: document.getElementById('contenu')?.scrollTop ?? 0,
+						window: window.scrollY
+					}
+				: null,
+		restore: async (kept) => {
+			if (!kept || kept.chosen !== chosen) return;
+			lines = kept.lines;
+			next = kept.next;
+			await tick();
+			const main = document.getElementById('contenu');
+			if (main) main.scrollTop = kept.main;
+			window.scrollTo(0, kept.window);
 		}
-	}
+	});
 
-	/** What kind of information was corrected: the Journal never holds the values. */
-	const CORRECTED: Record<string, string> = { name: 'nom', email: 'email', phone: 'téléphone', allergy: 'allergies' };
-
-	// A party removed has no page any more: the line says who it was. A refused
-	// refund closed by hand says how much it was.
-	function lineDetail(entry: PageData['entries'][number]): string | null {
-		if (entry.action === 'reservation.refund_given_otherwise' || entry.action === 'reservation.refund_dropped') {
-			const { amount, currency } = entry.metadata as { amount: number; currency: string };
-			return formatCurrency(amount, currency, 'fr-FR');
-		}
-		if (entry.action === 'reservation.details_corrected') {
-			const { changed } = entry.metadata as { changed: string[] };
-			return changed.map((kind) => CORRECTED[kind] ?? kind).join(', ');
-		}
-		if (entry.action !== 'reservation.remove') return null;
-		const { guestName, quantity } = entry.metadata as { guestName: string; quantity: number };
-		return `${guestName}, ${quantity} ${quantity === 1 ? 'personne' : 'personnes'}`;
-	}
-
-	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
+	const fieldClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 </script>
 
 <svelte:head>
 	<title>Journal d'Audit | Tableau de bord Admin</title>
 </svelte:head>
+
+<!-- On a phone a link of a sentence is tapped: its padding makes it 44 px high and moves no line. -->
+{#snippet sentence(parts: Part[])}
+	{#each parts as part, index (index)}{#if part.href}<a
+				href={part.href}
+				class="py-3 font-medium text-foreground underline underline-offset-4 hover:opacity-80 lg:py-0">{part.text}</a
+			>{:else}{part.text}{/if}{/each}
+{/snippet}
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<div class="mb-8">
@@ -102,7 +95,50 @@
 		</p>
 	</div>
 
-	{#if data.entries.length === 0}
+	<ListFilters
+		active={[data.par, data.type].filter(Boolean).length}
+		results={data.total}
+		filtered={data.filtered}
+		onreset={showAll}
+	>
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1 lg:max-w-xs">
+				<label for="{id}-par" class="block text-sm font-medium text-foreground-alt mb-1">Par</label>
+				<select
+					id="{id}-par"
+					value={data.par}
+					onchange={(event) => list.choose({ par: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Tout le monde</option>
+					{#each data.people as person (person.value)}
+						<option value={person.value}>{person.label}</option>
+					{/each}
+				</select>
+			</div>
+			<div class="min-w-0 lg:flex-1 lg:max-w-xs">
+				<label for="{id}-type" class="block text-sm font-medium text-foreground-alt mb-1">Type</label>
+				<select
+					id="{id}-type"
+					value={data.type}
+					onchange={(event) => list.choose({ type: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Tous les types</option>
+					{#each JOURNAL_TYPES as type (type.value)}
+						<option value={type.value}>{type.label}</option>
+					{/each}
+				</select>
+			</div>
+		{/snippet}
+		{#snippet summary()}
+			<p>{data.total} ligne{data.total > 1 ? 's' : ''}</p>
+		{/snippet}
+	</ListFilters>
+
+	{#if lines.length === 0 && data.filtered}
+		<NoResult onreset={showAll} />
+	{:else if lines.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<ScrollText size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">
@@ -122,10 +158,7 @@
 							Action
 						</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Entité
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Administrateur
+							Par
 						</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
 							Date
@@ -133,34 +166,11 @@
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
-					{#each data.entries as entry (entry.id)}
-						{@const actionInfo = getActionInfo(entry.action)}
+					{#each lines as entry (entry.id)}
 						<tr class="hover:bg-muted transition-colors">
-							<td class="px-6 py-4">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {actionInfo.class} rounded-full">
-									<svelte:component this={actionInfo.icon} size={12} />
-									{actionInfo.text}
-								</span>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground">{formatEntity(entry.entityType)}</div>
-								{#if lineDetail(entry)}
-									<div class="text-sm text-foreground-alt">{lineDetail(entry)}</div>
-								{/if}
-								{#if entry.entityId}
-									<div class="text-xs text-muted-foreground font-mono truncate max-w-[200px]" title={entry.entityId}>
-										{entry.entityId}
-									</div>
-								{/if}
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground">{whoDid(entry)}</div>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground-alt">
-									{formatDateTime(entry.createdAt)}
-								</div>
-							</td>
+							<td class="px-6 py-4 text-sm text-foreground break-words">{@render sentence(entry.sentence)}</td>
+							<td class="px-6 py-4 text-sm text-foreground">{entry.by}</td>
+							<td class="px-6 py-4 text-sm text-foreground-alt whitespace-nowrap">{dateTime(entry.at, PARIS)}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -168,37 +178,31 @@
 		</div>
 
 		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
-			{#each data.entries as entry (entry.id)}
-				{@const actionInfo = getActionInfo(entry.action)}
-				<div class="bg-background rounded-lg border border-border-card p-4">
-					<div class="flex items-start justify-between mb-3">
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {actionInfo.class} rounded-full">
-							<svelte:component this={actionInfo.icon} size={10} />
-							{actionInfo.text}
-						</span>
-						<div class="text-xs text-muted-foreground">
-							{formatDateTime(entry.createdAt)}
-						</div>
-					</div>
-					<div class="space-y-2">
-						<div>
-							<div class="text-xs text-muted-foreground">Entité</div>
-							<div class="text-sm font-medium text-foreground">{formatEntity(entry.entityType)}</div>
-							{#if lineDetail(entry)}
-								<div class="text-sm text-foreground-alt">{lineDetail(entry)}</div>
-							{/if}
-							{#if entry.entityId}
-								<div class="text-xs text-muted-foreground font-mono truncate">{entry.entityId}</div>
-							{/if}
-						</div>
-						<div>
-							<div class="text-xs text-muted-foreground">Administrateur</div>
-							<div class="text-sm text-foreground">{whoDid(entry)}</div>
-						</div>
-					</div>
-				</div>
+		<ul class="lg:hidden space-y-4">
+			{#each lines as entry (entry.id)}
+				<li class="bg-background rounded-lg border border-border-card p-4">
+					<p class="text-sm leading-6 text-foreground break-words">{@render sentence(entry.sentence)}</p>
+					<p class="mt-3 text-xs text-foreground-alt">Par {entry.by} · {dateTime(entry.at, PARIS)}</p>
+				</li>
 			{/each}
+		</ul>
+
+		<!-- The new lines come above this: the browser must not hold it in view and scroll to it. -->
+		<div class="mt-4 text-center [overflow-anchor:none]">
+			{#if next}
+				<SendButton
+					type="button"
+					busy={more.busy}
+					doing="Chargement…"
+					onclick={showMore}
+					class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-muted"
+				>
+					Afficher plus
+				</SendButton>
+				<SendProblem problem={more.problem} place="mt-2 min-h-10" />
+			{:else if added}
+				<p bind:this={end} tabindex="-1" class="text-sm text-foreground-alt">Tout est affiché.</p>
+			{/if}
 		</div>
 	{/if}
 </div>

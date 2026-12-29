@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { recordAuditLog } from './audit-log.ts';
 import { eventStaff, users, staffRoles } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { logger } from '#lib/server/logger.ts';
@@ -60,6 +61,12 @@ export interface EventStaffWithEvent {
 }
 
 /**
+ * Who may do what on an Event, for the Journal: a line only when an Admin did it, and ids and
+ * role names alone, never a person's name.
+ */
+const teamLine = (actorId: string, eventId: string) => ({ adminId: actorId, entityType: 'event', entityId: eventId });
+
+/**
  * Assign a staff member to an event. They are told by email and SMS, unless
  * `notify` is false: the Admin chose to say nothing.
  */
@@ -67,7 +74,7 @@ export async function assignStaff(
 	eventId: string,
 	userId: string,
 	staffRoleId: string,
-	{ notify = true }: { notify?: boolean } = {}
+	{ notify = true, actorId }: { notify?: boolean; actorId?: string } = {}
 ): Promise<EventStaffWithUser> {
 	try {
 		// Validate user exists and has staff role
@@ -131,6 +138,9 @@ export async function assignStaff(
 		}
 
 		logger.info(`Assigned staff ${userId} to event ${eventId} with role ${staffRole.name}`);
+		if (actorId) {
+			await recordAuditLog({ ...teamLine(actorId, eventId), action: 'event_staff.assign', metadata: { userId, role: staffRole.name } });
+		}
 
 		// Notify the assigned staff member (non-blocking — must not fail the assignment)
 		if (notify) {
@@ -170,10 +180,11 @@ export async function assignStaff(
 export async function changeAssignmentRole(
 	eventId: string,
 	userId: string,
-	staffRoleId: string
+	staffRoleId: string,
+	{ actorId }: { actorId?: string } = {}
 ): Promise<void> {
 	const [staffRole] = await db
-		.select({ id: staffRoles.id, archivedAt: staffRoles.archivedAt })
+		.select({ id: staffRoles.id, name: staffRoles.name, archivedAt: staffRoles.archivedAt })
 		.from(staffRoles)
 		.where(eq(staffRoles.id, staffRoleId))
 		.limit(1);
@@ -200,6 +211,18 @@ export async function changeAssignmentRole(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)));
 
 	logger.info(`Changed staff role of ${userId} on event ${eventId}`);
+	if (actorId) {
+		const [former] = await db
+			.select({ name: staffRoles.name })
+			.from(staffRoles)
+			.where(eq(staffRoles.id, assignment.staffRoleId))
+			.limit(1);
+		await recordAuditLog({
+			...teamLine(actorId, eventId),
+			action: 'event_staff.change_role',
+			metadata: { userId, role: { before: former?.name, after: staffRole.name } },
+		});
+	}
 }
 
 /**
@@ -214,7 +237,8 @@ export async function changeAssignmentRole(
 export async function adjustAssignmentPermissions(
 	eventId: string,
 	userId: string,
-	desired: StaffPermission[]
+	desired: StaffPermission[],
+	{ actorId }: { actorId?: string } = {}
 ): Promise<void> {
 	for (const perm of desired) {
 		if (!isStaffPermission(perm)) {
@@ -223,7 +247,11 @@ export async function adjustAssignmentPermissions(
 	}
 
 	const [assignment] = await db
-		.select({ staffRoleId: eventStaff.staffRoleId })
+		.select({
+			staffRoleId: eventStaff.staffRoleId,
+			grantedPermissions: eventStaff.grantedPermissions,
+			withdrawnPermissions: eventStaff.withdrawnPermissions,
+		})
 		.from(eventStaff)
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
 		.limit(1);
@@ -250,13 +278,30 @@ export async function adjustAssignmentPermissions(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)));
 
 	logger.info(`Adjusted permissions of ${userId} on event ${eventId}`);
+	const same = (before: unknown, after: string[]) => String([...((before as string[] | null) ?? [])].sort()) === String([...after].sort());
+	if (actorId && !(same(assignment.grantedPermissions, granted) && same(assignment.withdrawnPermissions, withdrawn))) {
+		await recordAuditLog({ ...teamLine(actorId, eventId), action: 'event_staff.adjust', metadata: { userId } });
+	}
 }
 
 /**
  * Remove a staff member from an event
  */
-export async function removeStaff(eventId: string, userId: string): Promise<void> {
+export async function removeStaff(
+	eventId: string,
+	userId: string,
+	{ actorId }: { actorId?: string } = {}
+): Promise<void> {
 	try {
+		// The role they held, read while there is still an Assignment to read it from.
+		const [held] = actorId
+			? await db
+					.select({ role: staffRoles.name })
+					.from(eventStaff)
+					.innerJoin(staffRoles, eq(staffRoles.id, eventStaff.staffRoleId))
+					.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
+					.limit(1)
+			: [];
 		await db
 			.delete(eventStaff)
 			.where(
@@ -267,6 +312,9 @@ export async function removeStaff(eventId: string, userId: string): Promise<void
 			);
 
 		logger.info(`Removed staff ${userId} from event ${eventId}`);
+		if (actorId && held) {
+			await recordAuditLog({ ...teamLine(actorId, eventId), action: 'event_staff.remove', metadata: { userId, role: held.role } });
+		}
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to remove staff from event');
 		throw error;

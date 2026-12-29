@@ -2,26 +2,21 @@ import { env } from '#lib/server/env.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
 
 	if (env.USE_MOCK_DATA) {
-		// Mock mode - no database to read the audit trail from.
-		return { entries: [] };
+		// Mock mode - no database to read the Journal from.
+		return { entries: [], next: null, total: 0, people: [], par: '', type: '', filtered: false };
 	}
 
-	const { listAuditLog } = await import('#lib/server/services/audit-log.ts');
-	const entries = await listAuditLog();
+	const { countJournal, journalFilters, journalPeople, readJournal } = await import('#lib/server/services/journal.ts');
+	const filters = journalFilters(url.searchParams);
+	const [{ entries, next }, total, people] = await Promise.all([
+		readJournal(filters),
+		countJournal(filters),
+		journalPeople(),
+	]);
 
-	return {
-		entries: entries.map((entry: typeof entries[number]) => ({
-			id: entry.id,
-			action: entry.action,
-			entityType: entry.entityType,
-			entityId: entry.entityId,
-			metadata: entry.metadata,
-			createdAt: entry.createdAt.toISOString(),
-			admin: entry.admin ? { id: entry.admin.id, email: entry.admin.email } : null,
-		})),
-	};
+	return { entries, next, total, people, ...filters, filtered: Boolean(filters.par || filters.type) };
 };
