@@ -173,7 +173,7 @@
 		max-height: 90dvh;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 1rem 1rem 0;
+		padding: 0 1rem;
 		/* A field reached with the keyboard is not left under the title or the last buttons. */
 		scroll-padding-block: 6rem 5rem;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
@@ -190,8 +190,9 @@
 		pointer-events: auto;
 		transform: translateY(0);
 	}
-	/* The space at the end, and not a padding: some browsers hold what is `sticky` above a
-	   padding, and the fields would show under the buttons. */
+	/* The space at both ends, and not a padding: what is `sticky` would be held that much away
+	   from the edge, and the fields would show above the title and under the last buttons. */
+	.drawer::before,
 	.drawer::after {
 		content: '';
 		display: block;
