@@ -81,8 +81,11 @@
 {:else}
     <p class="mb-3 text-sm text-foreground-alt">{talents.length} {talents.length > 1 ? "talents" : "talent"}</p>
     <div class="mb-4 flex items-center gap-3">
-        <SearchInput bind:value={list.typed.q} label="Rechercher un talent" placeholder="Rechercher : nom, rôle, catégorie…" />
-        <ResetFilters shown={list.typed.q.trim() !== ""} onreset={() => list.clear()} />
+        <SearchInput bind:value={list.typed.q} label="Rechercher un talent" placeholder="Nom, rôle, catégorie…" />
+        <!-- On a phone the field takes the whole line: its ✕ does the same. -->
+        <div class="hidden sm:block">
+            <ResetFilters shown={list.typed.q.trim() !== ""} onreset={() => list.clear()} />
+        </div>
     </div>
     {#if shown.length === 0}
         <NoResult onreset={() => list.clear()} />
