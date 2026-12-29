@@ -88,6 +88,9 @@
 		</header>
 		<div class="px-3 sm:px-5 pb-4">
 			<ProgrammeCalendar bind:this={calendar} {programme} bind:selected {editable} {reserved} />
+			{#if Object.values(reserved ?? {}).some((count) => count > 0)}
+				<p aria-hidden="true" class="sm:hidden mt-3 text-xs text-muted-foreground">Sous une date : le nombre de réservations.</p>
+			{/if}
 			<p class="mt-3 text-xs text-muted-foreground">
 				{#if editable}
 					Touchez une date pour l’ajouter (elle se remplit), ou « Ajouter une période ».
