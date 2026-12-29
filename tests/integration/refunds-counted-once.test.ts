@@ -296,8 +296,8 @@ describe('an Event paid in every way', () => {
 			'Places vendues,14,',
 			'Paiements Réussis,5,',
 			'Paiements Échoués,1,',
-			// 1 out of 5.
-			'Taux de Remboursement,20.0%,',
+			// 1 out of the 6 that were paid.
+			'Taux de Remboursement,16.7%,',
 			'Billets / Commande,2.0,',
 			'Invitations,0,',
 			'',

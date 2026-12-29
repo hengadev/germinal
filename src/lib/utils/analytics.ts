@@ -98,7 +98,7 @@ export function analyticsFigures(metrics: AnalyticsMetrics): AnalyticsFigure[] {
 			key: 'refund-rate',
 			label: 'Taux de Remboursement',
 			sub: `${refundedPayments} remboursement(s)`,
-			text: `${(ratio(refundedPayments, successfulPayments) * 100).toFixed(1)}%`,
+			text: `${(ratio(refundedPayments, successfulPayments + refundedPayments) * 100).toFixed(1)}%`,
 		},
 		{ key: 'tickets-per-order', label: 'Billets / Commande', sub: 'en moyenne', text: ratio(metrics.ticketsInOrders, successfulPayments).toFixed(1) },
 		{ key: 'comps', label: 'Invitations', sub: 'billets offerts, hors paiement', text: String(metrics.compReservations) },
