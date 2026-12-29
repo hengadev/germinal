@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
+import Analytics from '../../src/routes/(admin)/admin/analytics/+page.svelte';
 import Bilan from '../../src/routes/(admin)/admin/bilan/+page.svelte';
 import { summarizeEvent } from '../../src/lib/utils/bilan.ts';
 import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
@@ -87,5 +88,19 @@ describe('the card of an Event of Bilan', () => {
 		expect(within(card).getByRole('group')).not.toHaveAttribute('open');
 		expect(within(card).getByRole('link', { name: LONG })).toHaveAttribute('href', '/admin/events/e1#bilan');
 		expect(screen.getByRole('article', { name: 'Total' })).toBeInTheDocument();
+	});
+});
+
+describe('the card of an Event of Analytiques', () => {
+	const data = {
+		range: '30d', period: null, today: '2026-12-29', dailyRevenue: [], paymentStatusBreakdown: [],
+		metrics: { paidOnline: [], totalPayments: 0, successfulPayments: 0, failedPayments: 0, refundedPayments: 0, averageReservation: [], placesSold: 0, ticketsInOrders: 0, compPlaces: 0 },
+		eventRevenue: [{ rank: 1, eventTitle: LONG, revenue: 1_250_000, currency: 'EUR', places: 120, payments: 60, share: 100 }],
+	};
+
+	it('says what was paid online, the places, the orders, the share and the rank', () => {
+		render(Analytics, { data: data as never });
+		const card = screen.getByRole('article', { name: LONG });
+		expect(pairs(card)).toEqual([['Payé en ligne', '12 500,00 €'], ['Part', '100 %'], ['Places', '120'], ['Commandes', '60'], ['Rang', '1']]);
 	});
 });
