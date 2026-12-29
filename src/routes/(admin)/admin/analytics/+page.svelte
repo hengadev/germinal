@@ -88,7 +88,7 @@
 				<h1 class="text-3xl lg:text-4xl font-bold mb-2">Analytiques</h1>
 				<p class="text-muted-foreground">Revenus, paiements et métriques de performance</p>
 			</div>
-			<div class="flex items-center gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<div class="flex items-center gap-1 bg-background rounded-lg border border-border-card p-1">
 					{#each ['7d', '30d', '90d', 'all'] as const as range}
 						<button
@@ -212,11 +212,11 @@
 		</div>
 	</div>
 
-	<!-- Top Events by Revenue -->
+	<!-- What was paid online for each Event -->
 	<div class="bg-background rounded-lg border border-border-card p-6">
 		<div class="flex items-center justify-between mb-6">
 			<div>
-				<h2 class="text-lg font-semibold text-foreground">Événements par revenus</h2>
+				<h2 class="text-lg font-semibold text-foreground">Payé en ligne par événement</h2>
 				<p class="text-sm text-muted-foreground">Les plus performants sur la période sélectionnée</p>
 			</div>
 			<Calendar size={20} class="text-muted-foreground" />
