@@ -298,3 +298,25 @@ describe('staff roles', () => {
 		await cleanupRoles();
 	});
 });
+
+describe('the roles named under the allergies', () => {
+	it('are those that hold the permission today, archived ones left out, by name', async () => {
+		const { createStaffRole, setStaffRoleArchived, dietaryRoleNames } = await import('../../src/lib/server/services/staff-roles');
+		const run = crypto.randomUUID().slice(0, 8);
+		const make = async (name: string, permissions: string[]) => {
+			const role = await createStaffRole({ name: `${name} ${run}`, permissions }, 'test-admin');
+			created.push(role.id);
+			return role;
+		};
+		await make('Zoé', ['dietary']);
+		await make('Accueil', ['dietary']);
+		await make('Vestiaire', ['tasks']);
+		const gone = await make('Ancien', ['dietary']);
+		await setStaffRoleArchived(gone.id, true, 'test-admin');
+
+		const names = await dietaryRoleNames();
+		expect(names.filter((name) => name.endsWith(run))).toEqual([`Accueil ${run}`, `Zoé ${run}`]);
+		expect(names).toEqual(expect.arrayContaining(['Cuisine', 'Responsable']));
+		await cleanupRoles();
+	});
+});

@@ -19,6 +19,8 @@
 	import { AUTOSAVE_ATTRIBUTE, tabSaving } from './editor-forms';
 	import type { PickedDay } from '#lib/components/admin/DaysServicesPicker.svelte';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
+	import SeatingClosingForms from '#lib/components/admin/schedule/SeatingClosingForms.svelte';
+	import { SeatingClosing, setSeatingClosing } from '#lib/components/admin/schedule/seating-closing.svelte.ts';
 	import {
 		BLANK_INFO,
 		EMPTY_MEAL,
@@ -237,6 +239,36 @@
 
 	const programme = new Programme(source, 'seances');
 
+	// What is closed is what the server says, never what the drafts hold.
+	const savedSeatings = $derived(
+		new Map((data.schedule ?? []).flatMap((service) => service.seatings.map((seating) => [seating.id, seating] as const)))
+	);
+	const uid = $props.id();
+	const closing = new SeatingClosing(
+		uid,
+		toast,
+		(dates, kind) =>
+			services
+				.filter((service) => service.kind === kind && (dates.length === 0 || dates.includes(service.date)))
+				.flatMap((service) =>
+					service.seatings.flatMap((seating) => {
+						const saved = seating.id ? savedSeatings.get(seating.id) : undefined;
+						if (!saved) return [];
+						return {
+							id: saved.id,
+							date: service.date,
+							start: seating.start || saved.start,
+							closedAt: saved.bookingsClosedAt ?? null,
+							closedBy: saved.bookingsClosedByName ?? null,
+							ended: saved.ended ?? false,
+						};
+					})
+				)
+				.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)),
+		() => source.days
+	);
+	setSeatingClosing(closing);
+
 	const words: Wording = {
 		menuName: () => '',
 		price: () => '',
@@ -415,6 +447,8 @@
 		return days.flatMap((day) => day.kinds.map((kind) => ({ date: day.date, kind })));
 	}
 </script>
+
+<SeatingClosingForms {closing} />
 
 <!-- Why a Draft's autosave is held back (issue 019). -->
 <div aria-live="polite">

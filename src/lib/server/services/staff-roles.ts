@@ -68,6 +68,12 @@ export async function listStaffRoles(): Promise<StaffRoleWithUsage[]> {
 	return rows.map((r: typeof rows[number]) => ({ ...r, permissions: parsePermissions(r.permissions) }));
 }
 
+/** The names of the roles that read Dietary Requirements today. */
+export async function dietaryRoleNames(): Promise<string[]> {
+	const roles = await listStaffRoles();
+	return roles.filter((role) => !role.archivedAt && role.permissions.includes('dietary')).map((role) => role.name);
+}
+
 export async function getStaffRole(id: string): Promise<StaffRole | null> {
 	const [row] = await db.select().from(staffRoles).where(eq(staffRoles.id, id)).limit(1);
 	return row ? { ...row, permissions: parsePermissions(row.permissions) } : null;

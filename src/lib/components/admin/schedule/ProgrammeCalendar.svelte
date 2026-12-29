@@ -11,6 +11,7 @@
 	import { untrack } from 'svelte';
 	import { CalendarRange, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
 	import { WEEKDAYS, datesBetween, frDay, frMonth, weekdayOf, type Programme } from './programme.svelte';
+	import MealsQuestion from './MealsQuestion.svelte';
 	import { capital, plain } from '#lib/utils/french-dates.ts';
 
 	let {
@@ -61,6 +62,23 @@
 		period.weekdays = period.weekdays.includes(day) ? period.weekdays.filter((d) => d !== day) : [...period.weekdays, day];
 	}
 
+	// ── The first date ──
+	// Kept until the answer: nothing is created before, and Escape leaves the calendar as it was.
+	let waiting = $state.raw<string[]>([]);
+	let asking = $state(false);
+
+	function add(dates: string[], from: string) {
+		if (!programme.unchosen || programme.days.length > 0 || dates.length === 0) {
+			programme.addDays(dates);
+			period = null;
+			return;
+		}
+		waiting = dates;
+		// Where the window gives the keyboard back; a drag never took it.
+		grid?.querySelector<HTMLElement>(`[data-date="${from}"]`)?.focus();
+		asking = true;
+	}
+
 	// ── Mouse drag ──
 	let drag = $state<{ anchor: string; current: string; adding: boolean } | null>(null);
 
@@ -93,7 +111,7 @@
 		drag = null;
 		if (anchor === current) return; // a click: handled by `tap`
 		suppressClick = true;
-		if (adding) programme.addDays(dates);
+		if (adding) add(dates, current);
 		else remove(dates.filter(inEvent));
 	}
 
@@ -106,13 +124,12 @@
 			if (!period.first) period.first = date;
 			else {
 				const [a, b] = [period.first, date].sort();
-				programme.addDays(datesBetween(a, b, period.weekdays));
-				period = null;
+				add(datesBetween(a, b, period.weekdays), date);
 			}
 			return;
 		}
 		if (!inEvent(date)) {
-			if (editable) programme.addDays([date]);
+			if (editable) add([date], date);
 			return;
 		}
 		const last = selected.at(-1);
@@ -238,6 +255,7 @@
 				{@const isDay = inEvent(date)}
 				<div
 					role="button"
+					data-date={date}
 					tabindex={isDay || editable ? 0 : -1}
 					aria-pressed={isDay && selected.includes(date)}
 					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}{booked(date)}"
@@ -286,3 +304,12 @@
 		{/each}
 	</div>
 </div>
+
+<MealsQuestion
+	bind:isOpen={asking}
+	onanswer={(kinds) => {
+		programme.serve(kinds);
+		programme.addDays(waiting);
+		period = null;
+	}}
+/>

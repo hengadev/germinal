@@ -1331,11 +1331,16 @@ export async function loadSeatingsEditor(eventId: string): Promise<EditorService
 		.innerJoin(eventDays, eq(eventServices.dayId, eventDays.id))
 		.where(eq(eventDays.eventId, eventId));
 
-	const seatingRows: (typeof eventSessions.$inferSelect & { reservationCount: number; heldSeats: number })[] = await db
+	const seatingRows: (typeof eventSessions.$inferSelect & {
+		reservationCount: number;
+		heldSeats: number;
+		closedByName: string | null;
+	})[] = await db
 		.select({
 			...getTableColumns(eventSessions),
 			reservationCount: sql<number>`(SELECT count(*) FROM reservations r WHERE r.event_session_id = "event_sessions"."id")::int`,
 			heldSeats: sql<number>`(SELECT coalesce(sum(r.quantity), 0) FROM reservations r WHERE r.event_session_id = "event_sessions"."id" AND r.status IN ('pending', 'processing', 'confirmed'))::int`,
+			closedByName: sql<string | null>`(SELECT nullif(btrim(concat_ws(' ', u.first_name, u.last_name)), '') FROM users u WHERE u.id = "event_sessions"."bookings_closed_by")`,
 		})
 		.from(eventSessions)
 		.where(eq(eventSessions.eventId, eventId))
@@ -1367,6 +1372,8 @@ export async function loadSeatingsEditor(eventId: string): Promise<EditorService
 					reservationCount: seating.reservationCount,
 					heldSeats: seating.heldSeats,
 					bookingsClosedAt: seating.bookingsClosedAt ?? null,
+					bookingsClosedByName: seating.closedByName,
+					ended: seating.endTime.getTime() <= Date.now(),
 				})),
 		}));
 }
