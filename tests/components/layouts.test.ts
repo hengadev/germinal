@@ -289,7 +289,7 @@ describe('the menu of the admin, when the bookings to deal with could not be cou
 	});
 
 	it('is said on the first page too, with the way to look for oneself', () => {
-		const data = { moneyAlerts: null, recentBookings: [], upcomingSessions: [], stats: { pendingReservationsCount: 0, revenueThisWeek: 0, ticketsThisWeek: 0, upcomingSessionsCount: 0 } };
+		const data = { moneyAlerts: null, recentBookings: [], upcomingSessions: [], stats: { pendingReservationsCount: 0, bookedThisWeek: [], paidOnlineThisWeek: [], ticketsThisWeek: 0, upcomingSessionsCount: 0 } };
 		render(Dashboard, { data: data as never });
 		expect(screen.getByText('Impossible de vérifier les réservations à traiter.')).toBeVisible();
 		expect(screen.getByRole('link', { name: 'À traiter' })).toHaveAttribute('href', '/admin/a-traiter');
