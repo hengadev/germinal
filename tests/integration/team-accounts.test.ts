@@ -5,8 +5,8 @@
  * nobody gives themselves a right, and a link works once.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, like } from 'drizzle-orm';
-import { eventDays, events, eventServices, eventStaff, sessions, staffRoles, users } from '../../src/lib/server/db/schema';
+import { asc, eq, like, sql } from 'drizzle-orm';
+import { auditLog, eventDays, events, eventServices, eventStaff, sessions, staffRoles, users } from '../../src/lib/server/db/schema';
 import { addDays, dayOf, wallClockToInstant } from '../../src/lib/utils/event-time';
 import { closeTestDatabase, getTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
@@ -38,6 +38,9 @@ const PREFIX = 'team-accounts-test-';
 const at = (name: string) => `${PREFIX}${name}@example.com`;
 const HOUR = 60 * 60 * 1000;
 const PASSWORD = 'old-password-123';
+
+const { readJournal } = await import('../../src/lib/server/services/journal');
+const { sentenceText } = await import('../../src/lib/utils/journal');
 
 let auth: typeof import('../../src/lib/server/auth');
 let store: typeof import('../../src/lib/server/session');
@@ -661,5 +664,101 @@ describe('the lists', () => {
 			await testDb.delete(events).where(eq(events.id, event.id));
 			await testDb.delete(staffRoles).where(eq(staffRoles.id, role.id));
 		}
+	});
+});
+
+describe('what the Journal keeps of an account', () => {
+	beforeEach(async () => void (await testDb.delete(auditLog)));
+
+	/** What the Journal keeps, oldest first. */
+	const kept = async () =>
+		testDb.select().from(auditLog).orderBy(asc(auditLog.createdAt));
+	/** What its page says, oldest first, with no-break spaces written as spaces. */
+	const said = async () =>
+		(await readJournal({ par: '', type: '' })).entries.map((entry) => sentenceText(entry.sentence).replace(/\s/g, ' ')).reverse();
+	const facts = async () =>
+		(await kept()).map(({ adminId, action, entityType, entityId, metadata }) => ({ adminId, action, entityType, entityId, metadata }));
+	const sentences = async () => (await said()).filter((sentence) => sentence.startsWith('Compte') || sentence.includes(' à '));
+
+	it.each(['staff', 'admin'] as const)('keeps it made, corrected, sent a link, closed and brought back (%s)', async (list) => {
+		await ask(list, 'create', nina({ phone: '06 12 34 56 78' }));
+		const { id } = await byEmail(at('nina'));
+		await ask(list, 'edit', { [`${list}Id`]: id, ...nina({ firstName: 'Ninon', email: at('ninon'), phone: '06 98 76 54 32' }) });
+		await ask(list, 'reset-password', { [`${list}Id`]: id });
+		await choose(tokenIn(list === 'admin' ? mail.sendAdminInviteEmail : mail.sendStaffInviteEmail));
+		await ask(list, 'reset-password', { [`${list}Id`]: id });
+		await ask(list, 'deactivate', { [`${list}Id`]: id });
+		await ask(list, 'reactivate', { [`${list}Id`]: id });
+
+		const line = (action: string, metadata: object = {}) => ({
+			adminId: boss.id,
+			action,
+			entityType: 'user',
+			entityId: id,
+			metadata: { role: list, ...metadata },
+		});
+		// Choosing the password with the link is nobody's action of an Admin: no line.
+		expect(await facts()).toEqual([
+			line('account.create'),
+			line('account.update', { changed: ['name', 'email', 'phone'] }),
+			line('account.link', { kind: 'invitation' }),
+			line('account.link', { kind: 'password' }),
+			line('account.deactivate'),
+			line('account.reactivate'),
+		]);
+		const role = list === 'admin' ? 'Admin' : 'Staff';
+		expect(await sentences()).toEqual([
+			`Compte ${role} de Ninon Essai créé`,
+			`Compte ${role} de Ninon Essai changé : nom, email, téléphone`,
+			'Invitation renvoyée à Ninon Essai',
+			'Lien pour un nouveau mot de passe envoyé à Ninon Essai',
+			`Compte ${role} de Ninon Essai désactivé`,
+			`Compte ${role} de Ninon Essai réactivé`,
+		]);
+		const written = JSON.stringify((await kept()).map(({ metadata }) => metadata));
+		for (const personal of ['Nin', 'Essai', '@', '06', 'token']) expect(written).not.toContain(personal);
+	});
+
+	it('keeps only what a correction changed, and nothing when nothing changed', async () => {
+		const nora = await seed('nora', { phone: '06 12 34 56 78' });
+		const same = { staffId: nora.id, firstName: ' Nora ', lastName: 'Lindqvist', email: nora.email.toUpperCase(), phone: '06 12 34 56 78' };
+
+		expect((await ask('staff', 'edit', same)).status).toBe(200);
+		expect(await kept()).toEqual([]);
+
+		await ask('staff', 'edit', { ...same, phone: '' });
+		expect(await said()).toEqual(['Compte Staff de Nora Lindqvist changé : téléphone']);
+	});
+
+	it('writes nothing for what was refused, nor for a link that did not leave', async () => {
+		const nora = await seed('nora');
+		await seed('taken');
+		await ask('staff', 'create', nina({ email: at('taken') }));
+		await ask('staff', 'edit', { staffId: nora.id, ...nina({ email: at('taken') }) });
+		await ask('staff', 'reactivate', { staffId: nora.id });
+		await ask('admin', 'deactivate', { adminId: boss.id });
+		mail.sendStaffPasswordResetEmail.mockRejectedValue(new Error('down'));
+		expect((await ask('staff', 'reset-password', { staffId: nora.id })).status).toBe(500);
+
+		expect(await kept()).toEqual([]);
+	});
+
+	it('does what is asked when the Journal refuses the line', async () => {
+		const nora = await seed('nora');
+		// A line the database cannot take.
+		await testDb.execute(sql`ALTER TABLE audit_log ADD CONSTRAINT refuse_accounts CHECK (entity_type <> 'user') NOT VALID`);
+		try {
+			expect((await ask('staff', 'create', nina())).status).toBe(201);
+			expect((await ask('staff', 'edit', { staffId: nora.id, ...nina({ email: nora.email }) })).status).toBe(200);
+			expect((await ask('staff', 'reset-password', { staffId: nora.id })).status).toBe(200);
+			expect((await ask('staff', 'deactivate', { staffId: nora.id })).status).toBe(200);
+			expect((await read(nora.id)).role).toBe('user');
+			expect((await ask('staff', 'reactivate', { staffId: nora.id })).status).toBe(200);
+		} finally {
+			await testDb.execute(sql`ALTER TABLE audit_log DROP CONSTRAINT refuse_accounts`);
+		}
+		expect(await read(nora.id)).toMatchObject({ role: 'staff', firstName: 'Nina' });
+		expect(await byEmail(at('nina'))).toBeDefined();
+		expect(await kept()).toEqual([]);
 	});
 });

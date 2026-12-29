@@ -62,6 +62,18 @@ try {
 		process.exitCode = 1;
 	} else {
 		await sql.begin(async (tx) => {
+			// Older lines of the Journal hold the name: read before it is emptied. A party removed
+			// at the door has no Reservation left, so its line goes by the name.
+			await tx`
+				UPDATE audit_log SET metadata = metadata - 'name'
+				WHERE action = 'reservation.invite'
+				AND entity_id IN (SELECT id::text FROM reservations WHERE lower(guest_email) = ${email})`;
+			await tx`
+				UPDATE audit_log SET metadata = jsonb_set(metadata, '{guestName}', to_jsonb(${ANONYMISED_NAME}::text))
+				WHERE action = 'reservation.remove'
+				AND lower(btrim(metadata->>'guestName')) IN (
+					SELECT lower(btrim(guest_name)) FROM reservations
+					WHERE lower(guest_email) = ${email} AND guest_name <> ${ANONYMISED_NAME})`;
 			await tx`
 				UPDATE reservations SET guest_email = ${ANONYMISED_EMAIL}, guest_name = ${ANONYMISED_NAME},
 					guest_first_name = NULL, guest_last_name = NULL, guest_phone = NULL,

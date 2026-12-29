@@ -152,11 +152,11 @@ describe('the home page’s photo and video', () => {
 	it('removes the former file once the new one is saved, and may be asked twice', async () => {
 		const first = await sendToSite(fileOf(JPEG, 100, 'a.jpg', 'image/jpeg'), 'hero_image');
 		const second = await sendToSite(fileOf(JPEG, 100, 'b.jpg', 'image/jpeg'), 'hero_image');
-		expect(await setHeroMedia('hero_image', first)).toBe(true);
-		expect(await setHeroMedia('hero_video', first)).toBe(false);
-		expect(await setHeroMedia('hero_image', second)).toBe(true);
-		expect(await setHeroMedia('hero_image', second)).toBe(true);
-		expect(await setHeroMedia('hero_image', first)).toBe(false);
+		expect(await setHeroMedia('hero_image', first)).toEqual({ changed: true });
+		expect(await setHeroMedia('hero_video', first)).toBeNull();
+		expect(await setHeroMedia('hero_image', second)).toEqual({ changed: true });
+		expect(await setHeroMedia('hero_image', second)).toEqual({ changed: false });
+		expect(await setHeroMedia('hero_image', first)).toBeNull();
 		expect((await rows()).map((row) => [row.id, row.siteRole])).toEqual([[second, 'hero_image']]);
 		expect((await testDb.select().from(siteSettings))[0].heroImageId).toBe(second);
 	});

@@ -1,5 +1,6 @@
 import { db } from '../db';
-import { eventExtras, eventSessions, reservationExtras, reservations } from '../db/schema';
+import { eventExtras, eventSessions, events, reservationExtras, reservations } from '../db/schema';
+import { recordAuditLogIn } from './audit-log.ts';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { EditorEventExtra, EventExtraPayload, ExtrasPayload } from '#lib/types/pricing-editor.ts';
 import { ScheduleSaveRefusedError } from './event-schedule';
@@ -206,10 +207,21 @@ export interface SavedExtras {
  * another Event and deleting an extra already booked on a Reservation
  * (deactivate it instead).
  */
-export async function saveExtras(eventId: string, payload: ExtrasPayload): Promise<SavedExtras> {
+export async function saveExtras(
+	eventId: string,
+	payload: ExtrasPayload,
+	{ actorId }: { actorId?: string } = {}
+): Promise<SavedExtras> {
 	return db.transaction(async (tx: typeof db): Promise<SavedExtras> => {
-		const existing: { id: string; nameFr: string }[] = await tx
-			.select({ id: eventExtras.id, nameFr: eventExtras.nameFr })
+		// The Journal keeps the prices of an Event that is shown, not those of a Draft.
+		const [event]: { visibility: string; currency: string }[] = actorId
+			? await tx
+					.select({ visibility: events.visibility, currency: events.currency })
+					.from(events)
+					.where(eq(events.id, eventId))
+			: [];
+		const existing: { id: string; nameFr: string; priceAmount: number }[] = await tx
+			.select({ id: eventExtras.id, nameFr: eventExtras.nameFr, priceAmount: eventExtras.priceAmount })
 			.from(eventExtras)
 			.where(eq(eventExtras.eventId, eventId))
 			.for('update');
@@ -261,6 +273,16 @@ export async function saveExtras(eventId: string, payload: ExtrasPayload): Promi
 					.set({ ...fields, updatedAt: new Date() })
 					.where(eq(eventExtras.id, extra.id));
 				extraIdByKey.set(extra.key, extra.id);
+				const was = existing.find((row) => row.id === extra.id)!.priceAmount;
+				if (event && event.visibility !== 'draft' && was !== extra.priceAmount) {
+					await recordAuditLogIn(tx, {
+						adminId: actorId!,
+						action: 'event.extra_price',
+						entityType: 'event',
+						entityId: eventId,
+						metadata: { extraId: extra.id, name: extra.nameFr, before: was, after: extra.priceAmount, currency: event.currency },
+					});
+				}
 			}
 		}
 		return { extraIds: Object.fromEntries(extraIdByKey) };

@@ -1,5 +1,7 @@
 import type { BookingWindow } from '#lib/utils/booking-window.ts';
 import { db } from '../db';
+import { recordAuditLogIn } from './audit-log.ts';
+import { changesOf } from './event-changes.ts';
 import { eventDays, eventServices, eventSessions, events, reservations } from '../db/schema';
 import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import type { EditorService } from '#lib/types/seatings-editor.ts';
@@ -1013,7 +1015,8 @@ export interface SavedSeatings {
 export async function saveServiceSeatings(
 	eventId: string,
 	services: ParsedServiceSeatings[],
-	venueCapacity?: number | null
+	venueCapacity?: number | null,
+	{ actorId }: { actorId?: string } = {}
 ): Promise<SavedSeatings> {
 	if (venueCapacity != null && !isValidCapacity(venueCapacity)) {
 		throw new Error(`Invalid venue capacity: ${venueCapacity}`);
@@ -1293,6 +1296,27 @@ export async function saveServiceSeatings(
 
 		if (removedIds.length > 0) {
 			await tx.delete(eventSessions).where(inArray(eventSessions.id, removedIds));
+		}
+
+		// One line for the places of an Event that is shown, however many Seatings the save moves.
+		if (actorId && event.visibility !== 'draft') {
+			const changed = changesOf<number | null>([
+				{ seatingId: null, before: event.venueCapacity, after: venue },
+				...followers.map((session) => ({ seatingId: session.id, before: session.totalCapacity, after: venue })),
+				...services.flatMap((service) => service.seatings).flatMap(({ seating }) => {
+					const row = sessionRows.find((session) => session.id === seating.id);
+					return row ? [{ seatingId: row.id, before: row.totalCapacity, after: seating.capacityOverride ?? venue }] : [];
+				}),
+			]);
+			if (changed) {
+				await recordAuditLogIn(tx, {
+					adminId: actorId,
+					action: 'event.seats',
+					entityType: 'event',
+					entityId: eventId,
+					metadata: changed,
+				});
+			}
 		}
 		return removedIds;
 	});

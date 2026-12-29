@@ -4,7 +4,8 @@
  * expiry at the hour typed on the Event's clock, whatever the clock of the server.
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
-import { events } from '../../src/lib/server/db/schema';
+import { asc, eq } from 'drizzle-orm';
+import { auditLog, events, promotionCodes, users } from '../../src/lib/server/db/schema';
 import { getTestDatabase, setupTestDatabase, closeTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -27,6 +28,8 @@ vi.mock('../../src/lib/server/db', () => ({
 
 const { actions } = await import('../../src/routes/(admin)/admin/events/[id]/+page.server');
 const { getPromoCodesForEvent } = await import('../../src/lib/server/services/promo-codes');
+const { readJournal } = await import('../../src/lib/server/services/journal');
+const { sentenceText } = await import('../../src/lib/utils/journal');
 
 /** The clock of the production server. */
 const clock = process.env.TZ;
@@ -119,5 +122,82 @@ describe('the reduction of a promo code', () => {
 		await create(eventId, {});
 		expect((await create(eventId, {})).answer).toMatchObject({ status: 400, data: { field: 'code' } });
 		expect((await create(eventId, { code: 'NOËL 10' })).answer).toMatchObject({ status: 400, data: { field: 'code' } });
+	});
+});
+
+describe('what the Journal keeps of a promo code', () => {
+	let admin: string;
+
+	beforeEach(async () => {
+		await testDb.delete(auditLog);
+		await testDb.delete(users).where(eq(users.email, 'promo-journal@example.com'));
+		const [user] = await testDb
+			.insert(users)
+			.values({ email: 'promo-journal@example.com', passwordHash: '!', firstName: 'Ada', lastName: 'Martin', role: 'admin' })
+			.returning();
+		admin = user.id;
+	});
+
+	/** What the Journal keeps, oldest first. */
+	const kept = async () =>
+		testDb.select().from(auditLog).orderBy(asc(auditLog.createdAt));
+	/** What its page says, oldest first, with no-break spaces written as spaces. */
+	const said = async () =>
+		(await readJournal({ par: '', type: '' })).entries.map((entry) => sentenceText(entry.sentence).replace(/\s/g, ' ')).reverse();
+
+	const send = (action: 'createPromoCode' | 'deactivatePromoCode', eventId: string, typed: Record<string, string>, as = admin) => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(typed)) body.set(name, value);
+		return actions[action]({
+			request: new Request('http://localhost/', { method: 'POST', body }),
+			params: { id: eventId },
+			locals: { user: { id: as, role: 'admin' }, isAdminDomain: true },
+		} as never) as Promise<{ success?: string; status?: number }>;
+	};
+	const amountOff = { name: 'Pour Nina', code: 'noel10', discountType: 'amount', discountValue: '15' };
+
+	it('keeps it created with what it takes off, then switched off, once', async () => {
+		const eventId = await anEvent('Europe/Paris');
+		await send('createPromoCode', eventId, amountOff);
+		await send('createPromoCode', eventId, { ...amountOff, code: 'dix', discountType: 'percent', discountValue: '10' });
+		const [amount] = await testDb.select().from(promotionCodes).where(eq(promotionCodes.code, 'NOEL10'));
+		await send('deactivatePromoCode', eventId, { promoCodeId: amount.id });
+		await send('deactivatePromoCode', eventId, { promoCodeId: amount.id });
+
+		expect(await said()).toEqual([
+			'Code promo NOEL10 créé (−15,00 €) · Moisson',
+			'Code promo DIX créé (−10 %) · Moisson',
+			'Code promo NOEL10 désactivé · Moisson',
+		]);
+		const [created] = await kept();
+		expect(created).toMatchObject({
+			adminId: admin,
+			action: 'promo_code.create',
+			entityType: 'promo_code',
+			entityId: amount.id,
+			metadata: { code: 'NOEL10', eventId, discountType: 'amount', discountValue: 1500, currency: 'EUR' },
+		});
+		// The name of a code is typed freely: it is not copied.
+		expect(JSON.stringify(created.metadata)).not.toContain('Nina');
+	});
+
+	it('writes nothing for a code that was refused', async () => {
+		const eventId = await anEvent('Europe/Paris');
+		await send('createPromoCode', eventId, amountOff);
+		expect(await send('createPromoCode', eventId, amountOff)).toMatchObject({ status: 400 });
+
+		expect(await kept()).toHaveLength(1);
+	});
+
+	it('is created and switched off when the Journal refuses the line', async () => {
+		const eventId = await anEvent('Europe/Paris');
+		// No such account: the database refuses the line.
+		const nobody = crypto.randomUUID();
+		expect((await send('createPromoCode', eventId, amountOff, nobody)).success).toContain('NOEL10');
+		const [code] = await getPromoCodesForEvent(eventId);
+		expect((await send('deactivatePromoCode', eventId, { promoCodeId: code.id }, nobody)).success).toBe('Code promo désactivé');
+
+		expect((await getPromoCodesForEvent(eventId))[0].active).toBe(false);
+		expect(await kept()).toEqual([]);
 	});
 });
