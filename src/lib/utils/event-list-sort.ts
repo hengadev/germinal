@@ -1,10 +1,11 @@
 /**
  * How the admin Events list is ordered, kept in the URL (`?sort=`). The
- * default, « Dernière modification », brings back the Drafts being built.
+ * default, « Prochains d’abord », draws the list in groups (`event-standing.ts`).
  */
 import { adminEventTitle } from './event-text';
 
 export const EVENT_LIST_SORTS = [
+	{ value: 'next', label: 'Prochains d’abord' },
 	{ value: 'modified', label: 'Dernière modification' },
 	{ value: 'date', label: 'Date de l’événement' },
 	{ value: 'created', label: 'Date de création' },
@@ -13,7 +14,7 @@ export const EVENT_LIST_SORTS = [
 
 export type EventListSort = (typeof EVENT_LIST_SORTS)[number]['value'];
 
-export const DEFAULT_EVENT_LIST_SORT: EventListSort = 'modified';
+export const DEFAULT_EVENT_LIST_SORT: EventListSort = 'next';
 
 export function parseEventListSort(value: string | null): EventListSort {
 	return EVENT_LIST_SORTS.find((sort) => sort.value === value)?.value ?? DEFAULT_EVENT_LIST_SORT;
@@ -36,7 +37,7 @@ function latestFirst(a: Date | string | null | undefined, b: Date | string | nul
 	return tb - ta;
 }
 
-/** A sorted copy of the list. */
+/** A sorted copy of the list. « Prochains d’abord » is left to its groups, which order themselves. */
 export function sortEventList<T extends SortableEvent>(events: readonly T[], sort: EventListSort): T[] {
 	const compare: (a: T, b: T) => number =
 		sort === 'title'
