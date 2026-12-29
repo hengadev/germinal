@@ -289,27 +289,27 @@
  <thead class="bg-muted border-b border-border-card">
  <tr>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Événement
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Dates
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Lieu
  </th>
  <th
- class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Visibilité
  </th>
  <th
- class="px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
+ class="px-3 xl:px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
  >
  Actions
  </th>
@@ -319,7 +319,7 @@
  <tbody class="divide-y divide-border-card border-t border-border-card">
  {#if group.title}
  <tr>
- <th colspan="5" scope="colgroup" class="px-4 pt-5 pb-2 text-left">
+ <th colspan="5" scope="colgroup" class="px-3 xl:px-4 pt-5 pb-2 text-left">
  <h2 class="text-base font-semibold text-foreground">{group.title}</h2>
  </th>
  </tr>
@@ -329,7 +329,7 @@
  class="hover:bg-muted transition-colors cursor-pointer"
  onclick={(click) => openRow(click, event.id)}
  >
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-start gap-3">
  {#if event.coverMedia?.url}
  <img
@@ -350,16 +350,16 @@
  </div>
  </div>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <p class="text-sm font-medium whitespace-nowrap text-foreground">{datesOf(event)}</p>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-center gap-1 text-sm text-foreground-alt">
  <MapPin size={16} class="flex-shrink-0" />
  <span class="min-w-0 break-words">{event.locationFr ?? event.locationEn ?? "—"}</span>
  </div>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
@@ -396,7 +396,7 @@
  {/if}
  </div>
  </td>
- <td class="px-4 py-4">
+ <td class="px-3 xl:px-4 py-4">
  <div class="flex items-center justify-end gap-2">
  <a
  href="/admin/events/{event.id}"

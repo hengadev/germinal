@@ -196,22 +196,22 @@
 			<thead class="bg-muted border-b border-border-card">
 				<tr>
 					{#each ['Catégorie', 'Talents', 'Ordre', 'Statut'] as heading (heading)}
-						<th class="px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">{heading}</th>
+						<th class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">{heading}</th>
 					{/each}
-					<th class="px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
+					<th class="px-3 xl:px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
 				</tr>
 			</thead>
 			<tbody class="divide-y divide-border-card">
 				{#each categories as category, index (category.id)}
 					<tr class="hover:bg-muted transition-colors">
-						<td class="px-4 py-3">
+						<td class="px-3 xl:px-4 py-3">
 							<div class="font-medium text-foreground">{category.displayNameFr}</div>
 							<div class="text-sm text-foreground-alt">{category.displayNameEn}</div>
 						</td>
-						<td class="px-4 py-3 text-sm text-foreground-alt whitespace-nowrap">{countOf(category)}</td>
-						<td class="px-4 py-3">{@render arrows(category, index)}</td>
-						<td class="px-4 py-3">{@render status(category.published)}</td>
-						<td class="px-4 py-3">
+						<td class="px-3 xl:px-4 py-3 text-sm text-foreground-alt whitespace-nowrap">{countOf(category)}</td>
+						<td class="px-3 xl:px-4 py-3">{@render arrows(category, index)}</td>
+						<td class="px-3 xl:px-4 py-3">{@render status(category.published)}</td>
+						<td class="px-3 xl:px-4 py-3">
 							<div class="flex items-center justify-end gap-1">{@render actions(category)}</div>
 						</td>
 					</tr>

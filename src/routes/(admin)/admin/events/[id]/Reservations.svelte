@@ -156,7 +156,7 @@
 	<!-- Results count -->
 	<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
 		<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-			<span>Affichage de {filteredReservations.length} sur {data.reservations.length} réservations</span>
+			<span>{filteredReservations.length} sur {data.reservations.length} réservations</span>
 			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations.length > 0}
 				<span>
 					Reste à encaisser sur place (réservations confirmées) :

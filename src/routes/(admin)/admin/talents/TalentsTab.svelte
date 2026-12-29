@@ -96,38 +96,38 @@
         <table class="w-full">
             <thead class="bg-muted border-b border-border-card">
                 <tr>
-                    <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Talent</th>
-                    <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Rôle</th>
-                    <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Bio</th>
-                    <th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
-                    <th class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
+                    <th class="px-4 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Talent</th>
+                    <th class="px-4 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Rôle</th>
+                    <th class="px-4 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Bio</th>
+                    <th class="px-4 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
+                    <th class="px-4 xl:px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border-card">
                 {#each shown as talent (talent.id)}
                     <tr class="hover:bg-muted transition-colors cursor-pointer" onclick={(e) => openFromRow(e, talent)}>
-                        <td class="px-6 py-4">
+                        <td class="px-4 xl:px-6 py-4">
                             <div class="flex items-center gap-4">
                                 {#if talent.profileMedia?.url}
-                                    <img src={talent.profileMedia.url} alt="{talent.firstName} {talent.lastName}" class="w-14 h-14 object-cover rounded-full" />
+                                    <img src={talent.profileMedia.url} alt="{talent.firstName} {talent.lastName}" class="w-14 h-14 max-w-none shrink-0 object-cover rounded-full" />
                                 {:else}
-                                    <div class="w-14 h-14 bg-muted rounded-full flex items-center justify-center">
+                                    <div class="w-14 h-14 shrink-0 bg-muted rounded-full flex items-center justify-center">
                                         <User size={24} class="text-muted-foreground" />
                                     </div>
                                 {/if}
                                 <div class="font-medium text-foreground">{talent.firstName} {talent.lastName}</div>
                             </div>
                         </td>
-                        <td class="px-6 py-4">
+                        <td class="px-4 xl:px-6 py-4">
                             <div class="flex items-center gap-2 text-sm text-foreground-alt">
                                 <Briefcase size={16} />
                                 <span class="truncate max-w-[200px]">{talent.roleFr || talent.roleEn}</span>
                             </div>
                         </td>
-                        <td class="px-6 py-4">
+                        <td class="px-4 xl:px-6 py-4">
                             <p class="text-sm text-muted-foreground line-clamp-2 max-w-[300px]">{talent.bioFr || talent.bioEn}</p>
                         </td>
-                        <td class="px-6 py-4">
+                        <td class="px-4 xl:px-6 py-4">
                             {#if talent.published}
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-foreground text-background rounded-full">
                                     <Eye size={14} /> Publié
@@ -138,7 +138,7 @@
                                 </span>
                             {/if}
                         </td>
-                        <td class="px-6 py-4">
+                        <td class="px-4 xl:px-6 py-4">
                             <div class="flex items-center justify-end gap-2">
                                 <a
                                     href="/admin/talents/{talent.id}"
