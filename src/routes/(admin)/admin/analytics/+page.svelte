@@ -191,9 +191,9 @@
 				<div class="space-y-5">
 					{#each data.paymentStatusBreakdown as status}
 						<div>
-							<div class="flex items-center justify-between mb-2">
+							<div class="flex flex-wrap items-center justify-between gap-x-3 mb-2">
 								<span class="text-sm font-medium text-foreground">{getStatusLabel(status.status)}</span>
-								<div class="flex items-center gap-4 text-sm">
+								<div class="ml-auto flex items-center gap-4 text-sm whitespace-nowrap">
 									<span class="text-muted-foreground">{status.count} paiement{status.count > 1 ? 's' : ''}</span>
 									<span class="font-semibold text-foreground tabular-nums">{formatAmounts(status.amounts)}</span>
 									<span class="text-muted-foreground w-8 text-right tabular-nums">{status.percentage.toFixed(0)}%</span>

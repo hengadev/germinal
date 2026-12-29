@@ -61,7 +61,7 @@
 		{current ? readingOf(current) : 'Choisissez une barre pour lire son montant.'}
 	</p>
 
-	<div class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs text-foreground-alt tabular-nums">
+	<div class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs text-foreground-alt tabular-nums">
 		<div class="-my-2 flex h-44 flex-col items-end justify-between leading-4 whitespace-nowrap" aria-hidden="true">
 			<span>{money(top)}</span>
 			<span>{money(top / 2)}</span>
