@@ -316,6 +316,44 @@ export interface PastEventBilan {
 const PERIOD_MONTHS: Record<Exclude<BilanPeriod, 'tout'>, number> = { '3m': 3, '12m': 12 };
 
 /**
+ * The Bilan's figures of each Seating of these Events, in one grouped query for all of
+ * them, ordered by Day and start time. The list of Events reads them too.
+ */
+export async function getSeatingFigures(eventIds: string[]) {
+	if (eventIds.length === 0) return [];
+	return await db
+		.select({
+			eventId: events.id,
+			titleFr: events.titleFr,
+			titleEn: events.titleEn,
+			timeZone: events.timeZone,
+			date: eventDays.date,
+			kind: eventServices.kind,
+			endTime: eventSessions.endTime,
+			totalCapacity: eventSessions.totalCapacity,
+			booked: sql<number>`coalesce(sum(case when ${bookedExpr} then ${reservations.quantity} else 0 end), 0)::int`,
+			arrived: sql<number>`coalesce(sum(${arrivedExpr}), 0)::int`,
+			noShows: sql<number>`coalesce(sum(case when ${bookedExpr} then greatest(${reservations.quantity} - ${arrivedExpr}, 0) else 0 end), 0)::int`,
+			walkInGuests: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.origin} = 'walk_in'), 0)::int`,
+			compGuests: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.isComp} and ${reservations.origin} <> 'walk_in'), 0)::int`
+		})
+		.from(eventSessions)
+		.innerJoin(eventServices, eq(eventServices.id, eventSessions.serviceId))
+		.innerJoin(eventDays, eq(eventDays.id, eventServices.dayId))
+		.innerJoin(events, eq(events.id, eventSessions.eventId))
+		.leftJoin(
+			reservations,
+			and(
+				eq(reservations.eventSessionId, eventSessions.id),
+				eq(reservations.status, 'confirmed')
+			)
+		)
+		.where(inArray(events.id, eventIds))
+		.groupBy(events.id, events.titleFr, events.titleEn, events.timeZone, eventSessions.id, eventDays.date, eventServices.kind, eventSessions.totalCapacity)
+		.orderBy(eventDays.date, eventSessions.startTime);
+}
+
+/**
  * Every past Event of the period (issue 058): over = the last Seating
  * ended, and that end falls within the period. One grouped query for the
  * per-Seating rows of all those Events (same definitions of booked,
@@ -352,35 +390,7 @@ export async function getPastEventsBilan(
 
 	if (pastIds.size === 0) return [];
 
-	const rows = await db
-		.select({
-			eventId: events.id,
-			titleFr: events.titleFr,
-			titleEn: events.titleEn,
-			timeZone: events.timeZone,
-			date: eventDays.date,
-			kind: eventServices.kind,
-			totalCapacity: eventSessions.totalCapacity,
-			booked: sql<number>`coalesce(sum(case when ${bookedExpr} then ${reservations.quantity} else 0 end), 0)::int`,
-			arrived: sql<number>`coalesce(sum(${arrivedExpr}), 0)::int`,
-			noShows: sql<number>`coalesce(sum(case when ${bookedExpr} then greatest(${reservations.quantity} - ${arrivedExpr}, 0) else 0 end), 0)::int`,
-			walkInGuests: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.origin} = 'walk_in'), 0)::int`,
-			compGuests: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${reservations.isComp} and ${reservations.origin} <> 'walk_in'), 0)::int`
-		})
-		.from(eventSessions)
-		.innerJoin(eventServices, eq(eventServices.id, eventSessions.serviceId))
-		.innerJoin(eventDays, eq(eventDays.id, eventServices.dayId))
-		.innerJoin(events, eq(events.id, eventSessions.eventId))
-		.leftJoin(
-			reservations,
-			and(
-				eq(reservations.eventSessionId, eventSessions.id),
-				eq(reservations.status, 'confirmed')
-			)
-		)
-		.where(inArray(events.id, [...pastIds.keys()]))
-		.groupBy(events.id, events.titleFr, events.titleEn, events.timeZone, eventSessions.id, eventDays.date, eventServices.kind, eventSessions.totalCapacity)
-		.orderBy(eventDays.date, eventSessions.startTime);
+	const rows = await getSeatingFigures([...pastIds.keys()]);
 
 	const byEvent = new Map<string, PastEventBilan>();
 	for (const row of rows) {
