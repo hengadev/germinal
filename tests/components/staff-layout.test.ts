@@ -46,7 +46,7 @@ const header = (app: ReturnType<typeof within>) => within(app.getByRole('banner'
 const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** What the messages at the bottom of the phone say. */
 const messages = (app: ReturnType<typeof within>) => app.queryAllByText('Réessayez dans un instant.').length;
-/** What stands under « Portail Staff ». */
+/** What stands under the name of the app. */
 const state = (app: ReturnType<typeof within>) => header(app).getByRole('status').textContent!.trim();
 
 beforeEach(() => {

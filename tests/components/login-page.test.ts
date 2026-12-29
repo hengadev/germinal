@@ -38,6 +38,8 @@ beforeEach(() => {
 	server.mockClear();
 	server.mockImplementation(async () => Response.json({ seconds: left }));
 	vi.stubGlobal('fetch', server);
+	// For the offer to install the Admin app, at its address.
+	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -45,6 +47,16 @@ afterEach(() => {
 });
 
 describe('what the login page says', () => {
+	it.each([
+		[true, 'Admin'],
+		[false, 'Staff'],
+	])('begins with the logo and the app of its address: admin %s', (isAdminDomain, app) => {
+		render(LoginPage, { data: { ...data, isAdminDomain }, form: null });
+		const logo = screen.getByRole('img', { name: 'Germinal' });
+		expect(logo.parentElement).toHaveTextContent(app);
+		expect(logo.compareDocumentPosition(screen.getByRole('heading', { name: 'Se connecter' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+	});
+
 	it('keeps a place for it from the start, read out when something comes', () => {
 		render(LoginPage, { data, form: null });
 		expect(said()).toBe('');

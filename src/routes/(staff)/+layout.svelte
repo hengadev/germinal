@@ -5,6 +5,7 @@
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import NavigationBar from "#lib/components/ui/NavigationBar.svelte";
+    import AppName from "#lib/components/AppName.svelte";
     import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
@@ -154,13 +155,15 @@
             class="hidden lg:flex flex-col sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card"
             aria-label="Menu principal"
         >
-            <div class="py-4.5 pr-4 pl-6 border-b border-border-card">
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-xl font-bold text-foreground">Portail Staff</p>
+            <div class="pt-4.5 pb-1 pr-4 pl-5 border-b border-border-card">
+                <!-- A logo a little smaller than on a phone: it has to leave room for the two buttons. -->
+                <div class="flex items-center justify-between gap-1">
+                    <AppName app="staff" logo="h-[18px] w-[5.75rem]" />
                     <HeaderActions targets={data.headerActions} />
                 </div>
+                <!-- The place of the state of the network, kept while there is none to say. -->
                 <OfflineState onverify={() => (queueState.verifying = true)}>
-                    <p class="text-sm text-muted-foreground">Germinal Events</p>
+                    <div class="h-5"></div>
                 </OfflineState>
             </div>
 
@@ -238,7 +241,7 @@
         <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
             <div class="flex items-center justify-between gap-3 px-4 py-1.5">
                 <div class="min-w-0">
-                    <p class="text-lg leading-6 font-semibold text-foreground">Portail Staff</p>
+                    <AppName app="staff" class="h-6 pt-0.5" />
                     <OfflineState onverify={() => (queueState.verifying = true)} />
                 </div>
                 <HeaderActions targets={data.headerActions} signsOut />

@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { AlertCircle, Clock, Eye, EyeOff } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import AppName from '#lib/components/AppName.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import InstallCard from '#lib/components/install/InstallCard.svelte';
 	import IOSInstallSheet from '#lib/components/install/IOSInstallSheet.svelte';
@@ -79,6 +80,8 @@
 <div class="min-h-screen flex items-center justify-center px-4 py-8">
 	<div class="max-w-md w-full">
 		<div class="text-center mb-4">
+			<!-- The app of this address: each has its login. -->
+			<AppName app={data.isAdminDomain ? 'admin' : 'staff'} class="justify-center mb-8" logo="h-8 w-[10.25rem]" small="text-base" />
 			<h1 class="text-4xl font-bold mb-4">Se connecter</h1>
 			<p class="text-foreground-alt">Entrez vos identifiants pour accéder à votre tableau de bord</p>
 		</div>
