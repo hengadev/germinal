@@ -189,27 +189,27 @@
 					<table class="w-full">
 						<thead class="bg-muted border-b border-border-card">
 							<tr>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Date</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Motif</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Réservation</th>
-								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Par</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Date</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Motif</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Réservation</th>
+								<th class="px-2.5 xl:px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Par</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-border-card">
 							{#each data.ledger as row (row.id)}
 								<tr>
-									<td class="px-6 py-4 text-foreground">{formatDateTime(row.createdAt)}</td>
-									<td class="px-6 py-4 text-foreground">{reasonLabels[row.reason] ?? row.reason}</td>
-									<td class="px-6 py-4 font-medium {row.amount < 0 ? 'text-foreground' : 'text-foreground'}">
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{formatDateTime(row.createdAt)}</td>
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{reasonLabels[row.reason] ?? row.reason}</td>
+									<td class="px-2.5 xl:px-6 py-4 font-medium {row.amount < 0 ? 'text-foreground' : 'text-foreground'}">
 										{signedAmount(row.amount)}
 									</td>
-									<td class="px-6 py-4 text-foreground">
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">
 										{#if row.reservationId}
 											<a href="/admin/reservations/{row.reservationId}" class="text-foreground hover:underline">Voir</a>
 										{:else}—{/if}
 									</td>
-									<td class="px-6 py-4 text-foreground">{row.actorName ?? '—'}</td>
+									<td class="px-2.5 xl:px-6 py-4 text-foreground">{row.actorName ?? '—'}</td>
 								</tr>
 							{/each}
 						</tbody>
