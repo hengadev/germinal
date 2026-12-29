@@ -21,6 +21,7 @@ import { sumByCurrency } from '#lib/utils/analytics.ts';
 import { db } from '../db';
 import { eventSessions, events, reservations, subscribers } from '../db/schema';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
+import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
 import { emailFromGuestKey, guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { paidByReservation } from './event-money';
@@ -115,6 +116,8 @@ const DEFAULT_PAGE_SIZE = 25;
 interface GuestAggregates {
 	email: string;
 	name: string;
+	/** Every name the Guest has booked under: the search finds any of them. */
+	names: string[];
 	visits: number;
 	guestsArrived: number;
 	noShows: number;
@@ -126,6 +129,7 @@ interface GuestAggregates {
 const aggregateSelect = {
 	email: emailExpr,
 	name: sql<string>`(array_agg(${reservations.guestName} order by ${eventSessions.endTime} desc, ${reservations.createdAt} desc))[1]`,
+	names: sql<string[]>`array_agg(distinct ${reservations.guestName})`,
 	visits: sql<number>`count(*) filter (where ${visitExpr})::int`,
 	guestsArrived: sql<number>`coalesce(sum(${arrivedExpr}) filter (where ${reservations.status} = 'confirmed' and ${overExpr}), 0)::int`,
 	noShows: sql<number>`coalesce(sum(greatest(${reservations.quantity} - ${arrivedExpr}, 0)) filter (where ${countsNoShowsExpr}), 0)::int`,
@@ -183,7 +187,8 @@ function amountTotal(amounts: GuestAmount[]): number {
 
 /**
  * List the Guests: search by name or email, sorted by last visit (the
- * default), visits or net amount, paginated.
+ * default), visits or net amount, paginated. With a search, the closest
+ * come first, in that order otherwise.
  */
 export async function listGuests(params: {
 	search?: string;
@@ -202,15 +207,7 @@ export async function listGuests(params: {
 		.from(reservations)
 		.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
 		.where(isGuestEmailExpr)
-		.groupBy(emailExpr)
-		// The search matches any of the Guest's Reservations, so it lives in
-		// HAVING: the aggregates always cover every Reservation.
-		.having(
-			search
-				? sql`(${emailExpr}) like ${'%' + search.toLowerCase() + '%'} or bool_or(${reservations.guestName} ilike ${'%' + search + '%'})`
-				: sql`true`
-		)
-	) as GuestAggregates[];
+		.groupBy(emailExpr)) as GuestAggregates[];
 
 	const amounts = await amountsByEmail();
 	const tag = params.tag?.trim() ?? '';
@@ -246,6 +243,10 @@ export async function listGuests(params: {
 		if (aLast !== bLast) return aLast < bLast ? 1 : -1;
 		return a.email.localeCompare(b.email);
 	});
+
+	// Before the pages are cut, on every name the Guest has booked under.
+	const names = new Map(rows.map((row) => [row.email, row.names]));
+	guests = fuzzyFilter(guests, search, (guest) => [guest.email, ...(names.get(guest.email) ?? [])]);
 
 	const total = guests.length;
 	const pageCount = Math.max(1, Math.ceil(total / pageSize));

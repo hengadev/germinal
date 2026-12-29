@@ -2,12 +2,13 @@
  * What is chosen on a list of the admin lives in its address: a filter changes the address,
  * the address changes the menus, and there is always a way back to the whole list.
  */
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Reservations from '../../src/routes/(admin)/admin/reservations/+page.svelte';
 import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
 import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
+import Clients from '../../src/routes/(admin)/admin/clients/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
@@ -215,5 +216,34 @@ describe('Demandes', () => {
 		await change('Période reçue', '7d');
 		await after(300);
 		expect(shown()).toBe('/admin/demandes?period=7d');
+	});
+});
+
+describe('Clients', () => {
+	const data = { guests: [], total: 0, page: 1, pageCount: 1, search: '', sort: 'last-visit', tag: '', tags: ['Presse'], erased: false };
+	const draw = (address: string, given: object = {}) => {
+		goTo(address);
+		return render(Clients, { data: { ...data, ...given } as never });
+	};
+
+	it('keeps the order through a search, and the name typed through another order', async () => {
+		draw('/admin/clients?sort=amount&page=2', { sort: 'amount' });
+		await type('Rechercher', 'helene');
+		await after(300);
+		expect(shown()).toBe('/admin/clients?sort=amount&search=helene');
+		await type('Rechercher', 'helene m');
+		await change('Trier par', 'visits');
+		expect(shown()).toBe('/admin/clients?sort=visits&search=helene m');
+		expect(value('Rechercher')).toBe('helene m');
+	});
+
+	it('filters by a tag as soon as it is picked, and offers the whole list when nothing is found', async () => {
+		draw('/admin/clients?sort=visits', { sort: 'visits' });
+		await change('Filtrer par tag', 'Presse');
+		expect(shown()).toBe('/admin/clients?sort=visits&tag=Presse');
+		cleanup();
+		draw('/admin/clients?sort=visits&tag=Presse', { sort: 'visits', tag: 'Presse' });
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		expect(shown()).toBe('/admin/clients?sort=visits');
 	});
 });

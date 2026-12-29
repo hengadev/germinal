@@ -242,6 +242,23 @@ describe('guest summary', () => {
 		expect(byName.guests[0].visits).toBe(2);
 	});
 
+	it('finds without accents and in any order, the closest first, and counts the pages of what it found', async () => {
+		const { past } = await seedEvent();
+		const guest = (guestEmail: string, guestName: string) => seedReservation(past.id, { guestEmail, guestName, quantity: 2 });
+		await guest('hm@example.com', 'Hélène Marchetti');
+		await guest('one@example.com', 'Hélène Dupont');
+		await guest('two@example.com', 'Héléna Petit');
+		await guest('other@example.com', 'Bruno Morel');
+
+		expect((await listGuests({ search: 'marchetti helene' })).guests.map((g) => g.name)).toEqual(['Hélène Marchetti']);
+
+		const first = await listGuests({ search: 'helene', pageSize: 2 });
+		expect([first.total, first.pageCount]).toEqual([3, 2]);
+		const second = await listGuests({ search: 'helene', pageSize: 2, page: 2 });
+		// One typing mistake away: after those that have it.
+		expect(second.guests.map((g) => g.name)).toEqual(['Héléna Petit']);
+	});
+
 	it('sorts by visits and by net amount, and paginates', async () => {
 		const { past } = await seedEvent();
 		const a = await seedReservation(past.id, { guestEmail: 'a@example.com', guestName: 'A', quantity: 2 });
