@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
@@ -17,27 +18,13 @@
 
 	const guest = $derived(data.guest);
 
-	function formatDate(dateString: string): string {
-		return new Date(dateString).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
+	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
 
 	function eventTitle(reservation: PageData['guest']['reservations'][number]): string {
 		return reservation.eventTitleFr || reservation.eventTitleEn || '';
 	}
 
-	function formatDateTime(value: string | Date): string {
-		return new Date(value).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	const formatDateTime = (value: string | Date) => dateTime(new Date(value), PARIS);
 
 	// The note and the tags as typed: a suggestion can be added to them.
 	const fields = typedFields(
@@ -126,7 +113,7 @@
 			</div>
 			<div>
 				<dt class="text-muted-foreground">Dernière visite</dt>
-				<dd class="font-semibold text-foreground">{guest.lastVisit ? formatDate(guest.lastVisit) : '—'}</dd>
+				<dd class="font-semibold text-foreground">{guest.lastVisit ? shortDate(guest.lastVisit, guest.lastVisitTimeZone) : '—'}</dd>
 			</div>
 			<div>
 				<dt class="text-muted-foreground">À venir</dt>
@@ -246,7 +233,7 @@
 							<td class="px-6 py-4">
 								<a href="/admin/reservations/{reservation.id}" class="font-medium text-foreground hover:underline">{eventTitle(reservation)}</a>
 							</td>
-							<td class="px-6 py-4 text-foreground">{formatDate(reservation.seatingStart)}</td>
+							<td class="px-6 py-4 text-foreground">{shortDate(reservation.seatingStart, reservation.timeZone)}</td>
 							<td class="px-6 py-4 text-foreground">{reservation.quantity}</td>
 							<td class="px-6 py-4 text-foreground">{statusLabels[reservation.status] ?? reservation.status}</td>
 							<td class="px-6 py-4 text-foreground">{reservation.guestsArrived}</td>
@@ -267,7 +254,7 @@
 			>
 				<div class="flex items-center justify-between gap-2">
 					<span class="font-medium text-foreground truncate">{eventTitle(reservation)}</span>
-					<span class="text-xs text-muted-foreground whitespace-nowrap">{formatDate(reservation.seatingStart)}</span>
+					<span class="text-xs text-muted-foreground whitespace-nowrap">{shortDate(reservation.seatingStart, reservation.timeZone)}</span>
 				</div>
 				<div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-foreground-alt">
 					<span>Convives : {reservation.quantity}</span>

@@ -9,7 +9,7 @@
  * stores of their own: nothing here erases them.
  */
 import { markOffline, markOnline, onlineState } from './online-state.svelte';
-import { settleTimeLabel } from '#lib/components/staff/arrivees/helpers.ts';
+import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 import type { ScanParty } from '#lib/components/staff/scanner/types.ts';
 
 export interface SnapshotParty extends ScanParty {
@@ -92,6 +92,21 @@ export const withStore = <T>(
 /** The person signed in, and the Events whose guests they let in today, as last told by the server. */
 let reader: { account: string; eventIds: string[] } | null = null;
 
+/** The Time Zones of the Events this page knows: an hour at the door is read on their clock. */
+const zones = new Map<string, string>();
+
+export function knowZone(eventId: string, timeZone: string | undefined) {
+	if (timeZone) zones.set(eventId, timeZone);
+}
+
+export const zoneOf = (eventId: string) => zones.get(eventId);
+
+/** The copy that « Hors ligne » gives the age of. */
+export function showCopy(copy: Pick<StoredSnapshot, 'takenAt' | 'timeZone'>) {
+	onlineState.copyTakenAt = copy.takenAt;
+	onlineState.copyTimeZone = copy.timeZone ?? null;
+}
+
 /** A copy kept by an earlier version does not say when it ends, and may hold the text of a diet. */
 const isOver = (copy: StoredSnapshot) => !(Date.parse(copy.endsAt) > Date.now());
 
@@ -172,7 +187,8 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 				store.clear();
 				return store.put({ ...snapshot, eventId });
 			});
-			onlineState.copyTakenAt = snapshot.takenAt;
+			knowZone(eventId, snapshot.timeZone);
+			showCopy(snapshot);
 			return snapshot;
 		}
 	} catch (error) {
@@ -184,7 +200,9 @@ export async function refreshSnapshot(eventId: string): Promise<StoredSnapshot |
 /** The stored snapshot of an Event, or null. One that may not be read any more is erased first. */
 export async function getSnapshot(eventId: string): Promise<StoredSnapshot | null> {
 	const copies = await eraseCopies((copy) => isOver(copy) || copy.account !== reader?.account);
-	return copies.find((copy) => copy.eventId === eventId) ?? null;
+	const copy = copies.find((copy) => copy.eventId === eventId) ?? null;
+	knowZone(eventId, copy?.timeZone);
+	return copy;
 }
 
 /** Drops every stored snapshot (other Events, other Days, everything). */
@@ -226,7 +244,7 @@ export async function countInSnapshot(
 					.find((party) => party.id === reservationId);
 				if (!snapshot || !party) return;
 				party.arrived = arrived;
-				party.enteredAt = settleTimeLabel(at, snapshot.timeZone);
+				party.enteredAt = hourOf(at, snapshot.timeZone ?? PARIS);
 				store.put(snapshot);
 			};
 			return reading;

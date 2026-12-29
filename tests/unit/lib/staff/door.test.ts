@@ -1,10 +1,10 @@
 /** What the door is told of a Ticket: the meal expected, and a Ticket already used. */
+import { wholeHours } from '../../../../src/lib/utils/french-dates';
 import { describe, expect, it } from 'vitest';
 import {
 	isMealExpected,
 	scanMeal,
 	usedTicketMessage,
-	wholeHours,
 } from '../../../../src/lib/components/staff/arrivees/helpers';
 
 const at = (hour: string) => new Date(`2099-01-22T${hour}:00Z`);
@@ -20,7 +20,7 @@ const expectedAt = (id: string, hour: string) => isMealExpected(scanMeal(day, id
 
 describe('the meal of a scanned party', () => {
 	it('says the Service and the hour of its Seating', () => {
-		expect(scanMeal(day, 'dinner', 'Europe/Paris')).toMatchObject({ service: 'dinner', time: '20 h 00' });
+		expect(scanMeal(day, 'dinner', 'Europe/Paris')).toMatchObject({ service: 'dinner', time: '20\u00a0h\u00a000' });
 		expect(scanMeal(day, 'gone', 'UTC')).toBeNull();
 	});
 

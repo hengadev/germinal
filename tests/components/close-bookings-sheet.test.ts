@@ -134,7 +134,7 @@ describe('« Fermer aux réservations »', () => {
 		fetched.mockImplementation(async () => answer({ closed: ['d2'], closedAt }));
 		open();
 		await fireEvent.click(screen.getByRole('checkbox', { name: /Tout le service/ }));
-		await fireEvent.click(screen.getByRole('checkbox', { name: '21 h 15' }));
+		await fireEvent.click(screen.getByRole('checkbox', { name: /^21\sh\s15$/ }));
 		expect(read(button())).toBe('Fermer le dîner (21 h 15)');
 		await fireEvent.click(button());
 

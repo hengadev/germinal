@@ -54,7 +54,7 @@ describe.each(['Europe/Paris', 'Europe/London'])('« Mes tâches », on a phone 
 		expect(read(card('Allumer'))).toContain('En retard · aujourd’hui à 16 h 33');
 		expect(read(card('Dresser'))).toContain('En retard · hier à 18 h 00');
 		// Already the 26th in Paris.
-		expect(read(card('Ranger'))).toContain('Demain à 00 h 30');
+		expect(read(card('Ranger'))).toContain('Demain à 0 h 30');
 		expect(read(card('Ranger'))).toContain('Priorité haute');
 		expect(read(card('Compter'))).toContain('Le 28 décembre à 10 h 00');
 		expect(read(card('Balayer'))).not.toMatch(/ h |Priorité/);

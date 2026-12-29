@@ -5,6 +5,7 @@
 import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
 import { searchScore, searchTerms } from '#lib/utils/fuzzy-search.ts';
+import { hourOf } from '#lib/utils/french-dates.ts';
 import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 import type { ScanMeal } from '#lib/components/staff/scanner/types.ts';
 
@@ -12,15 +13,7 @@ export type ArriveesFields = { guestList: boolean; dietary: boolean; contact: bo
 
 /** A Seating's start, the way the door says it: « 12 h 00 », « 20 h 30 ». */
 export function seatingTime(seating: Pick<DayGuestSeating, 'startTime'>, timeZone: string): string {
-	const parts = new Intl.DateTimeFormat('fr-FR', {
-		hour: 'numeric',
-		minute: '2-digit',
-		hourCycle: 'h23',
-		timeZone,
-	}).formatToParts(new Date(seating.startTime));
-	const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
-	const minute = parts.find((p) => p.type === 'minute')?.value ?? '';
-	return `${Number(hour)} h ${minute}`;
+	return hourOf(seating.startTime, timeZone);
 }
 
 /** « 34 » or « 34 / 32 » (over capacity when booked exceeds it). */
@@ -81,23 +74,6 @@ export function partlyPaid(party: DayGuestParty): string | null {
 	if (paid === 0 || balanceDueCents(party) === 0 || !party.currency) return null;
 	return formatCurrency(paid, party.currency, 'fr-FR');
 }
-
-/** When a Balance was settled, the way the door says it: « 20 h 05 ». */
-export function settleTimeLabel(at: Date, timeZone?: string): string {
-	const options: Intl.DateTimeFormatOptions = {
-		hour: 'numeric',
-		minute: '2-digit',
-		hourCycle: 'h23'
-	};
-	if (timeZone) options.timeZone = timeZone;
-	const parts = new Intl.DateTimeFormat('fr-FR', options).formatToParts(new Date(at));
-	const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
-	const minute = parts.find((p) => p.type === 'minute')?.value ?? '';
-	return `${Number(hour)} h ${minute}`;
-}
-
-/** A sentence to show with its hours whole: a line never ends in the middle of « 19 h 00 ». */
-export const wholeHours = (text: string): string => text.replace(/(\d) h (?=\d)/g, '$1\u00a0h\u00a0');
 
 /** What the search box matches: the name, plus phone and e-mail when they may be seen. */
 export function matches(party: DayGuestParty, query: string): boolean {

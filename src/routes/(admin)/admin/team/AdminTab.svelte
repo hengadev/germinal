@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
     import { Loader2, Plus, UserX } from "@lucide/svelte";
     import type { ActionData } from "./$types";
@@ -76,13 +77,7 @@
             from,
         );
 
-    function formatDate(date: Date | string): string {
-        return new Date(date).toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-        });
-    }
+    const formatDate = (date: Date | string) => shortDate(new Date(date), PARIS);
 </script>
 
 <div class="space-y-6">

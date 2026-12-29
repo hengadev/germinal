@@ -1,8 +1,10 @@
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
+import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { or, ilike } from 'drizzle-orm';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
 
@@ -31,9 +33,12 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				status: r.status,
 				createdAt: r.createdAt,
 				confirmedAt: r.confirmedAt,
-				eventTitle: event?.titleEn || '',
+				eventTitle: adminEventTitle(event ?? {}),
+				searchAlso: [event?.titleEn, session?.titleEn],
 				seatingId: r.eventSessionId,
-				sessionTitle: session && event ? seatingTitle(session, 'en', { timeZone: event.timeZone }) : '',
+				sessionTitle: session && event ? adminSeatingTitle(session, { timeZone: event.timeZone }) : '',
+				titled: Boolean(session) && hasOwnTitle(session!),
+				timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
 				sessionStartTime: session?.startTime?.toISOString() || '',
 				paymentStatus: r.paymentStatus,
 				isComp: (r as { isComp?: boolean }).isComp ?? false,
@@ -85,6 +90,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 					event: {
 						columns: {
 							titleEn: true,
+							titleFr: true,
 							timeZone: true
 						}
 					}
@@ -115,10 +121,13 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			status: r.status,
 			createdAt: r.createdAt.toISOString(),
 			confirmedAt: r.confirmedAt?.toISOString(),
-			// Missing on an Event published unfinished (ADR 0008).
-			eventTitle: r.eventSession.event.titleEn ?? 'Sans titre',
+			eventTitle: adminEventTitle(r.eventSession.event),
+			// Found by the English names too.
+			searchAlso: [r.eventSession.event.titleEn, r.eventSession.titleEn],
 			seatingId: r.eventSessionId,
-			sessionTitle: seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }),
+			sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
+			titled: hasOwnTitle(r.eventSession),
+			timeZone: r.eventSession.event.timeZone,
 			sessionStartTime: r.eventSession.startTime.toISOString(),
 			paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
 			isComp: r.isComp,

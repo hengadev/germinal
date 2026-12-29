@@ -7,6 +7,7 @@
 	import AmountField from '#lib/components/AmountField.svelte';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 	import { formatDayKey } from '#lib/utils/event-time.ts';
+	import { plain } from '#lib/utils/french-dates.ts';
 	import {
 		BADGES,
 		FACET_FIELDS,
@@ -144,7 +145,8 @@
 	 * `derivedSeatingTitle` builds it): its meal, Day and time. */
 	function builtName(start: string): string {
 		const day = dates.length === 0 ? '<jour>' : formatDayKey(dates[0], 'fr');
-		return `${MEAL[kind]} — ${day}, ${frClock(start)}`;
+		// The public's words, which this previews.
+		return `${MEAL[kind]} — ${day}, ${start.replace(':', 'h')}`;
 	}
 
 	/** A title goes on this Seating, or on every Seating of the meal those
@@ -268,7 +270,7 @@
 									e.preventDefault();
 									e.currentTarget.blur();
 								}}
-								aria-label="Séance de {frClock(start)}"
+								aria-label="Séance de {plain(frClock(start))}"
 								class="bg-transparent pl-3 py-1.5 text-sm tabular-nums focus:outline-none"
 							/>
 							{#if value.duration !== null}
@@ -280,7 +282,7 @@
 									onclick={() => (openStart = openStart === start ? null : start)}
 									aria-expanded={openStart === start}
 									aria-controls="{idPrefix}-info"
-									aria-label="Titre, description et badge de la séance de {frClock(start)}"
+									aria-label="Titre, description et badge de la séance de {plain(frClock(start))}"
 									title="Titre, description, badge"
 									class="inline-flex items-center gap-1 px-1.5 py-1.5 text-xs cursor-pointer {isBlankInfo(info)
 										? 'text-muted-foreground hover:text-foreground'
@@ -298,7 +300,7 @@
 							<button
 								type="button"
 								onclick={() => removeStart(start)}
-								aria-label="Retirer la séance de {frClock(start)}"
+								aria-label="Retirer la séance de {plain(frClock(start))}"
 								class="px-2 py-1.5 text-muted-foreground hover:text-red-600 cursor-pointer"
 							>
 								<X size={14} />

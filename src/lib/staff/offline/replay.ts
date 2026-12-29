@@ -25,6 +25,9 @@ export interface ArrivalEntry {
 	method: 'scan' | 'manual';
 	/** ISO timestamp of when the door let the party in, on the phone's clock. */
 	queuedAt: string;
+	/** The Event's Time Zone, to read `queuedAt` on. Missing from an arrival kept by an earlier
+	 * version, or made before the phone knew it: it is read in Paris time. */
+	timeZone?: string;
 	/** Missing from an arrival kept by an earlier version. */
 	account?: ArrivalAccount;
 }

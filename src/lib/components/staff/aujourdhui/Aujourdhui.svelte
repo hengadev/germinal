@@ -6,6 +6,7 @@
 	 * Aucune donnée nominative : des compteurs seulement. La page est relue
 	 * par le layout Staff, comme celles des autres onglets.
 	 */
+	import { hourOf } from '#lib/utils/french-dates.ts';
 	import type { Snippet } from 'svelte';
 
 	type Totals = {
@@ -56,17 +57,7 @@
 	}
 
 	/** « 12 h 00 », sur l'horloge de l'événement. */
-	function timeLabel(iso: string): string {
-		const parts = new Intl.DateTimeFormat('fr-FR', {
-			hour: 'numeric',
-			minute: '2-digit',
-			hourCycle: 'h23',
-			timeZone
-		}).formatToParts(new Date(iso));
-		const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
-		const minute = parts.find((p) => p.type === 'minute')?.value ?? '';
-		return `${Number(hour)} h ${minute}`;
-	}
+	const timeLabel = (iso: string) => hourOf(iso, timeZone);
 
 	const serviceLabel = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
 </script>

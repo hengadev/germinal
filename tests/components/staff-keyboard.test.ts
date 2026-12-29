@@ -374,7 +374,7 @@ describe('the keyboard on a card', () => {
 		await onElement(() => menuOf('Jeanne Faure'));
 
 		await choose('Jeanne Faure', 'Déplacer');
-		await press(within(card('Jeanne Faure')).getByRole('button', { name: /^21 h 15/ }));
+		await press(within(card('Jeanne Faure')).getByRole('button', { name: /^21\sh\s15/ }));
 		thenReads(() => read({ ...jeanne, lastMovedAt: '2099-01-22T19:00:00Z' }));
 		await press(button('Déplacer'));
 		await onElement(() => menuOf('Jeanne Faure'));

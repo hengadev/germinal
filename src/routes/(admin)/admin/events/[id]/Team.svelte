@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
     import {
         Plus,
@@ -408,7 +409,7 @@
                                 </td>
                                 <td class="px-6 py-4">
                                     <p class="text-sm text-muted-foreground">
-                                        {new Date(staff.createdAt).toLocaleDateString()}
+                                        {shortDate(new Date(staff.createdAt), PARIS)}
                                     </p>
                                 </td>
                                 <td class="px-6 py-4">

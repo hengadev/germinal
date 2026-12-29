@@ -2,7 +2,8 @@ import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireAdmin(locals);
@@ -37,12 +38,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 					eventSession: {
 						columns: {
 							titleEn: true,
+							titleFr: true,
 							startTime: true
 						},
 						with: {
 							event: {
 								columns: {
 									titleEn: true,
+									titleFr: true,
 									timeZone: true
 								}
 							}
@@ -71,8 +74,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 				totalAmount: p.reservation.totalAmount,
 				currency: p.reservation.currency,
 				status: p.reservation.status,
-				sessionTitle: p.reservation.eventSession ? seatingTitle(p.reservation.eventSession, 'en', { timeZone: p.reservation.eventSession.event.timeZone }) : undefined,
-				eventTitle: p.reservation.eventSession?.event?.titleEn,
+				sessionTitle: p.reservation.eventSession ? adminSeatingTitle(p.reservation.eventSession, { timeZone: p.reservation.eventSession.event.timeZone }) : undefined,
+				eventTitle: p.reservation.eventSession ? adminEventTitle(p.reservation.eventSession.event) : undefined,
 				sessionStartTime: p.reservation.eventSession?.startTime.toISOString()
 			} : null
 		}))

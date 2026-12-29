@@ -15,6 +15,7 @@ import { EVENT_TEXT_FIELDS } from '#lib/server/services/event-draft.ts';
 import type { EventCompleteness } from '#lib/utils/event-warnings.ts';
 import { parseEventListSort, sortEventList } from '#lib/utils/event-list-sort.ts';
 import { withProjectCover } from '#lib/utils/event-photos.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 
 /** The list's filter: one Visibility, the Portfolio, or every Event. */
 export type EventListFilter = 'all' | 'draft' | 'private' | 'public' | 'portfolio';
@@ -23,6 +24,9 @@ function parseFilter(value: string | null): EventListFilter {
     if (value === 'portfolio') return 'portfolio';
     return parseVisibility(value) ?? 'all';
 }
+
+const deleted = (event: { titleFr?: string | null; titleEn?: string | null }) =>
+    `Événement « ${adminEventTitle(event)} » supprimé`;
 
 export const load: PageServerLoad = async ({ url, locals }) => {
     requireAdmin(locals);
@@ -149,14 +153,14 @@ export const actions: Actions = {
             const event = MOCK_EVENTS[eventIndex];
             MOCK_EVENTS.splice(eventIndex, 1);
 
-            return { success: `Event "${event.titleEn ?? ''}" deleted successfully` };
+            return { success: deleted(event) };
         }
 
         // Database mode - use actual database functions
         const { deleteEvent } = await import('#lib/server/services/events.ts');
 
         try {
-            await deleteEvent(id);
+            const gone = await deleteEvent(id);
 
             const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
             await recordAuditLog({
@@ -166,7 +170,7 @@ export const actions: Actions = {
                 entityId: id,
             });
 
-            return { success: 'Event deleted successfully' };
+            return { success: deleted(gone ?? {}) };
         } catch (error) {
             logger.error({ err: error }, 'Error deleting event');
             return fail(500, { error: 'Failed to delete event' });

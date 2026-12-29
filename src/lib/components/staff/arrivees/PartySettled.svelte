@@ -7,7 +7,7 @@
 	 */
 	import { Check, LoaderCircle, Undo2 } from '@lucide/svelte';
 	import type { DayGuestParty } from '#lib/server/services/day-guest-list.ts';
-	import { settleTimeLabel } from './helpers';
+	import { hourOf, PARIS } from '#lib/utils/french-dates.ts';
 	import { canUndoOwn } from './own-undo.svelte.ts';
 	import { focusParty } from '#lib/actions/focus-back.ts';
 	import { untrack } from 'svelte';
@@ -66,7 +66,7 @@
 	{/if}
 </div>
 <p class="mt-1 text-xs text-foreground-alt">
-	par {party.balanceSettledByName ?? '—'} à {settleTimeLabel(party.balanceSettledAt!, timeZone)}
+	par {party.balanceSettledByName ?? '—'} à {hourOf(party.balanceSettledAt!, timeZone ?? PARIS)}
 	{#if party.ownUndoLeft !== undefined}
 		<span class={canUndoOwn(party) ? '' : 'invisible'}>· à annuler dans la minute</span>
 	{/if}

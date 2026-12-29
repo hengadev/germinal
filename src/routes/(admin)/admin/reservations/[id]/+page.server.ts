@@ -3,7 +3,8 @@ import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts
 import { error, fail, redirect } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { sql } from 'drizzle-orm';
 import { cancellationPreFill, refundableAmount, type CancellationPreFill } from '#lib/utils/cancellation-refund.ts';
 import { EMPTY_MANUAL_REFUND_POLICY, refundPolicyOf } from '#lib/utils/refund-policy.ts';
@@ -127,8 +128,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				lastMovedByName: null as string | null,
 				checkIns: [] as { id: string; guests: number; method: 'scan' | 'manual'; checkedInByName: string | null; checkedInAt: string; undoneAt: string | null; undoneByName: string | null }[],
 				session: {
-					titleEn: (session as any).titleEn || session.title,
-					titleFr: (session as any).titleFr || session.title,
+					name: adminSeatingTitle(session, { timeZone: event.timeZone }),
+					eventName: adminEventTitle(event),
 					startTime: session.startTime.toISOString(),
 					endTime: session.endTime.toISOString(),
 					event: {
@@ -136,6 +137,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 						titleEn: event.titleEn,
 						titleFr: (event as { titleFr?: string }).titleFr ?? event.titleEn,
 						locationEn: event.locationEn,
+						locationFr: (event as { locationFr?: string }).locationFr ?? null,
 						timeZone: event.timeZone,
 						venueNameEn: event.venueNameEn,
 						streetAddressEn: event.streetAddressEn,
@@ -334,7 +336,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					undoneByName: c.undoneByName
 				})),
 				session: {
-					...seatingTitlesWithFallback(reservation.eventSession, { timeZone: reservation.eventSession.event.timeZone }),
+					name: adminSeatingTitle(reservation.eventSession, { timeZone: reservation.eventSession.event.timeZone }),
+					eventName: adminEventTitle(reservation.eventSession.event),
 					startTime: reservation.eventSession.startTime.toISOString(),
 					endTime: reservation.eventSession.endTime.toISOString(),
 					event: reservation.eventSession.event

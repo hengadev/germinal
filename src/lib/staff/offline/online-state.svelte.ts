@@ -9,7 +9,9 @@ import { browser } from '$app/env';
 export const onlineState = $state({
 	online: browser ? navigator.onLine : true,
 	/** When the phone's copy of the Day was taken, if it has one. */
-	copyTakenAt: null as string | null
+	copyTakenAt: null as string | null,
+	/** The Time Zone of the Event of that copy: its hour is read on that clock. */
+	copyTimeZone: null as string | null
 });
 
 /** A request just failed at the network level: the phone is offline. */

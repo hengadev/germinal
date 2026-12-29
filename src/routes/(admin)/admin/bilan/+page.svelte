@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortDate } from '#lib/utils/french-dates.ts';
 	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { netMoney, totalOfEvents } from '#lib/utils/bilan.ts';
@@ -17,14 +18,6 @@
 	function percent(rate: number | null): string {
 		if (rate === null) return '—';
 		return new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 }).format(rate);
-	}
-
-	function formatDate(date: string | Date): string {
-		return new Date(date).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
 	}
 
 	function money(amount: number, currency: string): string {
@@ -110,7 +103,7 @@
 								<a href="/admin/events/{event.id}#bilan" class="font-medium text-foreground hover:underline">
 									{event.titleFr ?? event.titleEn ?? 'Sans titre'}
 								</a>
-								<div class="text-xs text-muted-foreground">Terminé le {formatDate(event.lastSeatingEnd)}</div>
+								<div class="text-xs text-muted-foreground">Terminé le {shortDate(event.lastSeatingEnd, event.timeZone)}</div>
 							</td>
 							<td class="px-4 py-3 text-right text-foreground">{event.summary.booked}</td>
 							{#if event.summary.checkInUsed}

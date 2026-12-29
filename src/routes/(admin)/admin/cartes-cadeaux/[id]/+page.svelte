@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
 	import { CalendarClock, Ban, ChevronLeft } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
@@ -14,23 +15,9 @@
 
 	const card = $derived(data.card);
 
-	function formatDate(value: string | Date): string {
-		return new Date(value).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-	}
+	const formatDate = (value: string | Date) => shortDate(new Date(value), PARIS);
 
-	function formatDateTime(value: string | Date): string {
-		return new Date(value).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	const formatDateTime = (value: string | Date) => dateTime(new Date(value), PARIS);
 
 	const reasonLabels: Record<string, string> = {
 		booking: 'Réservation',

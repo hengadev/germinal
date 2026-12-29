@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
 	import type { PageData } from './$types';
@@ -33,15 +34,7 @@
 		lost: 'bg-red-100 text-red-800'
 	};
 
-	function formatDate(date: Date): string {
-		return new Date(date).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
+	const formatDate = (date: Date) => dateTime(new Date(date), PARIS);
 
 	function hrefWith(params: Record<string, string>): string {
 		const search = new URLSearchParams();

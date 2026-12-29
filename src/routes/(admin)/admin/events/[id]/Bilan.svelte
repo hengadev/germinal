@@ -5,6 +5,7 @@
 	 * no form, nothing for the editor to save. Provisional before the
 	 * Event is over, final after.
 	 */
+	import { capital, hourOf, longDay, PARIS } from '#lib/utils/french-dates.ts';
 	import { Clock, BadgeCheck, Undo2, Wallet } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { paymentWayOf } from '#lib/utils/pricing.ts';
@@ -54,22 +55,8 @@
 
 	let { data }: Props = $props();
 
-	function formatDayDate(date: string): string {
-		return new Date(`${date}T12:00:00Z`).toLocaleDateString('fr-FR', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric'
-		});
-	}
-
-	function formatSeatingTime(startTime: string): string {
-		return new Date(startTime).toLocaleTimeString('fr-FR', {
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: data.event?.timeZone
-		});
-	}
+	const formatSeatingTime = (startTime: string) =>
+		hourOf(startTime, data.event?.timeZone ?? PARIS);
 
 	// Paid entirely online, what was kept is no Deposit: it is said as on Analytiques.
 	const keptLabel = $derived(
@@ -125,7 +112,7 @@
 							{#each service.seatings as seating, seatingIndex (seating.id)}
 								<tr class="hover:bg-muted transition-colors">
 									{#if serviceIndex === 0 && seatingIndex === 0}
-										<td rowspan={daySeatingCount} class="px-4 py-3 align-top font-medium text-foreground first-letter:uppercase">{formatDayDate(day.date)}</td>
+										<td rowspan={daySeatingCount} class="px-4 py-3 align-top font-medium text-foreground">{capital(longDay(day.date))}</td>
 									{/if}
 									{#if seatingIndex === 0}
 										<td rowspan={service.seatings.length} class="px-4 py-3 align-top text-foreground-alt">{service.kind === 'lunch' ? 'Déjeuner' : 'Dîner'}</td>

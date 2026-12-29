@@ -74,7 +74,7 @@ describe('the card of a party, when an action is refused', () => {
 		const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
-		expect(shown.mock.contexts[0]).toBe(screen.getByRole('button', { name: /^21 h 15/ }).closest('.scroll-mb-24'));
+		expect(shown.mock.contexts[0]).toBe(screen.getByRole('button', { name: /^21\sh\s15/ }).closest('.scroll-mb-24'));
 		expect(shown).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' });
 	});
 
@@ -94,24 +94,24 @@ describe('the card of a party, when an action is refused', () => {
 		refuse('Il ne reste que 1 place à 21 h 15.');
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
-		await press(/^21 h 15/);
+		await press(/^21\sh\s15/);
 		await press('Déplacer');
 		await waitFor(() => expect(toastsShown()).toEqual(['Il ne reste que 1 place à 21 h 15.']));
 
 		accept('');
-		await waitFor(() => expect(screen.getByRole('button', { name: /^22 h 30/ })).toBeEnabled());
-		await press(/^22 h 30/);
+		await waitFor(() => expect(screen.getByRole('button', { name: /^22\sh\s30/ })).toBeEnabled());
+		await press(/^22\sh\s30/);
 		await press('Déplacer');
 		await waitFor(() => expect(screen.getByRole('button', { name: 'Déplacer Greta Olsen' })).toBeVisible());
 		expect(received.map((form) => form.get('toSeatingId'))).toEqual(['s2', 's3']);
-		expect(toastsShown().at(-1)).toBe('Greta Olsen est à 22 h 30.');
+		expect(toastsShown().at(-1)).toBe('Greta Olsen est à 22\u00a0h\u00a030.');
 	});
 
 	it('stays, with the choice that was open, when nothing comes back', async () => {
 		answerWith({ type: 'error', error: new TypeError('Failed to fetch') as never });
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
-		await press(/^21 h 15/);
+		await press(/^21\sh\s15/);
 		await press('Déplacer');
 		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réseau. Réessayez dans un instant.']));
 
@@ -266,7 +266,7 @@ describe('what each starting role can do from the card', () => {
 		await waitFor(() => expect(giftCardForm.target).toMatchObject({ reservationId: 'r1', balance: 13000 }));
 		await inMenu();
 		await fireEvent.click(screen.getByRole('menuitem', { name: 'Déplacer' }));
-		expect(await screen.findByRole('button', { name: /^21 h 15/ })).toBeVisible();
+		expect(await screen.findByRole('button', { name: /^21\sh\s15/ })).toBeVisible();
 	});
 });
 
@@ -288,39 +288,39 @@ describe('moving a party', () => {
 	it('says what is left at each hour', async () => {
 		drawCard({ canMove: true });
 		await press('Déplacer Greta Olsen');
-		expect(screen.getByRole('button', { name: '21 h 15 · 11 places libres' })).toBeVisible();
-		expect(screen.getByRole('button', { name: '22 h 30 · Complet, 2 personnes de trop' })).toBeVisible();
+		expect(screen.getByRole('button', { name: /^21\sh\s15 · 11 places libres$/ })).toBeVisible();
+		expect(screen.getByRole('button', { name: /^22\sh\s30 · Complet, 2 personnes de trop$/ })).toBeVisible();
 	});
 
 	it('asks once, says that an email leaves, and sends nothing before', async () => {
 		moved('sent');
 		drawCard({ canMove: true });
-		await moveTo(/^21 h 15/);
+		await moveTo(/^21\sh\s15/);
 		expect(screen.getByText('Déplacer Greta Olsen de 19 h 00 à 21 h 15 ? Un email lui sera envoyé.')).toBeVisible();
 		await press('Annuler');
 		expect(received).toHaveLength(0);
 
-		await press(/^21 h 15/);
+		await press(/^21\sh\s15/);
 		await press('Déplacer');
-		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15. Email envoyé.']));
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21\u00a0h\u00a015. Email envoyé.']));
 		expect(received).toHaveLength(1);
 	});
 
 	it('says when the email did not leave', async () => {
 		moved('failed');
 		drawCard({ canMove: true });
-		await moveTo(/^21 h 15/);
+		await moveTo(/^21\sh\s15/);
 		await press('Déplacer');
-		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15. L’email n’est pas parti.']));
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21\u00a0h\u00a015. L’email n’est pas parti.']));
 	});
 
 	it('speaks of no email to someone who left no address', async () => {
 		moved(null);
 		drawCard({ canMove: true }, { hasEmail: false });
-		await moveTo(/^21 h 15/);
+		await moveTo(/^21\sh\s15/);
 		expect(screen.getByText('Déplacer Greta Olsen de 19 h 00 à 21 h 15 ?')).toBeVisible();
 		await press('Déplacer');
-		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21 h 15.']));
+		await waitFor(() => expect(toastsShown()).toEqual(['Greta Olsen est à 21\u00a0h\u00a015.']));
 	});
 });
 

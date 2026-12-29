@@ -31,6 +31,7 @@ import { partySizeChangedFr } from '#lib/utils/party-size.ts';
 import { phoneProblem } from '#lib/utils/phone.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { loginFor } from '#lib/server/login-return.ts';
+import { longDay } from '#lib/utils/french-dates.ts';
 import { countOpenTasks } from '#lib/server/services/staff-tasks.ts';
 
 // The French refusal shown in place of a check-in button.
@@ -43,14 +44,7 @@ function refusalMessage(explanation: Awaited<ReturnType<typeof explainTicket>>):
 		case 'other_event':
 			return 'Ce billet est pour un autre événement.';
 		case 'other_day': {
-			const label = new Intl.DateTimeFormat('fr-FR', {
-				weekday: 'long',
-				day: 'numeric',
-				month: 'long',
-				year: 'numeric',
-				timeZone: 'UTC',
-			}).format(new Date(`${explanation.day}T12:00:00Z`));
-			return `Ce billet est pour le ${label}.`;
+			return `Ce billet est pour le ${longDay(explanation.day)}.`;
 		}
 		default:
 			return 'Billet inconnu.';

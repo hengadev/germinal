@@ -404,7 +404,7 @@ describe('overlap detection', () => {
 			{ serviceIndex: 0, seatingIndex: 1, start: '13:00', previousEnd: '13:30' },
 		]);
 		expect(formatSeatingOverlapWarning(warnings)).toBe(
-			'Chevauchement de séances dans un même repas : la séance de 13h00 commence avant la fin de la précédente (13h30).'
+			'Chevauchement de séances dans un même repas : la séance de 13\u00a0h\u00a000 commence avant la fin de la précédente (13\u00a0h\u00a030).'
 		);
 	});
 });

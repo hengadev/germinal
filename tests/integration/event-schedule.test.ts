@@ -591,7 +591,7 @@ describe('saveServiceSeatings (admin Seatings editor)', () => {
 			seatings: [seating('12:00', { id: loaded.seatings[0].id })],
 		}]);
 		await expect(attempt).rejects.toBeInstanceOf(SeatingRemovalRefusedError);
-		await expect(attempt).rejects.toThrow(/13h30 du déjeuner .*1 réservation passée/);
+		await expect(attempt).rejects.toThrow(/13\sh\s30 du déjeuner .*1 réservation passée/);
 
 		const [reloaded] = await loadSeatingsEditor(event.id);
 		expect(reloaded.defaultDurationMinutes).toBe(90);
@@ -754,7 +754,7 @@ describe('saveServiceSeatings (admin Seatings editor)', () => {
 			const attempt = saveVenueCapacity(event.id, 8);
 			await expect(attempt).rejects.toBeInstanceOf(SeatingCapacityRefusedError);
 			await expect(attempt).rejects.toThrow(
-				/séance de 19h00 du dîner du mercredi 10 juin 2099 \(9 places déjà réservées, capacité du lieu demandée : 8\)/
+				/séance de 19\sh\s00 du dîner du mercredi 10 juin 2099 \(9 places déjà réservées, capacité du lieu demandée : 8\)/
 			);
 
 			expect(await venueCapacityOf(event.id)).toBe(20);

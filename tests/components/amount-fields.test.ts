@@ -87,11 +87,11 @@ describe('the promo codes of an Event', () => {
 		render(WithToasts, { component: PromoCodes, data: { event: { timeZone, currency: 'EUR' }, promoCodes } });
 
 	it.each([
-		['Europe/Paris', '15 janv. 2027 à 23:59'],
-		['Europe/London', '15 janv. 2027 à 22:59'],
+		['Europe/Paris', '15 janv. 2027 à 23 h 59'],
+		['Europe/London', '15 janv. 2027 à 22 h 59'],
 	])('shows when a code ends on the clock of an Event in %s', (timeZone, shown) => {
 		draw(timeZone, [code('2027-01-15T22:59:00.000Z')]);
-		expect(text()).toContain(shown);
+		expect(text().replaceAll('\u00a0', ' ')).toContain(shown);
 	});
 
 	async function open(kind: 'Pourcentage' | 'Montant fixe') {

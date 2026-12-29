@@ -11,6 +11,7 @@
 	import { untrack } from 'svelte';
 	import { CalendarRange, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
 	import { WEEKDAYS, datesBetween, frDay, frMonth, weekdayOf, type Programme } from './programme.svelte';
+	import { capital, plain } from '#lib/utils/french-dates.ts';
 
 	let {
 		programme,
@@ -160,7 +161,7 @@
 			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="p-2 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronLeft size={18} />
 			</button>
-			<h3 class="min-w-32 text-center text-sm font-semibold capitalize" aria-live="polite">{frMonth(year, month)}</h3>
+			<h3 class="min-w-32 text-center text-sm font-semibold" aria-live="polite">{capital(frMonth(year, month))}</h3>
 			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="p-2 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronRight size={18} />
 			</button>
@@ -231,7 +232,7 @@
 					role="button"
 					tabindex={isDay || editable ? 0 : -1}
 					aria-pressed={isDay && selected.includes(date)}
-					aria-label="{frDay(date, 'long')}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}"
+					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}"
 					onpointerdown={(e) => down(date, e)}
 					onpointerenter={() => {
 						hovered = date;
@@ -261,7 +262,7 @@
 								e.stopPropagation();
 								remove([date]);
 							}}
-							aria-label="Retirer le {frDay(date, 'long')}"
+							aria-label="Retirer le {plain(frDay(date, 'long'))}"
 							title="Retirer ce jour"
 							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-muted-foreground hover:text-red-600 hover:border-red-400 cursor-pointer"
 						>

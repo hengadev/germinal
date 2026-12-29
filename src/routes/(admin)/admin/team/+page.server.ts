@@ -270,7 +270,7 @@ export const actions: Actions = {
 				talentCount: 0,
 			} as typeof MOCK_TALENT_CATEGORIES[number];
 			MOCK_TALENT_CATEGORIES.push(newCategory);
-			return { success: `Catégorie "${displayNameEn}" créée avec succès` };
+			return { success: `Catégorie "${displayNameFr}" créée avec succès` };
 		}
 
 		const { createTalentCategory } = await import('#lib/server/services/talent-categories.ts');
@@ -283,7 +283,7 @@ export const actions: Actions = {
 				sortOrder: sortOrder ? parseInt(sortOrder.toString()) : 0,
 				published,
 			});
-			return { success: `Catégorie "${displayNameEn}" créée avec succès` };
+			return { success: `Catégorie "${displayNameFr}" créée avec succès` };
 		} catch (error) {
 			logger.error({ err: error }, 'Error creating talent category');
 			return fail(500, { error: 'Impossible de créer la catégorie. Le slug est peut-être déjà utilisé.', field: 'slug' });
@@ -325,7 +325,7 @@ export const actions: Actions = {
 				published,
 				updatedAt: new Date(),
 			} as typeof MOCK_TALENT_CATEGORIES[number];
-			return { success: `Catégorie "${displayNameEn}" mise à jour` };
+			return { success: `Catégorie "${displayNameFr}" mise à jour` };
 		}
 
 		const { updateTalentCategory } = await import('#lib/server/services/talent-categories.ts');
@@ -338,7 +338,7 @@ export const actions: Actions = {
 				sortOrder: sortOrder ? parseInt(sortOrder.toString()) : 0,
 				published,
 			});
-			return { success: `Catégorie "${displayNameEn}" mise à jour` };
+			return { success: `Catégorie "${displayNameFr}" mise à jour` };
 		} catch (error) {
 			logger.error({ err: error }, 'Error updating talent category');
 			return fail(500, { error: 'Impossible de mettre à jour la catégorie' });
@@ -358,7 +358,7 @@ export const actions: Actions = {
 			const category = MOCK_TALENT_CATEGORIES[idx];
 			if (category.talentCount > 0) return fail(400, { error: 'Impossible de supprimer une catégorie contenant des talents' });
 			MOCK_TALENT_CATEGORIES.splice(idx, 1);
-			return { success: `Catégorie "${category.displayNameEn}" supprimée` };
+			return { success: `Catégorie "${category.displayNameFr || category.displayNameEn}" supprimée` };
 		}
 
 		const { deleteTalentCategory } = await import('#lib/server/services/talent-categories.ts');

@@ -12,24 +12,13 @@
 	} from '@lucide/svelte';
 	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
 	import { formatAmounts } from '#lib/utils/analytics.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { dateTime, wholeHours } from '#lib/utils/french-dates.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 
 	let creating = $state(false);
-
-	function formatCurrency(cents: number, currency = 'EUR'): string {
-		return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100);
-	}
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
 
 	function timeAgo(dateStr: string): string {
 		const diff = Date.now() - new Date(dateStr).getTime();
@@ -37,9 +26,9 @@
 		const hours = Math.floor(diff / 3600000);
 		const days = Math.floor(diff / 86400000);
 		if (minutes < 1) return "à l'instant";
-		if (minutes < 60) return `il y a ${minutes}m`;
-		if (hours < 24) return `il y a ${hours}h`;
-		return `il y a ${days}j`;
+		if (minutes < 60) return `il y a ${minutes}\u00a0min`;
+		if (hours < 24) return `il y a ${hours}\u00a0h`;
+		return `il y a ${days}\u00a0j`;
 	}
 
 	function fillRate(total: number, reserved: number): number {
@@ -146,7 +135,7 @@
 		<div class="bg-background rounded-lg border border-border-card p-5">
 			<div class="flex items-center gap-2 mb-3">
 				<Ticket size={16} class="text-muted-foreground" />
-				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Billets (7j)</span>
+				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Billets (7 j)</span>
 			</div>
 			<div class="text-2xl font-bold text-foreground">{data.stats.ticketsThisWeek}</div>
 		</div>
@@ -202,13 +191,13 @@
 									<div class="text-xs text-muted-foreground mt-0.5 truncate">
 										{booking.eventTitle}
 										{#if booking.sessionTitle}
-											· {booking.sessionTitle}
+											· {wholeHours(booking.sessionTitle)}
 										{/if}
 									</div>
 								</div>
 								<div class="flex-shrink-0 text-right">
 									<div class="text-sm font-semibold text-foreground tabular-nums">
-										{formatCurrency(booking.totalAmount, booking.currency)}
+										{formatCurrency(booking.totalAmount, booking.currency, 'fr-FR')}
 									</div>
 									<div class="text-xs text-muted-foreground mt-0.5">
 										{booking.quantity} billet{booking.quantity > 1 ? 's' : ''} · {timeAgo(booking.confirmedAt)}
@@ -251,7 +240,7 @@
 						<div class="px-6 py-4">
 							<div class="font-medium text-foreground text-sm truncate">{session.eventTitle}</div>
 							<div class="text-xs text-muted-foreground mt-0.5 mb-3">
-								{session.sessionTitle} · {formatDate(session.startTime)}
+								{wholeHours(session.sessionTitle)}{#if session.titled}{' '}· {dateTime(session.startTime, session.timeZone)}{/if}
 							</div>
 							<div class="flex items-center justify-between text-xs mb-1.5">
 								<span class="text-muted-foreground">
@@ -262,7 +251,7 @@
 									{/if}
 								</span>
 								{#if fill !== null}
-									<span class="font-medium text-foreground">{fill}%</span>
+									<span class="font-medium text-foreground">{fill}&nbsp;%</span>
 								{/if}
 							</div>
 							{#if fill !== null}

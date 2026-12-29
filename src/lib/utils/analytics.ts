@@ -74,11 +74,13 @@ export interface AnalyticsMetrics {
 
 export type AnalyticsFigure = { key: string; label: string; sub: string; href?: string } & (
 	| { money: CurrencyAmount[] }
-	/** As both write it. */
-	| { text: string }
+	/** As the file writes it, and as the page does where French differs: « 2,7 % ». */
+	| { text: string; shown?: string }
 );
 
 const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+
+const oneDecimal = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
 
 export function analyticsFigures(metrics: AnalyticsMetrics): AnalyticsFigure[] {
 	const { successfulPayments, refundedPayments } = metrics;
@@ -99,8 +101,18 @@ export function analyticsFigures(metrics: AnalyticsMetrics): AnalyticsFigure[] {
 			label: 'Taux de Remboursement',
 			sub: `${refundedPayments} remboursement(s)`,
 			text: `${(ratio(refundedPayments, successfulPayments + refundedPayments) * 100).toFixed(1)}%`,
+			shown: ratio(refundedPayments, successfulPayments + refundedPayments).toLocaleString('fr-FR', {
+				style: 'percent',
+				...oneDecimal,
+			}),
 		},
-		{ key: 'tickets-per-order', label: 'Billets / Commande', sub: 'en moyenne', text: ratio(metrics.ticketsInOrders, successfulPayments).toFixed(1) },
+		{
+			key: 'tickets-per-order',
+			label: 'Billets / Commande',
+			sub: 'en moyenne',
+			text: ratio(metrics.ticketsInOrders, successfulPayments).toFixed(1),
+			shown: ratio(metrics.ticketsInOrders, successfulPayments).toLocaleString('fr-FR', oneDecimal),
+		},
 		{ key: 'comps', label: 'Invitations', sub: 'billets offerts, hors paiement', text: String(metrics.compReservations) },
 	];
 }

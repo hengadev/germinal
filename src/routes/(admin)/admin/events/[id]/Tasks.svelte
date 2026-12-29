@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dateTime } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
     import { enhance } from "$app/forms";
     import { browser } from "$app/env";
@@ -320,13 +321,8 @@
 
     function formatDate(date: Date | string | null): string {
         if (!date) return 'Aucune date d\'échéance';
-        return new Date(date).toLocaleDateString("fr-FR", {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: zone
-        });
+        // On the Event's clock, as it was typed.
+        return dateTime(new Date(date), zone);
     }
 </script>
 

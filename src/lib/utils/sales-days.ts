@@ -2,7 +2,7 @@
  * The days and weeks of the figures of a period, on the Paris calendar: a sale
  * at 23:30 in Paris is of that day, whatever the date is in UTC.
  */
-import { addDays, DEFAULT_EVENT_TIME_ZONE, dayOf, dayStart, formatDayKey } from './event-time.ts';
+import { addDays, DEFAULT_EVENT_TIME_ZONE, dayOf, dayStart } from './event-time.ts';
 
 /** The last `days` Days, today included: its first Day, and the instant it starts. */
 export function lastDays(days: number, now: Date): { from: string; to: string; since: Date } {
@@ -49,9 +49,7 @@ export const WEEKS_BEYOND_DAYS = 60;
 export const PHONE_WEEKS_BEYOND_DAYS = 15;
 
 /** « 21 déc. », with the year where several are on the same axis. */
-export function shortDay(day: string, withYear: boolean): string {
-	return formatDayKey(day, 'fr', { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }) });
-}
+export { shortDay } from './french-dates.ts';
 
 /**
  * The top of the scale of a chart, in cents: a round amount at or above the

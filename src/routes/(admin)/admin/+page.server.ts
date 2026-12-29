@@ -3,7 +3,8 @@ import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import { lastDays } from '#lib/utils/sales-days.ts';
 import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
@@ -23,7 +24,11 @@ interface UpcomingSession {
 	id: string;
 	eventTitle: string;
 	sessionTitle: string;
+	/** Without a title of its own, the name already says the Day and hour. */
+	titled: boolean;
 	startTime: string;
+	/** The Event's clock, which the start is read on. */
+	timeZone: string;
 	/** Null on a Seating without a limit (ADR 0009). */
 	totalCapacity: number | null;
 	/** Seats held by pending, processing and confirmed Reservations. */
@@ -78,8 +83,8 @@ async function getMockDashboardData() {
 		return {
 			id: r.id,
 			guestName: r.guestName,
-			eventTitle: event?.titleEn ?? 'Unknown Event',
-			sessionTitle: session ? seatingTitle(session, 'en', { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : 'Unknown Session',
+			eventTitle: adminEventTitle(event ?? {}),
+			sessionTitle: session ? adminSeatingTitle(session, { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : '',
 			quantity: r.quantity,
 			totalAmount: r.totalAmount,
 			currency: r.currency,
@@ -94,9 +99,11 @@ async function getMockDashboardData() {
 			const event = MOCK_EVENTS.find((e) => e.id === s.eventId);
 			return {
 				id: s.id,
-				eventTitle: event?.titleEn ?? 'Unknown Event',
-				sessionTitle: seatingTitle(s, 'en', { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }),
+				eventTitle: adminEventTitle(event ?? {}),
+				sessionTitle: adminSeatingTitle(s, { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }),
+				titled: hasOwnTitle(s),
 				startTime: new Date(s.startTime).toISOString(),
+				timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
 				totalCapacity: s.totalCapacity,
 				reservedSeats: s.totalCapacity - s.availableCapacity,
 				priceAmount: s.priceAmount,
@@ -147,7 +154,7 @@ async function getDbDashboardData() {
 		with: {
 			eventSession: {
 				with: {
-					event: { columns: { id: true, titleEn: true, timeZone: true } }
+					event: { columns: { id: true, titleEn: true, titleFr: true, timeZone: true } }
 				}
 			}
 		}
@@ -156,8 +163,8 @@ async function getDbDashboardData() {
 	const recentBookings: RecentBooking[] = recentConfirmedDetailed.map((r) => ({
 		id: r.id,
 		guestName: r.guestName,
-		eventTitle: r.eventSession?.event?.titleEn ?? 'Unknown Event',
-		sessionTitle: r.eventSession ? seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : 'Unknown Session',
+		eventTitle: adminEventTitle(r.eventSession?.event ?? {}),
+		sessionTitle: r.eventSession ? adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : '',
 		quantity: r.quantity,
 		totalAmount: r.totalAmount,
 		currency: r.currency,
@@ -169,7 +176,7 @@ async function getDbDashboardData() {
 		orderBy: [asc(eventSessions.startTime)],
 		limit: 3,
 		with: {
-			event: { columns: { id: true, titleEn: true, timeZone: true } }
+			event: { columns: { id: true, titleEn: true, titleFr: true, timeZone: true } }
 		}
 	});
 
@@ -193,18 +200,22 @@ async function getDbDashboardData() {
 		: [];
 	const reservedBySession = new Map(reservedRows.map((row) => [row.sessionId, row.seats]));
 
-	const upcomingSessions: UpcomingSession[] = upcomingDetailed.map((s) => ({
-		id: s.id,
-		eventTitle: (s as typeof s & { event: { titleEn: string } | null }).event?.titleEn ?? 'Unknown Event',
-		sessionTitle: seatingTitle(s, 'en', {
-			timeZone: (s as typeof s & { event: { timeZone: string } | null }).event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
-		}),
-		startTime: s.startTime.toISOString(),
-		totalCapacity: s.totalCapacity,
-		reservedSeats: reservedBySession.get(s.id) ?? 0,
-		priceAmount: upcomingPrices.get(s.id)?.amount ?? null,
-		currency: upcomingPrices.get(s.id)?.currency ?? 'EUR'
-	}));
+	const upcomingSessions: UpcomingSession[] = upcomingDetailed.map((s) => {
+		const event = (s as typeof s & { event: { titleEn: string | null; titleFr: string | null; timeZone: string } | null }).event;
+		const timeZone = event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE;
+		return {
+			id: s.id,
+			eventTitle: adminEventTitle(event ?? {}),
+			sessionTitle: adminSeatingTitle(s, { timeZone }),
+			titled: hasOwnTitle(s),
+			startTime: s.startTime.toISOString(),
+			timeZone,
+			totalCapacity: s.totalCapacity,
+			reservedSeats: reservedBySession.get(s.id) ?? 0,
+			priceAmount: upcomingPrices.get(s.id)?.amount ?? null,
+			currency: upcomingPrices.get(s.id)?.currency ?? 'EUR'
+		};
+	});
 
 	return {
 		stats: { bookedThisWeek, paidOnlineThisWeek, ticketsThisWeek, upcomingSessionsCount, pendingReservationsCount },

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { Search, Gift, Plus } from '@lucide/svelte';
@@ -17,13 +18,7 @@
 	const uid = $props.id();
 	const toast = getToastContext();
 
-	function formatDate(dateString: string | Date): string {
-		return new Date(dateString).toLocaleDateString('fr-FR', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
+	const formatDate = (value: string | Date) => shortDate(new Date(value), PARIS);
 
 	const statusOptions: { value: string; label: string }[] = [
 		{ value: '', label: 'Toutes sauf annulées' },

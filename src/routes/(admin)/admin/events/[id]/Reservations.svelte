@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Eye, CheckCircle2, Clock, XCircle, AlertCircle, Search, Calendar, User, Mail, Ticket, CreditCard, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import {
 		balanceToCollect,
@@ -84,25 +85,6 @@
 	let seatingBalanceTotal = $derived(
 		seatingFilter === 'all' ? null : totalBalanceToCollect(filteredReservations())
 	);
-
-	// Format date and time
-	function formatDateTime(dateString: string): string {
-		return new Date(dateString).toLocaleString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function formatDate(dateString: string): string {
-		return new Date(dateString).toLocaleDateString('en-US', {
-			month: 'short',
-			day: 'numeric',
-			year: 'numeric'
-		});
-	}
 </script>
 
 <!-- Filters and Search -->
@@ -162,7 +144,7 @@
 			<span>
 				Reste à encaisser sur place (réservations confirmées) :
 				<span class="font-semibold text-foreground">
-					{formatCurrency(seatingBalanceTotal, filteredReservations()[0].currency)}
+					{formatCurrency(seatingBalanceTotal, filteredReservations()[0].currency, 'fr-FR')}
 				</span>
 			</span>
 		{/if}
@@ -239,10 +221,12 @@
 						</td>
 						<td class="px-6 py-4">
 							<div class="text-sm">
-								<div class="font-medium text-foreground">{reservation.sessionTitle}</div>
-								<div class="text-muted-foreground text-xs mt-1">
-									{formatDate(reservation.sessionStartTime)}
-								</div>
+								<div class="font-medium text-foreground">{wholeHours(reservation.sessionTitle)}</div>
+								{#if reservation.titled}
+									<div class="text-muted-foreground text-xs mt-1">
+										{shortDate(reservation.sessionStartTime, data.event.timeZone)}
+									</div>
+								{/if}
 							</div>
 						</td>
 						<td class="px-6 py-4">
@@ -255,7 +239,7 @@
 									{reservation.arrived} / {reservation.quantity} arrivés
 								</div>
 								<div class="text-foreground">
-									{formatCurrency(reservation.totalAmount, reservation.currency)}
+									{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 								</div>
 							</div>
 						</td>
@@ -264,7 +248,7 @@
 								{#if balance === null}
 									<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
 								{:else}
-									<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency)}</span>
+									<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency, 'fr-FR')}</span>
 								{/if}
 							</td>
 						{/if}
@@ -306,7 +290,7 @@
 						</td>
 						<td class="px-6 py-4">
 							<div class="text-sm text-foreground-alt">
-								{formatDateTime(reservation.createdAt)}
+								{dateTime(reservation.createdAt, PARIS)}
 							</div>
 						</td>
 						<td class="px-6 py-4">
@@ -377,7 +361,7 @@
 				<div class="grid grid-cols-2 gap-3 mb-3">
 					<div>
 						<div class="text-xs text-muted-foreground">Session</div>
-						<div class="text-sm font-medium text-foreground truncate">{reservation.sessionTitle}</div>
+						<div class="text-sm font-medium text-foreground truncate">{wholeHours(reservation.sessionTitle)}</div>
 					</div>
 					<div>
 						<div class="text-xs text-muted-foreground">Tickets</div>
@@ -389,14 +373,14 @@
 					<div>
 						<div class="text-xs text-muted-foreground">Total</div>
 						<div class="text-sm font-medium text-foreground">
-							{formatCurrency(reservation.totalAmount, reservation.currency)}
+							{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 						</div>
 					</div>
 					{#if showsBalance}
 						<div>
 							<div class="text-xs text-muted-foreground">Reste à régler</div>
 							<div class="text-sm font-medium text-foreground">
-								{balance === null ? '—' : formatCurrency(balance, reservation.currency)}
+								{balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR')}
 							</div>
 						</div>
 					{/if}
@@ -410,7 +394,7 @@
 
 				<div class="flex items-center justify-between pt-3 border-t border-border-card">
 					<div class="text-xs text-muted-foreground">
-						{formatDateTime(reservation.createdAt)}
+						{dateTime(reservation.createdAt, PARIS)}
 					</div>
 					<a
 						href="/admin/reservations/{reservation.id}"

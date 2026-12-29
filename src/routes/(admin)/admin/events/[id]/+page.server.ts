@@ -17,7 +17,6 @@ import {
 	saveServiceSeatings,
 	ScheduleSaveRefusedError,
 	seatingsPayloadErrorMessage,
-	seatingTitle,
 	TIME_ZONE_ERROR_MESSAGE,
 	VENUE_CAPACITY_ERROR_MESSAGE,
 	type ParsedServiceSeatings,
@@ -38,6 +37,8 @@ import {
 } from '#lib/server/services/event-draft.ts';
 import { fillEnglish } from '#lib/server/services/event-translation.ts';
 import { isPortfolioOnly } from '#lib/utils/event-access.ts';
+import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { fillProgrammeEnglish } from '#lib/server/services/programme-translation.ts';
 import { translateExtras, translatePricing, type StoredPricingText } from '#lib/server/services/pricing-translation.ts';
 import { translateSeatings } from '#lib/server/services/seating-translation.ts';
@@ -220,9 +221,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 					status: r.status,
 					createdAt: r.createdAt,
 					confirmedAt: r.confirmedAt,
-					eventTitle: evt?.titleEn || '',
+					eventTitle: adminEventTitle(evt ?? {}),
+					searchAlso: [evt?.titleEn, session?.titleEn],
 					seatingId: r.eventSessionId,
-					sessionTitle: session ? seatingTitle(session, 'en', { timeZone: event.timeZone }) : '',
+					sessionTitle: session ? adminSeatingTitle(session, { timeZone: event.timeZone }) : '',
+					titled: Boolean(session) && hasOwnTitle(session!),
 					sessionStartTime: session?.startTime?.toISOString() || '',
 					paymentStatus: r.paymentStatus,
 					isComp: (r as { isComp?: boolean }).isComp ?? false,
@@ -346,6 +349,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 						columns: {
 							id: true,
 							titleEn: true,
+							titleFr: true,
 							startTime: true
 						}
 					},
@@ -452,9 +456,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				status: r.status,
 				createdAt: r.createdAt.toISOString(),
 				confirmedAt: r.confirmedAt?.toISOString(),
-				eventTitle: event.titleEn,
+				eventTitle: adminEventTitle(event),
+				searchAlso: [event.titleEn, r.eventSession.titleEn],
 				seatingId: r.eventSessionId,
-				sessionTitle: seatingTitle(r.eventSession, 'en', { timeZone: event.timeZone }),
+				sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: event.timeZone }),
+				titled: hasOwnTitle(r.eventSession),
 				sessionStartTime: r.eventSession.startTime.toISOString(),
 				paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
 				isComp: r.isComp,

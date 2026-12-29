@@ -59,9 +59,9 @@ describe('the head of the Event page', () => {
 			]
 		});
 
-		expect(read()).toContain('Du 31 décembre 2026 au 1 janvier 2027');
+		expect(read()).toContain('Du 31 décembre 2026 au 1er janvier 2027');
 		expect(read()).toContain('Jeu. 31 déc. · Dîner : 19 h 00 et 21 h 15');
-		expect(read()).toContain('Ven. 1 janv. · Déjeuner : 12 h 00 · Dîner : 19 h 00 et 21 h 15');
+		expect(read()).toContain('Ven. 1er janv. · Déjeuner : 12 h 00 · Dîner : 19 h 00 et 21 h 15');
 	});
 
 	it('does not promise the days between two that are apart', () => {

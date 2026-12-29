@@ -72,7 +72,7 @@
 			label: figure.label,
 			sub: figure.sub,
 			href: figure.href,
-			value: 'money' in figure ? formatAmounts(figure.money) : figure.text
+			value: 'money' in figure ? formatAmounts(figure.money) : (figure.shown ?? figure.text)
 		}))
 	);
 </script>
@@ -97,7 +97,7 @@
 								? 'bg-foreground text-background'
 								: 'text-foreground-alt hover:opacity-90'}"
 						>
-							{range === 'all' ? 'Tout' : range === '7d' ? '7j' : range === '30d' ? '30j' : '90j'}
+							{range === 'all' ? 'Tout' : range === '7d' ? '7\u00a0j' : range === '30d' ? '30\u00a0j' : '90\u00a0j'}
 						</button>
 					{/each}
 				</div>
@@ -196,7 +196,7 @@
 								<div class="ml-auto flex items-center gap-4 text-sm whitespace-nowrap">
 									<span class="text-muted-foreground">{status.count} paiement{status.count > 1 ? 's' : ''}</span>
 									<span class="font-semibold text-foreground tabular-nums">{formatAmounts(status.amounts)}</span>
-									<span class="text-muted-foreground w-8 text-right tabular-nums">{status.percentage.toFixed(0)}%</span>
+									<span class="text-muted-foreground w-10 text-right tabular-nums">{status.percentage.toFixed(0)}&nbsp;%</span>
 								</div>
 							</div>
 							<div class="w-full bg-muted rounded-full h-1.5">
@@ -277,7 +277,7 @@
 												style="width: {event.share}%; background: var(--foreground); opacity: 0.7"
 											></div>
 										</div>
-										<span class="text-xs text-muted-foreground tabular-nums w-7 text-right">{event.share}%</span>
+										<span class="text-xs text-muted-foreground tabular-nums w-10 text-right">{event.share}&nbsp;%</span>
 									</div>
 								</td>
 							</tr>

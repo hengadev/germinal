@@ -165,7 +165,7 @@ describe('in the admin area', () => {
 	it('a deposit given back in part is not listed as « Aucun » payment', () => {
 		const booking = (id: string, paymentStatus: string) => ({
 			id, paymentStatus, status: 'confirmed', guestName: id, guestEmail: `${id}@example.com`, quantity: 2, totalAmount: 5000, depositAmount: 4000, balanceAmount: 1000,
-			currency: 'EUR', eventTitle: 'Dîner', sessionTime: '2099-01-22T18:30:00Z', createdAt: '2099-01-01T10:00:00Z',
+			currency: 'EUR', eventTitle: 'Dîner', sessionTitle: 'Dîner', sessionStartTime: '2099-01-22T18:30:00Z', timeZone: 'Europe/Paris', createdAt: '2099-01-01T10:00:00Z',
 		});
 		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], events: [], sessions: [], seatings: [] } } as never);
 		// In the table of a computer, and in the card of a phone.

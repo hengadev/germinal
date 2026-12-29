@@ -180,7 +180,7 @@ describe('an Event of 1 000 € paid, 96 € given back in full and 28,50 € in
 		expect(page).toContain('875,50 € Payé en ligne');
 		expect(page).toContain('11 Places vendues');
 		expect(page).toContain('2 Paiements Réussis');
-		expect(page).toContain('1 Braises 875,50 € 11 2 100%');
+		expect(page).toContain('1 Braises 875,50 € 11 2 100 %');
 	});
 
 	it('brings 875.50 in both files', async () => {
@@ -262,8 +262,8 @@ describe('an Event paid in every way', () => {
 		expect(page).toContain('15 Places vendues');
 		// The one given back in full, the one that failed and the one under way are not among them.
 		expect(page).toContain('7 Paiements Réussis sur 10 total');
-		expect(page).toContain('Table d’hiver 375,50 € 12 5 97%');
-		expect(page).toContain('Table d’hiver 150,00 $US 2 1 100%');
+		expect(page).toContain('Table d’hiver 375,50 € 12 5 97 %');
+		expect(page).toContain('Table d’hiver 150,00 $US 2 1 100 %');
 	});
 
 	it('the file of Bilan: one line per currency, nothing taken off twice', async () => {

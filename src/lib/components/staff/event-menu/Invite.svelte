@@ -16,6 +16,8 @@
 	import SheetMessage from '#lib/components/staff/SheetMessage.svelte';
 	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
 	import { inviteForm, closeInviteForm } from './invite-form.svelte';
+	import { dayOf } from '#lib/utils/event-time.ts';
+	import { capital, formatDay, hourOf } from '#lib/utils/french-dates.ts';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
 
 	let { seatings, timeZone }: { seatings: StaffInviteSeating[]; timeZone: string } = $props();
@@ -39,7 +41,7 @@
 	let locale = $state('fr');
 
 	// Le jour en cours sur l'horloge de l'événement, pour le mettre en avant.
-	const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+	const today = dayOf(new Date(), timeZone);
 
 	// Séances groupées par Jour puis Service (« samedi 31 octobre » → Dîner → 19 h 00).
 	const groups = $derived.by(() => {
@@ -62,23 +64,8 @@
 		}));
 	});
 
-	function dayLabel(d: string): string {
-		return new Intl.DateTimeFormat('fr-FR', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			timeZone: 'UTC'
-		}).format(new Date(`${d}T12:00:00Z`));
-	}
-	function timeLabel(s: StaffInviteSeating): string {
-		return new Intl.DateTimeFormat('fr-FR', {
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone
-		})
-			.format(new Date(s.startTime))
-			.replace(':', ' h ');
-	}
+	const dayLabel = (d: string) => capital(formatDay(d, { weekday: 'long', day: 'numeric', month: 'long' }));
+	const timeLabel = (s: StaffInviteSeating) => hourOf(s.startTime, timeZone);
 	const kindLabel = (kind: 'lunch' | 'dinner') => (kind === 'lunch' ? 'Déjeuner' : 'Dîner');
 
 	// Ouvrir la feuille : la première séance non complète est choisie.
@@ -196,7 +183,7 @@
 					<legend class={LABEL}>Séance</legend>
 					{#each groups as { dayDate, services } (dayDate)}
 						<div>
-							<p class="mb-1 text-sm font-medium capitalize text-foreground">
+							<p class="mb-1 text-sm font-medium text-foreground">
 								{dayLabel(dayDate)}{dayDate === today ? ' (aujourd’hui)' : ''}
 							</p>
 							{#each services as [kind, list] (kind)}

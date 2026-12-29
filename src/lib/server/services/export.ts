@@ -4,18 +4,14 @@ import { eq, and, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { arrivedByReservation } from './check-ins';
 import { giftCardPaidAtDoor } from './door-payments';
 import { env } from '../env';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle, seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
+import { dayOf } from '#lib/utils/event-time.ts';
+import { fileDateTime, PARIS } from '#lib/utils/french-dates.ts';
 import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
 import { analyticsFigures, RANGE_DAYS, type DateRange } from '#lib/utils/analytics.ts';
 import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
 import { getAnalytics } from './analytics';
-
-/**
- * Format date to ISO-like string
- */
-function formatDate(date: Date): string {
-	return date.toISOString().slice(0, 19).replace('T', ' ');
-}
 
 /**
  * Convert data to CSV format — the one CSV writer every export goes through.
@@ -62,7 +58,9 @@ const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
  */
 function formatCellValue(value: unknown): string {
 	if (value === null || value === undefined) return '';
-	if (value instanceof Date) return formatDate(value);
+	// A date of its own (a booking, a payment) is read in Paris time; a
+	// Seating's is written beforehand, on the Event's clock.
+	if (value instanceof Date) return fileDateTime(value, PARIS);
 	if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 	if (typeof value === 'number') return value.toString();
 	const text = String(value);
@@ -114,7 +112,9 @@ export async function exportReservationsToCSV(options: {
 			r.eventSession.event.titleEn?.toLowerCase().includes(query) ||
 			r.eventSession.event.titleFr?.toLowerCase().includes(query) ||
 			seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query) ||
-			seatingTitle(r.eventSession, 'fr', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query)
+			seatingTitle(r.eventSession, 'fr', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query) ||
+			// As the page names it.
+			adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query)
 		);
 	}
 
@@ -160,10 +160,11 @@ export async function exportReservationsToCSV(options: {
 			'Currency': r.currency,
 			'Status': r.status,
 			'Is Comp': r.isComp,
-			'Event': r.eventSession.event.titleEn,
-			'Session': seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }),
-			'Session Start': r.eventSession.startTime,
-			'Session End': r.eventSession.endTime,
+			'Event': adminEventTitle(r.eventSession.event),
+			'Session': adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
+			'Session Start (Event time zone)': fileDateTime(r.eventSession.startTime, r.eventSession.event.timeZone),
+			'Session End (Event time zone)': fileDateTime(r.eventSession.endTime, r.eventSession.event.timeZone),
+			'Event Time Zone': r.eventSession.event.timeZone,
 			'Payment Status': r.payment?.status || (r.isComp ? 'comp' : ''),
 			'Payment Method': r.payment?.stripePaymentMethodId || '',
 			// Dietary Requirements (issue 041): Admin export only.
@@ -196,8 +197,9 @@ export async function exportReservationsToCSV(options: {
 		'Is Comp',
 		'Event',
 		'Session',
-		'Session Start',
-		'Session End',
+		'Session Start (Event time zone)',
+		'Session End (Event time zone)',
+		'Event Time Zone',
 		'Payment Status',
 		'Payment Method',
 		'Dietary Requirements',
@@ -310,9 +312,10 @@ export async function exportWaitlistToCSV(options: { limit?: number } = {}) {
 		'Notified': w.notified,
 		'Notified At': w.notifiedAt,
 		'Expires At': w.expiresAt,
-		'Event': w.eventSession.event.titleEn,
-		'Session': seatingTitle(w.eventSession, 'en', { timeZone: w.eventSession.event.timeZone }),
-		'Session Start': w.eventSession.startTime,
+		'Event': adminEventTitle(w.eventSession.event),
+		'Session': adminSeatingTitle(w.eventSession, { timeZone: w.eventSession.event.timeZone }),
+		'Session Start (Event time zone)': fileDateTime(w.eventSession.startTime, w.eventSession.event.timeZone),
+		'Event Time Zone': w.eventSession.event.timeZone,
 		'Created At': w.createdAt,
 	}));
 
@@ -328,7 +331,8 @@ export async function exportWaitlistToCSV(options: { limit?: number } = {}) {
 		'Expires At',
 		'Event',
 		'Session',
-		'Session Start',
+		'Session Start (Event time zone)',
+		'Event Time Zone',
 		'Created At',
 	];
 
@@ -443,8 +447,8 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 		const currencies = event.money.length > 0 ? event.money : [null];
 		for (const money of currencies) {
 			csvData.push({
-				'Événement': event.titleFr ?? event.titleEn ?? 'Sans titre',
-				'Dernière séance': event.lastSeatingEnd.toISOString().slice(0, 10),
+				'Événement': adminEventTitle(event),
+				'Dernière séance': dayOf(event.lastSeatingEnd, event.timeZone),
 				'Réservés': summary.booked,
 				'Arrivés': summary.checkInUsed ? summary.arrived : 'Pointage non utilisé',
 				'No-shows': summary.checkInUsed ? summary.noShows : 'Pointage non utilisé',
