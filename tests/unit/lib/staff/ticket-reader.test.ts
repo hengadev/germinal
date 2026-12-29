@@ -5,7 +5,7 @@ const library = vi.hoisted(() => ({
 	BarcodeDetector: class {
 		constructor(public options: object) {}
 	},
-	prepareZXingModule: vi.fn(async (_options: object) => ({})),
+	prepareZXingModule: vi.fn(async (_options: { overrides: { wasmBinary: ArrayBuffer } }) => ({})),
 }));
 vi.mock('barcode-detector/ponyfill', () => library);
 
@@ -68,6 +68,7 @@ describe('ticketReader', () => {
 		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
 		server.mockImplementation((_, options) => new Promise((_, reject) => options!.signal!.addEventListener('abort', () => reject(new Error('given up')))));
 		const asked = (await openApp())();
+		await vi.waitFor(() => expect(server).toHaveBeenCalled());
 		limit.abort();
 		await expect(asked).rejects.toThrow('given up');
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(60_000);
@@ -85,5 +86,30 @@ describe('ticketReader', () => {
 		browserReads([]);
 		await expect((await openApp())()).resolves.toBeInstanceOf(library.BarcodeDetector);
 		expect(server).toHaveBeenCalledOnce();
+	});
+
+	it('keeps its file on the phone, for a page opened without a network', async () => {
+		const files = new Map([['/earlier.wasm', new Response('')]]);
+		vi.stubGlobal('caches', {
+			open: async () => ({
+				match: async (file: string) => files.get(file)?.clone(),
+				keys: async () => [...files.keys()],
+				delete: async (file: string) => files.delete(file),
+				put: async (file: string, answer: Response) => files.set(file, answer),
+			}),
+		});
+		await (await openApp())();
+		expect([...files.keys()]).toEqual([expect.stringMatching(/zxing_reader.*\.wasm/)]);
+
+		vi.resetModules();
+		server.mockRejectedValue(new TypeError('Failed to fetch'));
+		await expect((await openApp())()).resolves.toBeInstanceOf(library.BarcodeDetector);
+		expect(server).toHaveBeenCalledOnce();
+		expect(new Uint8Array(library.prepareZXingModule.mock.calls[1][0].overrides.wasmBinary)).toEqual(bytes);
+	});
+
+	it('reads the tickets all the same on a phone that keeps nothing', async () => {
+		vi.stubGlobal('caches', { open: async () => Promise.reject(new DOMException('', 'SecurityError')) });
+		await expect((await openApp())()).resolves.toBeInstanceOf(library.BarcodeDetector);
 	});
 });

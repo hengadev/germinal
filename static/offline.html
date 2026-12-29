@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- What the service worker shows when a page is opened without a network, on the three
      addresses: it is kept in the browser. It stands alone: no font and no style to load.
+     On the Staff app's, scripts/door-page.ts adds what opens the door during a Day.
      French first, then English. The same look as src/error.html. -->
 <html lang="fr">
 	<head>
@@ -80,9 +81,13 @@
 		<script>
 			// The page opens by itself. The browser does not always know that the network is back,
 			// so the server is asked too.
-			const retry = () => document.querySelector('a').click();
+			const link = document.querySelector('a');
+			// In the Staff app, the door may have taken the place of this page (scripts/door-page.ts):
+			// it opens the page asked for by itself, when nobody is being let in.
+			const retry = () => link.isConnected && link.click();
 			addEventListener('online', retry);
-			setInterval(async () => {
+			const asking = setInterval(async () => {
+				if (!link.isConnected) return clearInterval(asking);
 				const answer = await fetch('/robots.txt', { method: 'HEAD', cache: 'no-store' }).catch(() => null);
 				if (answer?.ok) retry();
 			}, 10000);

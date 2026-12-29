@@ -121,6 +121,9 @@ export async function keepArrival(
 	}
 }
 
+/** Whether the phone has written them all: one that is only in memory goes with the page. */
+export const allWritten = () => STORES.every((store) => unwritten[store].size === 0);
+
 /** The arrivals waiting, of every account, oldest first. */
 export async function getArrivalQueue(): Promise<ArrivalEntry[]> {
 	await refreshQueueState();
