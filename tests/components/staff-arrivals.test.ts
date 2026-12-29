@@ -73,7 +73,7 @@ function drawLayout(user: object = camille) {
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>Mes tâches</p>' })),
 	});
-	// Drawn for a phone and for a computer: here the phone.
+	// The sidebar of a computer says it too: here the phone.
 	const header = within(container.querySelector<HTMLElement>('header')!);
 	return { said: () => header.getByRole('status').textContent!.replace(/\s+/g, ' ').trim() };
 }
@@ -379,7 +379,7 @@ describe('« À vérifier »', () => {
 });
 
 const menu = async () => {
-	await fireEvent.keyDown(screen.getAllByRole('button', { name: 'Menu' })[0], { key: 'Enter' });
+	await fireEvent.keyDown(within(screen.getByRole('banner')).getByRole('button', { name: 'Menu' }), { key: 'Enter' });
 	await seconds(0.1);
 	// The sidebar says the same: here the entry of the menu.
 	await fireEvent.click(screen.getByText('Se déconnecter', { selector: '[role="menuitem"]' }));

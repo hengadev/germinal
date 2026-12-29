@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Toaster from '../../src/lib/components/toast/Toaster.svelte';
 import AsksForToast from './AsksForToast.svelte';
+import PageOfTests from './PageOfTests.svelte';
+import WithToaster from './WithToaster.svelte';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
@@ -55,12 +57,45 @@ describe('the place of the toasts', () => {
 	it('is known to screen readers before the first one, which is then read aloud', () => {
 		render(WithToasts, { component: Toaster });
 
-		expect(screen.getByRole('status').textContent?.trim()).toBe('');
+		expect(screen.getByRole('status').textContent).toBe('');
+		expect(screen.getByRole('alert').textContent).toBe('');
 	});
 
 	it('can be above the bottom bar of a phone', () => {
 		render(WithToasts, { component: Toaster, bottomOffset: '5rem' });
 
-		expect(screen.getByRole('status')).toHaveStyle({ bottom: '5rem' });
+		const stack = screen.getByRole('status').parentElement!;
+		expect(stack.style.getPropertyValue('--toasts-bottom')).toBe('5rem');
+		expect(stack).toHaveClass('bottom-[var(--toasts-bottom)]', 'lg:bottom-4');
+	});
+});
+
+describe('the stack', () => {
+	const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+	/** What is said, from the bottom up: the place counts, not the area. */
+	const stack = () =>
+		[...document.querySelectorAll<HTMLElement>('[role="status"] > *, [role="alert"] > *')]
+			.sort((a, b) => Number(a.style.order) - Number(b.style.order))
+			.map((toast) => toast.querySelector('p')!.textContent);
+
+	beforeEach(() => {
+		// The browser of the tests moves nothing: a message that leaves is gone at once.
+		Element.prototype.animate = () => ({ cancel() {}, set onfinish(done: () => void) { queueMicrotask(done); } }) as never;
+		render(WithToaster, { component: PageOfTests });
+	});
+
+	it('holds the messages in the order they came, whichever area reads them', async () => {
+		await press('Enregistrer');
+		await press('Refuser');
+		await press('Enregistrer');
+		expect(stack()).toEqual(['Enregistré', 'Refusé', 'Enregistré']);
+	});
+
+	it('keeps the others where they are when one is closed with « Fermer »', async () => {
+		await press('Enregistrer');
+		await press('Refuser');
+		await press('Enregistrer');
+		await fireEvent.click(screen.getAllByRole('button', { name: 'Fermer' })[0]);
+		await waitFor(() => expect(stack()).toEqual(['Refusé', 'Enregistré']));
 	});
 });

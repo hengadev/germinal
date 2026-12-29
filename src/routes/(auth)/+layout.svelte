@@ -8,6 +8,6 @@
     onMount(() => void eraseCopyOver());
 </script>
 
-<div class="back-office contents">
+<main class="back-office">
     {@render children()}
-</div>
+</main>

@@ -39,15 +39,16 @@ function drawLayout({ invite = [], scan = [] }: { invite?: Events; scan?: Events
 		} as never,
 		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
 	});
-	// Everything is drawn twice, for a phone and for a computer: here the phone.
-	return within(container.querySelector<HTMLElement>('.back-office > div')!);
+	return within(container);
 }
+/** The top of the phone. The sidebar of a computer has the same buttons, and the same state of the network. */
+const header = (app: ReturnType<typeof within>) => within(app.getByRole('banner'));
 /** Long enough for what should not happen to have happened. */
 const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** What the messages at the bottom of the phone say. */
-const messages = (phone: ReturnType<typeof within>) => phone.queryAllByText('Réessayez dans un instant.').length;
+const messages = (app: ReturnType<typeof within>) => app.queryAllByText('Réessayez dans un instant.').length;
 /** What stands under « Portail Staff ». */
-const state = (phone: ReturnType<typeof within>) => within(phone.getByRole('banner')).getByRole('status').textContent!.trim();
+const state = (app: ReturnType<typeof within>) => header(app).getByRole('status').textContent!.trim();
 
 beforeEach(() => {
 	vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
@@ -85,29 +86,29 @@ describe('a link', () => {
 	it('opens nothing without a network, and says it once, however many taps', async () => {
 		noNetwork();
 		pageFails();
-		const phone = drawLayout();
+		const app = drawLayout();
 
 		leaveFor('/staff/taches');
-		await waitFor(() => expect(messages(phone)).toBe(1));
-		expect(phone.getByText('Pas de réseau')).toBeInTheDocument();
-		expect(state(phone)).toBe('Hors ligne');
+		await waitFor(() => expect(messages(app)).toBe(1));
+		expect(app.getByText('Pas de réseau')).toBeInTheDocument();
+		expect(state(app)).toBe('Hors ligne');
 
 		leaveFor('/staff/taches');
 		leaveFor('/staff/change-password');
 		await waitFor(() => expect(server).toHaveBeenCalledTimes(2));
-		await vi.waitFor(() => expect(messages(phone)).toBe(1));
+		await vi.waitFor(() => expect(messages(app)).toBe(1));
 		expect(goto).not.toHaveBeenCalled();
-		expect(phone.getByText('La liste des invités')).toBeInTheDocument();
+		expect(app.getByText('La liste des invités')).toBeInTheDocument();
 	});
 
 	it('opens a page that the server fails to draw: that page says why', async () => {
 		pageFails();
-		const phone = drawLayout();
+		const app = drawLayout();
 		leaveFor('/staff/taches');
 
 		await waitFor(() => expect(goto).toHaveBeenCalled());
-		expect(messages(phone)).toBe(0);
-		expect(state(phone)).toBe('');
+		expect(messages(app)).toBe(0);
+		expect(state(app)).toBe('');
 	});
 
 	it('to the page on screen does not add a step to Back', async () => {
@@ -184,10 +185,10 @@ describe('Back', () => {
 	it('keeps the page on screen without a network, and says why', async () => {
 		noNetwork();
 		const went = go();
-		const phone = drawLayout();
+		const app = drawLayout();
 		expect(back()).toBe(false);
 
-		await waitFor(() => expect(messages(phone)).toBe(1));
+		await waitFor(() => expect(messages(app)).toBe(1));
 		expect(went).not.toHaveBeenCalled();
 		// Nothing is let through later either.
 		expect(back()).toBe(false);
@@ -198,7 +199,7 @@ describe('the return of the network', () => {
 	it('is asked for every ten seconds, then the page is read again', async () => {
 		vi.useFakeTimers();
 		noNetwork();
-		const phone = drawLayout();
+		const app = drawLayout();
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(server).not.toHaveBeenCalled();
 
@@ -209,14 +210,14 @@ describe('the return of the network', () => {
 			['/staff/ping', { cache: 'no-store', signal: expect.any(AbortSignal) }],
 			['/staff/ping', { cache: 'no-store', signal: expect.any(AbortSignal) }],
 		]);
-		expect(state(phone)).toBe('Hors ligne');
+		expect(state(app)).toBe('Hors ligne');
 		expect(refreshAll).not.toHaveBeenCalled();
 		// Nobody has tapped anything: nothing to say.
-		expect(messages(phone)).toBe(0);
+		expect(messages(app)).toBe(0);
 
 		network();
 		await vi.advanceTimersByTimeAsync(10_000);
-		expect(state(phone)).toBe('');
+		expect(state(app)).toBe('');
 		expect(refreshAll).toHaveBeenCalledOnce();
 
 		server.mockClear();
@@ -242,10 +243,10 @@ describe('the return of the network', () => {
 	it('is not believed from an answer that is not the app’s, a proxy’s for instance', async () => {
 		vi.useFakeTimers();
 		server.mockImplementation(async () => new Response('Bad Gateway', { status: 502 }));
-		const phone = drawLayout();
+		const app = drawLayout();
 		flushSync(() => (onlineState.online = false));
 		await vi.advanceTimersByTimeAsync(10_000);
-		expect(state(phone)).toBe('Hors ligne');
+		expect(state(app)).toBe('Hors ligne');
 		expect(refreshAll).not.toHaveBeenCalled();
 	});
 });
@@ -284,24 +285,24 @@ describe('what stands under the name of the app', () => {
 		['those of somebody else after them', {}, { pending: 1, others: { count: 2, names: ['Sofiane'] } }, '1 arrivée en attente, 2 arrivées de Sofiane en attente'],
 		['that they leave', {}, { pending: 2, sending: true }, 'Envoi…'],
 	])('%s', async (_what, online, queue, shown) => {
-		const phone = drawLayout();
+		const app = drawLayout();
 		await aMoment();
 		flushSync(() => {
 			Object.assign(onlineState, online);
 			Object.assign(queueState, queue);
 		});
-		expect(state(phone).replaceAll('\u00a0', ' ')).toBe(shown);
+		expect(state(app).replaceAll('\u00a0', ' ')).toBe(shown);
 	});
 
 	it('opens the arrivals that the server has refused', async () => {
-		const phone = drawLayout();
+		const app = drawLayout();
 		await aMoment();
 		flushSync(() => {
 			queueState.conflicts = [
 				{ clientId: 'c1', eventId: 'e1', reservationId: 'r1', guestName: 'Greta Olsen', guests: 2, method: 'manual', queuedAt: '2026-12-26T19:00:00Z', error: 'Cette réservation n’est pas confirmée.' },
 			];
 		});
-		await fireEvent.click(phone.getByRole('button', { name: /1\sà vérifier/ }));
+		await fireEvent.click(header(app).getByRole('button', { name: /1\sà vérifier/ }));
 		expect(await screen.findByText('Greta Olsen')).toBeInTheDocument();
 		expect(screen.getByText('Cette réservation n’est pas confirmée.')).toBeInTheDocument();
 		const hour = settleTimeLabel(new Date('2026-12-26T19:00:00Z'));
@@ -311,9 +312,9 @@ describe('what stands under the name of the app', () => {
 
 describe('« Nouvelle réservation », from another page', () => {
 	const invitation = async () => {
-		const phone = drawLayout({ invite: [{ eventId: 'e1', title: 'Table d’hiver' }] });
-		await fireEvent.click(phone.getByRole('button', { name: 'Nouvelle réservation' }));
-		return phone;
+		const app = drawLayout({ invite: [{ eventId: 'e1', title: 'Table d’hiver' }] });
+		await fireEvent.click(header(app).getByRole('button', { name: 'Nouvelle réservation' }));
+		return app;
 	};
 	afterEach(closeInviteForm);
 
@@ -326,8 +327,8 @@ describe('« Nouvelle réservation », from another page', () => {
 	it('opens nothing without a network', async () => {
 		noNetwork();
 		pageFails();
-		const phone = await invitation();
-		await waitFor(() => expect(messages(phone)).toBe(1));
+		const app = await invitation();
+		await waitFor(() => expect(messages(app)).toBe(1));
 		await aMoment();
 		expect(inviteForm.open).toBe(false);
 		expect(goto).not.toHaveBeenCalled();
@@ -335,34 +336,34 @@ describe('« Nouvelle réservation », from another page', () => {
 });
 
 describe('the menu of the app', () => {
-	const choose = async (phone: ReturnType<typeof within>, name: string) => {
-		await fireEvent.keyDown(phone.getByRole('button', { name: 'Menu' }), { key: 'Enter' });
+	const choose = async (app: ReturnType<typeof within>, name: string) => {
+		await fireEvent.keyDown(header(app).getByRole('button', { name: 'Menu' }), { key: 'Enter' });
 		await fireEvent.click(await screen.findByRole('menuitem', { name }));
 	};
 
 	it('« Actualiser » reads the page again, or says that there is no network', async () => {
-		const phone = drawLayout();
-		await choose(phone, 'Actualiser');
+		const app = drawLayout();
+		await choose(app, 'Actualiser');
 		await waitFor(() => expect(refreshAll).toHaveBeenCalledOnce());
 
 		noNetwork();
 		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-		await choose(phone, 'Actualiser');
-		await waitFor(() => expect(messages(phone)).toBe(1));
+		await choose(app, 'Actualiser');
+		await waitFor(() => expect(messages(app)).toBe(1));
 		expect(refreshAll).toHaveBeenCalledOnce();
 	});
 
 	it('« Se déconnecter » waits for a network, and says so', async () => {
 		noNetwork();
 		const submit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
-		const phone = drawLayout();
-		await choose(phone, 'Se déconnecter');
-		await waitFor(() => expect(messages(phone)).toBe(1));
+		const app = drawLayout();
+		await choose(app, 'Se déconnecter');
+		await waitFor(() => expect(messages(app)).toBe(1));
 		expect(submit).not.toHaveBeenCalled();
 
 		network();
 		await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-		await choose(phone, 'Se déconnecter');
+		await choose(app, 'Se déconnecter');
 		await waitFor(() => expect(submit).toHaveBeenCalledOnce());
 	});
 });
@@ -373,10 +374,10 @@ describe('signing out', () => {
 	it('waits for the network, without which the session would stay open', async () => {
 		noNetwork();
 		const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
-		const phone = drawLayout();
+		const app = drawLayout();
 		await signOut();
 
-		await waitFor(() => expect(messages(phone)).toBe(1));
+		await waitFor(() => expect(messages(app)).toBe(1));
 		expect(submit).not.toHaveBeenCalled();
 	});
 });

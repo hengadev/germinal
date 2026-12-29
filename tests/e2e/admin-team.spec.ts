@@ -4,11 +4,8 @@ import { test, expect, type Page } from '@playwright/test';
 const EMAIL = process.env.MOCK_ADMIN_EMAIL || 'playwright@test.dev';
 const PASSWORD = process.env.MOCK_ADMIN_PASSWORD || 'playwright123';
 
-// Both layouts draw the page, and only one of the two copies is on screen.
-const seen = { visible: true };
-
 async function fillCategory(page: Page, name: string) {
-	const form = page.locator('form[action="?/createCategory"]').filter(seen);
+	const form = page.locator('form[action="?/createCategory"]');
 	for (const field of ['name', 'displayNameFr', 'displayNameEn', 'slug']) {
 		await form.locator(`[name="${field}"]`).fill(name);
 	}
@@ -29,8 +26,8 @@ test.describe('Équipe', () => {
 		await page.waitForURL('**/admin');
 
 		await page.goto('/admin/team');
-		await page.getByRole('button', { name: 'Catégories', exact: true }).filter(seen).click();
-		await page.getByRole('button', { name: 'Nouvelle Catégorie' }).filter(seen).click();
+		await page.getByRole('button', { name: 'Catégories', exact: true }).click();
+		await page.getByRole('button', { name: 'Nouvelle Catégorie' }).click();
 	});
 
 	// The page used to stop for good as soon as the server answered.
@@ -38,18 +35,17 @@ test.describe('Équipe', () => {
 		const name = `essai-${info.workerIndex}-${Date.now()}`;
 		await fillCategory(page, name);
 
-		const said = page.getByText(`Catégorie "${name}" créée avec succès`).filter(seen);
-		await expect(said.first()).toBeVisible();
-		// On a computer, two Toasters lie one on the other: count in the first.
-		await expect(page.locator('.fixed.bottom-4.right-4').filter({ has: said.first() }).first().getByText(name)).toHaveCount(1);
+		const said = page.getByText(`Catégorie "${name}" créée avec succès`);
+		await expect(said).toBeVisible();
+		await expect(said).toHaveCount(1);
 
-		await page.getByRole('tab', { name: 'Rôles' }).filter(seen).click();
-		await expect(page.getByRole('heading', { name: 'Rôles du staff' }).filter(seen)).toBeVisible();
+		await page.getByRole('tab', { name: 'Rôles' }).click();
+		await expect(page.getByRole('heading', { name: 'Rôles du staff' })).toBeVisible();
 	});
 
 	test('keeps in the window the reason of a refusal', async ({ page }) => {
 		// Refused by the browser first: a capital letter in the Slug field
-		const form = page.locator('form[action="?/createCategory"]').filter(seen);
+		const form = page.locator('form[action="?/createCategory"]');
 		await form.evaluate((element: HTMLFormElement) => { element.noValidate = true; });
 		await fillCategory(page, 'Avec Espace');
 

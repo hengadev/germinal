@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { beforeNavigate } from "$app/navigation";
+    import { afterNavigate, beforeNavigate } from "$app/navigation";
     import { page } from "$app/state";
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
+    import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
@@ -55,6 +56,13 @@
                 : "text-foreground-alt hover:bg-surface-hover hover:text-foreground"
         }`;
 
+    // The page, which scrolls in it on a phone: another page opens at its top. An address that
+    // the page writes for itself, a tab or a search, is not one.
+    let mainEl: HTMLElement;
+    afterNavigate(({ from, to }) => {
+        if (from && from.url.pathname !== to?.url.pathname) mainEl.scrollTop = 0;
+    });
+
     // Set up toast context for all staff pages
     const toast = setToastContext();
 
@@ -91,8 +99,7 @@
         return untrack(() => keepSending(missed));
     });
 
-    // During a Day, every tab of an event follows what colleagues do. Here, because this
-    // runs once, although the page is drawn twice.
+    // During a Day, every tab of an event follows what colleagues do.
     const dayUnderWay = $derived(Boolean(page.data.access?.day));
     $effect(() => {
         if (dayUnderWay) return keepUpToDate();
@@ -131,37 +138,19 @@
 <svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
-    <!-- Mise en page mobile -->
-    <div class="lg:hidden h-screen h-[100dvh] flex flex-col overflow-hidden bg-muted/25">
-        <!-- En-tête mobile -->
-        <header class="flex-shrink-0 bg-background border-b border-border-card z-40">
-            <div class="flex items-center justify-between gap-3 px-4 py-1.5">
-                <div class="min-w-0">
-                    <h1 class="text-lg leading-6 font-semibold text-foreground">Portail Staff</h1>
-                    <OfflineState onverify={() => (queueState.verifying = true)} />
-                </div>
-                <HeaderActions targets={data.headerActions} signsOut />
-            </div>
-        </header>
-
-        <!-- Contenu, défilable -->
-        <main class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-            {@render children()}
-        </main>
-
-        <!-- Barre d'onglets en bas, avec le bouton Scanner flottant -->
-        <BottomBar scanTargets={data.scanTargets} />
-
-        <Toaster bottomOffset={aboveBottomBar} />
-    </div>
-
-    <!-- Mise en page bureau -->
-    <div class="hidden lg:flex min-h-screen bg-muted/25">
-        <!-- Barre latérale : elle reste à l'écran, quelle que soit la longueur de la liste -->
-        <aside class="sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card flex flex-col">
+    <!-- La page est dessinée une seule fois ; ce qui l'entoure change à `lg`. En dessous, elle
+         défile dans <main>, entre l'en-tête et la barre. Au-dessus, c'est la fenêtre qui défile :
+         rien autour de la page ne doit avoir d'overflow, sinon ce qui est `sticky` ne colle plus
+         à la fenêtre. -->
+    <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
+        <!-- À côté de la page sur un ordinateur : elle reste à l'écran, quelle que soit la longueur de la liste -->
+        <aside
+            class="hidden lg:flex flex-col sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card"
+            aria-label="Menu principal"
+        >
             <div class="py-4.5 pr-4 pl-6 border-b border-border-card">
                 <div class="flex items-center justify-between gap-2">
-                    <h1 class="text-xl font-bold text-foreground">Portail Staff</h1>
+                    <p class="text-xl font-bold text-foreground">Portail Staff</p>
                     <HeaderActions targets={data.headerActions} />
                 </div>
                 <OfflineState onverify={() => (queueState.verifying = true)}>
@@ -170,7 +159,7 @@
             </div>
 
             <!-- Sur une fenêtre basse, les entrées défilent entre l'en-tête et la déconnexion. -->
-            <nav class="min-h-0 flex-1 overflow-y-auto p-4 space-y-1">
+            <nav class="min-h-0 flex-1 overflow-y-auto p-4 space-y-1" aria-label="Menu principal">
                 <a href="/staff?liste" class={menuLink(onEvents)} aria-current={onEvents ? "page" : undefined}>
                     <CalendarDays size={20} />
                     <span class="font-medium">Événements</span>
@@ -238,29 +227,46 @@
             </div>
         </aside>
 
-        <!-- Contenu -->
-        <main class="flex-1 bg-background min-w-0">
+        <!-- Au-dessus de la page sur un téléphone ou une tablette. Les boutons de l'en-tête et
+             l'état du réseau sont aussi dans la barre latérale : l'une des deux est masquée. -->
+        <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
+            <div class="flex items-center justify-between gap-3 px-4 py-1.5">
+                <div class="min-w-0">
+                    <p class="text-lg leading-6 font-semibold text-foreground">Portail Staff</p>
+                    <OfflineState onverify={() => (queueState.verifying = true)} />
+                </div>
+                <HeaderActions targets={data.headerActions} signsOut />
+            </div>
+        </header>
+
+        <main
+            bind:this={mainEl}
+            {@attach keepHeight}
+            class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+        >
             {@render children()}
         </main>
 
-        <Toaster />
+        <!-- En dessous : les onglets, avec le bouton Scanner flottant -->
+        <BottomBar scanTargets={data.scanTargets} />
     </div>
+
+    <Toaster bottomOffset={aboveBottomBar} />
 </div>
 
 <!-- L'arrivée qu'on vient d'enregistrer, lue à voix haute, depuis un seul endroit. -->
 <p class="sr-only" role="status">{arrivalSaid.text}</p>
 
-<!-- Le scanner en plein écran (issue 034), rendu une seule fois, au-dessus
-     des deux mises en page mobile et bureau. -->
+<!-- Le scanner en plein écran (issue 034), au-dessus de tout. -->
 <ScanOverlay targets={data.scanTargets} />
 
-<!-- « Pour quel événement ? », des raccourcis de l'en-tête, rendu une seule fois. -->
+<!-- « Pour quel événement ? », des raccourcis de l'en-tête. -->
 <EventPicker />
 
-<!-- Les arrivées à vérifier, ouvertes depuis l'état du réseau, rendues une seule fois. -->
+<!-- Les arrivées à vérifier, ouvertes depuis l'état du réseau. -->
 <ArrivalConflictsSheet open={queueState.verifying} onClose={() => (queueState.verifying = false)} />
 
-<!-- La question avant de se déconnecter avec des arrivées non envoyées, rendue une seule fois. -->
+<!-- La question avant de se déconnecter avec des arrivées non envoyées. -->
 <SignOutSheet />
 
 <!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la
@@ -269,7 +275,7 @@
     <InstallCard app="staff" bottomOffset={aboveBottomBar} />
 {/if}
 
-<!-- La feuille iOS de l'offre d'installation (issue 062), rendue une seule fois. -->
+<!-- La feuille iOS de l'offre d'installation (issue 062). -->
 {#if data.user}
     <IOSInstallSheet app="staff" />
 {/if}

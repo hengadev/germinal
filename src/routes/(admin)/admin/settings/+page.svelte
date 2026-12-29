@@ -102,7 +102,7 @@
 </svelte:head>
 
 <div class="min-h-screen bg-muted">
-    <main class="container mx-auto px-4 py-12">
+    <div class="container mx-auto px-4 py-12">
         <div class="max-w-2xl mx-auto grid gap-8">
             <div>
                 <h1 class="text-2xl font-bold">Paramètres du Site</h1>
@@ -391,5 +391,5 @@
                 </form>
             </div>
         </div>
-    </main>
+    </div>
 </div>
