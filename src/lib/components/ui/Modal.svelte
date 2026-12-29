@@ -161,7 +161,9 @@
 		transform: translate(-50%, -50%) translateY(30px);
 		width: 90vw;
 		max-width: 540px;
+		/* `vh` counts what the bars of a phone's browser hide. */
 		max-height: 90vh;
+		max-height: 90dvh;
 		overflow-y: auto;
 		background: var(--background-alt);
 		border-radius: 0.75rem;
