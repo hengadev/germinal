@@ -5,6 +5,9 @@
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress, oneOf } from '#lib/utils/list-address.svelte.ts';
 	import {
 		balanceToCollect,
 		filterReservations,
@@ -14,20 +17,24 @@
 
 	let { data }: { data: PageData } = $props();
 
-	// Filter and search state
-	let statusFilter = $state<'all' | 'confirmed' | 'pending' | 'cancelled' | 'expired'>('all');
-	let searchQuery = $state('');
-	let seatingFilter = $state('all');
+	// The search and the filters are in the address, and applied here.
+	const list = listAddress({ typed: ['q'], inPage: ['q', 'status', 'seating'] });
 
 	// One option per Seating present in the list, prefixed with its Event
 	let seatingOptions = $derived(seatingFilterOptions(data.reservations, { withEvent: true }));
 
+	let statusFilter = $derived(oneOf(list.get('status'), ['confirmed', 'pending', 'cancelled', 'expired']));
+	let seatingFilter = $derived(oneOf(list.get('seating'), seatingOptions.map((option) => option.id)));
+	let searchQuery = $derived(list.typed.q.trim());
+	let filtered = $derived(Boolean(statusFilter || seatingFilter || searchQuery));
+	const showAll = () => list.clear('status', 'seating');
+
 	// Get export URL
 	let exportUrl = $derived(() => {
 		const params = new URLSearchParams();
-		if (statusFilter !== 'all') params.set('status', statusFilter);
-		if (searchQuery.trim()) params.set('search', searchQuery.trim());
-		if (seatingFilter !== 'all') params.set('seating', seatingFilter);
+		if (statusFilter) params.set('status', statusFilter);
+		if (searchQuery) params.set('search', searchQuery);
+		if (seatingFilter) params.set('seating', seatingFilter);
 		return `/admin/export/reservations?${params.toString()}`;
 	});
 
@@ -80,7 +87,7 @@
 
 	// What the door collects for the selected Seating (one Event, one currency)
 	let seatingBalanceTotal = $derived(
-		seatingFilter === 'all' ? null : totalBalanceToCollect(filteredReservations())
+		seatingFilter ? totalBalanceToCollect(filteredReservations()) : null
 	);
 </script>
 
@@ -122,10 +129,11 @@
 				<label for="seatingFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Séance</label>
 				<select
 					id="seatingFilter"
-					bind:value={seatingFilter}
+					value={seatingFilter}
+					onchange={(event) => list.choose({ seating: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Toutes les Séances</option>
+					<option value="">Toutes les Séances</option>
 					{#each seatingOptions as option (option.id)}
 						<option value={option.id}>{option.label}</option>
 					{/each}
@@ -137,10 +145,11 @@
 				<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
 				<select
 					id="statusFilter"
-					bind:value={statusFilter}
+					value={statusFilter}
+					onchange={(event) => list.choose({ status: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Tous les Statuts</option>
+					<option value="">Tous les Statuts</option>
 					<option value="confirmed">Confirmée</option>
 					<option value="pending">En attente</option>
 					<option value="cancelled">Annulée</option>
@@ -156,8 +165,8 @@
 					<input
 						id="search"
 						type="text"
-						bind:value={searchQuery}
-						placeholder="Rechercher par nom, email ou événement..."
+						bind:value={list.typed.q}
+						placeholder="Nom, email, téléphone, n° de réservation, événement"
 						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
 				</div>
@@ -165,32 +174,31 @@
 		</div>
 
 		<!-- Results count -->
-		<div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm text-muted-foreground">
-			<span>Affichage de {filteredReservations().length} sur {data.reservations.length} réservations</span>
-			{#if seatingBalanceTotal !== null && filteredReservations().length > 0}
-				<span>
-					Reste à encaisser sur place (réservations confirmées) :
-					<span class="font-semibold text-foreground">
-						{formatCurrency(seatingBalanceTotal, filteredReservations()[0].currency, 'fr-FR')}
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+				<span>Affichage de {filteredReservations().length} sur {data.reservations.length} réservations</span>
+				{#if seatingBalanceTotal !== null && filteredReservations().length > 0}
+					<span>
+						Reste à encaisser sur place (réservations confirmées) :
+						<span class="font-semibold text-foreground">
+							{formatCurrency(seatingBalanceTotal, filteredReservations()[0].currency, 'fr-FR')}
+						</span>
 					</span>
-				</span>
-			{/if}
+				{/if}
+			</div>
+			<ResetFilters shown={filtered} onreset={showAll} />
 		</div>
 	</div>
 
-	{#if filteredReservations().length === 0}
+	{#if filteredReservations().length === 0 && filtered}
+		<NoResult onreset={showAll} />
+	{:else if filteredReservations().length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Ticket size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucune réservation trouvée
 			</h2>
-			<p class="text-muted-foreground">
-				{#if searchQuery || statusFilter !== 'all' || seatingFilter !== 'all'}
-					Essayez d'ajuster vos filtres ou votre recherche
-				{:else}
-					Aucune réservation n'a encore été faite
-				{/if}
-			</p>
+			<p class="text-muted-foreground">Aucune réservation n'a encore été faite</p>
 		</div>
 	{:else}
 		<!-- Table view for desktop -->

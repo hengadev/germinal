@@ -2,18 +2,15 @@ import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
-import { or, ilike } from 'drizzle-orm';
 import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
 
-export const load: PageServerLoad = async ({ url, locals }) => {
+export const load: PageServerLoad = async ({ locals }) => {
 	// Carries Dietary Requirements (health data, issue 041): Admins only.
 	requireAdmin(locals);
-	// Get search query from URL
-	const searchQuery = url.searchParams.get('q') || undefined;
-
+	// The search and the filters are applied on the page, from its address.
 	if (env.USE_MOCK_DATA) {
 		// Mock mode - join reservations with sessions to get derived fields
 		let reservations = MOCK_RESERVATIONS.map(r => {
@@ -23,6 +20,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 				id: r.id,
 				guestName: r.guestName,
 				guestEmail: r.guestEmail,
+				guestPhone: r.guestPhone,
 				quantity: r.quantity,
 				totalAmount: r.totalAmount,
 				// Mock rows carry no Deposit/Balance split: balance-due.ts treats
@@ -52,16 +50,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			};
 		});
 
-		// Apply search filter if provided
-		if (searchQuery) {
-			const query = searchQuery.toLowerCase();
-			reservations = reservations.filter(r =>
-				r.guestName.toLowerCase().includes(query) ||
-				r.guestEmail?.toLowerCase().includes(query)
-			);
-		}
-
-		return { reservations, searchQuery };
+		return { reservations };
 	}
 
 	// Database mode - use actual database
@@ -70,18 +59,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const { desc } = await import('drizzle-orm');
 	const { arrivedByReservation } = await import('#lib/server/services/check-ins.ts');
 
-	// Build where clause for search
-	let whereClause = undefined;
-	if (searchQuery) {
-		const searchTerm = `%${searchQuery}%`;
-		whereClause = or(
-			ilike(reservations.guestName, searchTerm),
-			ilike(reservations.guestEmail, searchTerm)
-		);
-	}
-
 	const allReservations = await db.query.reservations.findMany({
-		where: whereClause,
 		orderBy: [desc(reservations.createdAt)],
 		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
 		with: {
@@ -113,6 +91,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			id: r.id,
 			guestName: r.guestName,
 			guestEmail: r.guestEmail,
+			guestPhone: r.guestPhone,
 			quantity: r.quantity,
 			totalAmount: r.totalAmount,
 			depositAmount: r.depositAmount,
@@ -139,6 +118,5 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 			// Dietary Requirements (issue 041): Admins only.
 			dietaryRequirements: r.dietaryRequirements
 		})),
-		searchQuery,
 	};
 };
