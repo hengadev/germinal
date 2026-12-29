@@ -31,8 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // variables.
 loadDotenv({ path: process.env.DOTENV_CONFIG_PATH ?? resolve(dirname(fileURLToPath(import.meta.url)), '../.env') });
 
-// Must stay in sync with the app's minimum (admin team endpoints, change-
-// and reset-password pages all enforce 8).
+// Must stay in sync with the app's minimum (src/lib/utils/password-rules.ts).
 export const MIN_PASSWORD_LENGTH = 8;
 
 // NOTE: germinal.com is a fake domain reserved for system/bootstrap accounts.

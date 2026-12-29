@@ -1,4 +1,4 @@
-import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
 
 const ALPHABET = {
     lowercase: 'abcdefghijklmnopqrstuvwxyz',
@@ -70,11 +70,4 @@ function shuffleString(str: string): string {
         [arr[i], arr[randomIndex]] = [arr[randomIndex], arr[i]];
     }
     return arr.join('');
-}
-
-/**
- * Calculate password expiration time (default 24 hours from now)
- */
-export function getResetExpiration(hours: number = 24): Date {
-    return new Date(Date.now() + hours * 60 * 60 * 1000);
 }

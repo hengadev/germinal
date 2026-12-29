@@ -21,6 +21,9 @@
     import AdminTab from "./AdminTab.svelte";
     import RolesTab from "./RolesTab.svelte";
 
+    let staffTab = $state<StaffTab>();
+    let adminTab = $state<AdminTab>();
+
     interface Trigger {
         value: string;
         name: string;
@@ -62,10 +65,10 @@
             <TalentsTab talents={data.talents} categories={data.categories} {form} />
         </TabsContent>
         <TabsContent value="staff" class="p-6">
-            <StaffTab {form} textMessages={data.textMessages} />
+            <StaffTab bind:this={staffTab} {form} textMessages={data.textMessages} onelsewhere={(id) => adminTab?.welcomeBack(id)} />
         </TabsContent>
         <TabsContent value="admin" class="p-6">
-            <AdminTab {form} currentUserId={data.currentUserId} />
+            <AdminTab bind:this={adminTab} {form} currentUserId={data.currentUserId} onelsewhere={(id) => staffTab?.welcomeBack(id)} />
         </TabsContent>
         <TabsContent value="roles" class="p-6">
             {#if data.staffRoles}

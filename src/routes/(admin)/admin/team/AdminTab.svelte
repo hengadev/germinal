@@ -1,70 +1,41 @@
 <script lang="ts">
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
-    import {
-        Plus,
-        UserX,
-        RefreshCw,
-        CheckCircle2,
-        XCircle,
-        Loader2,
-        Eye,
-        EyeOff,
-        Key,
-        ShieldAlert,
-    } from "@lucide/svelte";
+    import { Loader2, Plus, UserX } from "@lucide/svelte";
     import type { ActionData } from "./$types";
-    import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import Question from "#lib/components/admin/Question.svelte";
-    import SendButton from "#lib/components/admin/SendButton.svelte";
-    import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList } from "#lib/utils/read-list.ts";
-    import { sending } from "#lib/utils/sending.svelte.ts";
-    import Modal from "#lib/components/ui/Modal.svelte";
+    import type { SleepingAccount, TeamAccount } from "#lib/utils/team-account.ts";
+    import AccountActions from "./AccountActions.svelte";
+    import AccountState from "./AccountState.svelte";
+    import DeactivatedAccounts from "./DeactivatedAccounts.svelte";
+    import EditAccount from "./EditAccount.svelte";
+    import NewAccount from "./NewAccount.svelte";
+    import { askDeactivate, askLink, askReactivate, listToComeBackTo, routeOf } from "./team-asks.ts";
 
     interface Props {
         form?: ActionData;
         currentUserId: string;
+        /** An account that has just been reactivated belongs to the other tab. */
+        onelsewhere?: (id: string) => void;
     }
 
-    let { form, currentUserId }: Props = $props();
+    let { currentUserId, onelsewhere }: Props = $props();
 
-    const toast = getToastContext();
-
-    interface AdminUser {
-        id: string;
-        email: string;
-        firstName: string;
-        lastName: string;
-        phone: string | null;
-        role: string;
-        createdAt: Date;
-        /** The last password link sent to them, while it has not been used. */
-        passwordLink: 'waiting' | 'expired' | null;
-    }
-
-    let adminList = $state<AdminUser[]>([]);
+    let adminList = $state<TeamAccount[]>([]);
+    const working = $derived(adminList.filter((account) => !account.deactivatedAt));
+    const deactivated = $derived(adminList.filter((account) => account.deactivatedAt));
+    /** Reactivated since the page is open. */
+    let back = $state<string[]>([]);
     let loading = $state(true);
     /** Nothing is known of the accounts: not the same as none. */
     let unread = $state(false);
     let showCreateForm = $state(false);
-    let createFormError = $state<string | null>(null);
-
-    // Password link modal state
-    let linkModalOpen = $state(false);
-    let adminToSendLink = $state<AdminUser | null>(null);
-
-    // Create form state
-    let newAdminFirstName = $state('');
-    let newAdminLastName = $state('');
-    let newAdminEmail = $state('');
-    let newAdminPassword = $state('');
-    let showPassword = $state(false);
 
     async function loadAdmins(quiet = false) {
         if (!quiet) loading = true;
-        const accounts = await readList<AdminUser[]>('/api/admin/team/admin');
+        const accounts = await readList<TeamAccount[]>(routeOf("admin"));
         if (accounts) adminList = accounts;
         unread = !accounts;
         loading = false;
@@ -74,112 +45,37 @@
         loadAdmins();
     });
 
-    const generate = sending({ says: 'button', toast });
-    const generatePassword = () =>
-        generate.request('/api/admin/team/staff/generate-password', {}, ({ password }) => {
-            newAdminPassword = password;
-        });
-
-    function openCreateForm() {
-        showCreateForm = true;
-        generatePassword();
+    /** An account of this list is back, from here or from the other tab. */
+    export function welcomeBack(id: string) {
+        back.push(id);
+        return loadAdmins(true);
     }
 
-    // Whoever gets the account is told.
-    const create = sending({ says: 'once' });
-
-    async function createAdmin() {
-        create.clear();
-        createFormError = null;
-        if (!newAdminFirstName || newAdminFirstName.length < 1 || newAdminFirstName.length > 100) {
-            createFormError = 'Le prénom est requis (1-100 caractères)';
-            return;
-        }
-
-        if (!newAdminLastName || newAdminLastName.length < 1 || newAdminLastName.length > 100) {
-            createFormError = 'Le nom est requis (1-100 caractères)';
-            return;
-        }
-
-        if (!newAdminEmail || !newAdminPassword) {
-            createFormError = 'L\'email et le mot de passe sont requis';
-            return;
-        }
-
-        if (newAdminPassword.length < 8) {
-            createFormError = 'Le mot de passe doit contenir au moins 8 caractères';
-            return;
-        }
-
-        if (newAdminEmail.includes('germinal.com')) {
-            createFormError = 'L\'email ne peut pas contenir "germinal.com"';
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('firstName', newAdminFirstName);
-        formData.append('lastName', newAdminLastName);
-        formData.append('email', newAdminEmail);
-        formData.append('password', newAdminPassword);
-
-        await create.request('/api/admin/team/admin', { method: 'POST', body: formData }, async (result) => {
-            toast.success('Succès', result.success || 'Compte admin créé avec succès');
-            newAdminFirstName = '';
-            newAdminLastName = '';
-            newAdminEmail = '';
-            newAdminPassword = '';
-            showCreateForm = false;
-            await loadAdmins();
-        });
-    }
-
-    function openLinkModal(admin: AdminUser) {
-        adminToSendLink = admin;
-        link.clear();
-        linkModalOpen = true;
-    }
-
-    // An email leaves. Here the server says itself why it did not, even when it fails.
-    const link = sending({ says: 'once', reason: ({ error }) => error });
-
-    async function sendPasswordLink() {
-        const admin = adminToSendLink;
-        if (!admin) return;
-        const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminId: admin.id }) };
-        await link.request('/api/admin/team/admin/reset-password', init, ({ success }) => {
-            linkModalOpen = false;
-            toast.success('Lien envoyé', success);
-            // Not the whole list again: the page would jump to its top.
-            admin.passwordLink = 'waiting';
-        });
-    }
+    /** Someone who was in the other list comes back there. */
+    const cameBack = (account: SleepingAccount) =>
+        listToComeBackTo(account) === "admin" ? welcomeBack(account.id) : (onelsewhere?.(account.id), loadAdmins(true));
 
     let question = $state<Question>();
+    let editor = $state<EditAccount>();
 
-    function askDeactivate(admin: AdminUser, from: EventTarget | null) {
-        // SAFETY: guard against self-deactivation in the UI too (defense in depth —
-        // the server action rejects this independently). Should be unreachable since
-        // the button is disabled for the current user's own row, but this keeps the
-        // question itself safe even if invoked some other way.
-        if (admin.id === currentUserId) {
-            toast.error('Erreur', 'Vous ne pouvez pas désactiver votre propre compte');
-            return;
-        }
-        const body = new FormData();
-        body.append('adminId', admin.id);
+    const askForLink = (account: TeamAccount, from: EventTarget | null) =>
         question?.ask(
-            {
-                title: 'Désactiver le compte admin',
-                text: `Êtes-vous sûr de vouloir désactiver ${admin.firstName} ${admin.lastName} (${admin.email}) ? Cela l'empêchera d'accéder au back-office admin.`,
-                confirm: 'Désactiver',
-                doing: 'Enregistrement…',
-                request: ['/api/admin/team/admin/deactivate', { method: 'POST', body }],
-                saved: 'Compte admin désactivé avec succès',
-                done: () => loadAdmins(true),
-            },
+            askLink("admin", account, () => {
+                // Not the whole list again: only this line has changed.
+                if (account.invitation) account.invitation = "waiting";
+            }),
             from,
         );
-    }
+
+    /** The address of the new account belongs to a deactivated one. */
+    const askForReturn = (account: SleepingAccount, text: string, from: EventTarget | null) =>
+        question?.ask(
+            askReactivate("admin", account, text, () => {
+                showCreateForm = false;
+                return cameBack(account);
+            }),
+            from,
+        );
 
     const formatDate = (date: Date | string) => shortDate(new Date(date), PARIS);
 </script>
@@ -192,7 +88,7 @@
             <p class="text-muted-foreground">Gérer les comptes et accès du back-office</p>
         </div>
         <button
-            onclick={openCreateForm}
+            onclick={() => (showCreateForm = true)}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
@@ -202,124 +98,15 @@
 
     <!-- Create Admin Form -->
     {#if showCreateForm}
-        <div class="bg-background border border-border-card rounded-lg p-6">
-            <h3 class="text-lg font-semibold mb-4">Créer un nouveau compte admin</h3>
-
-            <div class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label for="admin-firstname" class="block text-sm font-medium text-foreground mb-1">
-                            Prénom <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="admin-firstname"
-                            type="text"
-                            bind:value={newAdminFirstName}
-                            placeholder="Jean"
-                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={create.busy}
-                        />
-                    </div>
-                    <div>
-                        <label for="admin-lastname" class="block text-sm font-medium text-foreground mb-1">
-                            Nom <span class="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="admin-lastname"
-                            type="text"
-                            bind:value={newAdminLastName}
-                            placeholder="Dupont"
-                            class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                            disabled={create.busy}
-                        />
-                    </div>
-                </div>
-
-                <div>
-                    <label for="admin-email" class="block text-sm font-medium text-foreground mb-1">
-                        Adresse email
-                    </label>
-                    <input
-                        id="admin-email"
-                        type="email"
-                        bind:value={newAdminEmail}
-                        placeholder="admin@exemple.com"
-                        class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                        disabled={create.busy}
-                    />
-                </div>
-
-                <div>
-                    <label for="admin-password" class="block text-sm font-medium text-foreground mb-1">
-                        Mot de passe temporaire (généré automatiquement)
-                    </label>
-                    <div class="flex gap-2">
-                        <div class="relative flex-1">
-                            <input
-                                id="admin-password"
-                                type={showPassword ? "text" : "password"}
-                                bind:value={newAdminPassword}
-                                placeholder="Génération..."
-                                class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary pr-10"
-                                disabled={create.busy}
-                                readonly
-                            />
-                            <button
-                                type="button"
-                                onclick={() => showPassword = !showPassword}
-                                class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                title={showPassword ? "Masquer" : "Afficher"}
-                            >
-                                {#if showPassword}
-                                    <EyeOff size={16} />
-                                {:else}
-                                    <Eye size={16} />
-                                {/if}
-                            </button>
-                        </div>
-                        <SendButton
-                            type="button"
-                            busy={generate.busy}
-                            doing="Création…"
-                            iconOnly
-                            onclick={generatePassword}
-                            class="inline-flex items-center gap-2 px-3 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
-                            title="Régénérer le mot de passe"
-                            disabled={create.busy}
-                        >
-                            <RefreshCw size={16} />
-                        </SendButton>
-                    </div>
-                    <p class="text-xs text-muted-foreground mt-1">
-                        Un email d'invitation sera envoyé au nouvel administrateur pour définir son mot de passe.
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-3">
-                    <SendButton type="button" busy={create.busy} doing="Création…" onclick={createAdmin} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
-                            <CheckCircle2 size={16} />
-                            <span>Créer le compte</span>
-                        </SendButton>
-                    <button
-                        onclick={() => {
-                            showCreateForm = false;
-                            newAdminFirstName = '';
-                            newAdminLastName = '';
-                            newAdminEmail = '';
-                            newAdminPassword = '';
-                            createFormError = null;
-                            create.clear();
-                        }}
-                        class="inline-flex items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors"
-                        disabled={create.busy}
-                    >
-                        <XCircle size={16} />
-                        <span>Annuler</span>
-                    </button>
-                </div>
-                <SendProblem problem={createFormError ? { text: createFormError } : create.problem} />
-            </div>
-        </div>
+        <NewAccount
+            list="admin"
+            oncancel={() => (showCreateForm = false)}
+            oncreated={() => {
+                showCreateForm = false;
+                return loadAdmins(true);
+            }}
+            onsleeping={askForReturn}
+        />
     {/if}
 
     <!-- Admin List -->
@@ -332,7 +119,7 @@
         <div class="bg-background border border-border-card rounded-lg p-8">
             <ListNotLoaded text="Les comptes admin n’ont pas pu être chargés." retry={() => loadAdmins(true)} class="justify-center" />
         </div>
-    {:else if adminList.length === 0}
+    {:else if working.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <UserX size={48} class="mx-auto text-muted-foreground mb-4" />
             <h3 class="text-lg font-semibold text-foreground mb-2">Aucun compte admin</h3>
@@ -340,7 +127,7 @@
                 Créez des comptes admin pour donner accès au back-office à d'autres membres de l'équipe.
             </p>
             <button
-                onclick={openCreateForm}
+                onclick={() => (showCreateForm = true)}
                 class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
             >
                 <Plus size={18} />
@@ -368,7 +155,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-border-card">
-                        {#each adminList as admin (admin.id)}
+                        {#each working as admin (admin.id)}
                             {@const isSelf = admin.id === currentUserId}
                             <tr class="hover:bg-muted/50 transition-colors">
                                 <td class="px-6 py-4">
@@ -389,19 +176,11 @@
                                             {#if admin.phone}
                                                 <p class="text-xs text-muted-foreground">{admin.phone}</p>
                                             {/if}
-                                            <!-- Here and in words: on a phone, the actions are out of sight, at the end of the table. -->
-                                            {#if admin.passwordLink}
-                                                <p class="mt-1 text-xs {admin.passwordLink === 'expired' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}">
-                                                    Mot de passe : {admin.passwordLink === 'expired' ? 'lien expiré' : 'lien envoyé'}
-                                                </p>
-                                                <button
-                                                    type="button"
-                                                    onclick={() => openLinkModal(admin)}
-                                                    class="min-h-11 text-xs font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-fine:min-h-6"
-                                                >
-                                                    Envoyer un nouveau lien
-                                                </button>
-                                            {/if}
+                                            <AccountState
+                                                account={admin}
+                                                isBack={back.includes(admin.id)}
+                                                onlink={(event) => askForLink(admin, event.currentTarget)}
+                                            />
                                         </div>
                                     </div>
                                 </td>
@@ -414,34 +193,15 @@
                                     <p class="text-sm text-muted-foreground">{formatDate(admin.createdAt)}</p>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center justify-end gap-2">
-                                        {#if isSelf}
-                                            <span
-                                                class="p-2 text-muted-foreground/50 cursor-not-allowed"
-                                                title="Vous ne pouvez pas désactiver votre propre compte"
-                                            >
-                                                <ShieldAlert size={16} />
-                                            </span>
-                                        {:else}
-                                            <button
-                                                onclick={() => openLinkModal(admin)}
-                                                class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                                                title="Envoyer un lien de mot de passe"
-                                                aria-label="Envoyer un lien de mot de passe à {admin.firstName} {admin.lastName}"
-                                            >
-                                                <Key size={16} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                data-asks="deactivate-admin"
-                                                onclick={(event) => askDeactivate(admin, event.currentTarget)}
-                                                class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                                title="Désactiver l'administrateur"
-                                            >
-                                                <UserX size={16} />
-                                            </button>
-                                        {/if}
-                                    </div>
+                                    <AccountActions
+                                        account={admin}
+                                        list="admin"
+                                        onedit={(event) => editor?.open(admin, event.currentTarget)}
+                                        onlink={(event) => askForLink(admin, event.currentTarget)}
+                                        ondeactivate={isSelf
+                                            ? undefined
+                                            : (event) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), event.currentTarget)}
+                                    />
                                 </td>
                             </tr>
                         {/each}
@@ -450,26 +210,10 @@
             </div>
         </div>
     {/if}
+    {#if !loading && !unread}
+        <DeactivatedAccounts accounts={deactivated} list="admin" onback={cameBack} />
+    {/if}
 </div>
 
-<Modal
-    bind:isOpen={linkModalOpen}
-    title="Envoyer un lien à {adminToSendLink?.firstName} {adminToSendLink?.lastName}"
-    description="Un email partira à {adminToSendLink?.email}, avec un lien valable 24 heures pour choisir un mot de passe. Il remplace les liens précédents. S’il y a déjà un mot de passe, il reste valable d’ici là."
->
-    <div class="flex justify-end gap-3 mt-6">
-        <button
-            type="button"
-            onclick={() => (linkModalOpen = false)}
-            class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
-        >
-            Annuler
-        </button>
-        <SendButton type="button" busy={link.busy} doing="Envoi…" onclick={sendPasswordLink} class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">
-            Envoyer le lien
-        </SendButton>
-    </div>
-    <SendProblem problem={link.problem} />
-</Modal>
-
+<EditAccount bind:this={editor} list="admin" onsaved={() => loadAdmins(true)} />
 <Question bind:this={question} />

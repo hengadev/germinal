@@ -1,6 +1,7 @@
 import * as argon2 from 'argon2';
 import { randomBytes } from 'crypto';
 import { env } from './env';
+import { generateSecurePassword } from './utils/password.ts';
 
 /**
  * Hash a plain text password using Argon2
@@ -12,14 +13,30 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 /**
- * Verify a plain text password against a hash
+ * Stands before the hash of an account whose password nobody has chosen yet: its invitation has
+ * not been used. It goes with the hash, so it lasts as long as that is true, whatever becomes
+ * of the link: replaced, too old, or closed by a deactivation.
+ */
+const NOT_CHOSEN = 'not-chosen:';
+
+export const isNotChosen = (hash: string) => hash.startsWith(NOT_CHOSEN);
+
+/** The same password, marked. */
+export const markNotChosen = (hash: string) => (isNotChosen(hash) ? hash : NOT_CHOSEN + hash);
+
+/** For a new account: a password that nobody is given, until its owner chooses one. */
+export const passwordNotChosen = async () => markNotChosen(await hashPassword(generateSecurePassword()));
+
+/**
+ * Verify a plain text password against a hash. One that is not chosen takes the same time as
+ * the others: the login does not tell who has been invited.
  * @param hash - Stored password hash
  * @param password - Plain text password to verify
  * @returns True if password matches, false otherwise
  */
 export async function verifyPassword(hash: string, password: string): Promise<boolean> {
 	try {
-		return await argon2.verify(hash, password);
+		return await argon2.verify(isNotChosen(hash) ? hash.slice(NOT_CHOSEN.length) : hash, password);
 	} catch (error) {
 		return false;
 	}

@@ -23,7 +23,7 @@ import { wallClockToInstant } from '#lib/utils/event-time.ts';
 import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 import { heldTotal, owedOtherwiseFr } from '#lib/utils/deposit-refund.ts';
 import { depositsPaid, OWED_OTHERWISE_ACTION } from './deposit';
-import { REFUND_FAILED, readRefundFailure, refundFailureFr, stillOwed, type RefundFailure } from './refund-failure';
+import { REFUND_FAILED, readRefundFailure, refundFailureFr, refundFailureOwed, type RefundFailure } from './refund-failure';
 import { giftCardPaidAtDoor } from './door-payments';
 
 /** The alert kinds, in display order. Later issues add kinds here. */
@@ -55,6 +55,11 @@ export interface MoneyAlert {
 	unanswered?: boolean;
 	/** For « C'est rendu »: see `owedOtherwiseEver` in deposit.ts. */
 	owedUpTo?: number;
+	/**
+	 * For « C'est rendu » on a refused refund: see `closeRefusedRefund`. Absent
+	 * while a request is without an answer: it is asked again first.
+	 */
+	refusedUpTo?: number;
 	/** The Reservation's Admin page, or Stripe's for a dispute. */
 	href: string;
 }
@@ -67,10 +72,7 @@ export interface MoneyAlertCounts {
 /**
  * refund_failed: a Payment that records a refund refused by Stripe, left
  * without an answer or given up later (refund-failure.ts), for what is still
- * owed of it, whatever became of the Reservation. A failure recorded without
- * its amount counts, on a confirmed Reservation (Guests removed, issue 047),
- * what was paid, by gift card too, beyond the Deposit it now keeps, and on
- * any other whatever is not refunded yet.
+ * owed of it, whatever became of the Reservation (`refundFailureOwed`).
  */
 async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 	type Row = {
@@ -117,11 +119,10 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 			)
 		);
 	const deposits = await depositsPaid(db, rows.map((row) => row.reservationId));
-	const owedOn = (row: Row, failure: RefundFailure) => {
-		const owed = stillOwed(failure, row);
-		if (failure.target !== null || row.status !== 'confirmed') return owed;
-		return Math.min(owed, heldTotal(deposits.get(row.reservationId)!.held) - row.depositAmount);
-	};
+	const owedOn = (row: Row, failure: RefundFailure) =>
+		refundFailureOwed(failure, row, row, deposits.get(row.reservationId)!);
+	const closedOn = (row: Row) =>
+		deposits.get(row.reservationId)!.refusedClosed.reduce((sum, line) => sum + line.amount, 0);
 
 	return rows
 		.map((row) => ({ row, failure: readRefundFailure(row.lastError)! }))
@@ -141,6 +142,7 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 			stripeSays: said.stripeSays,
 			unanswered: said.unanswered,
 			guestWasTold: failure.guestWasTold ?? false,
+			refusedUpTo: failure.unanswered ? undefined : closedOn(row) + owedOn(row, failure),
 			href: `/admin/reservations/${row.reservationId}`
 		}))
 		.sort((a: MoneyAlert, b: MoneyAlert) => a.seatingStart.getTime() - b.seatingStart.getTime());
@@ -222,7 +224,7 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
  *
  * A cancellation is written in the Journal once its refund is over: with
  * that line, what is left of the Deposit was kept on purpose. Without it, the
- * refund never left.
+ * refund never left. Nor is anything asked that someone has closed by hand.
  */
 async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 	type Row = {
@@ -280,7 +282,16 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 		);
 	const deposits = await depositsPaid(db, rows.map((row) => row.reservationId));
 
+	// A gift card's share that never went back is owed too.
+	const owedOn = (reservationId: string) => {
+		const { held, refusedClosed } = deposits.get(reservationId)!;
+		// Given by another means, it is not held any more; dropped, it still is.
+		const dropped = refusedClosed.reduce((sum, line) => (line.otherwise ? sum : sum + line.amount), 0);
+		return heldTotal(held) - dropped;
+	};
+
 	return rows
+		.filter((row) => owedOn(row.reservationId) > 0)
 		.map((row) => ({
 			kind: 'paid_without_seat' as const,
 			reservationId: row.reservationId,
@@ -288,8 +299,7 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			timeZone: row.timeZone,
-			// A gift card's share that never went back is owed too.
-			amount: heldTotal(deposits.get(row.reservationId)!.held),
+			amount: owedOn(row.reservationId),
 			currency: row.currency,
 			detail: `Payé le ${dateTime(row.paidAt ?? row.createdAt, PARIS)}`,
 			href: `/admin/reservations/${row.reservationId}`

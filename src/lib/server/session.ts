@@ -146,16 +146,17 @@ export async function deleteSession(sessionId: string): Promise<void> {
  * Revoke every login session of a user, optionally keeping one (the
  * session making the request, given by its raw token). Used when a
  * password changes (keep the current session), a reset completes or an
- * account is deactivated (revoke all).
+ * account is deactivated (revoke all). `tx`: with what else is being saved,
+ * or not at all.
  */
-export async function revokeUserSessions(userId: string, options: { except?: string } = {}): Promise<void> {
+export async function revokeUserSessions(userId: string, options: { except?: string; tx?: typeof db } = {}): Promise<void> {
 	if (env.USE_MOCK_DATA) {
 		// Mock mode keeps its in-memory sessions as they are.
 		return;
 	}
 
 	const keep = options.except ? hashSessionToken(options.except) : null;
-	await db
+	await (options.tx ?? db)
 		.delete(sessions)
 		.where(keep ? and(eq(sessions.userId, userId), ne(sessions.id, keep)) : eq(sessions.userId, userId));
 }

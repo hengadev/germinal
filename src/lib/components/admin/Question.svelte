@@ -17,7 +17,12 @@
 		plain?: boolean;
 	} & (
 		| { action: string; fields?: Record<string, string | string[]> }
-		| { action?: undefined; request: [url: string, init: RequestInit] }
+		| {
+				action?: undefined;
+				request: [url: string, init: RequestInit];
+				/** Even when it fails (500), the server says why in words for whoever reads the page. */
+				saysWhy?: boolean;
+		  }
 	);
 </script>
 
@@ -57,7 +62,12 @@
 		};
 	}
 
-	const send = sending({ says: () => asked?.says ?? 'button', done, after: () => rest() });
+	const send = sending({
+		says: () => asked?.says ?? 'button',
+		reason: ({ error }, status) => (asked?.action !== undefined || asked?.saysWhy || status < 500 ? error : undefined),
+		done,
+		after: () => rest()
+	});
 
 	/** `from`: the button that asks, where the keyboard goes back. */
 	export function ask(question: Asked, from: EventTarget | null) {

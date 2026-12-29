@@ -6,9 +6,17 @@
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { auditLog, payments } from '../db/schema';
+import { auditLog, payments, reservations } from '../db/schema';
 import { logger } from '../logger';
-import { OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION } from './deposit';
+import { formatCurrency } from '#lib/utils/currency.ts';
+import { heldTotal } from '#lib/utils/deposit-refund.ts';
+import {
+	depositPaid,
+	OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION,
+	REFUSED_GIVEN_OTHERWISE_ACTION,
+	REFUSED_NOTHING_OWED_ACTION,
+	type DepositPaid,
+} from './deposit';
 
 /** How `last_error` begins when it tells a refund that did not go through. */
 export const REFUND_FAILED = 'Refund failed: ';
@@ -54,6 +62,101 @@ export function writeRefundFailure(failure: RefundFailure): string {
 /** What is still owed after a failure, in minor units. */
 export function stillOwed(failure: RefundFailure, payment: Refunded): number {
 	return Math.max(0, Math.min(failure.target ?? payment.amount, payment.amount) - payment.refundedAmount);
+}
+
+/**
+ * What À traiter asks for of a refund that did not go through. Never more than
+ * what neither Stripe nor anyone by hand has given back. A failure written
+ * without its amount counts, on a confirmed Reservation (Guests removed), what
+ * was paid beyond the Deposit that it now keeps.
+ */
+export function refundFailureOwed(
+	failure: RefundFailure,
+	payment: Refunded,
+	reservation: { status: string; depositAmount: number },
+	deposit: DepositPaid
+): number {
+	const byHand = deposit.refusedClosed.reduce((sum, line) => (line.otherwise ? sum + line.amount : sum), 0);
+	const owed = Math.max(0, Math.min(stillOwed(failure, payment), payment.amount - payment.refundedAmount - byHand));
+	if (failure.target !== null || reservation.status !== 'confirmed') return owed;
+	return Math.min(owed, heldTotal(deposit.held) - reservation.depositAmount);
+}
+
+/** The two answers of « C’est rendu ». */
+export const CLOSINGS = ['otherwise', 'nothing'] as const;
+export type Closing = (typeof CLOSINGS)[number];
+
+/**
+ * Someone says how a refund that Stripe refused has ended: given back by
+ * another means, or with nothing left to give back. No money moves. `upTo` is
+ * what the screen knew, what was closed before and what it asked for together:
+ * pressed twice, or by two people, the same amount is closed once, and what
+ * became owed since stays.
+ */
+export async function closeRefusedRefund(input: {
+	reservationId: string;
+	upTo: number;
+	how: Closing;
+	actorId: string;
+}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+	const { reservationId, upTo, how, actorId } = input;
+	if (!Number.isInteger(upTo) || upTo <= 0) return { ok: false, error: 'Cette page n’est plus à jour. Rechargez-la.' };
+
+	return db.transaction(async (tx: typeof db) => {
+		// The second of two people waits here, then finds it done. A refund of the
+		// same Reservation takes these two locks in this order.
+		const [reservation] = await tx
+			.select({
+				guestName: reservations.guestName,
+				currency: reservations.currency,
+				status: reservations.status,
+				depositAmount: reservations.depositAmount,
+			})
+			.from(reservations)
+			.where(eq(reservations.id, reservationId))
+			.for('update');
+		if (!reservation) return { ok: false as const, error: 'Réservation introuvable.' };
+		const [payment] = await tx.select().from(payments).where(eq(payments.reservationId, reservationId)).for('update');
+
+		const deposit = await depositPaid(tx, reservationId);
+		const amount = upTo - deposit.refusedClosed.reduce((sum, line) => sum + line.amount, 0);
+		if (amount <= 0) return { ok: true as const, message: 'C’était déjà noté.' };
+
+		const failure = payment ? readRefundFailure(payment.lastError) : null;
+		if (failure?.unanswered) {
+			return { ok: false as const, error: 'Stripe n’a pas répondu pour ce remboursement : redemandez-le d’abord.' };
+		}
+		const owed = payment && failure ? refundFailureOwed(failure, payment, reservation, deposit) : 0;
+		if (owed <= 0) return { ok: false as const, error: 'Il n’y a plus rien à rendre sur ce remboursement.' };
+		if (amount > owed) return { ok: false as const, error: 'Le montant à rendre a changé : vérifiez avant de recommencer.' };
+
+		await tx
+			.update(payments)
+			.set({
+				lastError:
+					owed > amount ? writeRefundFailure({ ...failure!, target: payment.refundedAmount + owed - amount }) : null,
+				updatedAt: new Date(),
+			})
+			.where(eq(payments.id, payment.id));
+		// Not recordAuditLog, which goes on without the line when it fails:
+		// this one is how the money is remembered.
+		await tx.insert(auditLog).values({
+			adminId: actorId,
+			action: how === 'otherwise' ? REFUSED_GIVEN_OTHERWISE_ACTION : REFUSED_NOTHING_OWED_ACTION,
+			entityType: 'reservation',
+			entityId: reservationId,
+			metadata: { amount, currency: reservation.currency },
+		});
+
+		const money = formatCurrency(amount, reservation.currency, 'fr-FR');
+		return {
+			ok: true as const,
+			message:
+				how === 'otherwise'
+					? `${money} rendus à ${reservation.guestName} : c’est noté.`
+					: `Plus rien à rendre à ${reservation.guestName} pour ${money} : c’est noté.`,
+		};
+	});
 }
 
 /** `last_error` once a refund is recorded: the failure stays as long as something is owed. */
