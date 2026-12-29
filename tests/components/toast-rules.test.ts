@@ -67,7 +67,7 @@ describe('how many there are', () => {
 		toast.error('Erreur', 'Refusé', { label: 'Annuler', run: second });
 
 		expect(await shown()).toEqual(['Refusé']);
-		toast.toasts[0].action!.run!();
+		(toast.toasts[0].action as { run: () => void }).run();
 		expect(second).toHaveBeenCalled();
 		expect(first).not.toHaveBeenCalled();
 	});

@@ -90,7 +90,7 @@ describe('a talent', () => {
 		accept('Talent supprimé');
 		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
 		await waitFor(() => expect(toastsShown()).toEqual(['Talent supprimé']));
-		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
+		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 	});
 });
@@ -268,10 +268,10 @@ describe('a row of Emails', () => {
 	});
 
 	it('reads the list again under the same address once an email is deleted', async () => {
-		vi.stubGlobal('confirm', () => true);
 		answerWith({ type: 'success', status: 200, location: '/admin/emails', data: { success: true, message: 'Email deleted' } });
 		open();
 		await fireEvent.click(screen.getAllByTitle('Delete')[1]);
+		await press('Supprimer l’email');
 		await waitFor(() => expect(toastsShown()).toEqual(['Email deleted']));
 		expect(received.map((form) => form.get('emailId'))).toEqual(['b']);
 		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });

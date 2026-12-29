@@ -85,6 +85,21 @@ export function focusParty(partyId: string, ...targets: string[]): boolean {
 	return takeOnCard(partyId, ...targets) || cardsOf(partyId).some(takeAt);
 }
 
+/**
+ * A button of a row, to come back to once what it asked for is done: itself, else the same
+ * button (`data-asks`) of the row that took its place, else the page.
+ */
+export function rowButton(button: HTMLElement): () => void {
+	const kind = button.dataset.asks;
+	const rows = () => (kind ? all(`[data-asks="${kind}"]`).filter(inSight) : []);
+	const at = rows().indexOf(button);
+	return () => {
+		if (take(button)) return;
+		const left = rows();
+		if (!take(left[Math.min(Math.max(at, 0), left.length - 1)])) focusPage();
+	};
+}
+
 /** What tells the same button on a card that is drawn again. */
 const MARKS = ['data-party-menu', 'data-admit', 'data-settle', 'data-unsettle', 'data-action'];
 

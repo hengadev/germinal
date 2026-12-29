@@ -7,6 +7,7 @@
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
+    import Question from "#lib/components/admin/Question.svelte";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import { page } from "$app/state";
 
@@ -39,7 +40,7 @@
     } = $props();
 
     let editDialogOpen = $state(false);
-    let deleteDialogOpen = $state(false);
+    let question = $state<Question>();
     let selectedCategory: Category | null = $state(null);
 
     // Create form state
@@ -90,24 +91,12 @@
             toast.success("Succès", success ?? 'Catégorie mise à jour');
         },
     });
-    const remove = sending({
-        says: 'button',
-        reset: false,
-        done: ({ success }) => {
-            deleteDialogOpen = false;
-            toast.success("Succès", success ?? 'Catégorie supprimée');
-        },
-    });
-
     // What went wrong stays in its window until the next try, or the next opening.
     $effect(() => {
         if (createDialogOpen) create.clear();
     });
     $effect(() => {
         if (editDialogOpen) edit.clear();
-    });
-    $effect(() => {
-        if (deleteDialogOpen) remove.clear();
     });
 
  function resetCreateForm() {
@@ -136,9 +125,19 @@
  editDialogOpen = true;
  }
 
- function openDeleteDialog(category: Category) {
- selectedCategory = category;
- deleteDialogOpen = true;
+ function askDelete(category: Category, from: EventTarget | null) {
+ question?.ask(
+ {
+ title: "Supprimer la Catégorie",
+ text: `Êtes-vous sûr de vouloir supprimer « ${category.displayNameEn} » ? Cette action ne peut pas être annulée.`,
+ confirm: "Supprimer",
+ doing: "Suppression…",
+ action: "?/deleteCategory",
+ fields: { id: category.id },
+ saved: "Catégorie supprimée",
+ },
+ from,
+ );
  }
 
  type InputSnippet = Snippet<[fieldName: string]>;
@@ -286,7 +285,7 @@
  class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors" title="Modifier">
  <Edit size={18} />
  </button>
- <button onclick={() => openDeleteDialog(category)}
+ <button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)}
  class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer">
  <Trash2 size={18} />
  </button>
@@ -351,7 +350,7 @@
  <Edit size={16} />
  Modifier
  </button>
- <button onclick={() => openDeleteDialog(category)}
+ <button type="button" data-asks="delete-category" onclick={(e) => askDelete(category, e.currentTarget)}
  class="flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors">
  <Trash2 size={16} />
  Supprimer
@@ -509,45 +508,4 @@
  </Modal>
 {/if}
 
-<!-- Delete Category Dialog/Drawer -->
-{#if isMobile}
- <Drawer bind:isOpen={deleteDialogOpen}>
- <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
- <div class="flex items-center justify-between mb-2">
- <h2 class="text-xl font-semibold tracking-tight">Supprimer la Catégorie</h2>
- <button type="button" onclick={() => (deleteDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
- <X class="text-foreground size-5" />
- </button>
- </div>
- <p class="text-muted-foreground text-sm">
- Êtes-vous sûr de vouloir supprimer "{selectedCategory?.displayNameEn}" ? Cette action ne peut pas être annulée.
- </p>
- </div>
- <div class="pt-4">
- <form method="POST" action="?/deleteCategory" use:enhance={remove.enhance}>
- <input type="hidden" name="id" value={selectedCategory?.id} />
- <div class="flex w-full justify-end gap-3">
- <button type="button" onclick={() => (deleteDialogOpen = false)}
- class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <SendButton busy={remove.busy} doing="Suppression…"
- class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">Supprimer</SendButton>
- </div>
- <SendProblem problem={remove.problem} />
- </form>
- </div>
- </Drawer>
-{:else}
- <Modal bind:isOpen={deleteDialogOpen} title="Supprimer la Catégorie"
- description="Êtes-vous sûr de vouloir supprimer '{selectedCategory?.displayNameEn}' ? Cette action ne peut pas être annulée.">
-        <form method="POST" action="?/deleteCategory" use:enhance={remove.enhance} class="mt-6">
-            <input type="hidden" name="id" value={selectedCategory?.id} />
-            <div class="flex w-full justify-end gap-3">
-                <button type="button" onclick={() => (deleteDialogOpen = false)}
-                    class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
-                <SendButton busy={remove.busy} doing="Suppression…"
-                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">Supprimer</SendButton>
-            </div>
-            <SendProblem problem={remove.problem} />
-        </form>
-    </Modal>
-{/if}
+<Question bind:this={question} />

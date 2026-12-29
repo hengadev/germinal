@@ -196,15 +196,4 @@ describe('an action without a field', () => {
 		expect(link).toHaveAttribute('target', '_blank');
 		expect(update).not.toHaveBeenCalled();
 	});
-
-	it('asks first, when there is a question', async () => {
-		const confirm = vi.fn(() => false);
-		vi.stubGlobal('confirm', confirm);
-		draw({ ask: 'Supprimer ?' });
-		await press();
-		expect(received).toEqual([]);
-		confirm.mockReturnValue(true);
-		await press();
-		await waitFor(() => expect(received).toHaveLength(1));
-	});
 });

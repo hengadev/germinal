@@ -3,6 +3,7 @@
     import { Plus, Archive, ArchiveRestore, Trash2, Pencil, X, CheckCircle2 } from "@lucide/svelte";
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
+    import Question from "#lib/components/admin/Question.svelte";
     import RowAction from "#lib/components/admin/RowAction.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
@@ -74,6 +75,22 @@
     };
     const create = sending({ says: 'once', reset: false, after: accepted });
     const edit = sending({ says: 'text', reset: false, after: accepted });
+
+    let question = $state<Question>();
+
+    const askDelete = (role: StaffRoleRow, from: EventTarget | null) =>
+        question?.ask(
+            {
+                title: `Supprimer le rôle « ${role.name} » ?`,
+                text: 'Ses permissions sont effacées avec lui. Cette suppression est définitive.',
+                confirm: 'Supprimer le rôle',
+                doing: 'Suppression…',
+                action: '?/deleteStaffRole',
+                fields: { id: role.id },
+                saved: 'Rôle mis à jour',
+            },
+            from,
+        );
 
     function startEdit(role: StaffRoleRow) {
         edit.clear();
@@ -251,19 +268,16 @@
                                     <Archive size={16} />
                                 </RowAction>
                                 {#if role.assignmentCount === 0}
-                                    <RowAction
-                                        action="?/deleteStaffRole"
-                                        fields={{ id: role.id }}
-                                        ask="Supprimer le rôle « {role.name} » ?"
-                                        doing="Suppression…"
-                                        saved="Rôle mis à jour"
-                                        iconOnly
+                                    <button
+                                        type="button"
+                                        data-asks="delete-role"
+                                        onclick={(event) => askDelete(role, event.currentTarget)}
                                         class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                         title="Supprimer"
                                         aria-label="Supprimer le rôle"
                                     >
                                         <Trash2 size={16} />
-                                    </RowAction>
+                                    </button>
                                 {/if}
                             </div>
                         </td>
@@ -307,19 +321,16 @@
                                 <ArchiveRestore size={16} />
                             </RowAction>
                             {#if role.assignmentCount === 0}
-                                <RowAction
-                                    action="?/deleteStaffRole"
-                                    fields={{ id: role.id }}
-                                    ask="Supprimer le rôle « {role.name} » ?"
-                                    doing="Suppression…"
-                                    saved="Rôle mis à jour"
-                                    iconOnly
+                                <button
+                                    type="button"
+                                    data-asks="delete-role"
+                                    onclick={(event) => askDelete(role, event.currentTarget)}
                                     class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                     title="Supprimer"
                                     aria-label="Supprimer le rôle"
                                 >
                                     <Trash2 size={16} />
-                                </RowAction>
+                                </button>
                             {/if}
                         </div>
                     </div>
@@ -328,3 +339,5 @@
         </div>
     {/if}
 </div>
+
+<Question bind:this={question} />

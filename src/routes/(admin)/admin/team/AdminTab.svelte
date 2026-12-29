@@ -15,6 +15,7 @@
     import type { ActionData } from "./$types";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import Question from "#lib/components/admin/Question.svelte";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList } from "#lib/utils/read-list.ts";
@@ -48,10 +49,6 @@
     let unread = $state(false);
     let showCreateForm = $state(false);
     let createFormError = $state<string | null>(null);
-
-    // Deactivate confirmation modal state
-    let deactivateModalOpen = $state(false);
-    let adminToDeactivate = $state<AdminUser | null>(null);
 
     // Password link modal state
     let linkModalOpen = $state(false);
@@ -156,31 +153,31 @@
         });
     }
 
-    function openDeactivateModal(admin: AdminUser) {
+    let question = $state<Question>();
+
+    function askDeactivate(admin: AdminUser, from: EventTarget | null) {
         // SAFETY: guard against self-deactivation in the UI too (defense in depth —
         // the server action rejects this independently). Should be unreachable since
         // the button is disabled for the current user's own row, but this keeps the
-        // modal itself safe even if invoked some other way.
+        // question itself safe even if invoked some other way.
         if (admin.id === currentUserId) {
             toast.error('Erreur', 'Vous ne pouvez pas désactiver votre propre compte');
             return;
         }
-        adminToDeactivate = admin;
-        deactivate.clear();
-        deactivateModalOpen = true;
-    }
-
-    const deactivate = sending({ says: 'button' });
-
-    async function confirmDeactivate() {
-        if (!adminToDeactivate) return;
         const body = new FormData();
-        body.append('adminId', adminToDeactivate.id);
-        await deactivate.request('/api/admin/team/admin/deactivate', { method: 'POST', body }, async ({ success }) => {
-            deactivateModalOpen = false;
-            toast.success('Succès', success || 'Compte admin désactivé avec succès');
-            await loadAdmins();
-        });
+        body.append('adminId', admin.id);
+        question?.ask(
+            {
+                title: 'Désactiver le compte admin',
+                text: `Êtes-vous sûr de vouloir désactiver ${admin.firstName} ${admin.lastName} (${admin.email}) ? Cela l'empêchera d'accéder au back-office admin.`,
+                confirm: 'Désactiver',
+                doing: 'Enregistrement…',
+                request: ['/api/admin/team/admin/deactivate', { method: 'POST', body }],
+                saved: 'Compte admin désactivé avec succès',
+                done: () => loadAdmins(true),
+            },
+            from,
+        );
     }
 
     function formatDate(date: Date | string): string {
@@ -440,7 +437,9 @@
                                                 <Key size={16} />
                                             </button>
                                             <button
-                                                onclick={() => openDeactivateModal(admin)}
+                                                type="button"
+                                                data-asks="deactivate-admin"
+                                                onclick={(event) => askDeactivate(admin, event.currentTarget)}
                                                 class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                                 title="Désactiver l'administrateur"
                                             >
@@ -478,28 +477,4 @@
     <SendProblem problem={link.problem} />
 </Modal>
 
-<Modal
-    bind:isOpen={deactivateModalOpen}
-    title="Désactiver le compte admin"
-    description="Êtes-vous sûr de vouloir désactiver {adminToDeactivate?.firstName} {adminToDeactivate?.lastName} ({adminToDeactivate?.email}) ? Cela l'empêchera d'accéder au back-office admin."
->
-    <div class="flex justify-end gap-3 mt-6">
-        <button
-            type="button"
-            onclick={() => { deactivateModalOpen = false; }}
-            class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium"
-        >
-            Annuler
-        </button>
-        <SendButton
-            type="button"
-            busy={deactivate.busy}
-            doing="Enregistrement…"
-            onclick={confirmDeactivate}
-            class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
-        >
-            Désactiver
-        </SendButton>
-    </div>
-    <SendProblem problem={deactivate.problem} />
-</Modal>
+<Question bind:this={question} />
