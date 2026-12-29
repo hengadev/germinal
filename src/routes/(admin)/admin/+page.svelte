@@ -269,7 +269,7 @@
 								<div class="w-full bg-muted rounded-full h-1">
 									<div
 										class="h-1 rounded-full transition-all"
-										style="width: {fill}%; background: var(--foreground); opacity: 0.75"
+										style="width: {Math.min(fill, 100)}%; background: var(--foreground); opacity: 0.75"
 									></div>
 								</div>
 							{/if}
