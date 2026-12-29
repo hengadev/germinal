@@ -73,13 +73,14 @@ const text = (value: unknown): string | null => (typeof value === 'string' && va
  */
 function subjectOf(email: { type: string; recipient: string; metadata: unknown }): string | null {
 	const { type } = email;
-	const { reservationId, waitlistEntryId, code } = emailMetadata(email.metadata);
+	const meta = emailMetadata(email.metadata);
+	const { reservationId, waitlistEntryId } = meta;
 	const recipient = normaliseEmail(email.recipient);
 	if ((TICKET as string[]).includes(type)) return text(reservationId) && `ticket ${reservationId}`;
 	if (type === 'reservation_cancelled' || type === 'thank_you') return text(reservationId) && `${type} ${reservationId}`;
 	if (holdsPasswordLink(type)) return `password ${recipient}`;
 	if (type === 'contact_notification') return text(waitlistEntryId) && `waitlist ${waitlistEntryId}`;
-	if (type === 'gift_card') return text(code) && `card ${code}`;
+	if (type === 'gift_card') return cardCode(meta) && `card ${cardCode(meta)}`;
 	if (type === 'newsletter_confirmation') return `newsletter ${recipient}`;
 	return null;
 }
@@ -140,7 +141,11 @@ async function stillNeeded(failed: Kept[]): Promise<Kept[]> {
 const unique = (values: (string | null)[]) => [...new Set(values.filter((value) => value !== null))];
 const about = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
 
-/** Every email that waits for an Admin, the latest first. `only`: that one, if it still does. */
+/**
+ * Every email that waits for an Admin, the latest first. `only`: that one, if it still does. One
+ * that can no longer be of use to anybody leaves by itself, for a meal that is over or a client
+ * who has been erased: the red number counts what there is to do. « Emails envoyés » still has it.
+ */
 export async function failedEmails({ only, now = new Date() }: { only?: string; now?: Date } = {}): Promise<FailedEmail[]> {
 	const failed: Kept[] = await db
 		.select(KEPT)
@@ -226,6 +231,7 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 	const evening = (of: Booking | Entry) => `${adminEventTitle(of)} · ${shortDate(of.startTime, of.timeZone)}`;
 
 	const rows: FailedEmail[] = [];
+	const useless = new Set<FailedEmail>();
 	for (const { id, type, recipient, attempts, meta, lastError, status, ...email } of emails) {
 		// A sending that was cut has kept the error of the time before.
 		const cut = status === 'sending';
@@ -253,14 +259,15 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 			const booking = bookingOf.get(reservationId ?? '');
 			if (!booking) {
 				row.about = about(text(meta.guestName));
-				if (row.opensTicket) row.blocked = 'La réservation n’existe plus : le lien de cet email n’ouvre plus rien.';
-				else row.correction = 'nothing';
+				row.correction = 'nothing';
+				// Its link opens nothing any more.
+				if (row.opensTicket) useless.add(row);
 				continue;
 			}
 			row.reservationId = booking.id;
 			row.open = { href: `/admin/reservations/${booking.id}`, label: 'Ouvrir la réservation' };
-			if (booking.guestEmail === ANONYMISED_EMAIL) {
-				Object.assign(row, { to: null, about: evening(booking), blocked: 'Les informations de ce client ont été effacées.' });
+			if (booking.guestEmail === ANONYMISED_EMAIL || (row.opensTicket && (booking.status !== 'confirmed' || booking.endTime <= now))) {
+				useless.add(row);
 				continue;
 			}
 			row.about = about(evening(booking), booking.guestName);
@@ -277,11 +284,11 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 				rows.pop();
 				continue;
 			}
-			row.open = { href: entry ? `/admin/waitlist?session=${entry.seatingId}` : '/admin/waitlist', label: 'Ouvrir la liste d’attente' };
-			if (!entry) {
-				row.blocked = 'Cette personne n’est plus dans la liste d’attente.';
+			if (!entry || entry.startTime <= now) {
+				useless.add(row);
 				continue;
 			}
+			row.open = { href: `/admin/waitlist?session=${entry.seatingId}`, label: 'Ouvrir la liste d’attente' };
 			Object.assign(row, { waitlistEntryId: entry.id, about: about(evening(entry), entry.name), to: entry.email });
 			if (entry.notified) {
 				row.mayHaveLeft = true;
@@ -301,8 +308,7 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 				? { href: `/admin/cartes-cadeaux/${card.id}`, label: 'Ouvrir la carte' }
 				: { href: '/admin/cartes-cadeaux', label: 'Ouvrir les cartes cadeaux' };
 			if (type === 'gift_card') {
-				if (!card) row.blocked = 'Cette carte n’existe plus.';
-				else if (card.status !== 'active') row.blocked = 'Cette carte est annulée.';
+				if (!card || card.status !== 'active') useless.add(row);
 				// It went to one of the two; the address that is on neither side was corrected.
 				else if (![card.recipientEmail, card.buyerEmail].some((email) => normaliseEmail(email) === normaliseEmail(recipient))) {
 					row.blocked = 'L’adresse de la carte a changé depuis. Renvoyez-la depuis sa page.';
@@ -322,18 +328,16 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 			row.blocked = 'L’application n’envoie plus ce genre d’email.';
 		}
 	}
-	return rows;
+	return rows.filter((row) => !useless.has(row));
 }
 
 /** An email with a Ticket is sent as it was written: only while what it says is true. */
 function ticketRefusal(
 	type: string,
 	writtenAt: Date,
-	booking: { status: string; endTime: Date; lastMovedAt: Date | null; timeZone: string },
+	booking: { lastMovedAt: Date | null; timeZone: string },
 	now: Date
 ): string | null {
-	if (booking.status !== 'confirmed') return 'La réservation n’est plus confirmée : ce billet ne sert plus.';
-	if (booking.endTime <= now) return 'Le repas est passé.';
 	// A minute, because the two times do not come from the same clock.
 	if (booking.lastMovedAt && booking.lastMovedAt.getTime() > writtenAt.getTime() + 60_000) {
 		return 'La réservation a été déplacée depuis. Ouvrez-la et renvoyez le billet.';

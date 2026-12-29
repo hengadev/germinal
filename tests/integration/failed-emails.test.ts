@@ -253,18 +253,36 @@ describe('« Renvoyer »', () => {
 		expect(writtenTo()).toEqual(['alice.fontaine@exemple.fr']);
 	});
 
-	it.each([
-		['cancelled', { status: 'cancelled' as const }, 'plus confirmée'],
-		['moved since', { lastMovedAt: days(1) }, 'déplacée'],
-		['erased', { guestEmail: 'anonymised@invalid', guestName: 'Anonymised' }, 'effacées'],
-	])('does not send the Ticket of a Reservation that is %s', async (_, values, why) => {
-		const { email, booking } = await ticket();
-		await testDb.update(reservations).set(values).where(eq(reservations.id, booking.id));
-		const [row] = await failedEmails();
-		expect(row).toMatchObject({ blocked: expect.stringContaining(why), correction: null });
-		expect(await send(email.id, { shown: row.to ?? '' })).toMatchObject({ ok: false });
-		expect(await send(email.id, { corrected: { address: 'bob@exemple.fr', onReservation: false } })).toMatchObject({ ok: false });
+	const nothingLeaves = async (id: string) => {
+		expect(await send(id)).toMatchObject({ ok: false });
+		expect(await send(id, { corrected: { address: 'bob@exemple.fr', onReservation: false } })).toMatchObject({ ok: false });
 		expect(brevo).not.toHaveBeenCalled();
+	};
+
+	it('does not send the Ticket of a Reservation that was moved since', async () => {
+		const { email, booking } = await ticket();
+		await testDb.update(reservations).set({ lastMovedAt: days(1) }).where(eq(reservations.id, booking.id));
+		expect(await failedEmails()).toMatchObject([{ blocked: expect.stringContaining('déplacée'), correction: null }]);
+		await nothingLeaves(email.id);
+	});
+
+	it.each([
+		['of a cancelled Reservation', () => testDb.update(reservations).set({ status: 'cancelled' })],
+		['of an erased client', () => testDb.update(reservations).set({ guestEmail: 'anonymised@invalid', guestName: 'Anonymised' })],
+		['for a meal that is over', () => testDb.update(eventSessions).set({ startTime: days(-1), endTime: days(-0.9) })],
+	])('forgets by itself the Ticket %s', async (_, change) => {
+		const { email } = await ticket();
+		await change();
+		expect(await failedEmails()).toEqual([]);
+		expect(await toHandleCounts()).toMatchObject({ total: 0, emails: 0 });
+		await nothingLeaves(email.id);
+	});
+
+	it('keeps what is still to be known of a cancelled Reservation', async () => {
+		const booking = await book({ status: 'cancelled' });
+		const email = await failed('reservation_cancelled', { reservationId: booking.id });
+		await testDb.update(eventSessions).set({ startTime: days(-1), endTime: days(-0.9) });
+		expect(await failedEmails()).toMatchObject([{ id: email.id, blocked: null }]);
 	});
 
 	it('does not send « demain » the day after', async () => {
@@ -277,14 +295,13 @@ describe('« Renvoyer »', () => {
 		expect(await failedEmails()).toMatchObject([{ blocked: null }]);
 	});
 
-	it('keeps an email whose Reservation is gone: the Ticket opens nothing, the rest can leave', async () => {
+	it('keeps an email whose Reservation is gone, but for the Ticket, which opens nothing', async () => {
 		const gone = crypto.randomUUID();
 		const dead = await failed('ticket_confirmation', { reservationId: gone, guestName: 'Alice Fontaine' });
 		const cancelled = await failed('reservation_cancelled', { reservationId: gone, guestName: 'Alice Fontaine' });
-		expect(await send(dead.id)).toMatchObject({ ok: false, error: expect.stringContaining('n’existe plus') });
+		expect(await failedEmails()).toMatchObject([{ id: cancelled.id, about: 'Alice Fontaine', correction: 'nothing', open: null }]);
+		await nothingLeaves(dead.id);
 		expect(await send(cancelled.id)).toMatchObject({ ok: true });
-		expect(brevo).toHaveBeenCalledTimes(1);
-		expect(await toHandleCounts()).toMatchObject({ emails: 1 });
 	});
 });
 
@@ -376,6 +393,8 @@ describe('what is never sent from here, or not to another address', () => {
 		await testDb.update(giftCards).set({ recipientEmail: 'zoe.b@exemple.fr' }).where(eq(giftCards.id, card.id));
 		expect(await send(email.id, { shown: 'zoe@exemple.fr' })).toMatchObject({ ok: false, error: expect.stringContaining('a changé') });
 		expect(writtenTo()).toEqual(['marc@exemple.fr']);
+		await testDb.update(giftCards).set({ status: 'cancelled' });
+		expect(await listed()).toEqual([]);
 	});
 });
 
@@ -407,6 +426,17 @@ describe('an email of the Waitlist', () => {
 		await testDb.update(waitlist).set({ notifiedAt: new Date() }).where(eq(waitlist.id, entry.id));
 		expect(await listed()).toEqual([]);
 		expect(brevo).not.toHaveBeenCalled();
+	});
+
+	it('is not in the list once the person has left the line, or the meal is over', async () => {
+		const { entry } = await waits();
+		const [seating] = await testDb.select().from(eventSessions).where(eq(eventSessions.id, seatingId));
+		await testDb.update(eventSessions).set({ startTime: days(-1), endTime: days(-0.9) });
+		expect(await listed()).toEqual([]);
+		await testDb.update(eventSessions).set({ startTime: seating.startTime, endTime: seating.endTime });
+		expect(await listed()).toHaveLength(1);
+		await testDb.delete(waitlist).where(eq(waitlist.id, entry.id));
+		expect(await listed()).toEqual([]);
 	});
 
 	it('writes to nobody without a free place, and the email stays in the list', async () => {

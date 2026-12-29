@@ -31,7 +31,7 @@ export type EmailOutcome =
 
 const no = (error: string): EmailOutcome => ({ ok: false, error });
 const refusedAddress = (error: string): EmailOutcome => ({ ok: false, error, field: 'address' });
-const GONE = 'Cet email n’est plus à traiter ici : il est parti, ou quelqu’un vient de s’en occuper. Rien n’a été envoyé.';
+const GONE = 'Cet email n’est plus à traiter : il est parti, quelqu’un s’en est occupé, ou il ne sert plus. Rien n’a été envoyé.';
 
 type Kept = typeof emailQueue.$inferSelect;
 
