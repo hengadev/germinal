@@ -2,7 +2,7 @@
  * What is chosen on a list of the admin lives in its address: a filter changes the address,
  * the address changes the menus, and there is always a way back to the whole list.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Reservations from '../../src/routes/(admin)/admin/reservations/+page.svelte';
@@ -93,6 +93,22 @@ describe('Réservations', () => {
 		expect(screen.getByRole('link', { name: 'Précédent' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending');
 		expect(screen.getByRole('link', { name: 'Suivant' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending&page=3');
 		expect(screen.getByRole('link', { name: 'Exporter CSV' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
+	});
+
+	it('opens a booking from anywhere in its row, and leaves the name to its link', async () => {
+		goTo('/admin/reservations');
+		const row = {
+			id: 'b1', guestName: 'Clémence Rault', guestEmail: 'clemence@example.com', quantity: 2, totalAmount: 5000, currency: 'EUR', status: 'confirmed',
+			origin: 'online', paymentStatus: 'none', eventTitle: 'Table d’hiver', meal: 'mar. 29 déc. · 19 h 00', bookedOn: '22 déc.', createdAt: '2026-12-22T10:00:00Z', arrived: 0,
+		};
+		render(Reservations, { data: { ...data, found: 1, reservations: [row] } as never });
+		for (const name of screen.getAllByRole('link', { name: 'Clémence Rault' })) {
+			name.addEventListener('click', (event) => event.preventDefault(), { once: true });
+			await fireEvent.click(name, { ctrlKey: true });
+		}
+		expect(goto).not.toHaveBeenCalled();
+		await fireEvent.click(within(screen.getByRole('table')).getByText('mar. 29 déc. · 19 h 00'));
+		expect(goto).toHaveBeenCalledExactlyOnceWith('/admin/reservations/b1');
 	});
 
 	it('reads the address again after a Back', () => {

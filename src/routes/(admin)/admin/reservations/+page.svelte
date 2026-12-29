@@ -30,6 +30,11 @@
 	const pageHref = (page: number) =>
 		`/admin/reservations${asked({ q: chosen.search, status: chosen.status, seating: chosen.seating, sort: chosen.sort, page: page > 1 ? String(page) : '' })}`;
 
+	/** A click on the name is the link's own: with Ctrl it opens a tab, and the list stays. */
+	function openFromRow(event: MouseEvent, id: string) {
+		if (!(event.target as Element).closest('a')) goto(`/admin/reservations/${id}`);
+	}
+
 	const selectClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 	const thClass = 'px-3 py-3 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
@@ -202,7 +207,7 @@
 						{@const balance = balanceToCollect(reservation)}
 						<tr
 							class="hover:bg-muted transition-colors cursor-pointer text-sm"
-							onclick={() => goto(`/admin/reservations/${reservation.id}`)}
+							onclick={(event) => openFromRow(event, reservation.id)}
 						>
 							<td class="px-3 py-2.5 whitespace-nowrap">
 								<a href="/admin/reservations/{reservation.id}" class="block font-medium text-foreground">{reservation.guestName}</a>
@@ -277,7 +282,7 @@
 				{@const balance = balanceToCollect(reservation)}
 				<div
 					class="bg-background rounded-lg border border-border-card p-4 cursor-pointer hover:border-foreground/30 transition-colors"
-					onclick={() => goto(`/admin/reservations/${reservation.id}`)}
+					onclick={(event) => openFromRow(event, reservation.id)}
 				>
 					<!-- The name has its own line: the labels never take its place. -->
 					<h2 class="font-semibold text-foreground break-words">
