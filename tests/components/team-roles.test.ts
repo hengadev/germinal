@@ -8,7 +8,7 @@ import { refreshAll } from './app-navigation.ts';
 import { alertsShown } from './alerts.ts';
 import { toastsShown } from './toasts.ts';
 
-const roles = [{ id: 'porte', name: 'Porte', permissions: ['guest_list'], archivedAt: null, assignmentCount: 0 }];
+const roles = [{ id: 'porte', name: 'Porte', permissions: ['guest_list'], archivedAt: null, assignmentCount: 0, peopleCount: 0 }];
 const TAKEN = 'Un rôle nommé « Porte » existe déjà';
 
 const button = (name: string) => screen.getByRole('button', { name });

@@ -61,6 +61,8 @@ export async function eraseGuest(rawEmail: string, now: Date = new Date()): Prom
 			.set({
 				guestEmail: ANONYMISED_EMAIL,
 				guestName: ANONYMISED_NAME,
+				guestFirstName: null,
+				guestLastName: null,
 				guestPhone: null,
 				ipAddress: null,
 				userAgent: null,

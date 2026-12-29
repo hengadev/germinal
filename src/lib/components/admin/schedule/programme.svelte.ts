@@ -164,11 +164,21 @@ export function inferProgramme(source: ScheduleSource): Record<Kind, MealPlan> {
 export class Programme {
 	plan: Record<Kind, MealPlan> = $state(structuredClone(NEW_PROGRAMME));
 
+	/** No Day yet, and nothing said of what is served: asked before the first date. */
+	unchosen = $state(false);
+
 	constructor(
 		readonly source: ScheduleSource,
 		readonly facet: Facet
 	) {
 		this.plan = inferProgramme(source);
+		this.unchosen = source.days.length === 0;
+	}
+
+	/** The meals the Days to come are served. */
+	serve(kinds: Kind[]) {
+		for (const kind of KINDS) this.plan[kind].served = kinds.includes(kind);
+		this.unchosen = false;
 	}
 
 	/**
@@ -205,6 +215,7 @@ export class Programme {
 	reinfer() {
 		this.#held?.followers.clear();
 		this.plan = inferProgramme(this.source);
+		this.unchosen = this.days.length === 0;
 	}
 
 	/** Read again only which meals are usual: the Days changed in the other

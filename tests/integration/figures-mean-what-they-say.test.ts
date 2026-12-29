@@ -23,6 +23,8 @@ vi.mock('../../src/lib/server/env', () => ({
 vi.mock('../../src/lib/server/db', () => ({ db: testDb, runMigrations: vi.fn(), withTimeout: vi.fn(), getQueryStats: vi.fn() }));
 // The window that makes an Event needs SvelteKit's forms, and says no figure.
 vi.mock('../../src/lib/components/admin/NewEventDialog.svelte', () => ({ default: () => {} }));
+// The offer to install the app says no figure either, and needs the browser.
+vi.mock('../../src/lib/components/install/InstallCard.svelte', () => ({ default: () => {} }));
 
 beforeAll(async () => {
 	await import('../../src/routes/(admin)/admin/+page.svelte');

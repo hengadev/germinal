@@ -34,9 +34,12 @@ export interface StaffRole {
 	updatedAt: Date;
 }
 
-/** A Staff Role with the number of Assignments referring to it. */
+/** A Staff Role with who refers to it, on every Event, over or to come. */
 export interface StaffRoleWithUsage extends StaffRole {
+	/** Assignments: one per person and per Event. */
 	assignmentCount: number;
+	/** People behind them: one person may hold the role on several Events. */
+	peopleCount: number;
 }
 
 function parsePermissions(raw: string[] | null | undefined): StaffPermission[] {
@@ -55,11 +58,20 @@ export async function listStaffRoles(): Promise<StaffRoleWithUsage[]> {
 			archivedAt: staffRoles.archivedAt,
 			createdAt: staffRoles.createdAt,
 			updatedAt: staffRoles.updatedAt,
-			assignmentCount: sql<number>`(select count(*)::int from ${eventStaff} where ${eventStaff.staffRoleId} = ${staffRoles.id})`,
+			// The role's id is named with its table: in a sub-query, drizzle writes "id"
+			// alone, which would be the Assignment's own.
+			assignmentCount: sql<number>`(select count(*)::int from ${eventStaff} where ${eventStaff.staffRoleId} = "staff_roles"."id")`,
+			peopleCount: sql<number>`(select count(distinct ${eventStaff.userId})::int from ${eventStaff} where ${eventStaff.staffRoleId} = "staff_roles"."id")`,
 		})
 		.from(staffRoles)
 		.orderBy(desc(isNull(staffRoles.archivedAt)), asc(staffRoles.name));
 	return rows.map((r: typeof rows[number]) => ({ ...r, permissions: parsePermissions(r.permissions) }));
+}
+
+/** The names of the roles that read Dietary Requirements today. */
+export async function dietaryRoleNames(): Promise<string[]> {
+	const roles = await listStaffRoles();
+	return roles.filter((role) => !role.archivedAt && role.permissions.includes('dietary')).map((role) => role.name);
 }
 
 export async function getStaffRole(id: string): Promise<StaffRole | null> {

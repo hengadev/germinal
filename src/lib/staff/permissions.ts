@@ -43,6 +43,48 @@ export const STAFF_PERMISSION_LABELS_FR: Record<StaffPermission, string> = {
 };
 
 /**
+ * What each one allows, in everyday words. A line describes what the Staff app
+ * lets its holder do, so it changes with the action that asks for the permission.
+ */
+export const STAFF_PERMISSION_LINES_FR: Record<StaffPermission, string> = {
+	tasks: 'Voir les tâches confiées à la personne et noter leur avancement.',
+	guest_list: 'Voir les clients du jour : nom, nombre de personnes, séance et reste à régler.',
+	scan_check_in: 'Noter une arrivée en scannant le billet.',
+	manual_check_in: 'Noter une arrivée sans billet, en cherchant le nom dans la liste.',
+	dietary: 'Voir les régimes et les allergies du jour, avec le nom et le nombre de personnes.',
+	contact: 'Voir le téléphone des clients et les appeler, les chercher par téléphone ou par email.',
+	settle_balance: 'Noter qu’un solde est réglé sur place, ou le prélever sur une carte cadeau.',
+	correct_mistake:
+		'Annuler une arrivée ou un solde marqué réglé, retirer un walk-in ou une invitation ajoutés par un collègue.',
+	move: 'Changer une réservation de séance, dans le même service. Le client reçoit un email.',
+	walk_in: 'Ajouter un client venu sans réservation : il entre aussitôt et paie tout sur place.',
+	comp: 'Offrir une place à un invité déjà sur place : il entre aussitôt, sans payer et sans billet.',
+	cancel_refund:
+		'Annuler une réservation ou la rembourser, en tout ou en partie : de l’argent sort et revient au client.',
+	change_party:
+		'Changer le nombre de personnes d’une réservation. Les personnes ajoutées paient sur place.',
+	close_bookings: 'Arrêter les réservations en ligne d’une séance du jour, et les rouvrir.',
+	invite: 'Envoyer à l’avance une invitation offerte pour une séance à venir, avec son billet par email.',
+};
+
+/** How the permissions are laid out wherever they are ticked. */
+export const STAFF_PERMISSION_GROUPS: ReadonlyArray<{
+	name: string;
+	permissions: readonly StaffPermission[];
+}> = [
+	{
+		name: 'Accueil',
+		permissions: ['guest_list', 'scan_check_in', 'manual_check_in', 'correct_mistake', 'contact'],
+	},
+	{
+		name: 'Réservations',
+		permissions: ['move', 'change_party', 'walk_in', 'comp', 'invite', 'close_bookings'],
+	},
+	{ name: 'Argent', permissions: ['settle_balance', 'cancel_refund'] },
+	{ name: 'Cuisine et tâches', permissions: ['dietary', 'tasks'] },
+];
+
+/**
  * Permissions that act on parties: ticking any of them implies the guest
  * list (the picker ticks it client-side; the server enforces the same
  * closure in withImpliedPermissions).
@@ -66,6 +108,16 @@ export function withImpliedPermissions(perms: Iterable<StaffPermission>): StaffP
 	const set = new Set<StaffPermission>(perms);
 	if ([...ACTS_ON_PARTIES_PERMISSIONS].some((p) => set.has(p))) set.add('guest_list');
 	return STAFF_PERMISSIONS.filter((p) => set.has(p));
+}
+
+/** The ticked permissions that keep `permission` ticked whatever is done with its own box. */
+export function neededFor(
+	permission: StaffPermission,
+	ticked: Iterable<StaffPermission>
+): StaffPermission[] {
+	if (permission !== 'guest_list') return [];
+	const set = new Set(ticked);
+	return STAFF_PERMISSIONS.filter((p) => set.has(p) && ACTS_ON_PARTIES_PERMISSIONS.has(p));
 }
 
 export function isStaffPermission(value: unknown): value is StaffPermission {

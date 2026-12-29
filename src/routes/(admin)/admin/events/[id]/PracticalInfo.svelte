@@ -9,10 +9,11 @@
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { tabSaving, type EditorEvent } from './editor-forms';
+	import { dietaryAudience } from '#lib/utils/dietary-audience.ts';
 	import { keepEdits } from '#lib/utils/editor-refresh.ts';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
 
-	let { event }: { event: EditorEvent } = $props();
+	let { event, dietaryRoles = [] }: { event: EditorEvent; dietaryRoles?: string[] } = $props();
 
 	const toast = getToastContext();
 
@@ -106,7 +107,7 @@
 				<p class="text-xs text-muted-foreground">
 					Le formulaire de réservation propose un champ facultatif « Allergies ou régime alimentaire »
 					pour toute la réservation, rempli uniquement avec le consentement explicite de l'invité.
-					Les réponses ne sont visibles que des administrateurs et sont effacées 30 jours après la séance.
+					{dietaryAudience(dietaryRoles)}
 				</p>
 			</div>
 		</div>

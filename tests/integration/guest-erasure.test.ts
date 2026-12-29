@@ -105,6 +105,8 @@ async function seedReservation(
 			eventSessionId: seatingId,
 			guestEmail: email,
 			guestName: 'Jeanne Example',
+			guestFirstName: 'Jeanne',
+			guestLastName: 'Example',
 			guestPhone: '+33612345678',
 			quantity: 2,
 			totalAmount: 5000,
@@ -176,6 +178,8 @@ describe('eraseGuest (issue 055)', () => {
 			.where(eq(reservations.id, reservation.id));
 		expect(erased.guestEmail).toBe(ANONYMISED_EMAIL);
 		expect(erased.guestName).toBe(ANONYMISED_NAME);
+		expect(erased.guestFirstName).toBeNull();
+		expect(erased.guestLastName).toBeNull();
 		expect(erased.guestPhone).toBeNull();
 		expect(erased.ipAddress).toBeNull();
 		expect(erased.userAgent).toBeNull();

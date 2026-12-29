@@ -115,7 +115,7 @@ const item = (title: string, when: string, visibility = 'public') => ({
 });
 
 const list = (assignments: ReturnType<typeof item>[], role = 'staff') =>
-	render(ListPage, { data: { assignments, user: { role } } as never });
+	render(ListPage, { data: { assignments, user: { role }, scanTargets: [] } as never });
 
 describe('« Mes événements »', () => {
 	const long = 'Rencontres nocturnes autour du pain, du levain et des fermentations de l’hiver';

@@ -11,6 +11,7 @@
 	import { CalendarDays, ChevronDown } from '@lucide/svelte';
 	import { datesOf } from '#lib/components/staff/event-dates.ts';
 	import { REVEAL, stagger } from '#lib/components/staff/motion.ts';
+	import InstallCard from '#lib/components/install/InstallCard.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -125,4 +126,8 @@
 			</details>
 		{/if}
 	</div>
+
+	<!-- Last: it comes once the page is there, and moves nothing. On a phone, the button that
+	     scans floats over the end of the page: room is left under the offer for it. -->
+	<InstallCard app="staff" class={data.scanTargets.length > 0 ? 'mt-8 mb-16 lg:mb-0' : 'mt-8'} />
 </div>

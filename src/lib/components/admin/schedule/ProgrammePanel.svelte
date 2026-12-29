@@ -53,6 +53,7 @@
 	const dates = $derived([...selected].sort());
 	const exception = $derived(dates.length > 0);
 	const custom = $derived(programme.customDays());
+	const allDays = $derived(daysSummary(programme.days).toLowerCase());
 	const differs = $derived(dates.some((date) => programme.isCustom(date)));
 
 	let open: Kind = $state('lunch');
@@ -135,9 +136,9 @@
 			{#if programme.days.length === 0}
 				Ce qui se passe chaque jour. {programme.canEditDays ? 'Choisissez les jours sur le calendrier.' : ''}
 			{:else}
-				S’applique à chaque jour — {daysSummary(programme.days).toLowerCase()}{#if custom.length > 0}, sauf
-					<span class="text-amber-700">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>{/if}. Touchez un jour pour
-				l’en écarter.
+				S’applique à chaque jour — {allDays}{#if custom.length > 0}, sauf
+					<span class="text-amber-700">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>.{:else if !allDays.endsWith('.')}.{/if}
+				Touchez un jour pour l’en écarter.
 			{/if}
 		</p>
 		{#if programmeExtra}

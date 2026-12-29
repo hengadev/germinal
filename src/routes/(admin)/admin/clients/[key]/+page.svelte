@@ -13,6 +13,7 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import type { ActionData, PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { phoneLink } from '#lib/utils/phone.ts';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const uid = $props.id();
@@ -20,6 +21,8 @@
 	const guest = $derived(data.guest);
 
 	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
+
+	const CONTACT = 'inline-flex min-h-11 items-center text-foreground-alt underline underline-offset-2 hover:text-foreground lg:min-h-8';
 
 	function eventTitle(reservation: PageData['guest']['reservations'][number]): string {
 		return reservation.eventTitleFr || reservation.eventTitleEn || '';
@@ -80,7 +83,13 @@
 
 	<div class="mb-6">
 		<h1 class="text-2xl font-semibold text-foreground">{guest.name}</h1>
-		<p class="text-sm text-muted-foreground mt-1">{guest.email}</p>
+		<!-- One tap writes or calls: each link is high enough for a finger. -->
+		<p class="flex flex-wrap gap-x-4 text-sm">
+			<a href="mailto:{guest.email}" class="{CONTACT} break-all">{guest.email}</a>
+			{#if guest.phone}
+				<a href={phoneLink(guest.phone)} class={CONTACT}>{guest.phone}</a>
+			{/if}
+		</p>
 	</div>
 
 	<!-- Totals -->

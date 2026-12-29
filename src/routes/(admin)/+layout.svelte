@@ -2,7 +2,7 @@
     import { page } from "$app/state";
     import { slide } from "svelte/transition";
     import { browser } from "$app/env";
-    import { onMount, setContext } from "svelte";
+    import { onMount, setContext, tick } from "svelte";
     import { afterNavigate, snapshot } from "$app/navigation";
     import AdminSidebar from "./AdminSidebar.svelte";
     import NavBadge from "./NavBadge.svelte";
@@ -15,10 +15,10 @@
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import AppName from "#lib/components/AppName.svelte";
     import type { LayoutData } from "./$types";
-    import { ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
+    import { Download, ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
-    import InstallCard from "#lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { canOfferInstall, initInstall, openInstall } from "#lib/components/install/install-prompt.svelte.ts";
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from '#lib/utils/number-wheel.ts';
     import { markAppOpened } from "#lib/components/launch/session.ts";
@@ -41,6 +41,9 @@
     // The launch screen plays once per opening of the app (root layout).
     onMount(markAppOpened);
 
+    // Started here: ☰ offers the installation on every page.
+    onMount(initInstall);
+
     // Said from the next page on, and until the next one: a line that came or left when the
     // data of the open page is read again (the switch of Paramètres) would move what is there.
     const path = $derived(page.url.pathname);
@@ -59,6 +62,30 @@
         .map((group) => ({ ...group, items: group.items.filter((item) => !ADMIN_MOBILE_BAR.includes(item.href)) }))
         .filter((group) => group.items.length > 0);
     const badgeOf = (item: AdminNavItem): number | null => (item.badge ? data[item.badge] : 0);
+
+    // What only ☰ leads to: ☰ says how much waits there, and is lit while one of its pages is
+    // open. A count that could not be read leaves the sum unknown, not smaller.
+    const menuItems = menuGroups.flatMap((group) => group.items);
+    const menuCount = $derived(
+        menuItems.reduce<number | null>((sum, item) => {
+            const count = badgeOf(item);
+            return sum === null || count === null ? null : sum + count;
+        }, 0),
+    );
+    const menuName = $derived(
+        menuCount === null ? "Menu, nombre à traiter inconnu" : menuCount > 0 ? `Menu, ${menuCount} à traiter` : "Menu",
+    );
+    const inMenu = $derived(menuItems.some((item) => isAdminNavActive(item.href, page.url.pathname)));
+
+    let menuButton: HTMLButtonElement;
+
+    // The drawer is closed first, and the keyboard is on ☰: the sheet gives it back there.
+    async function install() {
+        mobileMenuOpen = false;
+        await tick();
+        menuButton.focus({ preventScroll: true });
+        openInstall();
+    }
 
     // Above the bottom bar of a phone
     const aboveBottomBar = "calc(5.25rem + env(safe-area-inset-bottom))";
@@ -140,9 +167,14 @@
             <div class="flex items-center gap-2">
                 <ThemeToggle />
                 <button
+                    type="button"
+                    bind:this={menuButton}
                     onclick={() => (mobileMenuOpen = true)}
-                    class="p-3 text-foreground-alt hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-                    aria-label="Menu"
+                    class="relative p-3 rounded-lg transition-colors {inMenu
+                        ? 'bg-foreground text-background'
+                        : 'text-foreground-alt hover:text-foreground hover:bg-muted'}"
+                    aria-label={menuName}
+                    aria-current={inMenu ? "true" : undefined}
                 >
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -159,6 +191,10 @@
                         <line x1="3" x2="21" y1="12" y2="12"></line>
                         <line x1="3" x2="21" y1="18" y2="18"></line>
                     </svg>
+                    <!-- In the corner, above the three lines. The name of the button says it. -->
+                    <span aria-hidden="true">
+                        <NavBadge count={menuCount} class="absolute top-0 right-0 text-[10px] px-1 min-w-4 leading-4" />
+                    </span>
                 </button>
             </div>
         </div>
@@ -271,6 +307,16 @@
                 <ExternalLink size={20} strokeWidth={1.5} />
                 <span class="text-sm font-medium">Portail Staff</span>
             </a>
+            {#if canOfferInstall()}
+                <button
+                    type="button"
+                    onclick={install}
+                    class="w-full flex items-center gap-3 px-4 py-3 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+                >
+                    <Download size={20} strokeWidth={1.5} />
+                    <span class="text-sm font-medium">Installer l’app</span>
+                </button>
+            {/if}
             <a
                 href="/admin/change-password"
                 onclick={() => (mobileMenuOpen = false)}
@@ -292,9 +338,7 @@
     </div>
 </Drawer>
 
-<!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la barre
-     mobile ou en bas à droite sur bureau, et sa feuille iOS. -->
-<InstallCard app="admin" bottomOffset={aboveBottomBar} />
+<!-- How to install on an iPhone, asked for from ☰ or from the first page. -->
 <IOSInstallSheet app="admin" />
 </div>
 

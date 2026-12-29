@@ -1,7 +1,7 @@
 import { db } from '../db';
-import { auditLog } from '../db/schema';
+import { auditLog, users } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
-import { desc } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 
 /**
  * Known audit actions for the tracked destructive/sensitive admin operations.
@@ -75,4 +75,17 @@ export async function listAuditLog(limit = 200) {
 		orderBy: [desc(auditLog.createdAt)],
 		limit,
 	});
+}
+
+/** The last time an action was done to something, and by whom; null for a deleted account. */
+export async function lastAuditEntry(action: AuditAction, entityId: string) {
+	const [entry] = await db
+		.select({ at: auditLog.createdAt, firstName: users.firstName, lastName: users.lastName })
+		.from(auditLog)
+		.leftJoin(users, eq(users.id, auditLog.adminId))
+		.where(and(eq(auditLog.action, action), eq(auditLog.entityId, entityId)))
+		.orderBy(desc(auditLog.createdAt))
+		.limit(1);
+	if (!entry) return null;
+	return { at: entry.at, by: [entry.firstName, entry.lastName].filter(Boolean).join(' ') || null };
 }
