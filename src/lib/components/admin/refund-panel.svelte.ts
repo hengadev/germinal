@@ -1,3 +1,5 @@
+import type { Problem } from '#lib/utils/sending.svelte.ts';
+
 /**
  * What the refund panel of a Reservation holds. When something is owed, its page
  * has the panel at two places, one of them displayed: under the title on a phone,
@@ -16,7 +18,7 @@ export const refundPanel = $state({
 	amount: null as number | null,
 	submitting: false,
 	/** Why the last try did nothing, or not everything. */
-	error: null as string | null
+	problem: null as Problem | null
 });
 
 /** Open it on what is owed, or on what was typed there before it was closed. */
@@ -33,7 +35,7 @@ export function openRefundPanel(shown: {
 	if (!same || refundPanel.amount === null || Number.isNaN(refundPanel.amount)) {
 		refundPanel.amount = owed === null ? null : Math.min(owed, refundable) / 100;
 	}
-	Object.assign(refundPanel, { reservationId, status, refundable, hadAlert: owed !== null, error: null, isOpen: true });
+	Object.assign(refundPanel, { reservationId, status, refundable, hadAlert: owed !== null, problem: null, isOpen: true });
 }
 
 export function closeRefundPanel(): void {
@@ -42,5 +44,5 @@ export function closeRefundPanel(): void {
 
 /** Once the money has left: the next opening starts from the new figures. */
 export function forgetRefund(): void {
-	Object.assign(refundPanel, { reservationId: null, isOpen: false, amount: null, error: null });
+	Object.assign(refundPanel, { reservationId: null, isOpen: false, amount: null, problem: null });
 }

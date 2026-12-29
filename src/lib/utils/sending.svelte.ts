@@ -88,6 +88,8 @@ export interface Options {
 	leaving?: (location: string) => void;
 	/** Not done. `answer`: only when the server has refused. `true`: said there already. */
 	failed?: (problem: Problem, answer?: Answer) => unknown;
+	/** Free again, whatever happened. */
+	settled?: () => void;
 	/** The page takes something of a refusal too, from its `form`. */
 	inPage?: boolean;
 	/** Refused without JavaScript: the page opens with the reason. */
@@ -110,9 +112,10 @@ export function sending(options: Options) {
 		else toastProblem(toast, what);
 	}
 
-	/** Free again, whatever happened. A button disabled while it worked has lost the keyboard. */
+	/** A button disabled while it worked has lost the keyboard. */
 	async function free(button: HTMLElement | null) {
 		busy = false;
+		options.settled?.();
 		await tick();
 		if (button?.isConnected && document.activeElement === document.body) button.focus({ preventScroll: true });
 	}

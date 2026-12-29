@@ -4,6 +4,9 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
+	import { sending } from '#lib/utils/sending.svelte.ts';
 	import { textablePhone } from '#lib/utils/phone.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import PhoneField from '#lib/components/ui/PhoneField.svelte';
@@ -12,7 +15,18 @@
 
 	const toast = getToastContext();
 
-	let isSubmitting = $state(false);
+	const invite = sending({
+		// This page holds only the form: read again, it would be empty and say nothing.
+		says: { then: 'Regardez dans «\u00a0Réservations\u00a0» si l’invitation est partie avant de réessayer.' },
+		done: async ({ message, warning, reservationId }) => {
+			if (warning) toast.warning(warning, message, 12_000);
+			else toast.success('Invitation créée', message, 8_000);
+			if (!reservationId) return;
+			await goto(`/admin/reservations/${reservationId}`);
+			return false;
+		}
+	});
+
 	let selectedSessionId = $state('');
 	let quantity = $state(1);
 	let firstName = $state('');
@@ -72,28 +86,7 @@
 	<form
 		method="POST"
 		action="?/create"
-		use:enhance={() => {
-			isSubmitting = true;
-			return async ({ result, update }) => {
-				isSubmitting = false;
-				if (result.type === 'success' && result.data?.success) {
-					const { message, warning, reservationId } = result.data as {
-						message: string;
-						warning?: string;
-						reservationId: string | null;
-					};
-					if (warning) toast.warning(warning, message, 12_000);
-					else toast.success('Invitation créée', message, 8_000);
-					if (reservationId) {
-						await goto(`/admin/reservations/${reservationId}`);
-						return;
-					}
-				} else if (result.type === 'failure' && result.data) {
-					toast.error('L’invitation n’est pas créée', (result.data as { error?: string }).error || 'Action échouée', 12_000);
-				}
-				await update();
-			};
-		}}
+		use:enhance={invite.enhance}
 		class="bg-background rounded-lg border border-border-card p-6 space-y-6"
 	>
 		<div>
@@ -220,14 +213,13 @@
 		</div>
 
 		<div class="pt-2">
-			<button
-				type="submit"
-				disabled={isSubmitting || data.sessions.length === 0}
-				class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+			<SendButton busy={invite.busy} doing="Création…" disabled={data.sessions.length === 0}
+				class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
 			>
 				<Gift size={18} />
-				{isSubmitting ? 'Création…' : 'Créer l\'invitation'}
-			</button>
+				Créer l'invitation
+			</SendButton>
 		</div>
+		<SendProblem problem={invite.problem} place="-mt-4 -mb-4 min-h-15 sm:min-h-10" />
 	</form>
 </div>

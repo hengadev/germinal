@@ -5,8 +5,10 @@
 	 */
 	import { enhance } from '$app/forms';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { again, sending } from '#lib/utils/sending.svelte.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let {
@@ -27,9 +29,13 @@
 
 	const toast = getToastContext();
 	let isOpen = $state(false);
-	let submitting = $state(false);
-	/** Why the last try did nothing: refused, or without an answer. */
-	let error = $state<string | null>(null);
+	const give = sending({
+		says: again('Réessayez : ce ne sera compté qu’une fois.'),
+		done: ({ message }) => {
+			isOpen = false;
+			toast.success('C’est rendu', message ?? '');
+		}
+	});
 
 	const BTN =
 		'inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-50';
@@ -38,7 +44,7 @@
 <button
 	type="button"
 	onclick={() => {
-		error = null;
+		give.clear();
 		isOpen = true;
 	}}
 	class="{BTN} border border-border-input bg-background whitespace-nowrap text-foreground hover:bg-muted"
@@ -54,27 +60,15 @@
 		method="POST"
 		action="?/givenOtherwise"
 		class="text-left whitespace-normal"
-		use:enhance={() => {
-			submitting = true;
-			error = null;
-			return async ({ result, update }) => {
-				submitting = false;
-				const answer = 'data' in result ? (result.data as { message?: string; error?: string } | undefined) : undefined;
-				error = requestFailure(result, 'Réessayez : ce ne sera compté qu’une fois.') ?? answer?.error ?? null;
-				if (error) return;
-				isOpen = false;
-				toast.success('C’est rendu', answer?.message ?? '');
-				await update();
-			};
-		}}
+		use:enhance={give.enhance}
 	>
 		<input type="hidden" name="reservationId" value={reservationId} />
 		<input type="hidden" name="upTo" value={upTo} />
-		<!-- Two lines are kept for the refusal: the buttons do not move. -->
-		<p class="mb-3 min-h-10 text-sm leading-5 font-medium text-red-700 dark:text-red-300" role="alert">{error ?? ''}</p>
+		<!-- Its place is kept: the buttons do not move. -->
+		<SendProblem problem={give.problem} place="mb-3 min-h-15 font-medium sm:min-h-10" />
 		<div class="flex justify-end gap-2">
 			<button type="button" onclick={() => (isOpen = false)} class="{BTN} border border-border-input text-foreground hover:bg-muted">Retour</button>
-			<button type="submit" disabled={submitting} class="{BTN} bg-foreground text-background hover:opacity-90">Confirmer</button>
+			<SendButton busy={give.busy} doing="Enregistrement…" class="{BTN} bg-foreground text-background hover:opacity-90">Confirmer</SendButton>
 		</div>
 	</form>
 </Modal>

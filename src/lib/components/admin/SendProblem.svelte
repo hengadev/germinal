@@ -4,7 +4,8 @@
 	 * from the start, and holds one line more than it takes: that one falls in the padding of the
 	 * card or of the window, which this has to end. Elsewhere, `place` says otherwise.
 	 */
-	import { SIGN_IN, type Problem } from '#lib/utils/sending.svelte.ts';
+	import type { Problem } from '#lib/utils/sending.svelte.ts';
+	import SignIn from './SignIn.svelte';
 
 	let {
 		problem,
@@ -16,7 +17,7 @@
 	{#if problem}
 		{problem.text}
 		{#if problem.signIn}
-			<a href={SIGN_IN.href} target="_blank" rel="noopener" class="font-medium whitespace-nowrap underline underline-offset-2">{SIGN_IN.label}</a>
+			<SignIn />
 		{/if}
 	{/if}
 </p>

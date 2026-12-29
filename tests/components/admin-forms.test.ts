@@ -6,9 +6,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
+import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svelte';
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
 import GiftCardPage from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 import ClientPage from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
+import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
 import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
@@ -19,7 +21,6 @@ import { toastsShown } from './toasts.ts';
 const SILENCE = { type: 'error', error: { status: 500, message: 'Internal Error' } } as ActionResult;
 const ENDED = { type: 'error', status: 401, error: { status: 401, message: 'Authentication required' } } as ActionResult;
 const SESSION = /^Votre session est terminée\. Connectez-vous dans un nouvel onglet, puis réessayez\. Se connecter ↗$/;
-const CREATED_MAYBE = 'Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.';
 
 /** The answer that is waited for. */
 let reply: (answer: ActionResult) => void;
@@ -62,12 +63,12 @@ describe('a talent', () => {
 		expect(update).not.toHaveBeenCalled();
 	});
 
-	it('without an answer, keeps the text and says to look first', async () => {
+	it('without an answer, keeps the text and says where to look first', async () => {
 		answerWith(SILENCE);
 		open();
 		await type(/^Prénom/, 'Anna');
 		await press('Ajouter le Talent');
-		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(CREATED_MAYBE));
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Regardez dans « Équipe » si le talent est créé avant de réessayer.'));
 		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Anna');
 		expect(toastsShown()).toEqual([]);
 		expect(button('Ajouter le Talent')).toBeEnabled();
@@ -168,5 +169,75 @@ describe('a gift card', () => {
 		await press('Annuler');
 		await press('Annuler la carte');
 		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Carte déjà utilisée.'));
+	});
+});
+
+describe('a new invitation', () => {
+	const session = { id: 's1', label: 'Dîner — 12 mars', availableCapacity: 8, priceAmount: null, currency: 'EUR' };
+	const open = () => draw(NewInvitation, { data: { sessions: [session], textMessages: false } });
+	const invited = { success: true, message: 'Son billet part par email.', reservationId: 'r1' };
+
+	it('pressed twice invites once, and opens the reservation', async () => {
+		wait();
+		open();
+		await type(/^Prénom/, 'Greta');
+		await press('Créer l\'invitation');
+		await press('Création…');
+		expect(received).toHaveLength(1);
+
+		reply({ type: 'success', status: 200, location: '/', data: invited });
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/reservations/r1'));
+		expect(toastsShown()).toEqual(['Son billet part par email.']);
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it.each<[string, ActionResult, string]>([
+		['without an answer', SILENCE, 'Pas de réponse du serveur.'],
+		['after an error', { type: 'error', status: 500, error: { status: 500, message: 'Internal Error' } } as ActionResult, 'L’opération n’a pas abouti.'],
+	])('%s, keeps what was typed and says where to look first', async (_, answer, what) => {
+		answerWith(answer);
+		open();
+		await type(/^Prénom/, 'Greta');
+		await press('Créer l\'invitation');
+		await waitFor(() => expect(screen.getByText(`${what} Regardez dans « Réservations » si l’invitation est partie avant de réessayer.`)).toHaveAttribute('role', 'alert'));
+		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Greta');
+		expect(button('Créer l\'invitation')).toBeEnabled();
+	});
+
+	it('says a refusal under the button', async () => {
+		refuse('Indiquez un email ou un mobile.');
+		open();
+		await press('Créer l\'invitation');
+		await waitFor(() => expect(screen.getByText('Indiquez un email ou un mobile.')).toHaveAttribute('role', 'alert'));
+		expect(toastsShown()).toEqual([]);
+	});
+});
+
+describe('the number of guests of a reservation', () => {
+	it('keeps the panel and the number when the session has ended', async () => {
+		answerWith(ENDED);
+		const onsuccess = vi.fn();
+		render(PartySizeChange, {
+			reservation: {
+				quantity: 2, totalAmount: 20000, balanceAmount: 20000, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, currency: 'EUR',
+				status: 'confirmed', isComp: false,
+			},
+			party: {
+				depositPaid: 0, checkedIn: 0, availableCapacity: 8, totalCapacity: 10,
+				refundPolicy: { type: 'manual' } as never, seatingStart: '2099-01-01T19:00:00Z',
+			},
+			onsuccess,
+		});
+		await press('Modifier le nombre');
+		await press('+');
+		await press('Confirmer');
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(SESSION));
+		expect(screen.getByRole('spinbutton')).toHaveValue(3);
+		expect([update.mock.calls, onsuccess.mock.calls]).toEqual([[], []]);
+
+		answerWith({ type: 'success', status: 200, location: '/', data: { message: 'Fait' } });
+		await press('Confirmer');
+		await waitFor(() => expect(onsuccess).toHaveBeenCalledWith({ message: 'Fait' }));
+		expect(button('Modifier le nombre')).toBeVisible();
 	});
 });

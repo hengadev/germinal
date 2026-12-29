@@ -4,14 +4,16 @@
 	 * and what the change would make of the money, before the click.
 	 */
 	import { onDestroy } from 'svelte';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
-	import { requestFailure } from '#lib/staff/offline/request-failure.ts';
+	import { again, sending } from '#lib/utils/sending.svelte.ts';
 	import { balanceRevisionLinesFr } from '#lib/utils/balance-due.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { maxExtraQuantity, quoteExtrasChange } from '#lib/utils/extras-change.ts';
 	import type { ReservationExtraChoice } from '#lib/server/services/event-extras.ts';
+	import SendButton from './SendButton.svelte';
+	import SendProblem from './SendProblem.svelte';
 	import { extrasForm, forgetExtras, typeExtra } from './extras-form.svelte.ts';
 
 	let {
@@ -69,29 +71,31 @@
 		reservation.isComp ? 0 : after.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
 	);
 
-	const send: SubmitFunction = ({ cancel }) => {
-		if (invalid || !changed) return cancel();
-		extrasForm.submitting = true;
-		extrasForm.error = null;
-		return async ({ result, update }) => {
-			const answer = 'data' in result ? (result.data as { message?: string; error?: string } | undefined) : undefined;
-			const failure =
-				requestFailure(result) ??
-				(result.type === 'failure' ? (answer?.error ?? 'Les suppléments n’ont pas pu être modifiés.') : null);
-			if (!failure) {
-				// The fields are not to be emptied by the browser: they follow what is stored.
-				await update({ reset: false });
-				forgetExtras();
-				if (result.type === 'success') toast.success('Succès', answer?.message ?? '');
-				return;
-			}
+	const change = sending({
+		says: again(),
+		refusal: 'Les suppléments n’ont pas pu être modifiés.',
+		// The fields are not to be emptied by the browser: they follow what is stored.
+		reset: false,
+		before: () => {
+			if (invalid || !changed) return false;
+			extrasForm.submitting = true;
+			extrasForm.problem = null;
+		},
+		after: ({ message }) => {
+			forgetExtras();
+			toast.success('Succès', message ?? '');
+		},
+		failed: async (problem, answer) => {
 			// The figures are read again: they may be why. What was typed stays.
-			if (result.type === 'failure') await refreshAll();
+			if (answer) await refreshAll();
+			if (open) Object.assign(extrasForm, { reservationId: reservation.id, problem });
+			else toast.warning('Suppléments', problem.text, 10_000);
+			return true;
+		},
+		settled: () => {
 			extrasForm.submitting = false;
-			if (open) Object.assign(extrasForm, { reservationId: reservation.id, error: failure });
-			else toast.warning('Suppléments', failure, 10_000);
-		};
-	};
+		}
+	});
 
 	onDestroy(forgetExtras);
 </script>
@@ -115,7 +119,7 @@
 {/snippet}
 
 {#if open}
-	<form method="POST" action="?/changeExtras" class="rounded-lg border border-border-card bg-background p-4" use:enhance={send}>
+	<form method="POST" action="?/changeExtras" class="rounded-lg border border-border-card bg-background p-4" use:enhance={change.enhance}>
 		<!-- min-w-0: a fieldset is never narrower than its content, and the column can be. -->
 		<fieldset disabled={extrasForm.submitting} class="min-w-0 space-y-3 text-sm">
 			<h3 class="font-semibold text-foreground">Suppléments</h3>
@@ -164,16 +168,18 @@
 				{/each}
 			</div>
 
-			<button
-				type="submit"
+			<SendButton
+				busy={extrasForm.submitting}
+				doing="Enregistrement…"
 				disabled={!changed || invalid}
-				class="min-h-11 w-full rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-50"
+				class="min-h-11 w-full rounded-lg bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none"
 			>
 				Modifier les suppléments
-			</button>
-			<p class="min-h-15 leading-5 font-medium text-red-700 dark:text-red-300" role="alert">
-				{invalid ? `Quantité de 0 à ${max}.` : extrasForm.reservationId === reservation.id ? (extrasForm.error ?? '') : ''}
-			</p>
+			</SendButton>
+			<SendProblem
+				problem={invalid ? { text: `Quantité de 0 à ${max}.` } : extrasForm.reservationId === reservation.id ? extrasForm.problem : null}
+				place="min-h-15 font-medium"
+			/>
 		</fieldset>
 	</form>
 {:else if extras.some((extra) => extra.quantity > 0)}

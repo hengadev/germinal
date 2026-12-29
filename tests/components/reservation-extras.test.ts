@@ -84,7 +84,7 @@ describe('« Suppléments »', () => {
 			extra_wine: '2', shown_wine: '2', extra_bread: '1', shown_bread: '0',
 			expected_total: '18200', expected_collect: '18200', expected_gift: '0', expected_back: '0',
 		});
-		expect(update).toHaveBeenCalledWith({ reset: false });
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 	});
 
 	it('refused: says why under the button and keeps what was typed, over the figures read again', async () => {

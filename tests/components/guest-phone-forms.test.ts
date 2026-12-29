@@ -69,6 +69,9 @@ describe.each(FORMS)('%s', (_name, button, open) => {
 		vi.unstubAllGlobals();
 	});
 
+	/** Without the places that wait for a sentence. */
+	const said = () => screen.queryAllByRole('alert').map((place) => place.textContent!.trim()).filter(Boolean);
+
 	it('stops at a wrong number, and sends a good one as it was typed', async () => {
 		open();
 		await screen.findByLabelText(/^Téléphone/);
@@ -79,12 +82,12 @@ describe.each(FORMS)('%s', (_name, button, open) => {
 		const send = screen.getByRole('button', { name: button });
 		await fireEvent.click(send);
 
-		expect(screen.getByRole('alert')).toHaveTextContent(/^Numéro non valide\./);
+		expect(said()).toEqual([expect.stringMatching(/^Numéro non valide\./)]);
 		expect(screen.getByLabelText(/^Téléphone/)).toHaveFocus();
 		expect(received).toEqual([]);
 
 		await type(/^Téléphone/, '06.12.34.56.78');
-		expect(screen.queryByRole('alert')).toBeNull();
+		expect(said()).toEqual([]);
 		await fireEvent.click(send);
 		await waitFor(() => expect(received.map((form) => form.get('phone'))).toEqual(['06.12.34.56.78']));
 	});

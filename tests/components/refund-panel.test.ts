@@ -159,7 +159,7 @@ describe('sent', () => {
 		await waitFor(() => expect(screen.getByText('Stripe a refusé le remboursement.')).toBeVisible());
 		expect(screen.queryByText(/Le remboursement est définitif/)).toBeNull();
 		expect(field()).toHaveValue('20');
-		expect(sender()).toBeEnabled();
+		expect(await waitFor(sender)).toBeEnabled();
 		expect(refreshAll).toHaveBeenCalledOnce();
 		expect(toastsShown()).toEqual([]);
 	});
@@ -185,7 +185,7 @@ describe('sent', () => {
 		await fireEvent.click(sender());
 		await waitFor(() => expect(field()).toHaveValue('23,20'));
 		received.length = 0;
-		await fireEvent.click(sender());
+		await fireEvent.click(await waitFor(sender));
 		expect(Object.fromEntries(received[0])).toEqual({ amount: '23,20', refundableShown: '8000', statusShown: 'confirmed' });
 	});
 
@@ -208,7 +208,7 @@ describe('sent', () => {
 		expect(update).not.toHaveBeenCalled();
 		expect(refreshAll).not.toHaveBeenCalled();
 		expect(field()).toHaveValue('43,20');
-		expect(sender()).toBeEnabled();
+		expect(await waitFor(sender)).toBeEnabled();
 	});
 });
 

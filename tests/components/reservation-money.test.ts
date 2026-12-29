@@ -184,6 +184,7 @@ describe('« Marquer … comme réglé »', () => {
 		vi.mocked(refreshAll).mockImplementationOnce(async () => rerender(props({ totalAmount: 28500, balanceAmount: 21800 })));
 		await press();
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(reason));
+		await waitFor(() => expect(settleButton()).toBeEnabled());
 		expect(plain(settleButton()!)).toBe('Marquer 218,00 € comme réglé');
 		expect(toastsShown()).toEqual([]);
 	});
