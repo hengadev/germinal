@@ -73,8 +73,8 @@ describe('the closed site, said in the Admin app', () => {
 
 describe('the page of the visitors', () => {
 	it.each([
-		['fr' as const, 'Une expérience se prépare — Printemps 2027', 'Vous avez une réservation ? Votre billet s’ouvre toujours. Une question :'],
-		['en' as const, 'An experience is being prepared — Spring 2027', 'You have a booking? Your ticket still opens. A question:'],
+		['fr' as const, 'Une expérience se prépare — Printemps 2027', /Vous avez une réservation \? Votre billet s’ouvre toujours\.\s*Une question :/],
+		['en' as const, 'An experience is being prepared — Spring 2027', /Already booked\? Your ticket still opens\.\s*Any questions:/],
 	])('is written in the visitor’s language: %s', (lang, coming, booked) => {
 		vi.useFakeTimers({ now: new Date('2026-12-29T12:00:00Z') });
 		render(Visitors, { data: { lang, contactEmail: 'contact@example.com', csrfToken: '' } });

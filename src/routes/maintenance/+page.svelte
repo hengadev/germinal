@@ -10,12 +10,14 @@
         fr: {
             coming: 'Une expérience se prépare',
             seasons: ['Hiver', 'Printemps', 'Été', 'Automne'],
-            booked: 'Vous avez une réservation ? Votre billet s’ouvre toujours. Une question :'
+            booked: 'Vous avez une réservation ? Votre billet s’ouvre toujours.',
+            question: 'Une question :'
         },
         en: {
             coming: 'An experience is being prepared',
             seasons: ['Winter', 'Spring', 'Summer', 'Autumn'],
-            booked: 'You have a booking? Your ticket still opens. A question:'
+            booked: 'Already booked? Your ticket still opens.',
+            question: 'Any questions:'
         }
     };
 
@@ -45,8 +47,8 @@
         <h1 class="mb-6"><Logo class="block h-12 md:h-16 w-auto mx-auto" /></h1>
         <p class="text-background/60 text-sm tracking-widest uppercase">{texts.coming} &mdash; {season}</p>
         <p class="mt-6 mx-auto max-w-sm text-background/60 text-sm leading-relaxed">
-            {texts.booked}
-            <a href="mailto:{data.contactEmail}" class="inline-block py-3 text-background underline underline-offset-4">{data.contactEmail}</a>
+            {texts.booked}<br />
+            {texts.question} <a href="mailto:{data.contactEmail}" class="inline-block py-3 text-background underline underline-offset-4">{data.contactEmail}</a>
         </p>
     </div>
 </div>
