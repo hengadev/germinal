@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminTab from '../../src/routes/(admin)/admin/team/AdminTab.svelte';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
+import { alertsShown } from './alerts.ts';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
@@ -82,6 +83,24 @@ describe('Équipe, Admin', () => {
 		await waitFor(() =>
 			expect(within(dialog()).getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.')
 		);
+	});
+
+	it('says why the last try failed, not what was missing before it', async () => {
+		answer = () => {
+			throw new TypeError('Failed to fetch');
+		};
+		await fireEvent.click(screen.getByRole('button', { name: /Nouvel|Ajouter|Créer un/ }));
+		const create = () => fireEvent.click(screen.getByRole('button', { name: 'Créer le compte' }));
+		await create();
+		expect(alertsShown()).toEqual(['Le prénom est requis (1-100 caractères)']);
+
+		const fill = (label: RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
+		await fill(/^Prénom/, 'Zoé');
+		await fill(/^Nom/, 'Martin');
+		await fill(/^Email/, 'zoe@example.com');
+		await fill(/^Mot de passe/, 'a-long-password');
+		await create();
+		await waitFor(() => expect(alertsShown()).toEqual(['Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.']));
 	});
 
 	it('keeps the window of a deactivation until it is done, and says why it is not', async () => {

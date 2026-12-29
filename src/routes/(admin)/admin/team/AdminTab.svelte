@@ -92,6 +92,7 @@
 
     async function createAdmin() {
         create.clear();
+        createFormError = null;
         if (!newAdminFirstName || newAdminFirstName.length < 1 || newAdminFirstName.length > 100) {
             createFormError = 'Le prénom est requis (1-100 caractères)';
             return;

@@ -94,6 +94,7 @@
 
     async function createStaff() {
         create.clear();
+        createFormError = null;
         if (!newStaffFirstName || newStaffFirstName.length < 1 || newStaffFirstName.length > 100) {
             createFormError = 'Le prénom est requis (1-100 caractères)';
             return;
@@ -119,7 +120,6 @@
             return;
         }
 
-        createFormError = null;
         if (!phoneField?.check()) return;
 
         const formData = new FormData();
