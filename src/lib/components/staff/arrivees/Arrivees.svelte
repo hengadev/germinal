@@ -176,8 +176,10 @@
 			filterId = seating.id;
 			// Once the tab has written its own address, and found its place again.
 			setTimeout(() => {
+				// The page may have been left meanwhile: the address is that of another one.
+				if (!root) return;
 				writeChoice();
-				if (root) showCard(root, id);
+				showCard(root, id);
 			});
 		});
 	});
