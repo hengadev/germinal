@@ -123,7 +123,7 @@ The record created when a guest books one or more seats for a Seating. Holds gue
 _Avoid_: Booking (use as a verb only), order, purchase
 
 **Move**:
-Changing a **Reservation**'s **Seating**. A **Staff** member may only move one, during a **Day**, to another Seating of the same **Service** (e.g. dinner 19:00 → 21:00): same **Menu**, same price, so nothing paid or owed changes. The target Seating's capacity may be exceeded, as for a **Walk-in**. The **Ticket** keeps working, since it belongs to the Reservation. The Guest gets a "Réservation modifiée" email with the new time when they have an email. Attributed to whoever made it. Moving to another Service or another Day may change the price, so it is an **Admin**'s, with the price difference handled (not built yet), and moving to another Day is subject to the terms of sale.
+Changing a **Reservation**'s **Seating**. A **Staff** member may only move one, during a **Day**, to another Seating of the same **Service** (e.g. dinner 19:00 → 21:00): same **Menu**, same price, so nothing paid or owed changes. The target Seating's capacity may be exceeded, as for a **Walk-in**. The **Ticket** keeps working, since it belongs to the Reservation. The Guest gets a "Réservation modifiée" email with the new time when they have an email. Attributed to whoever made it. An **Admin** may make the same Move at any time before the meal is over, the weeks before the Day included. Moving to another Service or another Day may change the price, so it is an **Admin**'s, with the price difference handled (not built yet), and moving to another Day is subject to the terms of sale.
 _Avoid_: Transfer, reschedule, change (as a noun)
 
 **No-show**:
