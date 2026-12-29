@@ -32,7 +32,9 @@ const readings = () => server.mock.calls.filter(([, init]) => !init?.method).len
 let answer: () => Response;
 let accounts: TeamAccount[];
 
-const row = (name: string) => screen.getByText(new RegExp(`^${name} Lambert`)).closest('tr')!;
+// Each account is drawn twice, in the table and as a card: CSS shows one of them.
+const table = () => within(screen.getByRole('table'));
+const row = (name: string) => table().getByText(new RegExp(`^${name} Lambert`)).closest('tr')!;
 const dialog = () => within(screen.getByRole('dialog'));
 const press = (name: string | RegExp, where: { getByRole: typeof screen.getByRole } = screen) => fireEvent.click(where.getByRole('button', { name }));
 
@@ -50,7 +52,7 @@ describe('Équipe, Admin', () => {
 		answer = () => Response.json({ success: 'Invitation envoyée à noe@example.com' });
 		accounts = [account('me', 'Demo'), account('noe', 'Noé', { invitation: 'expired' }), account('ines', 'Inès'), account('max', 'Max', { invitation: 'waiting' })];
 		render(WithToasts, { component: AdminTab, currentUserId: 'me' });
-		await screen.findByText(/^Noé Lambert/);
+		await screen.findByRole('table');
 	});
 
 	it('says whose invitation waits or is too old, in words and next to the name, and nothing for the others', () => {
@@ -278,5 +280,36 @@ describe.each([
 		server.mockImplementation(async () => Response.json([]));
 		await fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
 		expect(await screen.findByText(nobody)).toBeVisible();
+	});
+});
+
+describe('Équipe, on a phone', () => {
+	const longest = account('1', 'Marie-Antoinette-Joséphine', { phone: null, invitation: 'expired' });
+	const cardOf = async () => within(await screen.findByRole('article', { name: /^Marie-Antoinette-Joséphine Lambert/ }));
+	beforeEach(() => {
+		server.mockImplementation(async () => Response.json([longest, account('me', 'Demo')]));
+		vi.stubGlobal('fetch', server);
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('says on a card what the row says, with the actions written in full', async () => {
+		render(WithToasts, { component: StaffTab, textMessages: true });
+		const card = await cardOf();
+		expect(card.getAllByRole('term').map((term) => [term.textContent!.trim(), term.nextElementSibling!.textContent!.trim()])).toEqual([
+			['Rôle', longest.role],
+			['Créé le', expect.stringMatching(/\d{4}$/)]
+		]);
+		expect(card.getByText(longest.email)).toBeInTheDocument();
+		expect(card.getByText('Invitation expirée')).toBeInTheDocument();
+		expect(card.getByRole('button', { name: 'Renvoyer l’invitation' })).toBeInTheDocument();
+		expect(card.getByRole('button', { name: /^Modifier / })).toHaveTextContent('Modifier');
+		expect(card.getByRole('button', { name: /^Désactiver / })).toHaveTextContent('Désactiver');
+	});
+
+	it('writes « Réinitialiser le mot de passe », and does not offer to deactivate oneself', async () => {
+		render(WithToasts, { component: AdminTab, currentUserId: 'me' });
+		const mine = within(await screen.findByRole('article', { name: 'Demo Lambert (vous)' }));
+		expect(mine.getByRole('button', { name: /^Réinitialiser le mot de passe/ })).toHaveTextContent('Réinitialiser le mot de passe');
+		expect(mine.queryByRole('button', { name: /^Désactiver/ })).toBeNull();
 	});
 });

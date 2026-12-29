@@ -5,6 +5,8 @@
     import type { ActionData } from "./$types";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import Question from "#lib/components/admin/Question.svelte";
+    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
+    import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
     import { readList } from "#lib/utils/read-list.ts";
     import type { SleepingAccount, TeamAccount } from "#lib/utils/team-account.ts";
     import AccountActions from "./AccountActions.svelte";
@@ -82,7 +84,7 @@
 
 <div class="space-y-6">
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-2xl font-semibold">Comptes Admin</h2>
             <p class="text-muted-foreground">Gérer les comptes et accès du back-office</p>
@@ -135,21 +137,20 @@
             </button>
         </div>
     {:else}
-        <div class="bg-background border border-border-card rounded-lg overflow-hidden">
-            <div class="overflow-x-auto">
+        <SlidingBox label="Administrateurs" class="hidden lg:block bg-background border border-border-card rounded-lg">
                 <table class="w-full">
                     <thead class="bg-muted border-b border-border-card">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Administrateur
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Créé le
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Actions
                             </th>
                         </tr>
@@ -158,9 +159,9 @@
                         {#each working as admin (admin.id)}
                             {@const isSelf = admin.id === currentUserId}
                             <tr class="hover:bg-muted/50 transition-colors">
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                        <div class="w-8 h-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
                                             <span class="text-xs font-semibold text-primary uppercase">
                                                 {admin.firstName[0]}{admin.lastName[0]}
                                             </span>
@@ -184,15 +185,15 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
                                         {admin.role}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <p class="text-sm text-muted-foreground">{formatDate(admin.createdAt)}</p>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <AccountActions
                                         account={admin}
                                         list="admin"
@@ -207,7 +208,43 @@
                         {/each}
                     </tbody>
                 </table>
-            </div>
+        </SlidingBox>
+        <div class="space-y-3 lg:hidden">
+            {#each working as admin (admin.id)}
+            {@const isSelf = admin.id === currentUserId}
+                <ValuesCard
+                    title="{admin.firstName} {admin.lastName}{isSelf ? ' (vous)' : ''}"
+                    level={3}
+                    values={[
+                        { name: "Rôle", value: admin.role },
+                        { name: "Créé le", value: formatDate(admin.createdAt) },
+                    ]}
+                >
+                    {#snippet under()}
+                        <p class="text-sm text-foreground-alt break-all">{admin.email}</p>
+                        {#if admin.phone}
+                            <p class="text-sm text-foreground-alt">{admin.phone}</p>
+                        {/if}
+                        <AccountState
+                            account={admin}
+                            isBack={back.includes(admin.id)}
+                            onlink={(event) => askForLink(admin, event.currentTarget)}
+                        />
+                    {/snippet}
+                    {#snippet actions()}
+                        <AccountActions
+                            written
+                            account={admin}
+                            list="admin"
+                            onedit={(event) => editor?.open(admin, event.currentTarget)}
+                            onlink={(event) => askForLink(admin, event.currentTarget)}
+                            ondeactivate={isSelf
+                            ? undefined
+                            : (event) => question?.ask(askDeactivate("admin", admin, () => loadAdmins(true)), event.currentTarget)}
+                        />
+                    {/snippet}
+                </ValuesCard>
+            {/each}
         </div>
     {/if}
     {#if !loading && !unread}

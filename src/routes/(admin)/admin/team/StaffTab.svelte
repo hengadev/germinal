@@ -5,6 +5,8 @@
     import type { ActionData } from "./$types";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import Question from "#lib/components/admin/Question.svelte";
+    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
+    import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
     import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
     import type { SleepingAccount, TeamAccount } from "#lib/utils/team-account.ts";
     import AccountActions from "./AccountActions.svelte";
@@ -83,7 +85,7 @@
 
 <div class="space-y-6">
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-2xl font-semibold">Membres du Staff</h2>
             <p class="text-muted-foreground">Gérer les comptes et accès du staff</p>
@@ -137,21 +139,20 @@
             </button>
         </div>
     {:else}
-        <div class="bg-background border border-border-card rounded-lg overflow-hidden">
-            <div class="overflow-x-auto">
+        <SlidingBox label="Staff" class="hidden lg:block bg-background border border-border-card rounded-lg">
                 <table class="w-full">
                     <thead class="bg-muted border-b border-border-card">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Membre du staff
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle
                             </th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Créé le
                             </th>
-                            <th class="px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
+                            <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Actions
                             </th>
                         </tr>
@@ -159,9 +160,9 @@
                     <tbody class="divide-y divide-border-card">
                         {#each working as staff (staff.id)}
                             <tr class="hover:bg-muted/50 transition-colors">
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                        <div class="w-8 h-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
                                             <span class="text-xs font-semibold text-primary uppercase">
                                                 {staff.firstName[0]}{staff.lastName[0]}
                                             </span>
@@ -180,15 +181,15 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                                         {staff.role}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <p class="text-sm text-muted-foreground">{formatDate(staff.createdAt)}</p>
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 xl:px-6 py-4">
                                     <AccountActions
                                         account={staff}
                                         list="staff"
@@ -202,7 +203,40 @@
                         {/each}
                     </tbody>
                 </table>
-            </div>
+        </SlidingBox>
+        <div class="space-y-3 lg:hidden">
+            {#each working as staff (staff.id)}
+                <ValuesCard
+                    title="{staff.firstName} {staff.lastName}"
+                    level={3}
+                    values={[
+                        { name: "Rôle", value: staff.role },
+                        { name: "Créé le", value: formatDate(staff.createdAt) },
+                    ]}
+                >
+                    {#snippet under()}
+                        <p class="text-sm text-foreground-alt break-all">{staff.email}</p>
+                        {#if staff.phone}
+                            <p class="text-sm text-foreground-alt">{staff.phone}</p>
+                        {/if}
+                        <AccountState
+                            account={staff}
+                            isBack={back.includes(staff.id)}
+                            onlink={(event) => askForLink(staff, event.currentTarget)}
+                        />
+                    {/snippet}
+                    {#snippet actions()}
+                        <AccountActions
+                            written
+                            account={staff}
+                            list="staff"
+                            onedit={(event) => editor?.open(staff, event.currentTarget)}
+                            onlink={(event) => askForLink(staff, event.currentTarget)}
+                            ondeactivate={(event) => question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), event.currentTarget)}
+                        />
+                    {/snippet}
+                </ValuesCard>
+            {/each}
         </div>
     {/if}
     {#if !loading && !unread}
