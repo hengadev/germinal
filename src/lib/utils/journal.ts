@@ -232,6 +232,31 @@ function seatingHours(seatings: { start: string; timeZone: string }[], at: strin
 	return `${seatings.map((seating) => hourOf(seating.start, seating.timeZone)).join(', ')} le ${day}`;
 }
 
+/**
+ * One side of a Move, as its line keeps it: the hour it had then, on the Event's clock. An older
+ * line has the Seating's id only, and its hour is read from the Seating as it is today.
+ */
+function movedSide(kept: unknown, seatingId: unknown, names: JournalNames) {
+	if (kept === undefined) return names.seatings.get(text(seatingId) ?? '');
+	const { start, timeZone } = object(kept);
+	if (typeof start !== 'string' || typeof timeZone !== 'string' || Number.isNaN(Date.parse(start))) return undefined;
+	try {
+		// Throws on a zone that is none.
+		new Intl.DateTimeFormat('fr-FR', { timeZone });
+	} catch {
+		return undefined;
+	}
+	return { start, timeZone };
+}
+
+/** The two hours of a Move. A day that both share is said once. */
+function movedHours(from: { start: string; timeZone: string }, to: { start: string; timeZone: string }, at: string) {
+	const day = shortDate(to.start, to.timeZone);
+	if (shortDate(from.start, from.timeZone) !== day) return `de ${seatingHour(from, at)} à ${seatingHour(to, at)}`;
+	const said = day === shortDate(at, to.timeZone) ? '' : ` le ${day}`;
+	return `de ${hourOf(from.start, from.timeZone)} à ${hourOf(to.start, to.timeZone)}${said}`;
+}
+
 const when = (start: string, timeZone: string) => `${shortDate(start, timeZone)}, ${hourOf(start, timeZone)}`;
 
 /** The Reservation of a line: by the name of its Client, or what is left of it. */
@@ -305,12 +330,9 @@ function aboutReservation(line: JournalLine, names: JournalNames): Part[] | null
 				)}`
 			);
 		case 'reservation.moved': {
-			const from = names.seatings.get(text(meta.fromSeatingId) ?? '');
-			const to = names.seatings.get(text(meta.toSeatingId) ?? '');
-			return did(
-				subject,
-				from && to ? `déplacée de ${seatingHour(from, line.at)} à ${seatingHour(to, line.at)}` : 'déplacée vers une autre séance'
-			);
+			const from = movedSide(meta.from, meta.fromSeatingId, names);
+			const to = movedSide(meta.to, meta.toSeatingId, names);
+			return did(subject, from && to ? `déplacée ${movedHours(from, to, line.at)}` : 'déplacée vers une autre séance');
 		}
 		case 'reservation.change_guests': {
 			const before = amount(object(meta.before).quantity);

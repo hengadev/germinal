@@ -58,6 +58,32 @@ describe('the sentence of a line of the Journal', () => {
 		);
 	});
 
+	const kept = (start: string, timeZone = ZONE) => ({ start, timeZone });
+	const moved = (metadata: object) => said(line('reservation.moved', { fromSeatingId: 's1', toSeatingId: 's2', ...metadata }));
+
+	// The Seatings of the ids are at 19 h 00 and 21 h 15: what the line keeps is read first.
+	it('reads the two hours a Move kept, and says once a day they share', () => {
+		expect(moved({ from: kept('2030-12-25T17:00:00.000Z'), to: kept('2030-12-25T19:30:00.000Z') })).toContain(
+			'déplacée de 18 h 00 à 20 h 30 · '
+		);
+		expect(moved({ from: kept('2031-01-22T18:00:00.000Z'), to: kept('2031-01-22T20:15:00.000Z') })).toContain(
+			'déplacée de 19 h 00 à 21 h 15 le 22 janv. 2031 · '
+		);
+		expect(moved({ from: kept('2030-12-27T18:00:00.000Z'), to: kept('2030-12-25T20:15:00.000Z') })).toContain(
+			'déplacée de 19 h 00 le 27 déc. 2030 à 21 h 15 · '
+		);
+	});
+
+	it.each([
+		['one hour only', { from: kept('2030-12-25T17:00:00.000Z'), fromSeatingId: undefined, to: undefined, toSeatingId: undefined }],
+		['a string', { from: '19:00', to: kept('2030-12-25T20:15:00.000Z') }],
+		['no date', { from: kept('bientôt'), to: kept('2030-12-25T20:15:00.000Z') }],
+		['no zone', { from: kept('2030-12-25T17:00:00.000Z', 'Lyon'), to: kept('2030-12-25T20:15:00.000Z') }],
+		['nothing', { from: null, to: null }],
+	])('keeps the short sentence of a Move with %s', (_, metadata) => {
+		expect(moved(metadata)).toBe('Réservation d’Alice Fontaine déplacée vers une autre séance · Table d’hiver');
+	});
+
 	it('links what still exists', () => {
 		const parts = journalSentence(line('reservation.cancel'), names());
 		expect(parts.filter((part) => part.href).map((part) => part.href)).toEqual(['/admin/reservations/r1', '/admin/events/e1']);
