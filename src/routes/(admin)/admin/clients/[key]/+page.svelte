@@ -86,7 +86,7 @@
 		<p class="flex flex-wrap gap-x-4 text-sm">
 			<a href="mailto:{guest.email}" class="{CONTACT} break-all">{guest.email}</a>
 			{#if guest.phone}
-				<a href="tel:{guest.phone}" class={CONTACT}>{guest.phone}</a>
+				<a href={phoneLink(guest.phone)} class={CONTACT}>{guest.phone}</a>
 			{/if}
 		</p>
 	</div>

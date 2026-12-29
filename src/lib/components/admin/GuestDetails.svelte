@@ -17,6 +17,7 @@
 	import { DIETARY_REQUIREMENTS_MAX_LENGTH } from '#lib/utils/dietary-requirements.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
+	import { phoneLink } from '#lib/utils/phone.ts';
 	import { typedFields } from '#lib/utils/typed-fields.svelte.ts';
 
 	let {
@@ -244,7 +245,7 @@
 					{@render icon(Phone)}
 					<div class="min-w-0">
 						<div class="text-sm text-foreground-alt">Téléphone</div>
-						<a href="tel:{reservation.guestPhone}" class={CONTACT}>{reservation.guestPhone}</a>
+						<a href={phoneLink(reservation.guestPhone)} class={CONTACT}>{reservation.guestPhone}</a>
 					</div>
 				</div>
 			{/if}

@@ -219,7 +219,7 @@
 				label: 'Appeler',
 				fullLabel: `Appeler ${party.guestName} au ${phone}`,
 				icon: Phone,
-				href: `tel:${phone.replace(/[^\d+]/g, '')}`
+				href: phoneLink(phone)
 			});
 		}
 		if (removes) {

@@ -73,7 +73,7 @@ describe('who booked', () => {
 	it('writes and calls in one tap, and counts the people', () => {
 		show({ guestPhone: '06 12 34 56 78' });
 		expect(link('greta@example.com')).toHaveAttribute('href', 'mailto:greta@example.com');
-		expect(link('06 12 34 56 78')).toHaveAttribute('href', 'tel:06 12 34 56 78');
+		expect(link('06 12 34 56 78')).toHaveAttribute('href', 'tel:+33612345678');
 		expect(screen.getByText('2 personnes')).toBeVisible();
 	});
 
@@ -249,7 +249,7 @@ describe('the page of a client', () => {
 	it('writes and calls in one tap', () => {
 		render(WithToasts, { component: Client, data: { guest, tagSuggestions: [] }, form: null });
 		expect(link('greta@example.com')).toHaveAttribute('href', 'mailto:greta@example.com');
-		expect(link('06 12 34 56 78')).toHaveAttribute('href', 'tel:06 12 34 56 78');
+		expect(link('06 12 34 56 78')).toHaveAttribute('href', 'tel:+33612345678');
 	});
 
 	it('has no call to make without a phone', () => {
