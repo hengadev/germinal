@@ -35,6 +35,7 @@ function names(): JournalNames {
 	found.seatings.set('s3', { ...event, start: '2030-12-27T18:00:00.000Z' });
 	found.events.set('e1', 'Table d’hiver');
 	found.roles.set('role1', 'Salle');
+	found.users.set('u1', 'Alice Fontaine');
 	found.demandes.set('d1', 'Marc Duval');
 	found.giftCards.add('g1');
 	found.clients.set('sha256:abc', { key: 'a2V5', name: 'Alice Fontaine' });
@@ -253,7 +254,10 @@ function writtenLines() {
 					...[...expression.matchAll(/'([a-z_]+\.[a-z_.]+)'/g)].map((m) => m[1]),
 					...(expression.match(/\b[A-Z_]{4,}\b/g) ?? []).flatMap((name) => constants.get(name) ?? []),
 				];
-				return { where: `${path}: ${expression || call[0]}`, actions, field: body.match(/field: '(\w+)'/)?.[1] };
+				// A field can be chosen on the spot: every name it can take.
+				const chosen = body.match(/\bfield: ([^,}]+)/)?.[1] ?? '';
+				const fields = [...chosen.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]);
+				return { where: `${path}: ${expression || call[0]}`, actions, fields };
 			});
 		});
 }
@@ -267,12 +271,14 @@ describe('every line the code writes', () => {
 	});
 
 	it('has a sentence and a « Type »', () => {
-		for (const { actions, field, where } of written) {
+		for (const { actions, fields, where } of written) {
 			for (const action of actions) {
-				const sentence = said(line(action, field ? { field } : {}));
-				expect(sentence, where).not.toBe(UNKNOWN_ACTION);
-				if (action === 'settings.update') expect(sentence, where).not.toBe('Paramètres modifiés');
-				else expect(TYPE_OF_ACTION[action], where).toBeDefined();
+				for (const field of fields.length ? fields : [undefined]) {
+					const sentence = said(line(action, field ? { field } : {}));
+					expect(sentence, where).not.toBe(UNKNOWN_ACTION);
+					if (action === 'settings.update') expect(sentence, where).not.toBe('Paramètres modifiés');
+					else expect(TYPE_OF_ACTION[action], where).toBeDefined();
+				}
 			}
 		}
 	});
