@@ -6,6 +6,8 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Reservations from '../../src/routes/(admin)/admin/reservations/+page.svelte';
+import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
+import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
 import { arriveFrom, goto } from './app-navigation.ts';
 import { navigating, settle, start } from './app-navigating.svelte.ts';
 
@@ -126,5 +128,58 @@ describe('Réservations', () => {
 		draw('/admin/reservations?status=cancelled');
 		expect(value('Filtrer par Statut')).toBe('cancelled');
 		expect(listed()).toEqual(['Étienne Vasseur']);
+	});
+});
+
+describe('Événements', () => {
+	const event = (id: string, titleFr: string) => ({
+		id, titleFr, titleEn: null, locationFr: 'Paris', locationEn: null, startDate: '2026-12-30T18:00:00Z', endDate: '2026-12-30T22:00:00Z',
+		timeZone: 'Europe/Paris', visibility: 'public', isPortfolio: false, coverMedia: null,
+	});
+	const draw = (address: string, data: object = {}) => {
+		goTo(address);
+		return render(Events, { data: { events: [event('e1', 'Table d’hiver'), event('e2', 'Dîner d’été')], servedKinds: {}, completeness: {}, filter: 'all', sort: 'modified', ...data } as never, form: null as never });
+	};
+
+	it('searches in the page, and keeps the order and the filter in the address', async () => {
+		draw('/admin/events?sort=title&q=hiver', { sort: 'title' });
+		expect(value('Rechercher un événement')).toBe('hiver');
+		expect(screen.queryAllByText('Dîner d’été')).toHaveLength(0);
+		await type('Rechercher un événement', 'ete');
+		await after();
+		expect(shown()).toBe('/admin/events?sort=title&q=ete');
+		expect(screen.getByRole('link', { name: 'Brouillons' })).toHaveAttribute('href', '/admin/events?filter=draft&sort=title&q=ete');
+	});
+
+	it('asks the server for another order, in place of the address', async () => {
+		draw('/admin/events');
+		await change('Trier par', 'title');
+		expect(shown()).toBe('/admin/events?sort=title');
+		expect(goto.mock.calls[0][1]).toEqual({ replace: true, reset: false });
+	});
+
+	it('offers the whole list when a filter leaves nothing', async () => {
+		draw('/admin/events?filter=draft&sort=title', { filter: 'draft', sort: 'title', events: [] });
+		expect(noResult()).toBeInTheDocument();
+		expect(reset()).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		expect(shown()).toBe('/admin/events?sort=title');
+	});
+});
+
+describe('the talents', () => {
+	const talents = [{ id: 't1', firstName: 'Nora', lastName: 'Bel', roleEn: 'Chef', bioEn: '', published: true }];
+
+	it('keeps the search in the address, beside the tab', async () => {
+		goTo('/admin/team?onglet=talents&q=nora');
+		render(TalentsTab, { talents, categories: [] });
+		expect(value('Rechercher un talent')).toBe('nora');
+		await type('Rechercher un talent', 'zzz');
+		await after();
+		expect(shown()).toBe('/admin/team?onglet=talents&q=zzz');
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		await after();
+		expect(shown()).toBe('/admin/team?onglet=talents');
+		expect(screen.getAllByText('Nora Bel').length).toBeGreaterThan(0);
 	});
 });
