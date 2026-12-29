@@ -109,6 +109,20 @@ describe('what the login page says', () => {
 		expect(button()).toBeEnabled();
 	});
 
+	it('does not bring back an older refusal while the try after a failure is on its way', async () => {
+		answerWith({ type: 'error', error: { message: 'Failed to fetch' } });
+		render(LoginPage, { data, form: { error: WRONG } });
+		const form = screen.getByLabelText<HTMLInputElement>('Adresse email').form!;
+		await fireEvent.submit(form);
+		await pass(0);
+
+		answerWith(new Promise(() => {}));
+		await fireEvent.submit(form);
+		await pass(0);
+
+		expect(said()).toBe('');
+	});
+
 	it('leads to « Mot de passe oublié ? »', () => {
 		render(LoginPage, { data, form: null });
 		expect(screen.getByRole('link', { name: 'Mot de passe oublié ?' })).toHaveAttribute('href', '/forgot-password');
@@ -188,7 +202,7 @@ describe('past the limit', () => {
 	});
 
 	it('takes the word of the server after a try, and takes it away once the wait is over', async () => {
-		answerWith({ type: 'failure', status: 429, data: tooMany(120) });
+		answerWith({ type: 'failure', status: 429, location: '/', data: tooMany(120) });
 		const { rerender } = render(LoginPage, { data, form: null });
 		await fireEvent.submit(screen.getByLabelText<HTMLInputElement>('Adresse email').form!);
 		// SvelteKit puts the answer in `form`.

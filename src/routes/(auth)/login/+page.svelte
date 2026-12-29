@@ -14,18 +14,26 @@
 
 	let showPassword = $state(false);
 
+	// A refusal that a try without an answer has taken the place of: it does not come back while
+	// the next one is on its way.
+	let replaced = $state.raw<unknown>(null);
+
 	const login = sending({
 		says: 'button',
 		inPage: true,
-		// Past the limit, the countdown says it, and takes it away once the wait is over.
-		failed: (_, answer) => answer?.retryAfterSeconds !== undefined
+		failed: (_, answered) => {
+			if (!answered) replaced = form;
+			// Past the limit, the countdown says it, and takes it away once the wait is over.
+			return answered?.retryAfterSeconds !== undefined;
+		}
 	});
+
+	/** Why the server refused; only past the limit does it say how long to wait. */
+	const answer = $derived(form as { error?: string; retryAfterSeconds?: number } | null);
 
 	/** What is left before the next attempt, as the server last said it. An object: the same
 	 * figure said twice still leads to the next question. */
-	let wait = $derived({
-		seconds: (form ? ('retryAfterSeconds' in form ? form.retryAfterSeconds : 0) : data.wait) ?? 0
-	});
+	let wait = $derived({ seconds: (answer ? answer.retryAfterSeconds : data.wait) ?? 0 });
 
 	// Without its script, the page could never free a locked button.
 	let drawn = $state(false);
@@ -65,7 +73,7 @@
 	const refusal = $derived(
 		wait.seconds > 0
 			? tooManyAttempts(wait.seconds)
-			: (login.problem?.text ?? (form && !('retryAfterSeconds' in form) ? form.error : ''))
+			: (login.problem?.text ?? (form === replaced || answer?.retryAfterSeconds !== undefined ? '' : (answer?.error ?? '')))
 	);
 </script>
 
