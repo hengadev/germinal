@@ -178,7 +178,9 @@ export async function sendEmailNow(data: Parameters<typeof queueEmail>[0]) {
 			});
 		} catch (err) {
 			// What Brevo answered stands, whether it could be noted or not.
-			emailLogger.error({ err, type: data.type }, '[Email Queue] Failed to note an email sent at once');
+			// The database's error quotes what was being written, a gift card's code among it.
+			const said = data.type === 'gift_card' ? undefined : err;
+			emailLogger.error({ err: said, type: data.type }, '[Email Queue] Failed to note an email sent at once');
 		}
 	};
 

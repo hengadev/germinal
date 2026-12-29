@@ -35,7 +35,7 @@ describe('« Nouvelle catégorie »', () => {
 describe('« Modifier »', () => {
 	it('asks for the same three, as they are stored', async () => {
 		draw(false);
-		await fireEvent.click(screen.getAllByRole('button', { name: 'Modifier' })[0]);
+		await fireEvent.click(screen.getByRole('button', { name: 'Modifier Danse' }));
 		await tick();
 		expect(asked('Modifier la catégorie')).toEqual(['Nom', 'Nom en anglais', 'Afficher sur le site']);
 		const fields = dialog('Modifier la catégorie');

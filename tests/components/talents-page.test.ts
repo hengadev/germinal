@@ -8,6 +8,7 @@ import Talents from '../../src/routes/(admin)/admin/talents/+page.svelte';
 import { load as team } from '../../src/routes/(admin)/admin/team/+page.server';
 import { accept, received, update } from './app-forms.ts';
 import { arriveAt, goto } from './app-navigation.ts';
+import { choose, menuName } from './row-menu.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -109,20 +110,20 @@ describe('the list', () => {
 		expect(screen.getByText('2 talents')).toBeInTheDocument();
 	});
 
-	it('opens a Talent from its row, and leaves the pencil to the router', async () => {
+	it('opens a Talent from its row, and leaves the link of its name to the router', async () => {
 		draw('/admin/talents');
-		await fireEvent.click(table().getByText('Anna Blum'));
+		await fireEvent.click(table().getAllByText('Chef')[0]);
 		expect(goto).toHaveBeenCalledWith('/admin/talents/t1');
 
 		goto.mockClear();
-		const pencil = table().getAllByTitle('Modifier')[0];
+		const link = table().getByRole('link', { name: 'Anna Blum' });
 		let reached = false;
 		const router = () => (reached = true);
 		document.addEventListener('click', router);
-		pencil.addEventListener('click', (event) => event.preventDefault(), { once: true });
-		await fireEvent.click(pencil);
+		link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+		await fireEvent.click(link);
 		document.removeEventListener('click', router);
-		expect(pencil).toHaveAttribute('href', '/admin/talents/t1');
+		expect(link).toHaveAttribute('href', '/admin/talents/t1');
 		// SvelteKit reads the click there: stopped before, the whole page would be loaded again.
 		expect(reached).toBe(true);
 		expect(goto).not.toHaveBeenCalled();
@@ -161,7 +162,7 @@ describe('the order of the categories', () => {
 describe('the deletion of a category', () => {
 	it('that has Talents says how many and that they stay in it, and asks nothing', async () => {
 		draw('/admin/talents?onglet=categories');
-		await fireEvent.click(table().getAllByRole('button', { name: 'Supprimer' })[0]);
+		await choose(table().getByRole('button', { name: menuName('Arts') }), 'Supprimer');
 		const dialog = screen.getByRole('dialog', { name: 'Cette catégorie a des talents' });
 		expect(dialog).toHaveTextContent('3 talents sont dans « Arts ».');
 		expect(dialog).toHaveTextContent('ils y restent');
@@ -170,7 +171,7 @@ describe('the deletion of a category', () => {
 
 	it('that has none is asked first', async () => {
 		draw('/admin/talents?onglet=categories');
-		await fireEvent.click(table().getAllByRole('button', { name: 'Supprimer' })[1]);
+		await choose(table().getByRole('button', { name: menuName('Cuisine') }), 'Supprimer');
 		expect(screen.getByRole('dialog', { name: 'Supprimer la catégorie' })).toHaveTextContent('Aucun talent n’est dans « Cuisine ».');
 	});
 });

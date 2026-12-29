@@ -201,11 +201,14 @@
 						{#each data.demandes as demande (demande.id)}
 							<tr
 								class="hover:bg-muted transition-colors cursor-pointer"
-								onclick={() => goto(`/admin/demandes/${demande.id}`)}
+								onclick={(event) => {
+									// The link of the name does its own thing.
+									if (!(event.target as Element).closest('a')) goto(`/admin/demandes/${demande.id}`);
+								}}
 							>
 								<td class="px-6 py-4 text-sm text-foreground">{formatDate(demande.createdAt)}</td>
 								<td class="px-6 py-4">
-									<p class="text-sm font-medium text-foreground">{demande.name}</p>
+									<a href="/admin/demandes/{demande.id}" class="text-sm font-medium text-foreground hover:underline">{demande.name}</a>
 									<p class="text-xs text-muted-foreground">{demande.email}</p>
 								</td>
 								<td class="px-6 py-4 text-sm text-foreground-alt">{typeLabels[demande.inquiryType] ?? demande.inquiryType}</td>
@@ -225,13 +228,11 @@
 		<!-- Card list for mobile -->
 		<div class="lg:hidden grid gap-4">
 			{#each data.demandes as demande (demande.id)}
-				<a
-					href="/admin/demandes/{demande.id}"
-					class="block bg-background rounded-lg border border-border-card p-4 hover:bg-muted/50"
-				>
+				<!-- The name is the link, and the whole card answers to a tap. -->
+				<div class="relative bg-background rounded-lg border border-border-card p-4 hover:bg-muted/50">
 					<div class="flex items-start justify-between gap-2">
 						<div>
-							<p class="text-sm font-medium text-foreground">{demande.name}</p>
+							<a href="/admin/demandes/{demande.id}" class="text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-lg">{demande.name}</a>
 							<p class="text-xs text-muted-foreground">{demande.email}</p>
 						</div>
 						<span class="inline-flex shrink-0 px-2 py-1 text-xs font-semibold rounded-full {statusClasses[demande.status] ?? ''}">
@@ -245,7 +246,7 @@
 					<div class="mt-1 flex items-center justify-end">
 						<span class="text-xs text-muted-foreground">Modifiée le {formatDate(demande.updatedAt)}</span>
 					</div>
-				</a>
+				</div>
 			{/each}
 		</div>
 	{/if}

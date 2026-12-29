@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getGiftCard } from '#lib/server/services/gift-cards.ts';
-import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
+import { formatGiftCardCode, giftCardStillPays } from '#lib/utils/gift-card.ts';
 
 /**
  * The printable card (issue 064): keyed by the card's UUID, which is
@@ -18,8 +18,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (!result) throw error(404, 'Carte inconnue.');
 	const { card } = result;
 
-	const usable =
-		card.status === 'active' && card.expiresAt.getTime() > Date.now();
+	const usable = card.status === 'active' && giftCardStillPays(card.expiresAt);
 	if (!usable) return { card: null };
 
 	return {

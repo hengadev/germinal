@@ -40,11 +40,13 @@ describe('the Staff of an Event on a phone', () => {
 		expect(card.getByText(/^\+ /)).toBeInTheDocument();
 		expect(card.getByText(person.user.email)).toBeInTheDocument();
 		expect(card.getByText('Compte désactivé')).toBeInTheDocument();
-		expect(card.getByRole('button', { name: `Ajuster les permissions de ${name}` })).toHaveTextContent('Ajuster');
-		expect(card.getByRole('button', { name: 'Retirer de l’événement' })).toHaveTextContent('Retirer de l’événement');
+		expect(card.getByRole('button', { name: `Ajuster les permissions de ${name}` })).toHaveTextContent(/^Ajuster$/);
+		expect(card.getByRole('button', { name: `Retirer ${name} de l’événement` })).toHaveTextContent('Retirer de l’événement');
 	});
 
-	it('opens the permissions once, under the card, and gives the keyboard back', async () => {
+	it('opens the permissions once, under the card, and gives the keyboard and the card back', async () => {
+		const broughtBack = vi.fn();
+		Element.prototype.scrollIntoView = broughtBack;
 		const card = await open();
 		const adjust = card.getByRole('button', { name: `Ajuster les permissions de ${name}` });
 		await fireEvent.click(adjust);
@@ -54,5 +56,7 @@ describe('the Staff of an Event on a phone', () => {
 		cancel.focus();
 		await fireEvent.click(cancel);
 		await waitFor(() => expect(adjust).toHaveFocus());
+		expect(broughtBack.mock.contexts).toEqual([screen.getByRole('article', { name })]);
+		Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 	});
 });

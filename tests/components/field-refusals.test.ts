@@ -3,6 +3,7 @@
  * anything leaves where the form can know.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { choose, menuName } from './row-menu.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PromoCodes from '../../src/routes/(admin)/admin/events/[id]/PromoCodes.svelte';
 import Tasks from '../../src/routes/(admin)/admin/events/[id]/Tasks.svelte';
@@ -70,7 +71,7 @@ describe('a task without a title', () => {
 		['on a phone', 390],
 	])('is not saved %s', async (_where, width) => {
 		await open(width);
-		await fireEvent.click(screen.getAllByTitle('Modifier la tâche')[0]);
+		await choose(screen.getByRole('button', { name: menuName('Dresser') }), 'Modifier');
 		await type('Titre *', '  ');
 		await press('Enregistrer');
 

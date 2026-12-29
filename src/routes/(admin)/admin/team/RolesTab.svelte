@@ -6,13 +6,14 @@
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import Question from "#lib/components/admin/Question.svelte";
-    import RowAction from "#lib/components/admin/RowAction.svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
     import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
     import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
-    import { isAdrift, take } from "#lib/actions/focus-back.ts";
+    import { isAdrift, takeInRow } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import PermissionList from "#lib/components/admin/PermissionList.svelte";
     import { STAFF_PERMISSION_LABELS_FR, type StaffPermission } from "#lib/staff/permissions.ts";
@@ -56,7 +57,7 @@
         newPermissions = [];
         editingId = null;
         await tick();
-        if (isAdrift()) take(opener);
+        if (isAdrift()) takeInRow(opener);
     }
 
     // Closes the open form once the server has accepted it.
@@ -113,6 +114,39 @@
         editName = role.name;
         editPermissions = [...role.permissions];
     }
+
+    const removal = (role: StaffRoleRow): RowActionItem[] =>
+        // One already used stays: what it was given to still says its name.
+        role.assignmentCount === 0
+            ? [{ label: 'Supprimer', said: `Supprimer le rôle ${role.name}`, icon: Trash2, danger: true, run: (from) => askDelete(role, from) }]
+            : [];
+
+    function actionsOf(role: StaffRoleRow): RowActionItem[] {
+        const archive = { label: 'Archiver', said: `Archiver le rôle ${role.name}`, icon: Archive };
+        return [
+            {
+                label: 'Modifier',
+                said: `Modifier le rôle ${role.name}`,
+                icon: Pencil,
+                expanded: editingId === role.id,
+                run: (from) => startEdit(role, from),
+            },
+            role.assignmentCount === 0
+                ? { ...archive, post: { action: '?/archiveStaffRole', fields: { id: role.id }, doing: 'Enregistrement…', saved: 'Rôle mis à jour' } }
+                : { ...archive, run: (from) => askArchive(role, from) },
+            ...removal(role),
+        ];
+    }
+
+    const archivedActionsOf = (role: StaffRoleRow): RowActionItem[] => [
+        {
+            label: 'Restaurer',
+            said: `Restaurer le rôle ${role.name}`,
+            icon: ArchiveRestore,
+            post: { action: '?/restoreStaffRole', fields: { id: role.id }, doing: 'Enregistrement…', saved: 'Rôle mis à jour' },
+        },
+        ...removal(role),
+    ];
 </script>
 
 {#snippet permissionBadges(role: StaffRoleRow)}
@@ -125,60 +159,6 @@
                     {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
                 </span>
             {/each}
-        {/if}
-    </div>
-{/snippet}
-
-<!-- Pictures at the end of a row, words on a card. -->
-{#snippet roleActions(role: StaffRoleRow, written = false)}
-    {@const look = `inline-flex items-center justify-center min-h-11 rounded-lg transition-colors ${written ? "border border-border-input px-3 text-sm font-medium" : "min-w-9 p-2"}`}
-    {@const plain = `${look} text-foreground hover:bg-muted`}
-    <div class="flex items-center justify-end {written ? 'flex-wrap gap-2' : 'gap-1'}">
-        <button
-            type="button"
-            onclick={(event) => startEdit(role, event.currentTarget)}
-            class={plain}
-            title="Modifier" aria-label="Modifier le rôle"
-            aria-expanded={editingId === role.id}
-        >
-            {#if written}Modifier{:else}<Pencil size={16} />{/if}
-        </button>
-        {#if role.assignmentCount === 0}
-            <RowAction
-                action="?/archiveStaffRole"
-                fields={{ id: role.id }}
-                doing="Enregistrement…"
-                saved="Rôle mis à jour"
-                iconOnly={!written}
-                class={plain}
-                title="Archiver"
-                aria-label="Archiver le rôle"
-            >
-                {#if written}Archiver{:else}<Archive size={16} />{/if}
-            </RowAction>
-        {:else}
-            <button
-                type="button"
-                data-asks="archive-role"
-                onclick={(event) => askArchive(role, event.currentTarget)}
-                class={plain}
-                title="Archiver"
-                aria-label="Archiver le rôle"
-            >
-                {#if written}Archiver{:else}<Archive size={16} />{/if}
-            </button>
-        {/if}
-        {#if role.assignmentCount === 0}
-            <button
-                type="button"
-                data-asks="delete-role"
-                onclick={(event) => askDelete(role, event.currentTarget)}
-                class="{look} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
-                title="Supprimer"
-                aria-label="Supprimer le rôle"
-            >
-                {#if written}Supprimer{:else}<Trash2 size={16} />{/if}
-            </button>
         {/if}
     </div>
 {/snippet}
@@ -300,7 +280,7 @@
                         </td>
                         <td class="px-4 xl:px-6 py-4 text-sm text-foreground-alt whitespace-nowrap align-top">{usage(role)}</td>
                         <td class="px-4 xl:px-6 py-4 align-top">
-                            {@render roleActions(role)}
+                            <RowActions name={role.name} list="roles" actions={actionsOf(role)} />
                         </td>
                     </tr>
                     {#if editingId === role.id && wide.current}
@@ -337,7 +317,7 @@
                         ]}
                     >
                         {#snippet actions()}
-                            {@render roleActions(role, true)}
+                            <RowActions card name={role.name} list="roles" actions={actionsOf(role)} />
                         {/snippet}
                     </ValuesCard>
                     {#if editingId === role.id && wide.current === false}
@@ -364,33 +344,12 @@
                             <p class="text-sm font-medium text-muted-foreground">{role.name}</p>
                             <p class="text-xs text-foreground-alt">{usage(role)}</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 lg:gap-1">
-                            <RowAction
-                                action="?/restoreStaffRole"
-                                fields={{ id: role.id }}
-                                doing="Enregistrement…"
-                                saved="Rôle mis à jour"
-                                class="inline-flex items-center justify-center min-h-11 rounded-lg transition-colors border border-border-input px-3 text-sm font-medium lg:min-w-9 lg:border-0 lg:p-2 text-foreground hover:bg-muted"
-                                title="Restaurer"
-                                aria-label="Restaurer le rôle"
-                            >
-                                <ArchiveRestore size={16} class="hidden lg:block" />
-                                <span class="lg:sr-only">Restaurer</span>
-                            </RowAction>
-                            {#if role.assignmentCount === 0}
-                                <button
-                                    type="button"
-                                    data-asks="delete-role"
-                                    onclick={(event) => askDelete(role, event.currentTarget)}
-                                    class="inline-flex items-center justify-center min-h-11 rounded-lg transition-colors border border-border-input px-3 text-sm font-medium lg:min-w-9 lg:border-0 lg:p-2 text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
-                                    title="Supprimer"
-                                    aria-label="Supprimer le rôle"
-                                >
-                                    <Trash2 size={16} class="hidden lg:block" />
-                                    <span class="lg:sr-only">Supprimer</span>
-                                </button>
-                            {/if}
-                        </div>
+                        <RowActions
+                            card={wide.current === false}
+                            name={role.name}
+                            list="roles-archived"
+                            actions={archivedActionsOf(role)}
+                        />
                     </div>
                 {/each}
             </div>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamPage from '../../src/routes/(admin)/admin/team/+page.svelte';
 import RolesTab from '../../src/routes/(admin)/admin/team/RolesTab.svelte';
 import WithToasts from './WithToasts.svelte';
+import { choose } from './row-menu.ts';
 import { accept, refuse } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import { alertsShown } from './alerts.ts';
@@ -12,6 +13,7 @@ const roles = [{ id: 'porte', name: 'Porte', permissions: ['guest_list'], archiv
 const TAKEN = 'Un rôle nommé « Porte » existe déjà';
 
 const button = (name: string) => screen.getByRole('button', { name });
+const menu = () => screen.getByRole('button', { name: 'Actions pour Porte' });
 const nameField = () => screen.getByLabelText('Nom') as HTMLInputElement;
 
 async function createRole(name: string) {
@@ -62,7 +64,7 @@ describe('Équipe, Rôles', () => {
 	it('writes the refusal of a change in the form of that role only', async () => {
 		refuse('Le nom du rôle est requis');
 		await fireEvent.click(button('Nouveau rôle'));
-		await fireEvent.click(button('Modifier le rôle'));
+		await choose(menu(), 'Modifier');
 		await fireEvent.click(button('Enregistrer'));
 
 		await waitFor(() => expect(alertsShown()).toEqual(['Le nom du rôle est requis']));
@@ -71,7 +73,7 @@ describe('Équipe, Rôles', () => {
 
 	it('says in a toast why an archived role is refused, since no form is open', async () => {
 		refuse('Rôle introuvable');
-		await fireEvent.click(button('Archiver le rôle'));
+		await choose(menu(), 'Archiver');
 
 		await waitFor(() => expect(toastsShown()).toEqual(['Rôle introuvable']));
 	});
@@ -110,14 +112,15 @@ describe('Équipe, Rôles on a phone', () => {
 			['Utilisation', 'Utilisé 12345 fois']
 		]);
 		expect(card(long).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Modifier', 'Archiver']);
-		expect(card('Porte').getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Modifier', 'Archiver', 'Supprimer']);
+		// Three: behind the ⋮.
+		expect(card('Porte').getByRole('button')).toHaveAccessibleName('Actions pour Porte');
 		// One form for « Archiver », not one in the table and one on the card.
 		expect(document.querySelectorAll('form')).toHaveLength(1);
 	});
 
 	it('opens the form of a role once, under its card', async () => {
 		render(WithToasts, { component: RolesTab, roles: [used] });
-		await fireEvent.click(card(long).getByRole('button', { name: 'Modifier le rôle' }));
+		await fireEvent.click(card(long).getByRole('button', { name: `Modifier le rôle ${long}` }));
 
 		expect(screen.getAllByLabelText('Nom du rôle')).toHaveLength(1);
 		expect(screen.getByLabelText('Nom du rôle')).toHaveValue(long);

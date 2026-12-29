@@ -10,6 +10,7 @@ import { db } from '../db';
 import { auditLog, giftCardLedger, giftCards, payments, reservations } from '../db/schema';
 import { refundableAmount } from '#lib/utils/cancellation-refund.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { giftCardStillPays } from '#lib/utils/gift-card.ts';
 import { splitRefund, type DepositHeld, type GiftCardRefusal, type RefundShares } from '#lib/utils/deposit-refund.ts';
 import { creditReservationGiftCardShare } from './gift-cards';
 
@@ -193,7 +194,7 @@ export async function depositsPaid(
 		const card = own.find((line) => line.reason === 'booking');
 		let refusal: GiftCardRefusal | null = null;
 		if (giftCardAmount > 0 && (!card || card.status === 'cancelled')) refusal = 'cancelled';
-		else if (card && card.expiresAt.getTime() <= Date.now()) refusal = 'expired';
+		else if (card && !giftCardStillPays(card.expiresAt)) refusal = 'expired';
 		const giftCard = refusal || !card ? 0 : Math.min(share, card.room);
 		const lost = share - giftCard;
 

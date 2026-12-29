@@ -340,6 +340,12 @@
 		font-family: var(--font-sans);
 	}
 
+	/* What opens over a page of the two apps stands out from it. The value of `:root` draws
+	   nothing (`hsla()` around a whole colour), and the public site stays flat. */
+	.back-office:not(.dark *) {
+		--shadow-popover: 0 7px 12px 3px var(--dark-10);
+	}
+
 	button,
 	a,
 	[role="button"] {

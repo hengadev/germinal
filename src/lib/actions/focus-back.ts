@@ -1,7 +1,7 @@
 /**
  * Where the keyboard goes once what had it is gone: a sheet closed, a card drawn again, a
- * button replaced. It never scrolls the page, and on a phone it never reaches a field, which
- * would bring up the keyboard of the screen.
+ * button replaced. It never scrolls the page, `takeInRow` apart, and on a phone it never
+ * reaches a field, which would bring up the keyboard of the screen.
  */
 import { tick } from 'svelte';
 
@@ -57,6 +57,16 @@ export function takeAt(element: HTMLElement): boolean {
 	return take(element);
 }
 
+/**
+ * The same for a button of a row, or of a card, once the form opened under it is closed: from
+ * the end of a long form, a phone would otherwise be left far below the row it was about.
+ */
+export function takeInRow(button: Element | null | undefined): boolean {
+	if (!take(button)) return false;
+	button!.closest('tr, article')?.scrollIntoView?.({ block: 'nearest' });
+	return true;
+}
+
 /** Whether the keyboard is nowhere: on nothing, on what is leaving the screen, or still in `within`. */
 export function isAdrift(within?: Node | null): boolean {
 	const at = document.activeElement;
@@ -87,16 +97,20 @@ export function focusParty(partyId: string, ...targets: string[]): boolean {
 
 /**
  * A button of a row, to come back to once what it asked for is done: itself, else the same
- * button (`data-asks`) of the row that took its place, else the page.
+ * button (`data-asks`) of the row that took its place, else the page. In a list whose rows hold
+ * their actions together (`data-row-actions`), the first button of the row that took its place.
  */
 export function rowButton(button: HTMLElement): () => void {
-	const kind = button.dataset.asks;
-	const rows = () => (kind ? all(`[data-asks="${kind}"]`).filter(inSight) : []);
-	const at = rows().indexOf(button);
+	const own = button.closest<HTMLElement>('[data-row-actions]');
+	const kind = own?.dataset.rowActions ?? button.dataset.asks;
+	const rows = () =>
+		kind ? all(own ? `[data-row-actions="${kind}"]` : `[data-asks="${kind}"]`).filter(inSight) : [];
+	const at = rows().indexOf(own ?? button);
 	return () => {
 		if (take(button)) return;
 		const left = rows();
-		if (!take(left[Math.min(Math.max(at, 0), left.length - 1)])) focusPage();
+		const next = left[Math.min(Math.max(at, 0), left.length - 1)];
+		if (!take(own ? next?.querySelector('button, a') : next)) focusPage();
 	};
 }
 
