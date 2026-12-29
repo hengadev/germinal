@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { getEventById, updateEvent, deleteEvent, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
+import { getEventById, updateEvent, deleteEvent, EventHasReservationsError, SpotlightRequiresPublicError } from '#lib/server/services/events.ts';
 import { updateEventSchema } from '#lib/server/validators/events.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { toAccessEvent } from '#lib/server/services/event-access.ts';
@@ -52,9 +52,12 @@ export const DELETE: RequestHandler = async (event) => {
   requireAdmin(event.locals);
 
   try {
-    await deleteEvent(event.params.id);
+    if (!(await deleteEvent(event.params.id))) throw error(404, 'Event not found');
     return Response.json({ success: true });
-  } catch {
+  } catch (deleteError) {
+    if (deleteError instanceof EventHasReservationsError) {
+      return Response.json({ error: deleteError.message }, { status: 409 });
+    }
     throw error(404, 'Event not found');
   }
 };

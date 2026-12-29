@@ -1,6 +1,6 @@
 import { db } from '../db';
-import { events, media, eventSessions, eventDays } from '../db/schema';
-import { eq, ne, desc, and, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
+import { events, media, eventSessions, eventDays, reservations } from '../db/schema';
+import { eq, ne, desc, and, inArray, isNull, sql, or, ilike, type SQL } from 'drizzle-orm';
 import type { Event, CreateEventInput, UpdateEventInput } from '#lib/types/events.ts';
 import {
 	parsePagination,
@@ -8,6 +8,8 @@ import {
 	createPaginatedResponse,
 	type PaginatedResponse,
 } from '#lib/utils/pagination.ts';
+import { logger } from '#lib/server/logger.ts';
+import { cannotDeleteEvent } from '#lib/utils/event-deletion.ts';
 import { invalidateCacheTags, CACHE_TAGS } from '#lib/server/cache.ts';
 import { canBeSpotlight, canJoinPortfolio, type Visibility } from '#lib/utils/event-access.ts';
 import { withoutPracticalInfo, type WithoutPracticalInfo } from '#lib/utils/practical-info.ts';
@@ -451,9 +453,52 @@ export async function updateEvent(id: string, input: UpdateEventInput) {
 }
 
 /** Gives back the names of the Event that has gone. */
+export class EventHasReservationsError extends Error {
+  constructor(readonly reservations: number) {
+    super(cannotDeleteEvent(reservations));
+    this.name = 'EventHasReservationsError';
+  }
+}
+
+/** How many Reservations each Event has, whatever their state; an Event without any is absent. */
+export async function countReservationsOfEvents(eventIds: string[], tx: typeof db = db): Promise<Record<string, number>> {
+  if (eventIds.length === 0) return {};
+  const rows: { eventId: string; count: number }[] = await tx
+    .select({ eventId: eventSessions.eventId, count: sql<number>`count(*)::int` })
+    .from(reservations)
+    .innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
+    .where(inArray(eventSessions.eventId, eventIds))
+    .groupBy(eventSessions.eventId);
+  return Object.fromEntries(rows.map((row) => [row.eventId, row.count]));
+}
+
+/**
+ * Delete an Event without any Reservation, with everything that is only its own, the files
+ * of its photos included. Returns its names, or null when it is already gone.
+ */
 export async function deleteEvent(id: string) {
-  const [gone] = await db.delete(events).where(eq(events.id, id)).returning({ titleFr: events.titleFr, titleEn: events.titleEn });
-  return gone;
+  const done = await db.transaction(async (tx: typeof db) => {
+    const [event] = await tx.select({ titleFr: events.titleFr, titleEn: events.titleEn })
+      .from(events).where(eq(events.id, id)).for('update');
+    if (!event) return null;
+    // A booking locks its Seating: with all of them held, none can arrive between the count and
+    // the deletion, and one already on its way is waited for, then counted.
+    await tx.select({ id: eventSessions.id }).from(eventSessions).where(eq(eventSessions.eventId, id)).for('update');
+    const count = (await countReservationsOfEvents([id], tx))[id];
+    if (count) throw new EventHasReservationsError(count);
+    // No constraint ties a media to its Event: its photos leave here, or never.
+    const files: { s3Key: string }[] = await tx.delete(media).where(eq(media.eventId, id)).returning({ s3Key: media.s3Key });
+    await tx.delete(events).where(eq(events.id, id));
+    return { event, files };
+  });
+  if (!done) return null;
+
+  // After the commit: a file cannot be brought back if the deletion is undone.
+  const { deleteFromS3 } = await import('./s3');
+  await Promise.all(done.files.map(({ s3Key }) =>
+    deleteFromS3(s3Key).catch((err) => logger.warn({ err, s3Key }, 'A deleted Event’s file is still in storage'))
+  ));
+  return done.event;
 }
 
 export async function setEventCoverMedia(eventId: string, mediaId: string) {
