@@ -57,7 +57,7 @@ describe('the page', () => {
 		draw({});
 		expect(screen.queryByText('Rien à traiter.')).toBeNull();
 		for (const place of [row(), within(screen.getByRole('article', { name: 'Billet' }))]) {
-			for (const said of ['alice@exemple.fr', EMAIL.about, /^29 déc\. 2026 à 14 h 05$/, EMAIL.why]) {
+			for (const said of ['alice@exemple.fr', EMAIL.about, /^(Dernier essai le )?29 déc\. 2026 à 14 h 05$/, EMAIL.why]) {
 				expect(place.getByText(said, { normalizer: (text) => text.replace(/\s+/g, ' ').trim() })).toBeInTheDocument();
 			}
 			expect(place.getByRole('link', { name: 'Ouvrir la réservation' })).toHaveAttribute('href', '/admin/reservations/r1');

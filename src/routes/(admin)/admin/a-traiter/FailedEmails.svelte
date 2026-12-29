@@ -176,7 +176,7 @@
 			</h2>
 			<p class="text-sm text-muted-foreground">
 				L’application a essayé d’envoyer ces emails, sans y arriver. Vérifiez l’adresse et renvoyez-les. Si la personne a été prévenue
-				autrement, appuyez sur « C’est réglé ».
+				autrement, appuyez sur «&nbsp;C’est réglé&nbsp;».
 			</p>
 		</div>
 		<SlidingBox label="Emails non partis" class="hidden rounded-lg border border-border-card bg-background xl:block">
@@ -185,7 +185,6 @@
 					<tr class="border-b border-border-card text-left text-xs font-medium tracking-wider text-muted-foreground uppercase">
 						<th class="px-4 py-3">Email</th>
 						<th class="px-4 py-3">Pour</th>
-						<th class="px-4 py-3">Dernier essai</th>
 						<th class="px-4 py-3">Pourquoi</th>
 						<th class="px-4 py-3"></th>
 					</tr>
@@ -197,11 +196,14 @@
 								<p class="font-semibold">{email.name}</p>
 								<p class="text-foreground-alt">{email.about}</p>
 							</td>
-							<td class="max-w-56 px-4 py-3 break-words">{email.to ?? '—'}</td>
-							<td class="px-4 py-3 whitespace-nowrap">{dateTime(email.failedAt, PARIS)}</td>
-							<td class="max-w-72 min-w-48 px-4 py-3">{@render why(email)}</td>
+							<td class="max-w-72 px-4 py-3 break-words">{email.to ?? '—'}</td>
+							<td class="max-w-72 min-w-48 px-4 py-3">
+								{@render why(email)}
+								<p class="mt-1 text-foreground-alt">Dernier essai le {dateTime(email.failedAt, PARIS)}</p>
+							</td>
 							<td class="px-4 py-3">
-								<div class="ml-auto flex w-64 flex-wrap justify-end gap-2">{@render buttons(email)}</div>
+								<!-- « Renvoyer » and « Corriger l’adresse et renvoyer » on one line. -->
+								<div class="ml-auto flex w-88 flex-wrap justify-end gap-2">{@render buttons(email)}</div>
 							</td>
 						</tr>
 					{/each}
