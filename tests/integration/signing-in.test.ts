@@ -219,3 +219,25 @@ describe('past five attempts', () => {
 		FakeRedis.instance!.unavailable = false;
 	});
 });
+
+describe('« Espace Admin », in the menu of the Staff app', () => {
+	it.each([
+		['admin', 'staff.germinalstudio.co', 'https://admin.germinalstudio.co/admin'],
+		['admin', 'staff-staging.germinalstudio.co', 'https://admin-staging.germinalstudio.co/admin'],
+		['admin', 'localhost', '/admin'],
+		['staff', 'staff.germinalstudio.co', null],
+	] as const)('for an %s at %s: %s', async (role, host, adminUrl) => {
+		const user = await seed(at('nora'), { role });
+		const { load } = await import('../../src/routes/(staff)/+layout.server');
+
+		const loaded = await load({
+			locals: { isStaffDomain: true, user: { id: user.id, email: user.email, firstName: user.firstName, role } },
+			url: new URL(`https://${host}/staff`),
+			cookies: { get: vi.fn(), set: vi.fn() },
+			setHeaders: vi.fn(),
+			isDataRequest: false,
+		} as any);
+
+		expect(loaded).toMatchObject({ adminUrl });
+	});
+});

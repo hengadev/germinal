@@ -60,6 +60,18 @@ export async function openPage(href: string, toast: ToastState): Promise<boolean
 	return opens(ready, toast, () => goto(href, { replace: new URL(href, location.href).href === location.href }));
 }
 
+/**
+ * For a click on a link that leaves the app: the page goes once the network is known to be
+ * there. Without it, the guest list would give way to the browser's error page. A click that
+ * opens the link elsewhere is left to the browser.
+ */
+export function leaveApp(event: MouseEvent, toast: ToastState): void {
+	if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+	event.preventDefault();
+	const { href } = event.currentTarget as HTMLAnchorElement;
+	void opens(serverAnswers(), toast, () => location.assign(href));
+}
+
 /** Reads the page on screen again, once the server has answered. False when its data does not come. */
 export async function readPage(): Promise<boolean> {
 	const read = await readAgain();

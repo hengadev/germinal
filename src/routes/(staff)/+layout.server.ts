@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { getStaffUrl } from '#lib/server/hostname.ts';
+import { getAdminUrl, getStaffUrl } from '#lib/server/hostname.ts';
 import { doorDaysFor, headerActionTargetsFor, scanTargetsFor } from '#lib/server/services/staff-portal.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { loginFor } from '#lib/server/login-return.ts';
@@ -42,6 +42,8 @@ export const load: LayoutServerLoad = async ({ locals, isDataRequest, setHeaders
 	return {
 		user: locals.user,
 		csrfToken: locals.csrfToken,
+		// « Espace Admin », for who may open the Admin app: the session is good at its address too.
+		adminUrl: locals.user.role === 'admin' ? `${getAdminUrl(url.hostname)}/admin` : null,
 		// Signed out, a page that the browser kept shows nothing.
 		signedInMark: markSignedIn(cookies, url, locals.user.id),
 		scanTargets,

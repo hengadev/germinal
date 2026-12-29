@@ -11,7 +11,7 @@
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
-    import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
+    import { CalendarDays, KeyRound, LayoutDashboard, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
     import BottomBar from "#lib/components/staff/nav/BottomBar.svelte";
     import HeaderActions from "#lib/components/staff/nav/HeaderActions.svelte";
     import EventPicker from "#lib/components/staff/nav/EventPicker.svelte";
@@ -23,7 +23,7 @@
     import { queueState, signedInAs } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
     import { pageAsked } from "#lib/staff/offline/page-asked.svelte.ts";
-    import { getReadyFirst, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import { getReadyFirst, leaveApp, serverAnswers } from "#lib/staff/offline/pages.ts";
     import { keepSending } from "#lib/staff/offline/send-arrivals.ts";
     import { signOut } from "#lib/staff/offline/sign-out.svelte.ts";
     import { eraseCopyInTime, openCopyFor } from "#lib/staff/offline/snapshot-store.ts";
@@ -45,6 +45,13 @@
         data.scanTargets.length > 0
             ? 'calc(8.5rem + env(safe-area-inset-bottom))'
             : 'calc(5rem + env(safe-area-inset-bottom))',
+    );
+
+    // « Espace Admin » leads to the Event that is open, at its page of the Admin app.
+    const adminHref = $derived(
+        data.adminUrl &&
+            data.adminUrl +
+                (page.route.id?.startsWith("/(staff)/staff/events/[id]") ? `/events/${page.params.id}` : ""),
     );
 
     // The page that is open, marked in the menu on the left. That of an Event is in « Événements ».
@@ -194,6 +201,18 @@
                     <KeyRound size={20} />
                     <span class="font-medium">Compte</span>
                 </a>
+
+                {#if adminHref}
+                    <a
+                        href={adminHref}
+                        data-sveltekit-reload
+                        onclick={(event) => leaveApp(event, toast)}
+                        class={menuLink(false)}
+                    >
+                        <LayoutDashboard size={20} />
+                        <span class="font-medium">Espace Admin</span>
+                    </a>
+                {/if}
             </nav>
 
             <!-- Utilisateur -->
@@ -244,7 +263,7 @@
                     <AppName app="staff" class="h-6 pt-0.5" />
                     <OfflineState onverify={() => (queueState.verifying = true)} />
                 </div>
-                <HeaderActions targets={data.headerActions} signsOut />
+                <HeaderActions targets={data.headerActions} {adminHref} signsOut />
             </div>
         </header>
 

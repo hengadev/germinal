@@ -11,6 +11,7 @@ import { queueState } from '../../src/lib/staff/offline/arrival-queue.svelte.ts'
 import { onlineState } from '../../src/lib/staff/offline/online-state.svelte.ts';
 import { newPhone, store } from '../fixtures/phone-storage.ts';
 import { goto, leaveFor, preloadData, refreshAll } from './app-navigation.ts';
+import { page } from './app-state.ts';
 
 /** What reads the tickets. Not a spy: it would hide a failure that nobody catches. */
 const reader = vi.hoisted(() => ({ asked: 0, comes: true }));
@@ -402,5 +403,83 @@ describe('the wheel over a field', () => {
 		expect(number.value).toBe('72');
 		number.remove();
 		text.remove();
+	});
+});
+
+describe('« Espace Admin »', () => {
+	const ADMIN_APP = 'https://admin.germinalstudio.co/admin';
+	const assign = vi.fn();
+	beforeEach(() => {
+		assign.mockClear();
+		vi.stubGlobal('location', { href: 'http://localhost/staff', assign });
+	});
+	afterEach(() => {
+		page.route.id = null;
+		page.params = {};
+	});
+
+	function draw(adminUrl: string | null) {
+		const { container } = render(StaffLayout, {
+			data: {
+				user: { email: 'camille@example.com', role: adminUrl ? 'admin' : 'staff' },
+				adminUrl,
+				scanTargets: [],
+				doorDays: [],
+				headerActions: { invite: [], closeBookings: [], walkIn: [] },
+			} as never,
+			children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
+		});
+		return within(container);
+	}
+	const beside = (app: ReturnType<typeof within>) => within(app.getByRole('complementary', { name: 'Menu principal' }));
+	/** The ⋮ of a phone, opened. Its menu is drawn outside the layout. */
+	async function phoneMenu(app: ReturnType<typeof within>) {
+		await fireEvent.keyDown(header(app).getByRole('button', { name: 'Menu' }), { key: 'Enter' });
+		return within(await screen.findByRole('menu'));
+	}
+
+	it('is in the menu of a computer and in the ⋮ of a phone, in the same tab', async () => {
+		const app = draw(ADMIN_APP);
+		const links = [beside(app).getByRole('link', { name: 'Espace Admin' }), (await phoneMenu(app)).getByRole('menuitem', { name: 'Espace Admin' })];
+		for (const link of links) {
+			expect(link).toHaveAttribute('href', ADMIN_APP);
+			expect(link).not.toHaveAttribute('target');
+		}
+	});
+
+	it('leads to the page of the Event that is open', async () => {
+		page.route.id = '/(staff)/staff/events/[id]';
+		page.params = { id: 'e1' };
+		const app = draw(ADMIN_APP);
+		expect(beside(app).getByRole('link', { name: 'Espace Admin' })).toHaveAttribute('href', `${ADMIN_APP}/events/e1`);
+		expect((await phoneMenu(app)).getByRole('menuitem', { name: 'Espace Admin' })).toHaveAttribute('href', `${ADMIN_APP}/events/e1`);
+	});
+
+	it('is not there for a Staff member', async () => {
+		const app = draw(null);
+		expect((await phoneMenu(app)).queryByRole('menuitem', { name: 'Espace Admin' })).toBeNull();
+		expect(screen.queryByText('Espace Admin')).toBeNull();
+	});
+
+	it.each(['beside', 'in the ⋮'])('leaves once the server has answered: %s', async (where) => {
+		const app = draw(ADMIN_APP);
+		const link =
+			where === 'beside'
+				? beside(app).getByRole('link', { name: 'Espace Admin' })
+				: (await phoneMenu(app)).getByRole('menuitem', { name: 'Espace Admin' });
+
+		expect(await fireEvent.click(link)).toBe(false);
+
+		await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(ADMIN_APP));
+	});
+
+	it('keeps the guest list on screen without a network, and says why', async () => {
+		noNetwork();
+		const app = draw(ADMIN_APP);
+
+		await fireEvent.click(beside(app).getByRole('link', { name: 'Espace Admin' }));
+
+		await waitFor(() => expect(messages(app)).toBe(1));
+		expect(assign).not.toHaveBeenCalled();
 	});
 });
