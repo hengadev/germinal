@@ -181,13 +181,13 @@
 
 <div class="select-none">
 	<!-- Month and the period tool -->
-	<div class="flex items-center justify-between gap-2 pb-3">
-		<div class="flex items-center gap-1">
-			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="p-2 rounded-md hover:bg-muted cursor-pointer">
+	<div class="flex max-sm:flex-col items-center justify-between gap-2 pb-3">
+		<div class="flex max-sm:w-full max-sm:justify-between items-center gap-1">
+			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="p-2 max-sm:p-3 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronLeft size={18} />
 			</button>
 			<h3 class="min-w-32 text-center text-sm font-semibold" aria-live="polite">{capital(frMonth(year, month))}</h3>
-			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="p-2 rounded-md hover:bg-muted cursor-pointer">
+			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="p-2 max-sm:p-3 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronRight size={18} />
 			</button>
 		</div>
@@ -196,13 +196,12 @@
 				type="button"
 				aria-pressed={period !== null}
 				onclick={() => (period = period ? null : { weekdays: [0, 1, 2, 3, 4, 5, 6], first: null })}
-				class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors cursor-pointer {period
+				class="inline-flex max-sm:min-h-11 max-sm:w-full items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors cursor-pointer {period
 					? 'bg-foreground text-background border-foreground'
 					: 'border-border-input hover:bg-muted'}"
 			>
 				<CalendarRange size={16} aria-hidden="true" />
-				<span class="hidden sm:inline">Ajouter une période</span>
-				<span class="sm:hidden">Période</span>
+				Ajouter une période
 			</button>
 		{/if}
 	</div>
@@ -214,14 +213,14 @@
 			</p>
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<span class="text-xs text-foreground-alt">Seulement les</span>
-				<div class="flex gap-1">
+				<div class="flex gap-1 max-sm:w-full">
 					{#each WEEKDAYS as weekday (weekday.day)}
 						<button
 							type="button"
 							aria-pressed={period.weekdays.includes(weekday.day)}
 							aria-label={weekday.long}
 							onclick={() => togglePeriodWeekday(weekday.day)}
-							class="size-8 rounded-md text-xs font-medium border transition-colors cursor-pointer {period.weekdays.includes(weekday.day)
+							class="size-8 max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 rounded-md text-xs font-medium border transition-colors cursor-pointer {period.weekdays.includes(weekday.day)
 								? 'bg-foreground text-background border-foreground'
 								: 'border-border-input bg-background text-muted-foreground'}"
 						>

@@ -65,7 +65,7 @@
 </script>
 
 <div class="space-y-6">
-	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
 		<form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
 			<div>
 				<label for="titleFr" class="block text-sm font-medium text-foreground-alt mb-2">Titre</label>

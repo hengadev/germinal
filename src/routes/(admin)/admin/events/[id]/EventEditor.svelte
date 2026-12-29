@@ -38,6 +38,7 @@
 	import { isReloading, newVersion, reloadForNewVersion } from '#lib/pwa/new-version.svelte.ts';
 	import { EditorSaveController, formatSavedAgo, type EditorSaveSnapshot, type SaveOutcome } from '#lib/utils/editor-save.ts';
 	import { EDITOR_OWN_CHANGE_EVENT, EDITOR_SAVE_EVENT, formTab, type FormTab, type OwnChange } from '#lib/utils/editor-save-form.ts';
+	import { followsTab } from '#lib/utils/tab-strip.svelte.ts';
 	import { samePrices } from '#lib/utils/editor-refresh.ts';
 	import { readPage } from '#lib/utils/read-page.ts';
 	import { changedElsewhere, discardConsequence, heldNotice, modifiedTabs, modifiedTabsLabel, movedNotice, saveAllReport, saveAllToast, saveConsequence, tabOfUnit, type UnsavedTab } from '#lib/utils/editor-held.ts';
@@ -84,16 +85,16 @@
 
 	const event = $derived(data.event as EditorEvent);
 
-	// Who works on the Event: « Team » loads and changes the list, « Tasks » offers it.
+	// Who works on the Event: « Staff » loads and changes the list, « Tâches » offers it.
 	let eventStaff = $state<EventStaffWithUser[]>([]);
 
 	// The Event tabs, shared with Draft completeness (issue 013).
 	const EDITOR_TABS = EVENT_EDITOR_TABS;
 	// Its team, tasks, Reservations and Promo Codes.
 	const OPERATIONAL_TABS = [
-		{ id: 'team', title: 'Team' },
+		{ id: 'team', title: 'Staff' },
 		{ id: 'brief', title: 'Brief' },
-		{ id: 'tasks', title: 'Tasks' },
+		{ id: 'tasks', title: 'Tâches' },
 		{ id: 'reservations', title: 'Réservations' },
 		{ id: 'bilan', title: 'Bilan' },
 		{ id: 'promotions', title: 'Promotions' },
@@ -127,14 +128,17 @@
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
 		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
-		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]'
+		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]',
+		// On a phone, a line of 44 px: a tab covers it whole, and its own line falls on the one under them.
+		'max-md:h-11 max-md:p-0 max-md:items-stretch'
 	);
 	const TAB_TRIGGER_CLASS = cn(
 		'inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all',
 		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
 		'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-mini',
 		'data-[state=inactive]:hover:bg-accent hover:text-accent-foreground',
-		'px-2 py-1.75 md:px-4 md:py-2 md:h-8 rounded-none bg-transparent border-b-3 data-[state=active]:shadow-none mb-[-2px] data-[state=active]:border-b-foreground data-[state=active]:text-foreground data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-transparent data-[state=inactive]:hover:text-foreground-alt transition-colors cursor-pointer whitespace-nowrap'
+		'px-2 py-1.75 md:px-4 md:py-2 md:h-8 rounded-none bg-transparent border-b-3 data-[state=active]:shadow-none mb-[-2px] data-[state=active]:border-b-foreground data-[state=active]:text-foreground data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-transparent data-[state=inactive]:hover:text-foreground-alt transition-colors cursor-pointer whitespace-nowrap',
+		'max-md:mb-[-1px]'
 	);
 
 	// The open tab lives in the page address (issue 011): the hash names
@@ -715,13 +719,15 @@
 	ondropcapture={changeForm}
 	onfocusoutcapture={blurForm}
 	onsubmitcapture={submitForm}
-	class="container mx-auto px-4 py-8 lg:py-12"
+	class="container mx-auto px-4 pt-1 pb-8 lg:py-12"
 >
 	<BackLink href="/admin/events" />
-	<div class="relative flex flex-wrap items-start gap-3 mb-8">
+	<!-- Below `lg`, as low as it can be, for the first field of a tab to be in the upper half of a
+	     phone: « Publication » is beside « Retour », the title has two lines and is whole in « Titre ». -->
+	<div class="relative flex flex-wrap items-start gap-3 max-lg:-mt-2 mb-1 lg:mb-8">
 		<div class="min-w-0 flex-1">
-			<h1 class="text-3xl lg:text-4xl font-bold mb-2">{headerTitle}</h1>
-			<p class="text-muted-foreground flex items-center gap-2 flex-wrap">
+			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-4xl font-bold mb-1 lg:mb-2">{headerTitle}</h1>
+			<p class="text-muted-foreground flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->
 				<a
@@ -856,13 +862,15 @@
 					</Popover.Root>
 				{/if}
 				<!-- The save status (issue 016). Screen readers hear each change
-				     of state once, not every tick of « il y a … ». Where this line
-				     has no room for it, it stands in the margin above the tabs,
-				     and they do not move when it comes. -->
-				{#if hasSaveStatus}
-					<span
-						class="max-xl:absolute max-xl:top-full max-xl:left-0 max-xl:mt-1 max-xl:flex max-xl:gap-1 max-xl:text-sm max-xl:leading-6 max-xl:whitespace-nowrap xl:contents {newVersion.ready && !needsSaving ? 'max-xl:hidden' : ''}"
-					>
+				     of state once, not every tick of « il y a … ». Below `lg` it has
+				     a line of its own, always there and one line high, in words
+				     that fit on the smallest phone; up to `xl` it stands in the
+				     margin above the tabs. The form never moves when it comes. -->
+				<span
+					data-save-state
+					class="max-lg:h-5 max-lg:basis-full max-lg:leading-5 lg:max-xl:absolute lg:max-xl:top-full lg:max-xl:left-0 lg:max-xl:mt-1 lg:max-xl:leading-6 max-xl:flex max-xl:gap-1 max-xl:text-sm max-xl:whitespace-nowrap xl:contents {newVersion.ready && !needsSaving ? 'max-xl:invisible' : ''}"
+				>
+					{#if hasSaveStatus}
 						<span aria-hidden="true" class="max-xl:hidden">·</span>
 						{#if saveState.status === 'saving'}
 							<span aria-hidden="true">Enregistrement…</span>
@@ -881,21 +889,23 @@
 						{:else if saveState.status === 'invalid'}
 							<span aria-hidden="true" class="text-red-700">Non enregistré — à corriger</span>
 						{:else if saveState.status === 'dirty'}
-							<span aria-hidden="true">{unsavedLabel}</span>
+							<span aria-hidden="true" class="lg:hidden">Non enregistré</span>
+							<span aria-hidden="true" class="max-lg:hidden">{unsavedLabel}</span>
 						{:else if saveState.lastSavedAt !== null}
-							<span>Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
+							<span class="lg:hidden">Enregistré</span>
+							<span class="max-lg:hidden">Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
 						{/if}
 						{#if event.visibility === 'draft'}
-							<!-- Beside the longest sentences, a phone has no room for it. -->
-							<span class={saveState.status === 'dirty' || saveState.status === 'invalid' ? 'max-sm:hidden' : ''}>· pas encore en ligne</span>
+							<!-- Beside the longest sentence, a phone has no room for it. -->
+							<span class={saveState.status === 'invalid' ? 'max-sm:hidden' : ''}>· pas encore en ligne</span>
 						{/if}
-					</span>
-				{/if}
+					{/if}
+				</span>
 				<span role="status" class="sr-only">{saveAnnouncement}</span>
 			</p>
 		</div>
 		<!-- Publication (issue 077): on the title row, from every tab. -->
-		<div class="shrink-0 ml-auto pt-1.5">
+		<div class="shrink-0 ml-auto lg:pt-1.5 max-lg:absolute max-lg:right-0 max-lg:bottom-full max-lg:flex max-lg:h-11 max-lg:items-center">
 			<Publication
 				bind:this={publication}
 				bind:open={publicationOpen}
@@ -907,8 +917,9 @@
 				otherSpotlight={data.otherSpotlight ?? null}
 			/>
 		</div>
-		<!-- In the margin under the title: nothing moves when it comes. -->
-		<div role="status" class="absolute top-full left-0 mt-1.5 {needsSaving ? 'max-xl:hidden' : ''}">
+		<!-- In the margin under the title, or below `lg` in the place of the save status: nothing
+		     moves when it comes. There, its target stays off « Publier », just above. -->
+		<div role="status" class="absolute left-0 lg:top-full lg:mt-1.5 max-lg:bottom-0 max-lg:[&_button]:before:-top-2 {needsSaving ? 'max-xl:hidden' : ''}">
 			{#if newVersion.ready}<NewVersion onreload={reloadForNewVersion} />{/if}
 		</div>
 	</div>
@@ -929,7 +940,7 @@
 	     what was typed in them. `relative`: the marks' texts for screen readers
 	     are out of the flow, and would widen the page of a phone up to the last
 	     tab instead of scrolling with the strip. -->
-	<div class="relative overflow-x-auto w-full mb-6">
+	<div {@attach followsTab(() => tabEls[activeTab])} class="relative overflow-x-auto w-full mb-2 md:mb-4 lg:mb-6">
 		<div role="tablist" aria-label="Sections de l’événement" class={TAB_LIST_CLASS}>
 			{#each tabs as tab, i (tab.id)}
 				<button
@@ -991,7 +1002,7 @@
 			role="tabpanel"
 			id="panel-{id}"
 			aria-labelledby="tab-{id}"
-			class="p-6"
+			class="lg:p-6"
 		>
 			{@render content()}
 		</div>

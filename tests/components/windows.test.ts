@@ -49,6 +49,7 @@ afterEach(() => {
 	cleanup();
 	flushSync(closeGiftCard);
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	document.body.replaceChildren();
 });
 
@@ -83,6 +84,68 @@ describe('a drawer pulled down by a finger', () => {
 		await fireEvent.touchEnd(drawer);
 		expect(drawer).toBeInTheDocument();
 		expect(screen.getByRole('dialog')).toBe(drawer);
+	});
+
+	it('stays when the phone takes the gesture for itself', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		const drawer = screen.getByRole('dialog');
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 200 }] });
+		await fireEvent.touchMove(drawer, { touches: [{ clientY: 400 }] });
+		await fireEvent.touchCancel(drawer);
+		await fireEvent.touchEnd(drawer);
+		expect(screen.getByRole('dialog')).toBe(drawer);
+	});
+
+	it('goes by where it was when the finger landed, not when it left', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		const drawer = screen.getByRole('dialog');
+		drawer.scrollTop = 120;
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 200 }] });
+		drawer.scrollTop = 0;
+		await fireEvent.touchMove(drawer, { touches: [{ clientY: 400 }] });
+		await fireEvent.touchEnd(drawer);
+		expect(screen.getByRole('dialog')).toBe(drawer);
+	});
+
+	it('leaves a field its own gesture, and closes from a button', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		const pullFrom = async (element: HTMLElement) => {
+			await fireEvent.touchStart(element, { touches: [{ clientY: 200 }] });
+			await fireEvent.touchMove(element, { touches: [{ clientY: 400 }] });
+			await fireEvent.touchEnd(element);
+		};
+		await pullFrom(field('Carte : premier'));
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+		await pullFrom(button('Carte : dernier'));
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('does not take two fingers for a swipe', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		const drawer = screen.getByRole('dialog');
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 200 }] });
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 200 }, { clientY: 300 }] });
+		await fireEvent.touchMove(drawer, { touches: [{ clientY: 400 }, { clientY: 500 }] });
+		await fireEvent.touchEnd(drawer, { touches: [{ clientY: 500 }] });
+		await fireEvent.touchEnd(drawer);
+		expect(screen.getByRole('dialog')).toBe(drawer);
+	});
+
+	it.each([
+		['scrolls under the finger when it is taller than the screen lets it be', 900, 'pan-y'],
+		['keeps the whole gesture when all of it is in sight', 598, 'none'],
+	])('%s', async (_what, tall, touchAction) => {
+		// jsdom does not know `touch-action`: what is asked of it is read instead.
+		const styles = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+		vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(598);
+		vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(tall);
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		expect(styles.mock.calls.filter(([name]) => name === 'touch-action').at(-1)?.[1]).toBe(touchAction);
 	});
 });
 
