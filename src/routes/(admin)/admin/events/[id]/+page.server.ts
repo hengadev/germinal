@@ -1,3 +1,4 @@
+import { isUuid } from '#lib/utils/uuid.ts';
 import { fail, error, isActionFailure } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { env } from '#lib/server/env.ts';
@@ -508,7 +509,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 async function setBookingsClosedFromEditor(formData: FormData, eventId: string, adminId: string, closed: boolean) {
 	const seatingId = formData.get('seatingId');
-	if (typeof seatingId !== 'string' || !seatingId) return fail(400, { error: 'Aucune séance choisie.' });
+	if (typeof seatingId !== 'string' || !isUuid(seatingId)) return fail(400, { error: 'Aucune séance choisie.' });
 	const { setSeatingClosedByAdmin } = await import('#lib/server/services/admin-seating-closing.ts');
 	const result = await setSeatingClosedByAdmin({ eventId, seatingId, closed, adminId });
 	if (!result.ok) return fail(422, { error: result.error });
