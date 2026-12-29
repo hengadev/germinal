@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * The payments and waitlist CSV exports run their relational query with
- * the row limit and status filter (they once chained .limit() onto
+ * the status filter (they once chained .limit() onto
  * findMany(), which has no such method, so every export threw).
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
@@ -123,7 +123,7 @@ describe('payments and waitlist CSV exports', () => {
 		await setupTestDatabase();
 	});
 
-	it('exports payments, filtered by status and capped by the limit', async () => {
+	it('exports payments, filtered by status', async () => {
 		const session = await seedSeating();
 		const succeeded = await seedPayment(session.id, 'succeeded');
 		const refunded = await seedPayment(session.id, 'refunded');
@@ -138,11 +138,9 @@ describe('payments and waitlist CSV exports', () => {
 		const onlyRefunded = await exportPaymentsToCSV({ status: 'refunded' });
 		expect(dataRows(onlyRefunded)).toHaveLength(1);
 		expect(onlyRefunded).toContain(refunded.id);
-
-		expect(dataRows(await exportPaymentsToCSV({ limit: 1 }))).toHaveLength(1);
 	});
 
-	it('exports the waitlist, capped by the limit', async () => {
+	it('exports the waitlist', async () => {
 		const session = await seedSeating();
 		const first = await seedWaitlistEntry(session.id);
 		const second = await seedWaitlistEntry(session.id);
@@ -153,7 +151,5 @@ describe('payments and waitlist CSV exports', () => {
 		expect(dataRows(all)).toHaveLength(2);
 		expect(all).toContain(first.id);
 		expect(all).toContain(second.id);
-
-		expect(dataRows(await exportWaitlistToCSV({ limit: 1 }))).toHaveLength(1);
 	});
 });

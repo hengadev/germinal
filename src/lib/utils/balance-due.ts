@@ -207,21 +207,11 @@ export interface SeatingFilterOption {
 	label: string;
 }
 
-/**
- * The Seatings present in a set of reservation rows, one option each, in
- * chronological order. When `withEvent` is set (the global list spans
- * several Events) the label is prefixed with the Event title.
- */
-export function seatingFilterOptions(
-	rows: FilterableReservation[],
-	options: { withEvent?: boolean } = {}
-): SeatingFilterOption[] {
+/** The Seatings present in an Event's reservation rows, one option each, in chronological order. */
+export function seatingFilterOptions(rows: FilterableReservation[]): SeatingFilterOption[] {
 	const seen = new Map<string, { label: string; start: string }>();
 	for (const r of rows) {
-		if (seen.has(r.seatingId)) continue;
-		const label =
-			options.withEvent && r.eventTitle ? `${r.eventTitle} — ${r.sessionTitle}` : r.sessionTitle;
-		seen.set(r.seatingId, { label, start: r.sessionStartTime });
+		if (!seen.has(r.seatingId)) seen.set(r.seatingId, { label: r.sessionTitle, start: r.sessionStartTime });
 	}
 	return [...seen.entries()]
 		.sort(([, a], [, b]) => a.start.localeCompare(b.start) || a.label.localeCompare(b.label))

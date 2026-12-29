@@ -50,7 +50,8 @@ export function createVerticalSwipeHandler(
 	let endY = 0;
 
 	function handleTouchStart(event: TouchEvent): void {
-		startY = event.touches[0].clientY;
+		// The phone may take a gesture away before its end: a tap that follows has moved nothing.
+		startY = endY = event.touches[0].clientY;
 	}
 	function handleTouchMove(event: TouchEvent): void {
 		endY = event.touches[0].clientY;
