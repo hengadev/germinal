@@ -149,7 +149,7 @@
 							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Visites</th>
 							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
 							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">No-shows</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant payé</th>
+							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
 							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Dernière visite</th>
 							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">À venir</th>
 								<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Infolettre</th>
@@ -177,7 +177,7 @@
 										—
 									{:else}
 										{#each guest.amounts as amount (amount.currency)}
-											<div>{formatCurrency(amount.net, amount.currency, 'fr-FR')}</div>
+											<div>{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</div>
 										{/each}
 									{/if}
 								</td>
@@ -229,8 +229,9 @@
 					</div>
 					{#if guest.amounts.length > 0}
 						<p class="mt-1 text-sm text-foreground">
+							Payé :
 							{#each guest.amounts as amount (amount.currency)}
-								<span class="mr-3">{formatCurrency(amount.net, amount.currency, 'fr-FR')}</span>
+								<span class="mr-3">{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</span>
 							{/each}
 						</p>
 					{/if}

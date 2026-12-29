@@ -103,13 +103,13 @@
 				<dd class="font-semibold text-foreground">{guest.noShows}</dd>
 			</div>
 			<div>
-				<dt class="text-muted-foreground">Montant payé</dt>
+				<dt class="text-muted-foreground">Payé</dt>
 				<dd class="font-semibold text-foreground">
 					{#if guest.amounts.length === 0}
 						—
 					{:else}
 						{#each guest.amounts as amount (amount.currency)}
-							<div>{formatCurrency(amount.net, amount.currency, 'fr-FR')}</div>
+							<div>{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</div>
 						{/each}
 					{/if}
 				</dd>
@@ -228,7 +228,7 @@
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Convives</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant payé</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
@@ -241,7 +241,7 @@
 							<td class="px-6 py-4 text-foreground">{reservation.quantity}</td>
 							<td class="px-6 py-4 text-foreground">{statusLabels[reservation.status] ?? reservation.status}</td>
 							<td class="px-6 py-4 text-foreground">{reservation.guestsArrived}</td>
-							<td class="px-6 py-4 text-foreground">{formatCurrency(reservation.net, reservation.currency, 'fr-FR')}</td>
+							<td class="px-6 py-4 text-foreground">{formatCurrency(reservation.paid, reservation.currency, 'fr-FR')}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -264,7 +264,7 @@
 					<span>Convives : {reservation.quantity}</span>
 					<span>{statusLabels[reservation.status] ?? reservation.status}</span>
 					<span>Arrivés : {reservation.guestsArrived}</span>
-					<span>{formatCurrency(reservation.net, reservation.currency, 'fr-FR')}</span>
+					<span>Payé : {formatCurrency(reservation.paid, reservation.currency, 'fr-FR')}</span>
 				</div>
 			</a>
 		{/each}

@@ -11,6 +11,7 @@
 		AlertTriangle
 	} from '@lucide/svelte';
 	import NewEventDialog from '#lib/components/admin/NewEventDialog.svelte';
+	import { formatAmounts } from '#lib/utils/analytics.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -132,9 +133,10 @@
 		<div class="bg-background rounded-lg border border-border-card p-5">
 			<div class="flex items-center gap-2 mb-3">
 				<TrendingUp size={16} class="text-muted-foreground" />
-				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Revenus (7j)</span>
+				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Réservé (7 j)</span>
 			</div>
-			<div class="text-2xl font-bold text-foreground">{formatCurrency(data.stats.revenueThisWeek)}</div>
+			<div class="text-2xl font-bold text-foreground break-words">{formatAmounts(data.stats.bookedThisWeek)}</div>
+			<div class="text-xs text-foreground-alt mt-1">dont {formatAmounts(data.stats.paidOnlineThisWeek)} payés en ligne</div>
 		</div>
 
 		<div class="bg-background rounded-lg border border-border-card p-5">
@@ -156,7 +158,7 @@
 		<div class="bg-background rounded-lg border border-border-card p-5">
 			<div class="flex items-center gap-2 mb-3">
 				<Clock size={16} class="text-muted-foreground" />
-				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">En attente</span>
+				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Paiements en cours</span>
 			</div>
 			<div class="text-2xl font-bold text-foreground">{data.stats.pendingReservationsCount}</div>
 		</div>

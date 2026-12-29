@@ -1,6 +1,6 @@
 /**
  * The money of the Events: the one rule that Bilan, the tab « Bilan » of an
- * Event, Analytiques and their files read.
+ * Event, Analytiques and their files read, and the first page and the Clients.
  *
  * What a Guest paid online is what was received, less what was given back,
  * taken off once:
@@ -21,6 +21,7 @@
  * Event where it is used. Two currencies are never added up.
  */
 import { and, eq, gt, gte, inArray, sql } from 'drizzle-orm';
+import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import type { CurrencyMoney } from '#lib/utils/bilan.ts';
 import { db } from '../db';
 import { events, eventSessions, payments, reservations } from '../db/schema';
@@ -73,10 +74,15 @@ const putBackOnGiftCard = sql<number>`(
 	where l.reservation_id = reservations.id and l.reason = 'refund'
 )`;
 
-/** Every payment asked online, for some Events or since a date: two queries, however many Events. */
-export async function onlinePayments(only: { eventIds?: string[]; since?: Date | null } = {}): Promise<OnlinePayment[]> {
-	const { eventIds, since } = only;
-	const ofTheEvents = eventIds ? inArray(eventSessions.eventId, eventIds) : undefined;
+/** Every payment asked online, for some Events or Reservations, or since a date: two queries, however many. */
+export async function onlinePayments(
+	only: { eventIds?: string[]; reservationIds?: string[]; since?: Date | null } = {}
+): Promise<OnlinePayment[]> {
+	const { eventIds, reservationIds, since } = only;
+	const ofThese = and(
+		eventIds ? inArray(eventSessions.eventId, eventIds) : undefined,
+		reservationIds ? inArray(reservations.id, reservationIds) : undefined
+	);
 	const booking = {
 		reservationId: reservations.id,
 		reservationStatus: reservations.status,
@@ -99,7 +105,7 @@ export async function onlinePayments(only: { eventIds?: string[]; since?: Date |
 			.innerJoin(reservations, eq(reservations.id, payments.reservationId))
 			.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))
 			.innerJoin(events, eq(events.id, eventSessions.eventId))
-			.where(and(ofTheEvents, since ? gte(payments.createdAt, since) : undefined)),
+			.where(and(ofThese, since ? gte(payments.createdAt, since) : undefined)),
 		db
 			.select({
 				...booking,
@@ -114,7 +120,7 @@ export async function onlinePayments(only: { eventIds?: string[]; since?: Date |
 			.innerJoin(events, eq(events.id, eventSessions.eventId))
 			.where(
 				and(
-					ofTheEvents,
+					ofThese,
 					gt(reservations.giftCardAmount, 0),
 					inArray(reservations.status, ['confirmed', 'cancelled']),
 					since ? gte(reservations.createdAt, since) : undefined
@@ -149,6 +155,46 @@ export async function onlinePayments(only: { eventIds?: string[]; since?: Date |
 	return all;
 }
 
+/** What was paid on site, to sum over confirmed Reservations only. */
+const paidOnSiteSql = sql`${reservations.balanceSettledAmount} + ${giftCardPaidAtDoor}`;
+
+/**
+ * What was paid for each Reservation, online less what was given back and on
+ * site, by currency. No entry for one that never received anything.
+ */
+export async function paidByReservation(reservationIds?: string[]): Promise<Map<string, CurrencyAmount[]>> {
+	const [online, onSite] = await Promise.all([
+		onlinePayments({ reservationIds }),
+		db
+			.select({
+				reservationId: reservations.id,
+				currency: reservations.currency,
+				collected: sql<number>`(${paidOnSiteSql})::int`,
+			})
+			.from(reservations)
+			.where(
+				and(
+					reservationIds ? inArray(reservations.id, reservationIds) : undefined,
+					eq(reservations.status, 'confirmed'),
+					sql`${paidOnSiteSql} > 0`
+				)
+			),
+	]);
+	const parts = [
+		...online
+			.filter((payment) => payment.received > 0)
+			.map((payment) => ({ reservationId: payment.reservationId, currency: payment.currency, amount: keptOf(payment) })),
+		...onSite.map(({ reservationId, currency, collected }) => ({ reservationId, currency, amount: collected })),
+	];
+	const byReservation = new Map<string, typeof parts>();
+	for (const part of parts) {
+		const list = byReservation.get(part.reservationId);
+		if (list) list.push(part);
+		else byReservation.set(part.reservationId, [part]);
+	}
+	return new Map([...byReservation].map(([id, list]) => [id, sumByCurrency(list, (part) => part.amount)]));
+}
+
 /** The money of several Events, by id: one entry per currency, none for an Event without money. */
 export async function moneyOfEvents(eventIds: string[]): Promise<Map<string, CurrencyMoney[]>> {
 	const byEvent = new Map<string, CurrencyMoney[]>();
@@ -159,7 +205,7 @@ export async function moneyOfEvents(eventIds: string[]): Promise<Map<string, Cur
 			.select({
 				eventId: eventSessions.eventId,
 				currency: reservations.currency,
-				collected: sql<number>`coalesce(sum(${reservations.balanceSettledAmount} + ${giftCardPaidAtDoor}), 0)::int`,
+				collected: sql<number>`coalesce(sum(${paidOnSiteSql}), 0)::int`,
 			})
 			.from(reservations)
 			.innerJoin(eventSessions, eq(eventSessions.id, reservations.eventSessionId))

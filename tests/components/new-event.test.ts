@@ -18,7 +18,7 @@ const dashboard = () =>
 			moneyAlerts: { total: 0, byKind: [] },
 			recentBookings: [],
 			upcomingSessions: [],
-			stats: { pendingReservationsCount: 0, revenueThisWeek: 0, ticketsThisWeek: 0, upcomingSessionsCount: 0 },
+			stats: { pendingReservationsCount: 0, bookedThisWeek: [], paidOnlineThisWeek: [], ticketsThisWeek: 0, upcomingSessionsCount: 0 },
 		} as never,
 	});
 const eventList = () =>

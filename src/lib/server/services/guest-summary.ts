@@ -6,14 +6,23 @@
  * Reservations without an email (Walk-ins, on-the-spot Comps) and
  * anonymised ones (ANONYMISED_EMAIL, see jobs/purge-personal-data) are
  * excluded. Visits, arrivals and No-shows only count Seatings that are
- * over; upcoming Reservations are counted apart. Amounts are net of
- * refunds and kept per currency, never summed across currencies.
+ * over; upcoming Reservations are counted apart.
+ *
+ * A visit is a confirmed Reservation of which at least one Guest was checked
+ * in. When nobody used the check-in for the whole Event, nobody can tell: its
+ * confirmed Reservations are visits. A No-show is counted in Guests, only for a
+ * Reservation of which nobody came, so that none is both.
+ *
+ * What was paid is the rule of event-money: online less what was given back,
+ * and on site. It is kept per currency, never summed across currencies.
  */
 import { and, eq, sql, inArray } from 'drizzle-orm';
+import { sumByCurrency } from '#lib/utils/analytics.ts';
 import { db } from '../db';
-import { eventSessions, events, payments, reservations, subscribers } from '../db/schema';
+import { eventSessions, events, reservations, subscribers } from '../db/schema';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { emailFromGuestKey, guestKeyFromEmail } from '#lib/utils/guest-email.ts';
+import { paidByReservation } from './event-money';
 import { getGuestNotes, tagsByEmail, type GuestNotesRecord } from './guest-notes';
 
 /** The Guest's identity: the normalised email. */
@@ -25,18 +34,23 @@ const arrivedExpr = sql<number>`coalesce((
 	where ci.reservation_id = ${reservations.id} and ci.undone_at is null
 ), 0)::int`;
 
-/** Net paid (payments taken minus refunds), in cents. */
-const paidNetExpr = sql<number>`coalesce((
-	select sum(p.amount - p.refunded_amount) from payments p
-	where p.reservation_id = ${reservations.id}
-		and p.status in ('succeeded', 'partially_refunded', 'refunded')
-), 0)::int`;
-
 /** The Seating is over: the door is closed and the counts won't move. */
 const overExpr = sql<boolean>`${eventSessions.endTime} <= now()`;
 
 /** A booked Reservation: confirmed, not a Comp, not a Walk-in. */
 const bookedExpr = sql`${reservations.status} = 'confirmed' and not ${reservations.isComp} and ${reservations.origin} <> 'walk_in'`;
+
+/** At this Event somebody was let in: it used the check-in, for all its Seatings. */
+const checkInUsedExpr = sql<boolean>`${eventSessions.eventId} in (
+	select s.event_id from check_ins ci
+	join reservations r on r.id = ci.reservation_id
+	join event_sessions s on s.id = r.event_session_id
+	where ci.undone_at is null and r.status = 'confirmed'
+)`;
+
+const visitExpr = sql`${reservations.status} = 'confirmed' and ${overExpr} and (${arrivedExpr} > 0 or not ${checkInUsedExpr})`;
+
+const noShowExpr = sql`${bookedExpr} and ${overExpr} and ${arrivedExpr} = 0 and ${checkInUsedExpr}`;
 
 const isGuestEmailExpr = sql`${emailExpr} <> '' and ${emailExpr} <> ${ANONYMISED_EMAIL}`;
 
@@ -44,17 +58,16 @@ export type GuestSort = 'last-visit' | 'visits' | 'amount';
 
 export interface GuestAmount {
 	currency: string;
-	net: number;
+	amount: number;
 }
 
 export interface GuestRow {
 	email: string;
 	name: string;
-	/** Confirmed Reservations whose Seating is over. */
 	visits: number;
 	guestsArrived: number;
 	noShows: number;
-	/** Net paid per currency. */
+	/** Paid per currency. */
 	amounts: GuestAmount[];
 	lastVisit: string | null;
 	/** Confirmed Reservations whose Seating is not over. */
@@ -81,7 +94,7 @@ export interface GuestReservation {
 	quantity: number;
 	status: string;
 	guestsArrived: number;
-	net: number;
+	paid: number;
 	currency: string;
 }
 
@@ -106,40 +119,31 @@ interface GuestAggregates {
 const aggregateSelect = {
 	email: emailExpr,
 	name: sql<string>`(array_agg(${reservations.guestName} order by ${eventSessions.endTime} desc, ${reservations.createdAt} desc))[1]`,
-	visits: sql<number>`count(*) filter (where ${reservations.status} = 'confirmed' and ${overExpr})::int`,
+	visits: sql<number>`count(*) filter (where ${visitExpr})::int`,
 	guestsArrived: sql<number>`coalesce(sum(${arrivedExpr}) filter (where ${reservations.status} = 'confirmed' and ${overExpr}), 0)::int`,
-	noShows: sql<number>`coalesce(sum(case when ${bookedExpr} and ${overExpr} then greatest(${reservations.quantity} - ${arrivedExpr}, 0) else 0 end), 0)::int`,
-	lastVisit: sql<Date | null>`max(${eventSessions.endTime}) filter (where ${reservations.status} = 'confirmed' and ${overExpr})`,
+	noShows: sql<number>`coalesce(sum(${reservations.quantity}) filter (where ${noShowExpr}), 0)::int`,
+	lastVisit: sql<Date | null>`max(${eventSessions.endTime}) filter (where ${visitExpr})`,
 	upcoming: sql<number>`count(*) filter (where ${reservations.status} = 'confirmed' and not ${overExpr})::int`
 };
 
-/** Net amounts per email and currency, across all Guests. */
+/** What each Guest paid, per currency. */
 async function amountsByEmail(): Promise<Map<string, GuestAmount[]>> {
-	const rows = await db
-		.select({
-			email: emailExpr,
-			currency: payments.currency,
-			net: sql<number>`sum(${payments.amount} - ${payments.refundedAmount})::int`
-		})
-		.from(payments)
-		.innerJoin(reservations, eq(payments.reservationId, reservations.id))
-		.where(
-			and(
-				sql`${payments.status} in ('succeeded', 'partially_refunded', 'refunded')`,
-				isGuestEmailExpr
-			)
-		)
-		.groupBy(emailExpr, payments.currency);
-
-	const map = new Map<string, GuestAmount[]>();
-	for (const row of rows) {
-		const list = map.get(row.email) ?? [];
-		list.push({ currency: row.currency, net: row.net });
-		map.set(row.email, list);
+	const [paid, rows] = await Promise.all([
+		paidByReservation(),
+		db.select({ id: reservations.id, email: emailExpr }).from(reservations).where(isGuestEmailExpr),
+	]);
+	const byEmail = new Map<string, GuestAmount[]>();
+	for (const { id, email } of rows) {
+		const amounts = paid.get(id);
+		if (!amounts) continue;
+		const list = byEmail.get(email);
+		if (list) list.push(...amounts);
+		else byEmail.set(email, [...amounts]);
 	}
-	for (const list of map.values()) list.sort((a, b) => a.currency.localeCompare(b.currency));
-	return map;
+	return new Map([...byEmail].map(([email, list]) => [email, perCurrency(list)]));
 }
+
+const perCurrency = (amounts: GuestAmount[]): GuestAmount[] => sumByCurrency(amounts, (a) => a.amount);
 
 /** Newsletter subscription by email (issue 052). */
 async function newsletterByEmail(
@@ -166,7 +170,7 @@ async function newsletterByEmail(
 
 /** Sort key for ordering by amount: the sum across currencies, ordering only. */
 function amountTotal(amounts: GuestAmount[]): number {
-	return amounts.reduce((sum, a) => sum + a.net, 0);
+	return amounts.reduce((sum, a) => sum + a.amount, 0);
 }
 
 /**
@@ -249,7 +253,6 @@ interface GuestReservationHistoryRow {
 	quantity: number;
 	status: string;
 	guestsArrived: number;
-	net: number;
 	currency: string;
 }
 
@@ -277,7 +280,6 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 			quantity: reservations.quantity,
 			status: reservations.status,
 			guestsArrived: arrivedExpr,
-			net: paidNetExpr,
 			currency: reservations.currency
 		})
 		.from(reservations)
@@ -286,7 +288,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 		.where(and(isGuestEmailExpr, sql`${emailExpr} = ${email}`))
 		.orderBy(sql`${eventSessions.startTime} desc`);
 
-	const amounts = await amountsByEmail();
+	const paid = await paidByReservation(history.map((row: { id: string }) => row.id));
 	const notes = await getGuestNotes(email);
 	const newsletter = (await newsletterByEmail([email])).get(email) ?? null;
 
@@ -296,7 +298,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 		visits: aggregate.visits,
 		guestsArrived: aggregate.guestsArrived,
 		noShows: aggregate.noShows,
-		amounts: amounts.get(aggregate.email) ?? [],
+		amounts: perCurrency([...paid.values()].flat()),
 		lastVisit: aggregate.lastVisit ? new Date(aggregate.lastVisit).toISOString() : null,
 		upcoming: aggregate.upcoming,
 		tags: notes?.tags ?? [],
@@ -304,6 +306,7 @@ export async function getGuest(key: string): Promise<GuestDetail | null> {
 		notes,
 		reservations: history.map((row: GuestReservationHistoryRow) => ({
 			...row,
+			paid: paid.get(row.id)?.find((a) => a.currency === row.currency)?.amount ?? 0,
 			seatingStart: new Date(row.seatingStart).toISOString()
 		}))
 	};

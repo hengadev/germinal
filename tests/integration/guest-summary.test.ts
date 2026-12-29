@@ -180,7 +180,7 @@ describe('guest summary', () => {
 
 	it('counts visits, arrivals and No-shows only on Seatings that are over, and upcoming apart', async () => {
 		const { past, future } = await seedEvent();
-		// Past: party of 4, 3 in — 1 No-show. Second past visit fully arrived.
+		// Past: party of 4, 3 in — a visit, so no No-show. Second past visit fully arrived.
 		const four = await seedReservation(past.id, { guestEmail: 'bob@example.com', guestName: 'Bob', quantity: 4 });
 		await seedCheckIn(four.id, 2);
 		await seedCheckIn(four.id, 1);
@@ -196,7 +196,7 @@ describe('guest summary', () => {
 		const [bob] = (await listGuests({})).guests;
 		expect(bob.visits).toBe(2);
 		expect(bob.guestsArrived).toBe(5);
-		expect(bob.noShows).toBe(1);
+		expect(bob.noShows).toBe(0);
 		expect(bob.upcoming).toBe(1);
 		expect(bob.lastVisit).not.toBeNull();
 	});
@@ -222,8 +222,8 @@ describe('guest summary', () => {
 		const [carol] = (await listGuests({})).guests;
 		const eurAmount = carol.amounts.find((a) => a.currency === 'EUR');
 		const usdAmount = carol.amounts.find((a) => a.currency === 'USD');
-		expect(eurAmount?.net).toBe(5500);
-		expect(usdAmount?.net).toBe(0);
+		expect(eurAmount?.amount).toBe(5500);
+		expect(usdAmount?.amount).toBe(0);
 		expect(carol.amounts.find((a) => a.currency === 'CHF')).toBeUndefined();
 	});
 
@@ -281,17 +281,17 @@ describe('guest summary', () => {
 		expect(detail).not.toBeNull();
 		expect(detail!.email).toBe('frank@example.com');
 		expect(detail!.visits).toBe(1);
-		expect(detail!.noShows).toBe(1);
+		expect(detail!.noShows).toBe(0);
 		expect(detail!.upcoming).toBe(1);
-		expect(detail!.amounts).toEqual([{ currency: 'EUR', net: 6500 }]);
+		expect(detail!.amounts).toEqual([{ currency: 'EUR', amount: 6500 }]);
 		expect(detail!.reservations).toHaveLength(2);
 		// Most recent Seating first.
 		expect(new Date(detail!.reservations[0].seatingStart).getTime()).toBeGreaterThan(
 			new Date(detail!.reservations[1].seatingStart).getTime()
 		);
 		expect(detail!.reservations[1].guestsArrived).toBe(3);
-		expect(detail!.reservations[1].net).toBe(6500);
-		expect(detail!.reservations[0].net).toBe(0);
+		expect(detail!.reservations[1].paid).toBe(6500);
+		expect(detail!.reservations[0].paid).toBe(0);
 
 		expect(await getGuest('not base64!!')).toBeNull();
 		expect(await getGuest(guestKeyFromEmail('unknown@example.com')!)).toBeNull();
