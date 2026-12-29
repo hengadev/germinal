@@ -126,7 +126,9 @@
 
 <!-- The page is drawn once; what surrounds it changes at `lg`. Below, it scrolls in <main>, between
      the header and the bar. Above, the window scrolls: nothing around the page may have an
-     overflow there, or what is `sticky` would no longer stick to the window. -->
+     overflow there, or what is `sticky` would no longer stick to the window. <main> is `relative`
+     to hold what is out of the flow, such as a text for a screen reader: else the document gets
+     taller than the phone, and the whole screen can be pushed up. -->
 <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
     <!-- Beside the page on a computer -->
     <AdminSidebar {data} {siteClosed} />
@@ -170,7 +172,7 @@
         id="contenu"
         bind:this={mainEl}
         {@attach keepHeight}
-        class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+        class="focus-override outline-none relative flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
     >
         {@render children()}
     </main>

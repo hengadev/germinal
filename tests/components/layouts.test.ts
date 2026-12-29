@@ -109,6 +109,13 @@ describe.each([
 		expect(screen.getByRole('complementary')).toHaveAccessibleName('Menu principal');
 	});
 
+	it('hold in the page what is out of its flow', () => {
+		// Else a text for a screen reader, low in a page, makes the document taller than a phone:
+		// a finger, or a link to a place of the page, then pushes the header off the screen.
+		draw();
+		expect(document.querySelector('main')).toHaveClass('relative');
+	});
+
 	describe('« Aller au contenu »', () => {
 		const link = () => screen.getByRole('link', { name: 'Aller au contenu' });
 
