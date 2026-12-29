@@ -11,13 +11,23 @@ const place = (): number => history.state?.[HISTORY_METADATA]?.historyIndex ?? 0
 
 const noted = (): Record<string, string> => JSON.parse(sessionStorage.getItem(KEY) ?? '{}');
 
-/** To be called each time a page is there. Only the Admin's are named: an address of the public
- * site can hold the key of a Ticket. */
+/**
+ * To be called each time a page is there. Only the Admin's are noted: an address of the public
+ * site can hold the key of a Ticket, and nothing is written on the device of its visitors.
+ */
 export function notePage(): void {
 	const at = place();
 	if (!at) return;
-	const path = location.pathname;
-	sessionStorage.setItem(KEY, JSON.stringify({ ...noted(), [at]: path.startsWith('/admin') ? path : '' }));
+	try {
+		const pages = noted();
+		if (location.pathname.startsWith('/admin')) pages[at] = location.pathname;
+		// Another page has taken the place of one of the Admin.
+		else if (pages[at]) delete pages[at];
+		else return;
+		sessionStorage.setItem(KEY, JSON.stringify(pages));
+	} catch {
+		// No storage in this browser: « ← Retour » leads to the list.
+	}
 }
 
 /**
@@ -27,8 +37,12 @@ export function notePage(): void {
 export function stepsBack(): number {
 	const at = place();
 	if (!at) return 0;
-	const pages = noted();
-	let before = at - 1;
-	while (pages[before] === location.pathname) before--;
-	return pages[before] ? at - before : 0;
+	try {
+		const pages = noted();
+		let before = at - 1;
+		while (pages[before] === location.pathname) before--;
+		return pages[before] ? at - before : 0;
+	} catch {
+		return 0;
+	}
 }

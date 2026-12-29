@@ -86,6 +86,31 @@ describe('the way back', () => {
 		expect(sessionStorage.getItem('germinal:way-back')).not.toContain('login');
 	});
 
+	it('writes nothing on the device of a visitor of the public site', () => {
+		arrive('/events');
+		open('/tickets/a-secret-key');
+		expect(sessionStorage).toHaveLength(0);
+	});
+
+	it('forgets a page of the Admin whose place another one has taken', () => {
+		arrive('/admin/clients');
+		open('/admin/reservations');
+		history.replaceState(state(index), '', '/login');
+		notePage();
+		open('/admin/a-traiter');
+		expect(stepsBack()).toBe(0);
+	});
+
+	it('leads to the list where the browser keeps nothing', async () => {
+		arrive('/admin/a-traiter');
+		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+			throw new DOMException('Access is denied for this document.', 'SecurityError');
+		});
+		open('/admin/reservations/r1');
+		draw();
+		expect(await click()).toBe('/admin/reservations');
+	});
+
 	it('reads the number that SvelteKit gives each page', () => {
 		const kit = 'node_modules/@sveltejs/kit/src/runtime/client';
 		expect(readFileSync(`${kit}/constants.js`, 'utf8')).toContain(`HISTORY_METADATA_KEY = '${HISTORY_METADATA}'`);
