@@ -1,0 +1,113 @@
+/**
+ * The list of Events: its groups, what each row says, and the two windows of « Supprimer »,
+ * from the table of a computer and from the cards of a phone.
+ */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
+import { goto } from './app-navigation.ts';
+import WithToasts from './WithToasts.svelte';
+
+const event = (id: string, titleFr: string, more: object = {}) => ({
+	id, titleFr, titleEn: null, locationFr: 'Lyon', locationEn: null, visibility: 'public', isSpotlight: false,
+	startDate: '2099-02-11T00:00:00Z', endDate: '2099-02-11T22:00:00Z', timeZone: 'Europe/Paris', updatedAt: '2026-12-01T00:00:00Z',
+	coverMedia: null, ...more,
+});
+const events = [
+	event('e1', 'Table d’hiver'),
+	event('e2', 'Printemps', { visibility: 'draft', startDate: null, endDate: null }),
+	event('e3', 'Braises', { isSpotlight: true }),
+];
+const draw = (more: object = {}) =>
+	render(WithToasts, {
+		component: Events as never,
+		data: {
+			events,
+			servedKinds: {},
+			completeness: {},
+			standings: {
+				e1: { over: false, when: 'Dans 4 semaines', places: '31 / 72 places' },
+				e2: { over: false, when: null, places: null },
+				e3: { over: true, when: 'Terminé', places: '12 personnes' },
+			},
+			reservationCounts: { e1: 20 },
+			filter: 'all',
+			sort: 'next',
+			...more,
+		},
+		form: null,
+	});
+
+beforeEach(() => goto.mockReset());
+afterEach(cleanup);
+
+/** jsdom draws both: the table of a computer, then the cards of a phone. */
+const SIZES = [
+	['a computer', () => within(screen.getByRole('table'))],
+	['a phone', () => within(screen.getByRole('table').parentElement!.nextElementSibling as HTMLElement)],
+] as const;
+
+const deleteOf = (list: ReturnType<typeof within>, title: string) => {
+	const row = list.getByText(title).closest('tr') ?? list.getByText(title).closest('.cursor-pointer')!;
+	return fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Supprimer' }));
+};
+
+describe.each(SIZES)('the list of Events on %s', (_size, list) => {
+	it('is in groups, each row saying when it is and how full', () => {
+		draw();
+		expect(list().getAllByRole('heading').map((h) => h.textContent!.trim()).filter((t) => !events.some((e) => e.titleFr === t)))
+			.toEqual(['En cours et à venir', 'Brouillons', 'Passés']);
+		expect(list().getByText('Dans 4 semaines')).toBeInTheDocument();
+		expect(list().getByText('31 / 72 places')).toBeInTheDocument();
+		expect(list().getByText('12 personnes')).toBeInTheDocument();
+		expect(list().getByText('À la une, mais terminé')).toBeInTheDocument();
+		expect(list().getByRole('link', { name: 'Changer' })).toHaveAttribute('href', '/admin/events?filter=public');
+	});
+
+	it('has no group in another order', () => {
+		draw({ sort: 'title' });
+		expect(screen.queryByText('En cours et à venir')).toBeNull();
+		expect(screen.queryByText('Passés')).toBeNull();
+	});
+
+	it('opens the Event at a click on the row, not at one on what the row holds', async () => {
+		draw();
+		const link = list().getByRole('link', { name: 'Changer' });
+		link.addEventListener('click', (click) => click.preventDefault());
+		await fireEvent.click(link);
+		expect(goto).not.toHaveBeenCalled();
+		await fireEvent.click(list().getByText('31 / 72 places'));
+		expect(goto).toHaveBeenCalledWith('/admin/events/e1');
+	});
+
+	it('offers no deletion for an Event with Reservations', async () => {
+		draw();
+		await deleteOf(list(), 'Table d’hiver');
+		const window = within(screen.getByRole('dialog'));
+		expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+			'Cet événement a 20 réservations et ne peut pas être supprimé. Passez-le en brouillon pour le retirer du site.'
+		);
+		expect(window.getByRole('link', { name: 'Ouvrir l’événement' })).toHaveAttribute('href', '/admin/events/e1');
+		expect(window.queryByRole('button', { name: /Supprimer/ })).toBeNull();
+		await fireEvent.click(window.getByRole('button', { name: 'Fermer' }));
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('asks before it deletes one without', async () => {
+		draw();
+		await deleteOf(list(), 'Printemps');
+		const dialog = screen.getByRole('dialog', { name: 'Supprimer « Printemps » ?' });
+		expect(dialog).toHaveAccessibleDescription('Ses menus, photos, tâches et codes promo seront supprimés. C’est définitif.');
+		expect(within(dialog).getByRole('button', { name: 'Supprimer l’événement' })).toBeInTheDocument();
+		expect(within(dialog).getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+	});
+});
+
+describe('the order', () => {
+	it('is « Prochains d’abord » to begin with', () => {
+		draw();
+		expect((screen.getByLabelText('Trier par') as HTMLSelectElement).value).toBe('next');
+		expect(screen.getByRole('option', { name: 'Prochains d’abord' })).toBeInTheDocument();
+	});
+});
