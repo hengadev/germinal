@@ -394,7 +394,7 @@
 
     <!-- Header -->
     <div class="flex items-center justify-between">
-        <h3 class="text-lg font-semibold text-foreground">Tâches de l'événement</h3>
+        <h2 class="text-lg font-semibold text-foreground">Tâches de l'événement</h2>
         <button
             onclick={() => showCreateForm = !showCreateForm}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
@@ -408,7 +408,7 @@
     <!-- Create Task Form -->
     {#if showCreateForm}
         <div class="bg-background border border-border-card rounded-lg p-6">
-            <h4 class="text-md font-semibold mb-4">Créer une nouvelle tâche</h4>
+            <h3 class="text-md font-semibold mb-4">Créer une nouvelle tâche</h3>
 
             <div class="space-y-4">
                 <div>
@@ -540,7 +540,7 @@
                     <div class="flex items-start justify-between gap-4">
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2 mb-1">
-                                <h4 class="text-base font-semibold text-foreground truncate">{task.title}</h4>
+                                <h3 class="text-base font-semibold text-foreground truncate">{task.title}</h3>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {getPriorityBadge(task.priority)}">
                                     {task.priority}
                                 </span>

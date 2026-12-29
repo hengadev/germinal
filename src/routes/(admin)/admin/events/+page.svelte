@@ -208,9 +208,9 @@
  class="bg-background rounded-lg border border-border-card p-12 text-center"
  >
  <Calendar size={48} class="mx-auto mb-4 text-muted-foreground" />
- <h3 class="text-xl font-semibold text-foreground mb-2">
+ <h2 class="text-xl font-semibold text-foreground mb-2">
  Aucun événement pour le moment
- </h3>
+ </h2>
  <p class="text-muted-foreground mb-6">
  Créez votre premier événement pour commencer
  </p>
@@ -403,9 +403,9 @@
  </div>
  {/if}
  <div class="min-w-0 flex-1">
- <h3 class="font-semibold text-foreground truncate">
+ <h2 class="font-semibold text-foreground truncate">
  {adminEventTitle(event)}
- </h3>
+ </h2>
  <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
  <MapPin size={14} class="flex-shrink-0" />
  <span class="truncate">{event.locationFr ?? event.locationEn ?? "—"}</span>

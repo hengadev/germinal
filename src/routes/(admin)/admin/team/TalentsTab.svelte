@@ -140,7 +140,7 @@
     {#if talents.length === 0}
         <div class="bg-background rounded-lg border border-border-card p-12 text-center">
             <User size={48} class="mx-auto mb-4 text-muted-foreground" />
-            <h3 class="text-xl font-semibold text-foreground mb-2">Aucun talent pour le moment</h3>
+            <h2 class="text-xl font-semibold text-foreground mb-2">Aucun talent pour le moment</h2>
             <p class="text-muted-foreground mb-6">Ajoutez votre premier talent pour commencer</p>
             <a
                 href="/admin/talents/new"
@@ -248,7 +248,7 @@
                             </div>
                         {/if}
                         <div class="min-w-0 flex-1">
-                            <h3 class="font-semibold text-foreground truncate">{talent.firstName} {talent.lastName}</h3>
+                            <h2 class="font-semibold text-foreground truncate">{talent.firstName} {talent.lastName}</h2>
                             <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
                                 <Briefcase size={14} />
                                 <span class="truncate">{talent.roleEn}</span>

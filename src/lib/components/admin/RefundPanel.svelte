@@ -23,7 +23,8 @@
 		reservation,
 		held,
 		owed,
-		guestReach
+		guestReach,
+		heading = 'h3'
 	}: {
 		reservation: { id: string; status: string; currency: string };
 		/** How the Guest would be told. */
@@ -39,6 +40,8 @@
 			guestWasTold: boolean;
 			unanswered: boolean;
 		} | null;
+		/** Under the title of the page, it is a block of its own; among the actions, a part of one. */
+		heading?: 'h2' | 'h3';
 	} = $props();
 
 	const toast = getToastContext();
@@ -144,7 +147,7 @@
 		<fieldset disabled={refundPanel.submitting} class="min-w-0 space-y-2">
 			<input type="hidden" name="refundableShown" value={refundPanel.refundable} />
 			<input type="hidden" name="statusShown" value={refundPanel.status} />
-			<h3 class="text-sm font-semibold text-foreground">Traiter le remboursement</h3>
+			<svelte:element this={heading} class="text-sm font-semibold text-foreground">Traiter le remboursement</svelte:element>
 			<div>
 				<label for="{uid}-amount" class="mb-1 block text-sm text-foreground-alt">Montant à rembourser</label>
 				<AmountField

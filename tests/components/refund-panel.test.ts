@@ -242,6 +242,8 @@ describe('on the page of the Reservation', () => {
 		expect(first.compareDocumentPosition(screen.getByText('Informations de l\'Invité')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		await fireEvent.click(onPhone().getByRole('button', { name: 'Traiter le remboursement' }));
 		expect(onPhone().getByRole('textbox', { name: 'Montant à rembourser' })).toHaveValue('43,20');
+		// A block of the page there, a part of « Actions » here: no level of heading is skipped.
+		expect(screen.getAllByRole('heading', { name: 'Traiter le remboursement' }).map((heading) => heading.tagName)).toEqual(['H2', 'H3']);
 	});
 
 	it('does not move while it is open, though nothing is owed any more', async () => {

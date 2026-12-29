@@ -125,7 +125,7 @@
 <div class="space-y-6">
     <div class="flex items-center justify-between">
         <div>
-            <h3 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h3>
+            <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h2>
             <p class="text-sm text-muted-foreground">
                 Chaque rôle est un ensemble de permissions, attribué aux assignations.
             </p>
@@ -147,7 +147,7 @@
             use:enhance={closeOnSuccess}
             class="bg-background border border-border-card rounded-lg p-6 space-y-4"
         >
-            <h4 class="text-md font-semibold">Créer un rôle</h4>
+            <h3 class="text-md font-semibold">Créer un rôle</h3>
             <div>
                 <label for="new-role-name" class="block text-sm font-medium text-foreground mb-2">Nom</label>
                 <input
@@ -309,7 +309,7 @@
 
     {#if archivedRoles.length > 0}
         <div>
-            <h4 class="text-md font-semibold mb-3">Rôles archivés</h4>
+            <h3 class="text-md font-semibold mb-3">Rôles archivés</h3>
             <div class="bg-background border border-border-card rounded-lg divide-y divide-border-card">
                 {#each archivedRoles as role (role.id)}
                     <div class="flex items-center justify-between px-6 py-4">

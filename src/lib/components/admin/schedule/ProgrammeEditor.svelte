@@ -79,7 +79,7 @@
 	<!-- Left: the Days -->
 	<section class="bg-background rounded-lg border border-border-card" aria-labelledby="{idPrefix}-days-title">
 		<header class="px-4 sm:px-5 pt-5 pb-3">
-			<h3 id="{idPrefix}-days-title" class="text-lg font-semibold text-foreground">Jours</h3>
+			<h2 id="{idPrefix}-days-title" class="text-lg font-semibold text-foreground">Jours</h2>
 			<p class="text-sm text-muted-foreground">{daysSummary(programme.days)}</p>
 		</header>
 		<div class="px-3 sm:px-5 pb-4">
@@ -116,9 +116,9 @@
 		{/if}
 
 		<div class="border-t border-border-card px-4 sm:px-5 py-4">
-			<h4 class="text-sm font-semibold text-foreground">
+			<h3 class="text-sm font-semibold text-foreground">
 				Exceptions{#if exceptions.length > 0}<span class="ml-1 font-normal text-muted-foreground">({exceptions.length})</span>{/if}
-			</h4>
+			</h3>
 			{#if exceptions.length === 0}
 				<p class="mt-1 text-sm text-muted-foreground">
 					{programme.days.length === 0 ? 'Aucun jour pour le moment.' : 'Aucune : tous les jours suivent le programme type.'}

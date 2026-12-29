@@ -152,7 +152,7 @@
 	{#if data.cards.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Gift size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">Aucune carte trouvée</h3>
+			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune carte trouvée</h2>
 			<p class="text-muted-foreground">Ajustez la recherche ou émettez une première carte.</p>
 		</div>
 	{:else}

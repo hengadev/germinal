@@ -156,7 +156,7 @@
 
 <section class="bg-background rounded-lg border border-border-card" aria-labelledby="{uid}-title">
 	<header class="p-4 lg:p-6 border-b border-border-card">
-		<h3 id="{uid}-title" class="text-lg font-semibold text-foreground">Extras</h3>
+		<h2 id="{uid}-title" class="text-lg font-semibold text-foreground">Extras</h2>
 		<p class="text-sm text-muted-foreground">
 			Ce que l’événement propose en plus des repas — accords mets-vins, ateliers… Le prix est dans la
 			devise de l’événement ({currency}), par convive ou à l’unité. Un extra déjà réservé ne peut plus

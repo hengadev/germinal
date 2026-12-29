@@ -90,7 +90,7 @@
 {#if data.attendance && data.attendance.days.length > 0}
 	<div class="bg-background rounded-lg border border-border-card overflow-hidden mb-6">
 		<div class="px-6 py-4 border-b border-border-card">
-			<h3 class="text-base font-semibold text-foreground">Fréquentation</h3>
+			<h2 class="text-base font-semibold text-foreground">Fréquentation</h2>
 			<p class="text-sm text-muted-foreground">Comptes par Séance. Walk-ins et Invitations : tables · personnes.</p>
 		</div>
 		<div class="overflow-x-auto">
@@ -150,14 +150,14 @@
 <!-- Argent (issue 057) : par devise -->
 <div class="bg-background rounded-lg border border-border-card overflow-hidden">
 	<div class="px-6 py-4 border-b border-border-card">
-		<h3 class="text-base font-semibold text-foreground">Argent</h3>
+		<h2 class="text-base font-semibold text-foreground">Argent</h2>
 		<p class="text-sm text-muted-foreground">Acomptes conservés, remboursements et Soldes encaissés, par devise.</p>
 	</div>
 	{#if data.money && data.money.length > 0}
 		<div class="divide-y divide-border-card">
 			{#each data.money as m (m.currency)}
 				<div class="px-6 py-4">
-					<h4 class="text-sm font-semibold text-foreground mb-3">{m.currency}</h4>
+					<h3 class="text-sm font-semibold text-foreground mb-3">{m.currency}</h3>
 					<dl class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 						<div class="rounded-lg border border-border-card p-3">
 							<dt class="flex items-center gap-1.5 text-xs text-muted-foreground mb-1"><Wallet size={13} class="shrink-0" /> Acomptes conservés</dt>

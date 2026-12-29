@@ -100,7 +100,7 @@
 
         <!-- Venue Details -->
         <div class="space-y-4">
-            <h3 class="text-sm font-medium text-foreground-alt">Détails du lieu (Optionnel)</h3>
+            <h2 class="text-sm font-medium text-foreground-alt">Détails du lieu (Optionnel)</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label for="venueNameFr" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu</label>

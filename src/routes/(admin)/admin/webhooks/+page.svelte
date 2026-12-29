@@ -79,9 +79,9 @@
 	{#if data.payments.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<CheckCircle2 size={48} class="mx-auto mb-4 text-green-300" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">
+			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Tous les webhooks ont été traités
-			</h3>
+			</h2>
 			<p class="text-muted-foreground">
 				Aucun paiement avec des webhooks non traités n'a été trouvé. Tout est à jour !
 			</p>
@@ -252,9 +252,9 @@
 						</div>
 						<div class="flex-1 min-w-0">
 							<div class="flex items-start justify-between gap-2 mb-1">
-								<h3 class="font-mono text-sm font-semibold text-foreground truncate">
+								<h2 class="font-mono text-sm font-semibold text-foreground truncate">
 									{payment.stripePaymentIntentId}
-								</h3>
+								</h2>
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full flex-shrink-0">
 									{#if statusBadge.icon}
 										<svelte:component this={statusBadge.icon} size={10} />

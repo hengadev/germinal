@@ -335,7 +335,7 @@ END:VCALENDAR`;
 
 	{#if refundOnTop}
 		<div class="mb-6 space-y-3 lg:hidden">
-			<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
+			<RefundPanel heading="h2" reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
 		</div>
 	{/if}
 

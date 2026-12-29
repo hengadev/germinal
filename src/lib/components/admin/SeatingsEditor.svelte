@@ -476,7 +476,7 @@
 	<section class="bg-background rounded-lg border border-border-card p-4 lg:p-6" aria-labelledby="venue-capacity-title">
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 			<div>
-				<h3 id="venue-capacity-title" class="text-lg font-semibold text-foreground">Capacité du lieu</h3>
+				<h2 id="venue-capacity-title" class="text-lg font-semibold text-foreground">Capacité du lieu</h2>
 				<p id="venue-capacity-help" class="text-sm text-muted-foreground">
 					Nombre de places mises en vente à chaque séance — vous pouvez dépasser la jauge de la salle pour
 					compenser les absences. Laissez vide pour ne pas limiter les réservations. Chaque séance en
@@ -512,7 +512,7 @@
 	{#if services.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<CalendarDays size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">Aucun jour ni repas pour le moment</h3>
+			<h2 class="text-xl font-semibold text-foreground mb-2">Aucun jour ni repas pour le moment</h2>
 			<p class="text-muted-foreground">
 				Choisissez d’abord les jours et les repas (déjeuner, dîner) sur le calendrier ci-dessus, puis
 				ajoutez leurs séances ici.
@@ -528,7 +528,7 @@
 
 		<section class="bg-background rounded-lg border border-border-card" aria-labelledby="seating-templates-title">
 			<header class="p-4 lg:p-6 border-b border-border-card">
-				<h3 id="seating-templates-title" class="text-lg font-semibold text-foreground">Séances par repas</h3>
+				<h2 id="seating-templates-title" class="text-lg font-semibold text-foreground">Séances par repas</h2>
 				<p class="text-sm text-muted-foreground">
 					Saisissez une fois les séances d’un repas, puis appliquez-les à tous les jours qui le proposent. Les
 					séances déjà présentes sont conservées et une même heure n’est pas ajoutée deux fois ; la durée

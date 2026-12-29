@@ -277,7 +277,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
-            <h3 class="text-lg font-semibold text-foreground mb-1">Équipe de l'événement</h3>
+            <h2 class="text-lg font-semibold text-foreground mb-1">Équipe de l'événement</h2>
             <p class="text-sm text-muted-foreground">
                 {eventStaff.length} membre{eventStaff.length !== 1 ? 's' : ''} du staff assigné{eventStaff.length !== 1 ? 's' : ''}
             </p>
@@ -295,7 +295,7 @@
     <!-- Add Staff Form -->
     {#if showAddForm}
         <div class="bg-background border border-border-card rounded-lg p-6">
-            <h4 class="text-md font-semibold mb-4">Assigner un membre du staff</h4>
+            <h3 class="text-md font-semibold mb-4">Assigner un membre du staff</h3>
 
             <div class="space-y-4">
                 <div>

@@ -129,7 +129,7 @@
 	{#if data.guests.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Users size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">Aucun client trouvé</h3>
+			<h2 class="text-xl font-semibold text-foreground mb-2">Aucun client trouvé</h2>
 			<p class="text-muted-foreground">
 				{#if data.search}
 					Essayez d'ajuster votre recherche

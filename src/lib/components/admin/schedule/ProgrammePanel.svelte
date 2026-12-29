@@ -105,9 +105,9 @@
 		>
 			<ArrowLeft size={14} aria-hidden="true" /> Programme type
 		</button>
-		<h3 class="text-lg font-semibold text-amber-950 first-letter:uppercase">
+		<h2 class="text-lg font-semibold text-amber-950 first-letter:uppercase">
 			Exception — {dates.length === 1 ? frDay(dates[0], 'long') : `${dates.length} jours`}
-		</h3>
+		</h2>
 		{#if dates.length > 1}
 			<p class="text-sm text-amber-900 first-letter:uppercase">
 				{dates.slice(0, 5).map((d) => frDay(d)).join(', ')}{dates.length > 5 ? `… (+${dates.length - 5})` : ''}
@@ -119,7 +119,7 @@
 	</header>
 {:else}
 	<header class="px-5 pt-5 pb-4 border-b border-border-card">
-		<h3 class="text-lg font-semibold text-foreground">Programme type</h3>
+		<h2 class="text-lg font-semibold text-foreground">Programme type</h2>
 		<p class="text-sm text-muted-foreground">
 			{#if programme.days.length === 0}
 				Ce qui se passe chaque jour. {programme.canEditDays ? 'Choisissez les jours sur le calendrier.' : ''}

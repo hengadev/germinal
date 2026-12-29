@@ -160,7 +160,7 @@
 			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="p-2 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronLeft size={18} />
 			</button>
-			<h4 class="min-w-32 text-center text-sm font-semibold capitalize" aria-live="polite">{frMonth(year, month)}</h4>
+			<h3 class="min-w-32 text-center text-sm font-semibold capitalize" aria-live="polite">{frMonth(year, month)}</h3>
 			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="p-2 rounded-md hover:bg-muted cursor-pointer">
 				<ChevronRight size={18} />
 			</button>

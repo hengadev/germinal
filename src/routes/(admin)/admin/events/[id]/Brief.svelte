@@ -109,7 +109,7 @@
 
 <div class="space-y-6">
     <div class="bg-background border border-border-card rounded-lg p-6">
-        <h4 class="text-md font-semibold mb-1">Brief</h4>
+        <h2 class="text-md font-semibold mb-1">Brief</h2>
         <p class="text-sm text-muted-foreground mb-4">
             Ce que le staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle assigné à l'événement.
         </p>

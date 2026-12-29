@@ -1265,7 +1265,7 @@
 	{#if servicesList}
 	<section class="bg-background rounded-lg border border-border-card" aria-labelledby="service-prices-title">
 		<header class="p-4 lg:p-6 border-b border-border-card">
-			<h3 id="service-prices-title" class="text-lg font-semibold text-foreground">Menu et prix par repas</h3>
+			<h2 id="service-prices-title" class="text-lg font-semibold text-foreground">Menu et prix par repas</h2>
 			<p class="text-sm text-muted-foreground">
 				Toutes les séances d’un repas sont réservées à son prix, par convive. Saisissez 0 pour un repas
 				gratuit ; tant que le prix est vide, ses séances ne peuvent pas être réservées.

@@ -233,7 +233,7 @@
 {#if categories.length === 0}
  <div class="bg-background rounded-lg border border-border-card p-12 text-center">
  <Tag size={48} class="mx-auto mb-4 text-muted-foreground" />
- <h3 class="text-xl font-semibold text-foreground mb-2">Aucune catégorie pour le moment</h3>
+ <h2 class="text-xl font-semibold text-foreground mb-2">Aucune catégorie pour le moment</h2>
  <p class="text-muted-foreground mb-6">Créez votre première catégorie pour organiser vos talents</p>
  </div>
 {:else}
@@ -328,9 +328,9 @@
  </div>
  {/if}
  <div class="min-w-0 flex-1">
- <h3 class="font-semibold text-foreground truncate">
+ <h2 class="font-semibold text-foreground truncate">
  {category.displayNameEn}
- </h3>
+ </h2>
  <p class="text-sm text-muted-foreground truncate">
  {category.displayNameFr}
  </p>

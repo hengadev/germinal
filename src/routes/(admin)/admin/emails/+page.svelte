@@ -177,9 +177,9 @@
 	{#if data.emails.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Mail size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">
+			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucun email trouvé
-			</h3>
+			</h2>
 			<p class="text-muted-foreground">
 				{#if statusFilter !== 'all' || typeFilter !== 'all'}
 					Essayez d'ajuster vos filtres
@@ -432,7 +432,7 @@
 	<!-- Bulk Actions -->
 	{#if data.emails.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
-			<h3 class="text-sm font-semibold text-foreground mb-3">Actions Groupées</h3>
+			<h2 class="text-sm font-semibold text-foreground mb-3">Actions Groupées</h2>
 			<form method="POST" action="?/deleteOld" use:enhance={({ formData, action, cancel }) => {
 					if (!confirm('Êtes-vous sûr de vouloir supprimer tous les emails envoyés de plus de 30 jours ?')) {
 						cancel();
