@@ -19,10 +19,12 @@
     import { sending } from "#lib/utils/sending.svelte.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import TellPerson, { whatWasSent } from "./TellPerson.svelte";
+    import PermissionList from "#lib/components/admin/PermissionList.svelte";
+    import { effectivePermissions } from "#lib/staff/access.ts";
     import {
         STAFF_PERMISSIONS,
         STAFF_PERMISSION_LABELS_FR,
-        ACTS_ON_PARTIES_PERMISSIONS,
+        withImpliedPermissions,
         type StaffPermission,
     } from "#lib/staff/permissions.ts";
 
@@ -163,32 +165,24 @@
         adjustPermissions = STAFF_PERMISSIONS.filter((p) => ticked.has(p));
     }
 
-    // Adjustments that still differ from the role: a role edit can make a
-    // stored grant or withdrawal redundant, and those aren't shown.
+    // What the person will have that the role does not give, and the reverse: a role
+    // edit or an implied permission can make a stored adjustment change nothing.
     function shownAdjustments(staff: EventStaff) {
         const role = new Set(staff.staffRole.permissions);
+        const effective = effectivePermissions({
+            kind: 'assignment',
+            rolePermissions: role,
+            granted: staff.grantedPermissions,
+            withdrawn: staff.withdrawnPermissions,
+        });
         return {
-            granted: staff.grantedPermissions.filter((p) => !role.has(p)),
-            withdrawn: staff.withdrawnPermissions.filter((p) => role.has(p)),
+            granted: effective.filter((p) => !role.has(p)),
+            withdrawn: STAFF_PERMISSIONS.filter((p) => role.has(p) && !effective.includes(p)),
         };
     }
 
-    // Ticking a permission that acts on parties also ticks the guest list.
-    function toggleAdjust(perm: StaffPermission) {
-        if (!adjustPermissions.includes(perm) && ACTS_ON_PARTIES_PERMISSIONS.has(perm)) {
-            adjustPermissions = [...adjustPermissions, perm];
-            if (!adjustPermissions.includes('guest_list')) {
-                adjustPermissions = [...adjustPermissions, 'guest_list'];
-            }
-        } else {
-            adjustPermissions = adjustPermissions.includes(perm)
-                ? adjustPermissions.filter((p) => p !== perm)
-                : [...adjustPermissions, perm];
-        }
-    }
-
     const saveAdjust = (userId: string) =>
-        adjust.request(staffUrl, withBody('PATCH', { userId, permissions: adjustPermissions }), async () => {
+        adjust.request(staffUrl, withBody('PATCH', { userId, permissions: withImpliedPermissions(adjustPermissions) }), async () => {
             toast.success('Succès', 'Permissions ajustées');
             adjustingUserId = null;
             await loadData();
@@ -339,7 +333,8 @@
         </div>
     {:else}
         <div class="bg-background border border-border-card rounded-lg overflow-hidden">
-            <div class="overflow-x-auto">
+            <!-- The width of what is seen, for the permissions under a row: the table may be wider. -->
+            <div class="@container overflow-x-auto">
                 <table class="w-full">
                     <thead class="bg-muted border-b border-border-card">
                         <tr>
@@ -439,47 +434,35 @@
                             </tr>
                             {#if adjustingUserId === staff.userId}
                                 <tr class="bg-muted/30">
-                                    <td colspan="4" class="px-6 py-4">
-                                        <p class="text-sm font-medium text-foreground mb-2">
-                                            Permissions de {staff.user.firstName} {staff.user.lastName}
-                                        </p>
-                                        <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                            {#each STAFF_PERMISSIONS as perm (perm)}
-                                                <label class="flex items-center gap-2 text-sm text-foreground">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={adjustPermissions.includes(perm)}
-                                                        onchange={() => toggleAdjust(perm)}
-                                                    />
-                                                    {STAFF_PERMISSION_LABELS_FR[perm]}
-                                                </label>
-                                            {/each}
+                                    <td colspan="4" class="p-0">
+                                        <div class="sticky left-0 w-[100cqw] p-4 sm:p-6">
+                                            <p class="text-sm font-medium text-foreground mb-2">
+                                                Permissions de {staff.user.firstName} {staff.user.lastName}
+                                            </p>
+                                            <PermissionList bind:chosen={adjustPermissions} />
+                                            <div class="flex flex-wrap items-center gap-2 mt-4">
+                                                <SendButton
+                                                    type="button"
+                                                    busy={adjust.busy}
+                                                    disabled={processing}
+                                                    doing="Enregistrement…"
+                                                    onclick={() => saveAdjust(staff.userId)}
+                                                    class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 transition-colors"
+                                                >
+                                                    <CheckCircle2 size={14} />
+                                                    <span>Enregistrer</span>
+                                                </SendButton>
+                                                <button
+                                                    onclick={() => (adjustingUserId = null)}
+                                                    class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted transition-colors"
+                                                    disabled={processing}
+                                                >
+                                                    <X size={14} />
+                                                    <span>Annuler</span>
+                                                </button>
+                                            </div>
+                                            <SendProblem problem={adjust.problem} />
                                         </div>
-                                        <p class="text-xs text-muted-foreground mt-1">
-                                            Cocher une permission agissant sur les groupes coche aussi la liste des invités.
-                                        </p>
-                                        <div class="flex items-center gap-2 mt-3">
-                                            <SendButton
-                                                type="button"
-                                                busy={adjust.busy}
-                                                disabled={processing}
-                                                doing="Enregistrement…"
-                                                onclick={() => saveAdjust(staff.userId)}
-                                                class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90 transition-colors"
-                                            >
-                                                <CheckCircle2 size={14} />
-                                                <span>Enregistrer</span>
-                                            </SendButton>
-                                            <button
-                                                onclick={() => (adjustingUserId = null)}
-                                                class="inline-flex items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted transition-colors"
-                                                disabled={processing}
-                                            >
-                                                <X size={14} />
-                                                <span>Annuler</span>
-                                            </button>
-                                        </div>
-                                        <SendProblem problem={adjust.problem} />
                                     </td>
                                 </tr>
                             {/if}
