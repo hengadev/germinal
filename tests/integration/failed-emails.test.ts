@@ -391,7 +391,9 @@ describe('what is never sent from here, or not to another address', () => {
 		expect(await send(receipt.id, { shown: 'marc@exemple.fr' })).toMatchObject({ ok: true });
 
 		await testDb.update(giftCards).set({ recipientEmail: 'zoe.b@exemple.fr' }).where(eq(giftCards.id, card.id));
-		expect(await send(email.id, { shown: 'zoe@exemple.fr' })).toMatchObject({ ok: false, error: expect.stringContaining('a changé') });
+		expect(await send(email.id, { shown: 'zoe@exemple.fr' })).toMatchObject({ ok: false, error: expect.stringContaining('pas celle de la carte') });
+		await testDb.update(giftCards).set({ recipientEmail: 'zoe@exemple.fr', expiresAt: days(-2) });
+		expect(await send(email.id, { shown: 'zoe@exemple.fr' })).toMatchObject({ ok: false, error: expect.stringContaining('Prolongez-la') });
 		expect(writtenTo()).toEqual(['marc@exemple.fr']);
 		await testDb.update(giftCards).set({ status: 'cancelled' });
 		expect(await listed()).toEqual([]);

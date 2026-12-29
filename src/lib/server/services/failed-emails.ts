@@ -17,7 +17,7 @@ import { formatCurrency } from '#lib/utils/currency.ts';
 import { dayOf } from '#lib/utils/event-time.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { shortDate } from '#lib/utils/french-dates.ts';
-import { normaliseGiftCardCode } from '#lib/utils/gift-card.ts';
+import { giftCardResendRefusal, normaliseGiftCardCode } from '#lib/utils/gift-card.ts';
 import { normaliseEmail } from '#lib/utils/guest-email.ts';
 
 /** Being sent by an Admin, now. Older than this, the sending was cut, and nobody knows. */
@@ -211,6 +211,7 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 					id: giftCards.id,
 					code: giftCards.code,
 					status: giftCards.status,
+					expiresAt: giftCards.expiresAt,
 					recipientEmail: giftCards.recipientEmail,
 					buyerEmail: giftCards.buyerEmail,
 					initialAmount: giftCards.initialAmount,
@@ -311,8 +312,8 @@ export async function failedEmails({ only, now = new Date() }: { only?: string; 
 				if (!card || card.status !== 'active') useless.add(row);
 				// It went to one of the two; the address that is on neither side was corrected.
 				else if (![card.recipientEmail, card.buyerEmail].some((email) => normaliseEmail(email) === normaliseEmail(recipient))) {
-					row.blocked = 'L’adresse de la carte a changé depuis. Renvoyez-la depuis sa page.';
-				}
+					row.blocked = 'Cette adresse n’est pas celle de la carte. Renvoyez-la depuis sa page.';
+				} else row.blocked = giftCardResendRefusal(card, now);
 			}
 		} else if ((TEAM as string[]).includes(type)) {
 			row.about = about(text(meta.eventTitle), text(meta.staffName) ?? text(meta.name));

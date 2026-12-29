@@ -16,6 +16,9 @@ export function mayHaveLeft(error: unknown): boolean {
 	return true;
 }
 
+/** What an Admin reads then, of an email they have just sent. */
+export const PERHAPS_LEFT_FR = 'Le service d’envoi n’a pas répondu : l’email est peut-être parti.';
+
 const gaveUp = (status: number) => status === 502 || status === 504;
 
 /** The same, of an email of the queue, where only the message of a BrevoError is kept. */

@@ -194,7 +194,7 @@ describe('the Ticket sent again', () => {
 
 	it('that Brevo does not take has not left: said, not noted, and not tried again later', async () => {
 		const id = await booked({ guestPhone: MOBILE, notificationPreference: 'both' });
-		sendBrevoEmail.mockRejectedValueOnce(new Error('Brevo answered 401: unauthorized'));
+		sendBrevoEmail.mockRejectedValueOnce(Object.assign(new Error('Brevo answered 401: unauthorized'), { status: 401 }));
 
 		expect(await sendAgain(id)).toMatchObject({ status: 400, data: { error: 'Le billet n’est pas parti.' } });
 
@@ -205,5 +205,16 @@ describe('the Ticket sent again', () => {
 		const { processEmailQueue } = await import('../../src/lib/server/jobs/process-email-queue');
 		await processEmailQueue();
 		expect(sendBrevoEmail).toHaveBeenCalledTimes(1);
+	});
+
+	it('that Brevo never answered for may have left: said so, and not noted as sent', async () => {
+		const id = await booked();
+		sendBrevoEmail.mockRejectedValueOnce(new Error('Brevo unreachable: The operation was aborted due to timeout'));
+
+		expect(await sendAgain(id)).toMatchObject({
+			status: 400,
+			data: { error: 'Le service d’envoi n’a pas répondu : l’email est peut-être parti.' },
+		});
+		expect(await journal()).toEqual([]);
 	});
 });

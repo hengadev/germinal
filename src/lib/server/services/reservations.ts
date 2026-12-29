@@ -1,6 +1,7 @@
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { db } from '../db';
 import { logger } from '#lib/server/logger.ts';
+import { mayHaveLeft, PERHAPS_LEFT_FR } from '../may-have-left';
 import { incrementReservationCounter } from '../metrics';
 import { eventSessions, reservations, payments, reservationExtras } from '../db/schema';
 import { eq, and, sql, lt } from 'drizzle-orm';
@@ -1156,7 +1157,7 @@ export async function sendReservationReminder(reservationId: string) {
 			}, { now: true });
 		} catch (error) {
 			logger.error({ err: error, reservationId }, 'Failed to send the Ticket again by email');
-			throw notSent();
+			throw mayHaveLeft(error) ? new TicketNotSentError(PERHAPS_LEFT_FR) : notSent();
 		}
 	}
 
