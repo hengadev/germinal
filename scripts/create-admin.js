@@ -15,7 +15,8 @@
  * runs inside the image without tsx or the TypeScript sources.
  *
  * - Idempotent: creates the admin only if no user with ADMIN_EMAIL exists,
- *   and never modifies an existing account (no password reset on redeploy).
+ *   capitals and spaces around aside, and never modifies an existing account
+ *   (no password reset on redeploy). The address is stored in small letters.
  * - Outside local development (NODE_ENV=production or staging) missing values
  *   or a password shorter than the app's minimum exit non-zero and create
  *   nothing. The insecure defaults remain only for local development.
@@ -127,9 +128,12 @@ export function resolveAdminConfig(env = process.env) {
  * @returns {Promise<{ created: boolean, email: string, id?: string }>}
  */
 export async function bootstrapAdmin(client, config) {
-	const existing = await client`select id from users where email = ${config.email} limit 1`;
+	// As the login reads it. The stored address may differ from ADMIN_EMAIL by its capitals
+	// (migration 0067): compared as they are, each deploy would make a second admin.
+	const email = config.email.trim().toLowerCase();
+	const existing = await client`select id from users where lower(btrim(email)) = ${email} limit 1`;
 	if (existing.length > 0) {
-		return { created: false, email: config.email };
+		return { created: false, email };
 	}
 
 	const passwordHash = await argon2.hash(config.password);
@@ -137,13 +141,13 @@ export async function bootstrapAdmin(client, config) {
 	try {
 		const [admin] = await client`
 			insert into users (email, first_name, last_name, password_hash, role)
-			values (${config.email}, ${config.firstName}, ${config.lastName}, ${passwordHash}, 'admin')
+			values (${email}, ${config.firstName}, ${config.lastName}, ${passwordHash}, 'admin')
 			returning id, email`;
 		return { created: true, email: admin.email, id: admin.id };
 	} catch (err) {
 		if (err && typeof err === 'object' && /** @type {{ code?: string }} */ (err).code === '23505') {
 			// Created concurrently between our check and the insert — same outcome.
-			return { created: false, email: config.email };
+			return { created: false, email };
 		}
 		throw err;
 	}

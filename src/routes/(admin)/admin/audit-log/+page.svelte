@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
+	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { ScrollText, XCircle, Calendar, CalendarX, RotateCcw, Settings2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
 
@@ -16,6 +17,10 @@
 				return { text: 'Remboursement non abouti', class: 'bg-red-50 text-red-700', icon: RotateCcw };
 			case 'reservation.given_otherwise':
 				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.refund_given_otherwise':
+				return { text: 'Rendu autrement', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
+			case 'reservation.refund_dropped':
+				return { text: 'Plus rien à rendre', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'reservation.refunded_by_stripe':
 				return { text: 'Déjà remboursé par Stripe', class: 'bg-orange-50 text-orange-700', icon: RotateCcw };
 			case 'reservation.remove':
@@ -59,8 +64,13 @@
 		}
 	}
 
-	// A party removed has no page any more: the line says who it was.
-	function removedParty(entry: PageData['entries'][number]): string | null {
+	// A party removed has no page any more: the line says who it was. A refused
+	// refund closed by hand says how much it was.
+	function lineDetail(entry: PageData['entries'][number]): string | null {
+		if (entry.action === 'reservation.refund_given_otherwise' || entry.action === 'reservation.refund_dropped') {
+			const { amount, currency } = entry.metadata as { amount: number; currency: string };
+			return formatCurrency(amount, currency, 'fr-FR');
+		}
 		if (entry.action !== 'reservation.remove') return null;
 		const { guestName, quantity } = entry.metadata as { guestName: string; quantity: number };
 		return `${guestName}, ${quantity} ${quantity === 1 ? 'personne' : 'personnes'}`;
@@ -123,8 +133,8 @@
 							</td>
 							<td class="px-6 py-4">
 								<div class="text-sm text-foreground">{formatEntity(entry.entityType)}</div>
-								{#if removedParty(entry)}
-									<div class="text-sm text-foreground-alt">{removedParty(entry)}</div>
+								{#if lineDetail(entry)}
+									<div class="text-sm text-foreground-alt">{lineDetail(entry)}</div>
 								{/if}
 								{#if entry.entityId}
 									<div class="text-xs text-muted-foreground font-mono truncate max-w-[200px]" title={entry.entityId}>
@@ -164,8 +174,8 @@
 						<div>
 							<div class="text-xs text-muted-foreground">Entité</div>
 							<div class="text-sm font-medium text-foreground">{formatEntity(entry.entityType)}</div>
-							{#if removedParty(entry)}
-								<div class="text-sm text-foreground-alt">{removedParty(entry)}</div>
+							{#if lineDetail(entry)}
+								<div class="text-sm text-foreground-alt">{lineDetail(entry)}</div>
 							{/if}
 							{#if entry.entityId}
 								<div class="text-xs text-muted-foreground font-mono truncate">{entry.entityId}</div>

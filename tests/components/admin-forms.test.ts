@@ -62,7 +62,7 @@ describe('a talent', () => {
 		expect(received.map((form) => form.get('firstName'))).toEqual(['Anna']);
 
 		reply({ type: 'success', status: 200, location: '/', data: { success: 'Talent ajouté' } });
-		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team'));
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team', { replace: true }));
 		expect(toastsShown()).toEqual(['Talent ajouté']);
 		expect(update).not.toHaveBeenCalled();
 	});
@@ -190,7 +190,7 @@ describe('a new invitation', () => {
 		expect(received).toHaveLength(1);
 
 		reply({ type: 'success', status: 200, location: '/', data: invited });
-		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/reservations/r1'));
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/reservations/r1', { replace: true }));
 		expect(toastsShown()).toEqual(['Son billet part par email.']);
 		expect(update).not.toHaveBeenCalled();
 	});
@@ -248,7 +248,7 @@ describe('the number of guests of a reservation', () => {
 
 describe('a row of Emails', () => {
 	const email = (id: string, status: string) => ({ id, type: 'ticket_confirmation', recipient: `${id}@example.com`, subject: id, status, attempts: 3, maxAttempts: 3, createdAt: '2026-10-01T10:00:00Z' });
-	const open = () => draw(EmailsPage, { data: { emails: [email('a', 'failed'), email('b', 'failed')], filters: { status: 'failed', type: 'all' } } });
+	const open = () => draw(EmailsPage, { data: { emails: [email('a', 'failed'), email('b', 'failed')], filters: { status: 'failed', type: '' } } });
 
 	it('sends again once, says where to look when nothing answers, and leaves the list as it is', async () => {
 		wait();
@@ -285,7 +285,7 @@ describe('the waiting list', () => {
 			session: { eventTitle: 'Nocturne', title: 'Dîner', startTime: '2030-01-01T00:00:00Z' },
 		});
 		answerWith(ENDED);
-		draw(WaitlistPage, { data: { waitlistEntries: [entry('a'), entry('b')], sessions: [], filters: { session: 'all', notified: 'all' } } });
+		draw(WaitlistPage, { data: { waitlistEntries: [entry('a'), entry('b')], sessions: [], filters: { session: '', notified: '' } } });
 		await fireEvent.click(screen.getAllByRole('checkbox')[0]);
 		await press('Notifier la Sélection');
 		await waitFor(() => expect(toastsShown()).toEqual(['Votre session est terminée. Connectez-vous dans un nouvel onglet, puis réessayez.']));

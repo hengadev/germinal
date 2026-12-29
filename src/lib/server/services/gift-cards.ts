@@ -4,7 +4,7 @@
  * and every movement locks the card row before writing, so two
  * concurrent redemptions can never overspend (like check-ins).
  */
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { giftCardLedger, giftCards, reservations, users } from '../db/schema';
 import { recordAuditLog } from './audit-log';
@@ -18,6 +18,7 @@ import {
 	normaliseGiftCardCode
 } from '#lib/utils/gift-card.ts';
 import type Stripe from 'stripe';
+import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
 import { joinName, nameColumns, nameFromInput } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 
@@ -298,18 +299,6 @@ export async function listGiftCards(options: {
 }): Promise<GiftCard[]> {
 	const conditions = [];
 	const search = options.search?.trim() ?? '';
-	if (search !== '') {
-		const pattern = `%${search}%`;
-		conditions.push(
-			or(
-				ilike(giftCards.code, `%${normaliseGiftCardCode(search)}%`),
-				ilike(giftCards.recipientName, pattern),
-				ilike(giftCards.recipientEmail, pattern),
-				ilike(giftCards.buyerName, pattern),
-				ilike(giftCards.buyerEmail, pattern)
-			)
-		);
-	}
 	switch (options.status) {
 		case 'active':
 			conditions.push(
@@ -336,12 +325,17 @@ export async function listGiftCards(options: {
 			// typed, so a pasted code still finds a cancelled card (issue 076).
 			if (search === '') conditions.push(sql`${giftCards.status} <> 'cancelled'`);
 	}
-	return db
+	const cards = await db
 		.select()
 		.from(giftCards)
 		.where(conditions.length > 0 ? and(...conditions) : undefined)
-		.orderBy(desc(giftCards.createdAt))
-		.limit(200);
+		.orderBy(desc(giftCards.createdAt));
+	// Cut once searched: with a search, the closest first, the newest otherwise.
+	return fuzzyFilter(cards, search, (card: GiftCard) => ({
+		text: [card.recipientName, card.recipientEmail, card.buyerName, card.buyerEmail],
+		// Whole, or from any of its groups: « GERM-AB12 », or the four last characters.
+		codes: [card.code, card.code.slice(4), card.code.slice(8)]
+	})).slice(0, 200);
 }
 
 export interface GiftCardLedgerRow {

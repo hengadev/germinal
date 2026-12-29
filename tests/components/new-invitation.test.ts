@@ -177,7 +177,7 @@ describe('in Admin', () => {
 		await type(PHONE, '06.12.34.56.78');
 		await create();
 
-		await waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith('/admin/reservations/b1'));
+		await waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith('/admin/reservations/b1', { replace: true }));
 		expect(screen.getByRole('listitem', { name: 'Invitation créée' })).toHaveTextContent('envoyé par SMS au +33 6 12 34 56 78');
 	});
 

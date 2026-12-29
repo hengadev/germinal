@@ -256,19 +256,31 @@ describe('demandes search, filters and sort (issue 074)', () => {
 		expect(await (await load()).listDemandes({ search: 'introuvable' })).toHaveLength(0);
 	});
 
-	it('matches %, _ and \\ literally in the search', async () => {
+	it('reads punctuation as a space, never as a wildcard', async () => {
 		await testDb.insert(contactSubmissions).values([
-			{ name: 'Literal 100%', email: 'pct@example.com', inquiryType: 'other', message: 'Cent pourcent.' },
 			{ name: 'Under_score', email: 'us@example.com', inquiryType: 'other', message: 'Tiret bas.' },
 			{ name: 'Back\\slash', email: 'bs@example.com', inquiryType: 'other', message: 'Antislash.' },
 			{ name: 'Any', email: 'any@example.com', inquiryType: 'other', message: 'abcdef' },
 		]);
 
-		expect((await (await load()).listDemandes({ search: '100%' })).map((d) => d.email)).toEqual(['pct@example.com']);
 		expect((await (await load()).listDemandes({ search: 'Under_' })).map((d) => d.email)).toEqual(['us@example.com']);
 		expect((await (await load()).listDemandes({ search: 'Back\\' })).map((d) => d.email)).toEqual(['bs@example.com']);
-		// A single underscore must not act as a one-character wildcard.
-		expect((await (await load()).listDemandes({ search: 'a_c' })).map((d) => d.email)).toEqual([]);
+		expect((await (await load()).listDemandes({ search: '%def' })).map((d) => d.email)).toEqual(['any@example.com']);
+	});
+
+	it('finds without accents and in any order, the closest first, then in the order chosen', async () => {
+		await testDb.insert(contactSubmissions).values([
+			{ name: 'Philippe Garrigue', email: 'pg@example.com', inquiryType: 'other', message: 'Je suis céramiste.', createdAt: new Date('2026-01-01T10:00:00Z') },
+			{ name: 'Anne', email: 'a@example.com', inquiryType: 'other', message: 'Une céramiste viendra.', createdAt: new Date('2026-01-03T10:00:00Z') },
+			{ name: 'Bruno', email: 'b@example.com', inquiryType: 'other', message: 'Nos biocéramistes.', createdAt: new Date('2026-01-04T10:00:00Z') },
+		]);
+		const emails = async (options: { search: string; sort?: string }) =>
+			(await (await load()).listDemandes(options)).map((d) => d.email);
+
+		expect(await emails({ search: 'garrigue philippe' })).toEqual(['pg@example.com']);
+		// « Bruno » has the word inside another: after the two that have it.
+		expect(await emails({ search: 'ceramiste' })).toEqual(['a@example.com', 'pg@example.com', 'b@example.com']);
+		expect(await emails({ search: 'ceramiste', sort: 'oldest' })).toEqual(['pg@example.com', 'a@example.com', 'b@example.com']);
 	});
 
 	it('filters by received period', async () => {

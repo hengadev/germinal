@@ -1,16 +1,17 @@
 <script lang="ts">
-    import { afterNavigate, beforeNavigate } from "$app/navigation";
+    import { afterNavigate, beforeNavigate, snapshot } from "$app/navigation";
     import { page } from "$app/state";
     import { browser } from "$app/env";
     import { onMount, untrack } from "svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import NavigationBar from "#lib/components/ui/NavigationBar.svelte";
+    import AppName from "#lib/components/AppName.svelte";
     import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
-    import { CalendarDays, KeyRound, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
+    import { CalendarDays, KeyRound, LayoutDashboard, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
     import BottomBar from "#lib/components/staff/nav/BottomBar.svelte";
     import HeaderActions from "#lib/components/staff/nav/HeaderActions.svelte";
     import EventPicker from "#lib/components/staff/nav/EventPicker.svelte";
@@ -22,7 +23,7 @@
     import { queueState, signedInAs } from "#lib/staff/offline/arrival-queue.svelte.ts";
     import { onlineState } from "#lib/staff/offline/online-state.svelte.ts";
     import { pageAsked } from "#lib/staff/offline/page-asked.svelte.ts";
-    import { getReadyFirst, serverAnswers } from "#lib/staff/offline/pages.ts";
+    import { getReadyFirst, leaveApp, serverAnswers } from "#lib/staff/offline/pages.ts";
     import { keepSending } from "#lib/staff/offline/send-arrivals.ts";
     import { signOut } from "#lib/staff/offline/sign-out.svelte.ts";
     import { eraseCopyInTime, openCopyFor } from "#lib/staff/offline/snapshot-store.ts";
@@ -46,6 +47,13 @@
             : 'calc(5rem + env(safe-area-inset-bottom))',
     );
 
+    // « Espace Admin » leads to the Event that is open, at its page of the Admin app.
+    const adminHref = $derived(
+        data.adminUrl &&
+            data.adminUrl +
+                (page.route.id?.startsWith("/(staff)/staff/events/[id]") ? `/events/${page.params.id}` : ""),
+    );
+
     // The page that is open, marked in the menu on the left. That of an Event is in « Événements ».
     const onEvents = $derived(
         page.url.pathname === "/staff" || page.url.pathname.startsWith("/staff/events"),
@@ -64,6 +72,16 @@
     let mainEl: HTMLElement;
     afterNavigate(({ from, to }) => {
         if (from && from.url.pathname !== to?.url.pathname) mainEl.scrollTop = 0;
+    });
+
+    // A Back or a reload finds the place again, once the page is drawn. The page of an Event
+    // keeps its own, one for each tab (event-view).
+    snapshot({
+        id: "staff-main-place",
+        capture: () => (page.url.pathname.startsWith("/staff/events/") ? null : mainEl.scrollTop),
+        restore: (top: number | null) => {
+            if (top !== null) mainEl.scrollTop = top;
+        },
     });
 
     // Set up toast context for all staff pages
@@ -154,13 +172,15 @@
             class="hidden lg:flex flex-col sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card"
             aria-label="Menu principal"
         >
-            <div class="py-4.5 pr-4 pl-6 border-b border-border-card">
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-xl font-bold text-foreground">Portail Staff</p>
+            <div class="pt-4.5 pb-1 pr-4 pl-5 border-b border-border-card">
+                <!-- A logo a little smaller than on a phone: it has to leave room for the two buttons. -->
+                <div class="flex items-center justify-between gap-1">
+                    <AppName app="staff" logo="h-[18px] w-[5.75rem]" />
                     <HeaderActions targets={data.headerActions} />
                 </div>
+                <!-- The place of the state of the network, kept while there is none to say. -->
                 <OfflineState onverify={() => (queueState.verifying = true)}>
-                    <p class="text-sm text-muted-foreground">Germinal Events</p>
+                    <div class="h-5"></div>
                 </OfflineState>
             </div>
 
@@ -191,6 +211,18 @@
                     <KeyRound size={20} />
                     <span class="font-medium">Compte</span>
                 </a>
+
+                {#if adminHref}
+                    <a
+                        href={adminHref}
+                        data-sveltekit-reload
+                        onclick={(event) => leaveApp(event, toast)}
+                        class={menuLink(false)}
+                    >
+                        <LayoutDashboard size={20} />
+                        <span class="font-medium">Espace Admin</span>
+                    </a>
+                {/if}
             </nav>
 
             <!-- Utilisateur -->
@@ -238,10 +270,10 @@
         <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
             <div class="flex items-center justify-between gap-3 px-4 py-1.5">
                 <div class="min-w-0">
-                    <p class="text-lg leading-6 font-semibold text-foreground">Portail Staff</p>
+                    <AppName app="staff" class="h-6 pt-0.5" />
                     <OfflineState onverify={() => (queueState.verifying = true)} />
                 </div>
-                <HeaderActions targets={data.headerActions} signsOut />
+                <HeaderActions targets={data.headerActions} {adminHref} signsOut />
             </div>
         </header>
 

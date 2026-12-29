@@ -1,28 +1,22 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
-import {
-	issueGiftCard,
-	listGiftCards,
-	type GiftCardStatusFilter
-} from '#lib/server/services/gift-cards.ts';
+import { issueGiftCard, listGiftCards } from '#lib/server/services/gift-cards.ts';
 import { sendGiftCardEmail } from '#lib/server/services/email.ts';
 import { recordAuditLog } from '#lib/server/services/audit-log.ts';
 import { formatGiftCardCode, maskGiftCardCode } from '#lib/utils/gift-card.ts';
+import { oneOf } from '#lib/utils/one-of.ts';
 import { AMOUNT_REFUSAL, parseAmountInput } from '#lib/utils/currency.ts';
 
-const STATUSES: GiftCardStatusFilter[] = ['active', 'used_up', 'expired', 'cancelled', 'all'];
+const STATUSES = ['active', 'used_up', 'expired', 'cancelled', 'all'] as const;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireAdmin(locals);
 	const search = url.searchParams.get('search')?.trim() ?? '';
-	const statusParam = url.searchParams.get('status') ?? '';
-	const status = STATUSES.includes(statusParam as GiftCardStatusFilter)
-		? (statusParam as GiftCardStatusFilter)
-		: undefined;
-	const cards = await listGiftCards({ search, status });
+	const status = oneOf(url.searchParams.get('status'), STATUSES);
+	const cards = await listGiftCards({ search, status: status || undefined });
 	const issued = url.searchParams.get('issued') === '1';
-	return { cards, search, status: statusParam, issued };
+	return { cards, search, status, issued };
 };
 
 export const actions: Actions = {

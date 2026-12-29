@@ -209,6 +209,23 @@ export async function checkRateLimit(
 }
 
 /**
+ * How long the login still refuses this identifier, in seconds, without counting an attempt:
+ * what the login page asks while its button waits. 0 when it does not refuse, or when that
+ * cannot be known: the button is then free, and the login itself answers.
+ */
+export async function loginWaitSeconds(identifier: string): Promise<number> {
+	const { namespace, maxAttempts } = POLICIES.login;
+	const key = buildKey(namespace, identifier);
+	try {
+		if (Number(await redis.get(key)) < maxAttempts) return 0;
+		return Math.max(0, await redis.ttl(key));
+	} catch (err) {
+		logger.error({ err }, 'Rate limiter backing store unavailable (login wait)');
+		return 0;
+	}
+}
+
+/**
  * Reset the login counter for an identifier. Call this after a successful
  * login — it is the only reset, and clears only the login namespace's key,
  * never any other policy's counter.

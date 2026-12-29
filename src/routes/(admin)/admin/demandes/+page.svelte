@@ -2,13 +2,18 @@
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import type { PageData } from './$types';
 	import type { ContactSubmission } from '#lib/types/contact.ts';
 
 	let { data }: { data: PageData } = $props();
 	const uid = $props.id();
 
-	let period = $state(['today', '7d', '30d', 'custom'].includes(data.period) ? data.period : '');
+	// Everything chosen is in the address, and the server answers it.
+	const list = listAddress({ typed: ['search', 'from', 'to'] });
+	const showAll = () => list.clear('type', 'status', 'period', 'linked');
 
 	const typeLabels: Record<string, string> = {
 		collaboration: 'Collaboration',
@@ -35,34 +40,6 @@
 	};
 
 	const formatDate = (date: Date) => dateTime(new Date(date), PARIS);
-
-	function hrefWith(params: Record<string, string>): string {
-		const search = new URLSearchParams();
-		const current: Record<string, string> = {
-			type: data.inquiryType,
-			status: data.status,
-			search: data.search,
-			period: data.period,
-			from: data.period === 'custom' ? data.from : '',
-			to: data.period === 'custom' ? data.to : '',
-			linked: data.linked,
-			sort: data.sort
-		};
-		for (const [key, value] of Object.entries({ ...current, ...params })) {
-			if (value && value !== 'recent') search.set(key, value);
-		}
-		const query = search.toString();
-		return query ? `/admin/demandes?${query}` : '/admin/demandes';
-	}
-
-	const hasActiveFilter = $derived(
-		!!data.inquiryType ||
-			!!data.status ||
-			!!data.search ||
-			!!data.period ||
-			!!data.linked ||
-			(!!data.sort && data.sort !== 'recent')
-	);
 </script>
 
 <svelte:head>
@@ -79,16 +56,15 @@
 
 	<!-- Filters -->
 	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<form action="/admin/demandes" method="get" class="flex flex-col gap-4">
+		<div class="flex flex-col gap-4">
 			<div class="flex flex-col sm:flex-row gap-4">
 				<div class="flex-1">
 					<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Recherche</label>
 					<input
 						id="{uid}-search"
 						type="search"
-						name="search"
-						value={data.search}
-						placeholder="Nom, e-mail, société, message…"
+						bind:value={list.typed.search}
+						placeholder="Nom, email, société, message"
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
 				</div>
@@ -98,12 +74,13 @@
 					<label for="{uid}-type" class="block text-sm font-medium text-foreground-alt mb-1">Type</label>
 					<select
 						id="{uid}-type"
-						name="type"
+						value={data.inquiryType}
+						onchange={(event) => list.choose({ type: event.currentTarget.value })}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
 						<option value="">Tous les types</option>
 						{#each Object.entries(typeLabels) as [value, label] (value)}
-							<option value={value} selected={data.inquiryType === value}>{label}</option>
+							<option value={value}>{label}</option>
 						{/each}
 					</select>
 				</div>
@@ -111,12 +88,13 @@
 					<label for="{uid}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
 					<select
 						id="{uid}-status"
-						name="status"
+						value={data.status}
+						onchange={(event) => list.choose({ status: event.currentTarget.value })}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
 						<option value="">Tous les statuts</option>
 						{#each Object.entries(statusLabels) as [value, label] (value)}
-							<option value={value} selected={data.status === value}>{label}</option>
+							<option value={value}>{label}</option>
 						{/each}
 					</select>
 				</div>
@@ -124,8 +102,12 @@
 					<label for="{uid}-period" class="block text-sm font-medium text-foreground-alt mb-1">Période reçue</label>
 					<select
 						id="{uid}-period"
-						name="period"
-						bind:value={period}
+						value={data.period}
+						onchange={(event) => {
+							const period = event.currentTarget.value;
+							// The two dates belong to the custom period.
+							list.choose(period === 'custom' ? { period } : { period, from: '', to: '' });
+						}}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
 						<option value="">Toutes les dates</option>
@@ -136,15 +118,14 @@
 					</select>
 				</div>
 			</div>
-			{#if period === 'custom'}
+			{#if data.period === 'custom'}
 				<div class="grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:gap-4">
 					<div class="flex-1">
 						<label for="{uid}-from" class="block text-sm font-medium text-foreground-alt mb-1">Du</label>
 						<input
 							id="{uid}-from"
 							type="date"
-							name="from"
-							value={data.from}
+							bind:value={list.typed.from}
 							class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 						/>
 					</div>
@@ -153,8 +134,7 @@
 						<input
 							id="{uid}-to"
 							type="date"
-							name="to"
-							value={data.to}
+							bind:value={list.typed.to}
 							class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 						/>
 					</div>
@@ -165,48 +145,43 @@
 					<label for="{uid}-linked" class="block text-sm font-medium text-foreground-alt mb-1">Liée à un événement</label>
 					<select
 						id="{uid}-linked"
-						name="linked"
+						value={data.linked}
+						onchange={(event) => list.choose({ linked: event.currentTarget.value })}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
 						<option value="">Toutes</option>
-						<option value="yes" selected={data.linked === 'yes'}>Oui</option>
-						<option value="no" selected={data.linked === 'no'}>Non</option>
+						<option value="yes">Oui</option>
+						<option value="no">Non</option>
 					</select>
 				</div>
 				<div class="flex-1">
 					<label for="{uid}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Tri</label>
 					<select
 						id="{uid}-sort"
-						name="sort"
+						value={data.sort}
+						onchange={(event) => list.choose({ sort: event.currentTarget.value })}
 						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					>
-						<option value="recent" selected={data.sort !== 'oldest' && data.sort !== 'modified'}>Plus récentes</option>
-						<option value="oldest" selected={data.sort === 'oldest'}>Plus anciennes</option>
-						<option value="modified" selected={data.sort === 'modified'}>Dernières modifiées</option>
+						<option value="">Plus récentes</option>
+						<option value="oldest">Plus anciennes</option>
+						<option value="modified">Dernières modifiées</option>
 					</select>
 				</div>
-				<div class="col-span-2 flex items-end gap-2">
-					<button type="submit" class="px-4 py-2 border border-border-input rounded-lg text-sm text-foreground hover:bg-muted">
-						Appliquer
-					</button>
-					{#if hasActiveFilter}
-						<a href="/admin/demandes" class="px-4 py-2 text-sm text-foreground-alt hover:text-foreground underline">
-							Réinitialiser
-						</a>
-					{/if}
-				</div>
 			</div>
-		</form>
-		<p class="mt-3 text-sm text-muted-foreground">
-			{data.demandes.length} demande{data.demandes.length > 1 ? 's' : ''}
-		</p>
+		</div>
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<p>{data.demandes.length} demande{data.demandes.length > 1 ? 's' : ''}</p>
+			<ResetFilters shown={data.filtered} onreset={showAll} />
+		</div>
 	</div>
 
-	{#if data.demandes.length === 0}
+	{#if data.demandes.length === 0 && data.filtered}
+		<NoResult onreset={showAll} />
+	{:else if data.demandes.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Inbox size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune demande</h2>
-			<p class="text-muted-foreground">Aucun message ne correspond à ces filtres.</p>
+			<p class="text-muted-foreground">Aucun message n’a encore été reçu.</p>
 		</div>
 	{:else}
 		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">

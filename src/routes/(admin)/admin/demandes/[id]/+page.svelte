@@ -1,6 +1,7 @@
 <script lang="ts">
+	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { ArrowLeft, CheckCircle, CalendarPlus } from '@lucide/svelte';
+	import { CheckCircle, CalendarPlus } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
@@ -66,12 +67,7 @@
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-8">
-	<a
-		href="/admin/demandes"
-		class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
-	>
-		<ArrowLeft size={14} /> Toutes les demandes
-	</a>
+	<BackLink href="/admin/demandes" />
 
 	<div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
 		<div>

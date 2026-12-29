@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ArrowLeft, User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
+	import BackLink from '#lib/components/admin/BackLink.svelte';
+	import { User, Mail, Phone, Ticket, Calendar, Clock, MapPin, CreditCard, CheckCircle2, ExternalLink, Download, Printer, XCircle, MailCheck, Gift, Utensils, BadgeCheck } from '@lucide/svelte';
 	import type { PageData, ActionData } from './$types';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
@@ -9,6 +10,7 @@
 	import { cancellationNoticeFr } from '#lib/utils/guest-notice.ts';
 	import BalanceSettled from '#lib/components/admin/BalanceSettled.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
+	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
 	import RefundPanel from '#lib/components/admin/RefundPanel.svelte';
 	import ReservationExtras from '#lib/components/admin/ReservationExtras.svelte';
 	import { refundPanel } from '#lib/components/admin/refund-panel.svelte.ts';
@@ -146,6 +148,11 @@
 			? refundPanel.hadAlert
 			: Boolean(data.refundOwed)
 	);
+
+	// The window of « C’est rendu » is on the page once, whichever of the two panels opened it:
+	// a panel that the width of the screen hides would hide it too.
+	let closingFor = $state<string | null>(null);
+	let openClosing = $derived(data.refundOwed?.upTo ? () => (closingFor = data.reservation.id) : undefined);
 
 	/** Why the last « comme réglé » did nothing. */
 	let settleRefusal = $state<{ reservationId: string; problem: Problem } | null>(null);
@@ -302,15 +309,8 @@ END:VCALENDAR`;
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<!-- Header -->
+	<BackLink href="/admin/reservations" />
 	<div class="flex items-start gap-3 mb-8">
-		<a
-			href="/admin/reservations"
-			aria-label="Retour aux réservations"
-			title="Retour aux réservations"
-			class="shrink-0 inline-flex items-center justify-center size-9 lg:size-10 -ml-2 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted transition-colors"
-		>
-			<ArrowLeft size={20} />
-		</a>
 		<div class="flex-1 min-w-0">
 			<div class="flex items-start justify-between mb-2">
 				<div>
@@ -339,7 +339,7 @@ END:VCALENDAR`;
 
 	{#if refundOnTop}
 		<div class="mb-6 space-y-3 lg:hidden">
-			<RefundPanel heading="h2" reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
+			<RefundPanel heading="h2" reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} onGivenBack={openClosing} />
 		</div>
 	{/if}
 
@@ -578,6 +578,15 @@ END:VCALENDAR`;
 								{formatCurrency(given.amount, data.reservation.currency, 'fr-FR')} rendus autrement le {shortDate(given.at, PARIS)}
 							</p>
 						{/each}
+						{#each data.reservation.refusedClosed as closed (closed.at)}
+							<p class="text-foreground">
+								{#if closed.otherwise}
+									{money(closed.amount)} rendus autrement le {shortDate(closed.at, PARIS)}
+								{:else}
+									{money(closed.amount)} : plus rien à rendre, noté le {shortDate(closed.at, PARIS)}
+								{/if}
+							</p>
+						{/each}
 						{#if data.reservation.payment}
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Statut</span>
@@ -724,7 +733,7 @@ END:VCALENDAR`;
 				<div class="flex flex-col gap-3">
 					<!-- `contents`, so that a panel with nothing to say takes no room. -->
 					<div class={refundOnTop ? 'hidden lg:contents' : 'contents'}>
-						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} />
+						<RefundPanel reservation={data.reservation} held={data.party.depositHeld} owed={data.refundOwed ?? null} guestReach={data.party.guestReach} onGivenBack={openClosing} />
 					</div>
 
 					<!-- Admin Actions -->
@@ -883,6 +892,18 @@ END:VCALENDAR`;
 		</div>
 	</div>
 </div>
+
+{#if data.refundOwed?.upTo}
+	<RefusedClosed
+		trigger={false}
+		bind:isOpen={() => closingFor === data.reservation.id, (open) => (closingFor = open ? data.reservation.id : null)}
+		reservationId={data.reservation.id}
+		guestName={data.reservation.guestName}
+		amount={data.refundOwed.amount}
+		upTo={data.refundOwed.upTo}
+		currency={data.reservation.currency}
+	/>
+{/if}
 
 <style>
 	@media print {

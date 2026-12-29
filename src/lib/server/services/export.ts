@@ -4,11 +4,12 @@ import { eq, and, desc, sql, inArray, isNull, isNotNull } from 'drizzle-orm';
 import { arrivedByReservation } from './check-ins';
 import { giftCardPaidAtDoor } from './door-payments';
 import { env } from '../env';
-import { adminSeatingTitle, seatingTitle } from '#lib/utils/seating-title.ts';
+import { adminSeatingTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { dayOf } from '#lib/utils/event-time.ts';
 import { fileDateTime, PARIS } from '#lib/utils/french-dates.ts';
-import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
+import { reservationAmounts, balanceToCollect, reservationSearchable } from '#lib/utils/balance-due.ts';
 import { analyticsFigures, RANGE_DAYS, type DateRange } from '#lib/utils/analytics.ts';
 import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
 import { getAnalytics } from './analytics';
@@ -98,25 +99,25 @@ export async function exportReservationsToCSV(options: {
 		},
 		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
 		orderBy: [desc(reservations.createdAt)],
-		limit,
+		// A search reads every Reservation, as the page does: the file is cut afterwards.
+		limit: search?.trim() ? undefined : limit,
 	});
 
-	// Apply search filter (case-insensitive, matches frontend behavior)
-	let filtered = reservations_data;
-	if (search && search.trim()) {
-		const query = search.trim().toLowerCase();
-		filtered = reservations_data.filter((r: typeof reservations_data[number]) =>
-			r.guestName.toLowerCase().includes(query) ||
-			r.guestEmail?.toLowerCase().includes(query) ||
-			// Titles are missing on an Event published unfinished (ADR 0008).
-			r.eventSession.event.titleEn?.toLowerCase().includes(query) ||
-			r.eventSession.event.titleFr?.toLowerCase().includes(query) ||
-			seatingTitle(r.eventSession, 'en', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query) ||
-			seatingTitle(r.eventSession, 'fr', { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query) ||
-			// As the page names it.
-			adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }).toLowerCase().includes(query)
-		);
-	}
+	// The same search as the page, on the same names: the file holds the rows on screen.
+	const filtered = search?.trim()
+		? fuzzyFilter(reservations_data, search, (r: typeof reservations_data[number]) =>
+				reservationSearchable({
+					id: r.id,
+					guestName: r.guestName,
+					guestEmail: r.guestEmail,
+					guestPhone: r.guestPhone,
+					// Titles are missing on an Event published unfinished (ADR 0008).
+					eventTitle: adminEventTitle(r.eventSession.event),
+					sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
+					searchAlso: [r.eventSession.event.titleEn, r.eventSession.titleEn],
+				})
+			).slice(0, limit)
+		: reservations_data;
 
 	// Arrivals (issue 023): guests already in (undone Check-ins excluded),
 	// and who settled each Balance, both fetched in one query each.

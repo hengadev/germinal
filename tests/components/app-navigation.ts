@@ -37,10 +37,20 @@ export function afterNavigate(callback: (navigation: AfterNavigate) => void) {
 }
 
 /** Says that a page has opened, from the one at `location`. Shallow: only the address has changed. */
-export function arriveAt(path: string, { shallow = false } = {}) {
+export function arriveAt(path: string, { shallow = false, type = 'link' } = {}) {
 	const from = new URL(location.href), to = new URL(path, from);
-	const navigation = { type: 'link', shallow, from: { url: from }, to: { url: to } };
+	const navigation = { type, shallow, from: { url: from }, to: { url: to } };
 	for (const tell of [...arrived]) tell(navigation as unknown as AfterNavigate);
+}
+
+/** What is kept of each page left, for a test to take and to give back, as long as it is drawn. */
+export const snapshots = new Map<string, { capture: () => unknown; restore: (value: any) => void }>();
+
+export function snapshot(options: { id: string; capture: () => unknown; restore: (value: any) => void }) {
+	onMount(() => {
+		snapshots.set(options.id, options);
+		return () => snapshots.delete(options.id);
+	});
 }
 
 /** The pages that asked to be told before they are left, as long as they are drawn. */

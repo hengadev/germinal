@@ -1,7 +1,8 @@
 <script lang="ts">
+	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { dateTime, PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
-	import { CalendarClock, Ban, ChevronLeft } from '@lucide/svelte';
+	import { CalendarClock, Ban } from '@lucide/svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
@@ -60,9 +61,7 @@
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-8">
-	<a href="/admin/cartes-cadeaux" class="inline-flex items-center gap-1 text-sm text-foreground-alt hover:text-foreground mb-4">
-		<ChevronLeft size={16} /> Cartes cadeaux
-	</a>
+	<BackLink href="/admin/cartes-cadeaux" />
 	<div class="mb-6">
 		<h1 class="text-2xl font-semibold text-foreground font-mono">{formatGiftCardCode(card.code)}</h1>
 		<p class="text-sm text-muted-foreground mt-1">

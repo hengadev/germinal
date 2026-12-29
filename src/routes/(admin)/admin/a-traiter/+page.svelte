@@ -3,6 +3,7 @@
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
+	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -15,7 +16,7 @@
 			kind: 'refund_failed',
 			title: 'Remboursements refusés',
 			whatToDo:
-				'Stripe n’a pas rendu cet argent (annulation, personnes en moins, ou remboursement abandonné après coup). Ouvrez la réservation et remboursez le montant dû à la main, ici ou dans Stripe.'
+				'Stripe n’a pas rendu cet argent (annulation, personnes en moins, ou remboursement abandonné après coup). Ouvrez la réservation et remboursez le montant dû à la main, ici ou dans Stripe. Si c’est réglé sans Stripe, ou s’il n’y a plus rien à rendre, appuyez sur « C’est rendu ».'
 		},
 		{
 			kind: 'gift_card_lost',
@@ -132,6 +133,15 @@
 															guestName={alert.guestName}
 															amount={alert.amount}
 															upTo={alert.owedUpTo}
+															currency={alert.currency}
+														/>
+													{/if}
+													{#if alert.refusedUpTo}
+														<RefusedClosed
+															reservationId={alert.reservationId}
+															guestName={alert.guestName}
+															amount={alert.amount}
+															upTo={alert.refusedUpTo}
 															currency={alert.currency}
 														/>
 													{/if}

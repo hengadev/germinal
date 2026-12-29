@@ -4,6 +4,7 @@ import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
+import { oneOf } from '#lib/utils/one-of.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	requireAdmin(locals);
@@ -12,10 +13,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		return {
 			waitlistEntries: [],
 			sessions: [],
-			filters: {
-				session: url.searchParams.get('session') || 'all',
-				notified: url.searchParams.get('notified') || 'all'
-			}
+			filters: { session: '', notified: '' }
 		};
 	}
 
@@ -24,21 +22,39 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const { waitlist, eventSessions } = await import('#lib/server/db/schema.ts');
 	const { desc, eq, and, isNull } = await import('drizzle-orm');
 
-	// Get filter parameters
-	const sessionFilter = url.searchParams.get('session') || 'all';
-	const notifiedFilter = url.searchParams.get('notified') || 'all';
+	// Get all sessions for filter dropdown
+	const allSessions = await db.query.eventSessions.findMany({
+		orderBy: [desc(eventSessions.startTime)],
+		columns: {
+			id: true,
+			titleEn: true,
+			titleFr: true,
+			startTime: true
+		},
+		with: {
+			event: {
+				columns: {
+					titleEn: true,
+					titleFr: true,
+					timeZone: true
+				}
+			}
+		}
+	});
+
+	// A Seating that is gone, or a value written by hand, is not a filter.
+	const sessionFilter = oneOf(url.searchParams.get('session'), allSessions.map((s: typeof allSessions[number]) => s.id));
+	const notifiedFilter = oneOf(url.searchParams.get('notified'), ['pending', 'notified']);
 
 	// Build query conditions
 	const conditions = [];
 
-	if (sessionFilter !== 'all') {
+	if (sessionFilter) {
 		conditions.push(eq(waitlist.eventSessionId, sessionFilter));
 	}
 
-	if (notifiedFilter === 'notified') {
-		conditions.push(eq(waitlist.notified, true));
-	} else if (notifiedFilter === 'pending') {
-		conditions.push(eq(waitlist.notified, false));
+	if (notifiedFilter) {
+		conditions.push(eq(waitlist.notified, notifiedFilter === 'notified'));
 	}
 
 	const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -64,26 +80,6 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 							timeZone: true
 						}
 					}
-				}
-			}
-		}
-	});
-
-	// Get all sessions for filter dropdown
-	const allSessions = await db.query.eventSessions.findMany({
-		orderBy: [desc(eventSessions.startTime)],
-		columns: {
-			id: true,
-			titleEn: true,
-			titleFr: true,
-			startTime: true
-		},
-		with: {
-			event: {
-				columns: {
-					titleEn: true,
-					titleFr: true,
-					timeZone: true
 				}
 			}
 		}

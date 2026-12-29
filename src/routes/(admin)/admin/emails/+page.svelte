@@ -1,16 +1,20 @@
 <script lang="ts">
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Filter, Calendar, Send, AlertTriangle } from '@lucide/svelte';
+	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Calendar, Send, AlertTriangle } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
 	import { holdTab } from '#lib/actions/hold-tab.ts';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
-	// Filter state
-	let statusFilter = $state(data.filters.status);
-	let typeFilter = $state(data.filters.type);
+	// The two filters are in the address, and the server answers them.
+	const list = listAddress();
+	const filtered = $derived(Boolean(data.filters.status || data.filters.type));
+	const showAll = () => list.clear('status', 'type');
 
 	// Modal state for viewing email content
 	let viewingEmail = $state<typeof data.emails[0] | null>(null);
@@ -72,21 +76,8 @@
 		}
 	}
 
-	// Build filter URL
-	let filterUrl = $derived(() => {
-		const params = new URLSearchParams();
-		if (statusFilter !== 'all') params.set('status', statusFilter);
-		if (typeFilter !== 'all') params.set('type', typeFilter);
-		return `?${params.toString()}`;
-	});
-
 	// Paris time, whatever the computer.
 	const formatDateTime = (dateString: string | undefined) => (dateString ? dateTime(dateString, PARIS) : '-');
-
-	// Navigate with filters
-	function applyFilters() {
-		window.location.href = filterUrl();
-	}
 
 	// View email content
 	function viewEmail(email: typeof data.emails[0]) {
@@ -117,10 +108,11 @@
 				<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
 				<select
 					id="statusFilter"
-					bind:value={statusFilter}
+					value={data.filters.status}
+					onchange={(event) => list.choose({ status: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Tous les Statuts</option>
+					<option value="">Tous les Statuts</option>
 					<option value="pending">En attente</option>
 					<option value="sent">Envoyé</option>
 					<option value="failed">Échoué</option>
@@ -132,10 +124,11 @@
 				<label for="typeFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Type</label>
 				<select
 					id="typeFilter"
-					bind:value={typeFilter}
+					value={data.filters.type}
+					onchange={(event) => list.choose({ type: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Tous les Types</option>
+					<option value="">Tous les Types</option>
 					<option value="ticket_confirmation">Confirmation de Billet</option>
 					<option value="contact_notification">Notification de Contact</option>
 					<option value="event_reminder">Rappel d'Événement</option>
@@ -143,37 +136,24 @@
 				</select>
 			</div>
 
-			<!-- Apply Button -->
-			<div class="flex items-end">
-				<button
-					onclick={applyFilters}
-					class="w-full sm:w-auto px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm inline-flex items-center justify-center gap-2"
-				>
-					<Filter size={16} />
-					Appliquer les Filtres
-				</button>
-			</div>
 		</div>
 
 		<!-- Results count -->
-		<div class="mt-3 text-sm text-muted-foreground">
-			Affichage de {data.emails.length} emails
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<span>Affichage de {data.emails.length} emails</span>
+			<ResetFilters shown={filtered} onreset={showAll} />
 		</div>
 	</div>
 
-	{#if data.emails.length === 0}
+	{#if data.emails.length === 0 && filtered}
+		<NoResult onreset={showAll} />
+	{:else if data.emails.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Mail size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucun email trouvé
 			</h2>
-			<p class="text-muted-foreground">
-				{#if statusFilter !== 'all' || typeFilter !== 'all'}
-					Essayez d'ajuster vos filtres
-				{:else}
-					Aucun email dans la file d'attente
-				{/if}
-			</p>
+			<p class="text-muted-foreground">Aucun email dans la file d'attente</p>
 		</div>
 	{:else}
 		<!-- Table view for desktop -->

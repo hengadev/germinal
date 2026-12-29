@@ -4,11 +4,19 @@
 	import type { PageData } from './$types';
 	import { guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 	const uid = $props.id();
 
 	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
+
+	// The search, the tag and the order are in the address, and the server answers them.
+	const list = listAddress({ typed: ['search'] });
+	const filtered = $derived(Boolean(data.search || data.tag));
+	const showAll = () => list.clear('tag');
 
 	function hrefWith(params: Record<string, string | number>): string {
 		const search = new URLSearchParams();
@@ -61,53 +69,42 @@
 	<!-- Search and sort -->
 	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
 		<div class="flex flex-col sm:flex-row gap-4">
-			<form action="/admin/clients" method="get" class="flex-1">
+			<div class="flex-1">
 				<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Rechercher</label>
 				<div class="relative">
 					<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
 						id="{uid}-search"
 						type="text"
-						name="search"
-						value={data.search}
-						placeholder="Rechercher par nom ou email..."
+						bind:value={list.typed.search}
+						placeholder="Nom ou email"
 						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
 				</div>
-				<div class="mt-3">
-					<label for="{uid}-tag" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par tag</label>
-					<div class="relative">
-						<datalist id="{uid}-tag-options">
-							{#each data.tagSuggestions as tag (tag)}
-								<option value={tag}></option>
-							{/each}
-						</datalist>
-						<input
-							id="{uid}-tag"
-							type="text"
-							name="tag"
-							value={data.tag}
-							list="{uid}-tag-options"
-							placeholder="Tag…"
-							class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-						/>
-					</div>
-				</div>
-				<div class="mt-3">
-					<button type="submit" class="px-4 py-2 border border-border-input rounded-lg text-sm text-foreground hover:bg-muted">Appliquer</button>
-				</div>
-			</form>
+			</div>
+			<div class="flex-1">
+				<label for="{uid}-tag" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par tag</label>
+				<select
+					id="{uid}-tag"
+					value={data.tag}
+					onchange={(event) => list.choose({ tag: event.currentTarget.value })}
+					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+				>
+					<option value="">Tous les tags</option>
+					{#each data.tags as tag (tag)}
+						<option value={tag}>{tag}</option>
+					{/each}
+				</select>
+			</div>
 			<div class="flex-1">
 				<label for="{uid}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Trier par</label>
 				<select
 					id="{uid}-sort"
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					value={data.sort}
-					onchange={(e) => {
-						const url = new URL(window.location.href);
-						url.searchParams.set('sort', (e.currentTarget as HTMLSelectElement).value);
-						url.searchParams.delete('page');
-						window.location.assign(url);
+					onchange={(event) => {
+						const sort = event.currentTarget.value;
+						list.choose({ sort: sort === 'last-visit' ? '' : sort });
 					}}
 				>
 					{#each sortOptions as option (option.value)}
@@ -116,22 +113,19 @@
 				</select>
 			</div>
 		</div>
-		<p class="mt-3 text-sm text-muted-foreground">
-			{data.total} client{data.total > 1 ? 's' : ''}
-		</p>
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<p>{data.total} client{data.total > 1 ? 's' : ''}</p>
+			<ResetFilters shown={filtered} onreset={showAll} />
+		</div>
 	</div>
 
-	{#if data.guests.length === 0}
+	{#if data.guests.length === 0 && filtered}
+		<NoResult onreset={showAll} />
+	{:else if data.guests.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Users size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucun client trouvé</h2>
-			<p class="text-muted-foreground">
-				{#if data.search}
-					Essayez d'ajuster votre recherche
-				{:else}
-					Aucun client n'a encore de réservation avec email
-				{/if}
-			</p>
+			<p class="text-muted-foreground">Aucun client n'a encore de réservation avec email</p>
 		</div>
 	{:else}
 		<!-- Table view for desktop -->

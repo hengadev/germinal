@@ -1,18 +1,30 @@
 <script lang="ts">
 	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
-	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Filter, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
+	import { User, Mail, Phone, CheckCircle2, Clock, XCircle, AlertCircle, Calendar, Trash2, Send, Check, ChevronRight, Ticket } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import { listAddress } from '#lib/utils/list-address.svelte.ts';
+	import { untrack } from 'svelte';
 
 	let { data }: { data: PageData } = $props();
 
-	// Filter state
-	let sessionFilter = $state(data.filters.session);
-	let notifiedFilter = $state(data.filters.notified);
+	// The two filters are in the address, and the server answers them.
+	const list = listAddress();
+	const filtered = $derived(Boolean(data.filters.session || data.filters.notified));
+	const showAll = () => list.clear('session', 'notified');
 
 	// Selection state
 	let selectedEntries = $state<Set<string>>(new Set());
+
+	// What was ticked and is filtered away must not be sent or removed unseen.
+	const filterKey = $derived(`${data.filters.session} ${data.filters.notified}`);
+	$effect.pre(() => {
+		filterKey;
+		untrack(() => (selectedEntries = new Set()));
+	});
 
 	// Get status badge
 	function getNotifiedBadge(notified: boolean) {
@@ -20,14 +32,6 @@
 			? { text: 'Notifié', class: 'bg-green-50 text-green-700', icon: CheckCircle2 }
 			: { text: 'En attente', class: 'bg-yellow-50 text-yellow-700', icon: Clock };
 	}
-
-	// Build filter URL
-	let filterUrl = $derived(() => {
-		const params = new URLSearchParams();
-		if (sessionFilter !== 'all') params.set('session', sessionFilter);
-		if (notifiedFilter !== 'all') params.set('notified', notifiedFilter);
-		return `?${params.toString()}`;
-	});
 
 	// Paris time: when somebody signed up, was told, or loses the place.
 	const formatDateTime = (dateString: string) => (dateString ? dateTime(dateString, PARIS) : '-');
@@ -55,11 +59,6 @@
 		} else {
 			selectedEntries = new Set(data.waitlistEntries.map(e => e.id));
 		}
-	}
-
-	// Navigate with filters
-	function applyFilters() {
-		window.location.href = filterUrl();
 	}
 
 	// Get selected entry IDs for form submission
@@ -115,10 +114,11 @@
 				<label for="sessionFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Session</label>
 				<select
 					id="sessionFilter"
-					bind:value={sessionFilter}
+					value={data.filters.session}
+					onchange={(event) => list.choose({ session: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Toutes les Sessions</option>
+					<option value="">Toutes les Sessions</option>
 					{#each data.sessions as session}
 						<option value={session.id}>{session.title}</option>
 					{/each}
@@ -130,46 +130,34 @@
 				<label for="notifiedFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
 				<select
 					id="notifiedFilter"
-					bind:value={notifiedFilter}
+					value={data.filters.notified}
+					onchange={(event) => list.choose({ notified: event.currentTarget.value })}
 					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
-					<option value="all">Tous les Statuts</option>
+					<option value="">Tous les Statuts</option>
 					<option value="pending">En attente de notification</option>
 					<option value="notified">Déjà notifié</option>
 				</select>
 			</div>
 
-			<!-- Apply Button -->
-			<div class="flex items-end">
-				<button
-					onclick={applyFilters}
-					class="w-full sm:w-auto px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm inline-flex items-center justify-center gap-2"
-				>
-					<Filter size={16} />
-					Appliquer les Filtres
-				</button>
-			</div>
 		</div>
 
 		<!-- Results count -->
-		<div class="mt-3 text-sm text-muted-foreground">
-			Affichage de {data.waitlistEntries.length} entrées
+		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<span>Affichage de {data.waitlistEntries.length} entrées</span>
+			<ResetFilters shown={filtered} onreset={showAll} />
 		</div>
 	</div>
 
-	{#if data.waitlistEntries.length === 0}
+	{#if data.waitlistEntries.length === 0 && filtered}
+		<NoResult onreset={showAll} />
+	{:else if data.waitlistEntries.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<User size={48} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucune entrée de liste d'attente trouvée
 			</h2>
-			<p class="text-muted-foreground">
-				{#if sessionFilter !== 'all' || notifiedFilter !== 'all'}
-					Essayez d'ajuster vos filtres
-				{:else}
-					Personne n'est sur la liste d'attente
-				{/if}
-			</p>
+			<p class="text-muted-foreground">Personne n'est sur la liste d'attente</p>
 		</div>
 	{:else}
 		<!-- Bulk Actions -->
