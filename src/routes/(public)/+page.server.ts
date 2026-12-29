@@ -43,7 +43,8 @@ export const load: PageServerLoad = async () => {
 
     const [eventsResult, talentsResult, siteSettings, spotlightEvent, upcoming] = await Promise.all([
         getAllEvents({ listedOnly: true }),
-        getAllTalents({ publishedOnly: true }),
+        // All of them: the home page has no next page to show the others on.
+        getAllTalents({ publishedOnly: true, limit: 1000 }),
         getSiteSettings(),
         getSpotlightEvent(),
         getUpcomingEvents(),
