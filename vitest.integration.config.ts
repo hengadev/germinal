@@ -1,6 +1,9 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	// So that a test can read a figure where the Admin does: on the page, drawn as the server draws it.
+	plugins: [svelte()],
 	test: {
 		// Never call DeepL or send email through Brevo from tests, whatever the
 		// developer's .env holds (dotenv does not override a variable already set).

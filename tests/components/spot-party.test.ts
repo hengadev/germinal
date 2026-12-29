@@ -14,6 +14,7 @@ import { closeSpotForm, openSpotForm, spotForm } from '../../src/lib/components/
 import { eventView } from '../../src/lib/staff/event-view.svelte.ts';
 import { forgetKeptText } from '../../src/lib/utils/kept-text.svelte.ts';
 import { answerWith, received, refuse, update } from './app-forms.ts';
+import { goto } from './app-navigation.ts';
 import { toastsShown } from './toasts.ts';
 import WithToasts from './WithToasts.svelte';
 
@@ -304,5 +305,20 @@ describe('the list, once a party is saved', () => {
 		if (pressed === null) expect(due).toBeNull();
 		else expect(due).toHaveAttribute('aria-pressed', pressed);
 		eventView.due = false;
+	});
+
+	it('leaves the address alone when the page is left at once', async () => {
+		const { unmount } = render(WithToasts, {
+			component: Arrivees,
+			list: { day: '2099-01-22', seatings: SEATINGS.map((s) => ({ ...s, parties: s.id === 'd21' ? [{ id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, origin: 'walk_in' }] : [] })) },
+			fields: { guestList: true, dietary: false, contact: false },
+			timeZone: 'Europe/Paris',
+			revealId: 'r1',
+		});
+		flushSync();
+		unmount();
+		goto.mockClear();
+		await new Promise((later) => setTimeout(later, 20));
+		expect(goto).not.toHaveBeenCalled();
 	});
 });

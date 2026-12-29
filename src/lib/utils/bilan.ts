@@ -34,6 +34,22 @@ export interface EventBilanSummary {
 	noShowRate: number | null;
 }
 
+/** An Event's money in one currency, in cents (see the event-money service). */
+export interface CurrencyMoney {
+	currency: string;
+	/** Paid online, less what was given back. */
+	depositsKept: number;
+	/** What was given back: already out of `depositsKept`. */
+	refunds: number;
+	/** Paid on site, on the terminal and with gift cards. */
+	balancesCollected: number;
+}
+
+/** What an Event brought in. The refunds are out of the Deposits kept: never take them off again. */
+export function netMoney(money: Pick<CurrencyMoney, 'depositsKept' | 'balancesCollected'>): number {
+	return money.depositsKept + money.balancesCollected;
+}
+
 /** Sum an Event's per-Seating rows and derive its two rates. */
 export function summarizeEvent(rows: BilanSeatingRow[]): EventBilanSummary {
 	let booked = 0;

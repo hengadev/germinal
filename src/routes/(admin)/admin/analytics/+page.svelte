@@ -13,6 +13,8 @@
 		Download,
 		Gift
 	} from '@lucide/svelte';
+	import { analyticsFigures, type CurrencyAmount } from '#lib/utils/analytics.ts';
+	import { DEFAULT_EVENT_CURRENCY, formatCurrency } from '#lib/utils/currency.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -26,11 +28,13 @@
 		window.location.href = url.toString();
 	}
 
-	function formatCurrency(cents: number): string {
-		return new Intl.NumberFormat('en-US', {
-			style: 'currency',
-			currency: 'EUR'
-		}).format(cents / 100);
+	function money(amount: number, currency: string): string {
+		return formatCurrency(amount, currency, 'fr-FR');
+	}
+
+	/** Two currencies side by side, never added up. */
+	function amounts(list: CurrencyAmount[]): string {
+		return list.map((a) => money(a.amount, a.currency)).join(' · ') || money(0, DEFAULT_EVENT_CURRENCY);
 	}
 
 	function formatDate(dateStr: string): string {
@@ -55,90 +59,39 @@
 	const chartHeight = 200;
 	const chartPadding = 40;
 
-	let maxRevenue = $derived(
-		data.dailyRevenue.length > 0 ? Math.max(...data.dailyRevenue.map((d) => d.revenue)) : 0
-	);
+	/** The highest day of a currency: its bars are only compared with one another. */
+	function maxRevenue(currency: string): number {
+		return Math.max(...data.dailyRevenue.filter((d) => d.currency === currency).map((d) => d.revenue));
+	}
 
 	function getX(index: number, total: number): number {
 		return chartPadding + (index / (total - 1 || 1)) * (600 - chartPadding * 2);
 	}
 
-	function getY(revenue: number): number {
-		return chartHeight - chartPadding - (revenue / maxRevenue) * (chartHeight - chartPadding * 2);
+	function getBarHeight(revenue: number, currency: string): number {
+		return (revenue / maxRevenue(currency)) * (chartHeight - chartPadding * 2);
 	}
 
-	function getBarHeight(revenue: number): number {
-		return (revenue / maxRevenue) * (chartHeight - chartPadding * 2);
-	}
+	const ICONS: Record<string, typeof DollarSign> = {
+		revenue: DollarSign,
+		average: CreditCard,
+		tickets: Ticket,
+		'success-rate': TrendingUp,
+		successful: CheckCircle,
+		failed: XCircle,
+		'refund-rate': AlertCircle,
+		'tickets-per-order': Users,
+		comps: Gift
+	};
 
-	let refundRate = $derived(
-		data.metrics.successfulPayments > 0
-			? (data.metrics.refundedPayments / data.metrics.successfulPayments) * 100
-			: 0
+	const metrics = $derived(
+		analyticsFigures(data.metrics).map((figure) => ({
+			icon: ICONS[figure.key],
+			label: figure.label,
+			sub: figure.sub,
+			value: 'money' in figure ? amounts(figure.money) : figure.text
+		}))
 	);
-
-	let avgTicketsPerOrder = $derived(
-		data.metrics.successfulPayments > 0
-			? data.metrics.totalTicketsSold / data.metrics.successfulPayments
-			: 0
-	);
-
-	const metrics = [
-		{
-			label: 'Revenu Net',
-			value: formatCurrency(data.metrics.totalRevenue),
-			icon: DollarSign,
-			sub: 'après remboursements'
-		},
-		{
-			label: 'Panier Moyen',
-			value: formatCurrency(data.metrics.averageOrderValue),
-			icon: CreditCard,
-			sub: 'par paiement réussi'
-		},
-		{
-			label: 'Billets Vendus',
-			value: data.metrics.totalTicketsSold.toString(),
-			icon: Ticket,
-			sub: 'confirmés'
-		},
-		{
-			label: 'Taux de Réussite',
-			value: `${data.metrics.successRate.toFixed(1)}%`,
-			icon: TrendingUp,
-			sub: 'des paiements'
-		},
-		{
-			label: 'Paiements Réussis',
-			value: data.metrics.successfulPayments.toString(),
-			icon: CheckCircle,
-			sub: `sur ${data.metrics.totalPayments} total`
-		},
-		{
-			label: 'Paiements Échoués',
-			value: data.metrics.failedPayments.toString(),
-			icon: XCircle,
-			sub: 'à relancer si nécessaire'
-		},
-		{
-			label: 'Taux de Remboursement',
-			value: `${refundRate.toFixed(1)}%`,
-			icon: AlertCircle,
-			sub: `${data.metrics.refundedPayments} remboursement(s)`
-		},
-		{
-			label: 'Billets / Commande',
-			value: avgTicketsPerOrder.toFixed(1),
-			icon: Users,
-			sub: 'en moyenne'
-		},
-		{
-			label: 'Invitations',
-			value: data.metrics.compReservations.toString(),
-			icon: Gift,
-			sub: 'billets offerts, hors paiement'
-		}
-	];
 </script>
 
 <svelte:head>
@@ -166,7 +119,7 @@
 					{/each}
 				</div>
 				<a
-					href="/admin/export/analytics"
+					href="/admin/export/analytics?range={data.range}"
 					target="_blank"
 					rel="noopener noreferrer"
 					class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm whitespace-nowrap"
@@ -235,7 +188,7 @@
 						{#each data.dailyRevenue as day, index}
 							{@const x = getX(index, data.dailyRevenue.length)}
 							{@const barWidth = Math.max(600 / data.dailyRevenue.length - chartPadding, 2)}
-							{@const barHeight = getBarHeight(day.revenue)}
+							{@const barHeight = getBarHeight(day.revenue, day.currency)}
 							{@const y = chartHeight - chartPadding - barHeight}
 							<rect
 								x={x - barWidth / 2}
@@ -246,7 +199,7 @@
 								fill-opacity="0.85"
 								rx="2"
 							>
-								<title>{formatDate(day.date)}: {formatCurrency(day.revenue)}</title>
+								<title>{formatDate(day.date)}: {money(day.revenue, day.currency)}</title>
 							</rect>
 						{/each}
 
@@ -307,7 +260,7 @@
 								<span class="text-sm font-medium text-foreground">{getStatusLabel(status.status)}</span>
 								<div class="flex items-center gap-4 text-sm">
 									<span class="text-muted-foreground">{status.count} paiement{status.count > 1 ? 's' : ''}</span>
-									<span class="font-semibold text-foreground tabular-nums">{formatCurrency(status.amount)}</span>
+									<span class="font-semibold text-foreground tabular-nums">{amounts(status.amounts)}</span>
 									<span class="text-muted-foreground w-8 text-right tabular-nums">{status.percentage.toFixed(0)}%</span>
 								</div>
 							</div>
@@ -365,8 +318,7 @@
 					</thead>
 					<tbody class="divide-y divide-border-card">
 						{#each data.eventRevenue as event, index}
-							{@const topRevenue = data.eventRevenue[0].revenue}
-							{@const share = ((event.revenue / topRevenue) * 100).toFixed(0)}
+							{@const share = event.share.toFixed(0)}
 							<tr class="hover:bg-muted/50 transition-colors">
 								<td class="py-3 pr-4">
 									<div class="flex items-center gap-3">
@@ -375,7 +327,7 @@
 									</div>
 								</td>
 								<td class="py-3 text-right font-semibold text-foreground tabular-nums">
-									{formatCurrency(event.revenue)}
+									{money(event.revenue, event.currency)}
 								</td>
 								<td class="py-3 text-right text-foreground-alt tabular-nums">
 									{event.ticketsSold}
