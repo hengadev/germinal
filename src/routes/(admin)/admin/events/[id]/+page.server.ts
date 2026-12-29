@@ -1226,7 +1226,7 @@ const editorActions: Actions = {
 				discountValue,
 				maxRedemptions,
 				expiresAt,
-			});
+			}, { actorId: locals.user!.id });
 			const off = coupon.discountType === 'amount'
 				? formatCurrency(coupon.discountValue, coupon.currency ?? 'EUR', 'fr-FR')
 				: `${coupon.discountValue}\u00a0%`;
@@ -1251,7 +1251,7 @@ const editorActions: Actions = {
 
 		try {
 			const { deactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
-			await deactivatePromoCode(promoCodeId);
+			await deactivatePromoCode(promoCodeId, { actorId: locals.user!.id });
 			return { success: 'Code promo désactivé' };
 		} catch (err) {
 			logger.error({ err }, 'Deactivate promo code error');

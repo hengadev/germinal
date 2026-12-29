@@ -140,6 +140,14 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'event_staff.change_role': 'comptes',
 	'event_staff.adjust': 'comptes',
 	'event_staff.remove': 'comptes',
+	// With the prices of an Event: a code is set in its editor.
+	'promo_code.create': 'evenements',
+	'promo_code.deactivate': 'evenements',
+	'account.create': 'comptes',
+	'account.update': 'comptes',
+	'account.deactivate': 'comptes',
+	'account.reactivate': 'comptes',
+	'account.link': 'comptes',
 	'demande.create_event': 'evenements',
 	'demande.update': 'site',
 	'staff_role.create': 'comptes',
@@ -567,6 +575,55 @@ function aboutEvent(line: JournalLine, names: JournalNames): Part[] | null {
 	}
 }
 
+/** « −10 % », « −15,00 € » ; nothing when the line does not say it. */
+function reduction(meta: Meta): string | null {
+	const { discountType, discountValue, currency } = meta;
+	if (typeof discountValue !== 'number') return null;
+	if (discountType === 'percent') return `−${discountValue}\u00a0%`;
+	if (discountType !== 'amount') return null;
+	return `−${formatCurrency(discountValue, text(currency) ?? 'EUR', 'fr-FR')}`;
+}
+
+const CORRECTED_ON_ACCOUNT: Record<string, string> = { name: 'nom', email: 'email', phone: 'téléphone' };
+const ACCOUNT_ROLE: Record<string, string> = { staff: 'Staff', admin: 'Admin' };
+const ACCOUNT_DID: Record<string, string> = {
+	'account.create': 'créé',
+	'account.update': 'changé',
+	'account.deactivate': 'désactivé',
+	'account.reactivate': 'réactivé',
+};
+
+/** What is done to an account of the team. The name is the one it has today. */
+function aboutAccount(line: JournalLine, names: JournalNames): Part[] | null {
+	if (line.action !== 'account.link' && !Object.hasOwn(ACCOUNT_DID, line.action)) return null;
+	const meta = metaOf(line);
+	const role = Object.hasOwn(ACCOUNT_ROLE, String(meta.role)) ? String(meta.role) : null;
+	const name = names.users.get(line.entityId ?? '');
+	const person: Part =
+		name === undefined
+			? { text: 'un compte supprimé' }
+			: { text: name, href: role ? `/admin/team?onglet=${role}` : '/admin/team' };
+
+	if (line.action === 'account.link') {
+		const sent =
+			meta.kind === 'invitation'
+				? 'Invitation renvoyée'
+				: meta.kind === 'password'
+					? 'Lien pour un nouveau mot de passe envoyé'
+					: 'Lien envoyé';
+		return [{ text: `${sent} à ` }, person];
+	}
+
+	const changed = texts(meta.changed).flatMap((key) => (Object.hasOwn(CORRECTED_ON_ACCOUNT, key) ? CORRECTED_ON_ACCOUNT[key] : []));
+	const what = changed.length ? ` : ${changed.join(', ')}` : '';
+	const account = role ? `Compte ${ACCOUNT_ROLE[role]}` : 'Compte';
+	const done = ACCOUNT_DID[line.action];
+	if (name === undefined) return [{ text: `${account} ${done} (` }, person, { text: `)${what}` }];
+	// « Compte Staff de Marc Duval désactivé »
+	const of = elided(name).slice(0, -name.length);
+	return [{ text: `${account} ${of}` }, person, { text: ` ${done}${what}` }];
+}
+
 /** Everything that is not about one Reservation. */
 function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 	const meta = metaOf(line);
@@ -592,6 +649,14 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 	};
 
 	switch (line.action) {
+		case 'promo_code.create':
+		case 'promo_code.deactivate': {
+			const code = text(meta.code);
+			const off = line.action === 'promo_code.create' ? reduction(meta) : null;
+			const done = line.action === 'promo_code.create' ? 'créé' : 'désactivé';
+			const what = `Code promo${code ? ` ${code}` : ''} ${done}${off ? ` (${off})` : ''}`;
+			return [{ text: `${what} · ` }, event(meta.eventId)];
+		}
 		case 'gift_card.issue':
 			return [card(), { text: ` émise${amount(meta.amount) > 0 ? ` (${euros(meta.amount)})` : ''}` }];
 		case 'gift_card.cancel':
@@ -657,7 +722,7 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 export function journalSentence(line: JournalLine, names: JournalNames): Part[] {
 	const reservation = aboutReservation(line, names);
 	if (reservation) return [...reservation, ...reservationTail(line, names)];
-	return aboutEvent(line, names) ?? aboutTheRest(line, names) ?? [{ text: UNKNOWN_ACTION }];
+	return aboutEvent(line, names) ?? aboutAccount(line, names) ?? aboutTheRest(line, names) ?? [{ text: UNKNOWN_ACTION }];
 }
 
 /** « Par »: who, when no account of the team did it. */

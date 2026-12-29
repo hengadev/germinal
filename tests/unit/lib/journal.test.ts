@@ -283,3 +283,33 @@ describe('every line the code writes', () => {
 		}
 	});
 });
+
+describe('the promo codes and the accounts', () => {
+	const account = (action: string, metadata: unknown, entityId = 'u1') =>
+		journalSentence(line(action, metadata, { entityType: 'user', entityId }), names());
+	const text = (parts: ReturnType<typeof account>) => sentenceText(parts);
+
+	it('says a code, what it takes off when it is made, and its Event', () => {
+		const code = (action: string, metadata: unknown) => said(line(action, metadata, { entityType: 'promo_code', entityId: 'p1' }));
+		const made = { code: 'NOEL', eventId: 'e1', discountType: 'amount', discountValue: 1500, currency: 'EUR' };
+		expect(code('promo_code.create', made)).toBe('Code promo NOEL créé (−15,00 €) · Table d’hiver');
+		expect(code('promo_code.deactivate', { code: 'NOEL', eventId: 'gone' })).toBe('Code promo NOEL désactivé · Événement supprimé');
+		expect(code('promo_code.create', null)).toBe('Code promo créé · Événement supprimé');
+	});
+
+	it('says whose account, with a link to its list', () => {
+		const parts = account('account.deactivate', { role: 'admin' });
+		expect(text(parts)).toBe('Compte Admin d’Alice Fontaine désactivé');
+		expect(parts[1]).toEqual({ text: 'Alice Fontaine', href: '/admin/team?onglet=admin' });
+		expect(text(account('account.update', { role: 'staff', changed: ['email', 'phone'] }))).toBe(
+			'Compte Staff d’Alice Fontaine changé : email, téléphone'
+		);
+	});
+
+	it('says what is left of an account that is gone, and never « undefined »', () => {
+		expect(text(account('account.create', { role: 'staff' }, 'gone'))).toBe('Compte Staff créé (un compte supprimé)');
+		expect(text(account('account.update', { changed: ['name', 'other'] }, 'gone'))).toBe('Compte changé (un compte supprimé) : nom');
+		expect(text(account('account.link', null, 'gone'))).toBe('Lien envoyé à un compte supprimé');
+		expect(text(account('account.update', null))).toBe('Compte d’Alice Fontaine changé');
+	});
+});
