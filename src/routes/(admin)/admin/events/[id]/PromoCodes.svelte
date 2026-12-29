@@ -1,21 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
-	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, DollarSign } from '@lucide/svelte';
+	import { Plus, Tag, XCircle, CheckCircle2, Clock, Percent, Banknote } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
-	import RowAction from '#lib/components/admin/RowAction.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
-	import { sending } from '#lib/utils/sending.svelte.ts';
+	import { problemOf, sending, toastProblem } from '#lib/utils/sending.svelte.ts';
+	import { callAction } from '#lib/staff/call-action.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { emptyKeptText, keptText } from '#lib/utils/kept-text.svelte.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 	import { dateTime } from '#lib/utils/french-dates.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { readPercent } from '#lib/utils/promo-code.ts';
+	import { PROMO_STANDING_FR, promoStanding, readPercent } from '#lib/utils/promo-code.ts';
 	import type { PromoCodeForAdmin } from '#lib/server/services/promo-codes.ts';
 
 	interface Props {
@@ -107,9 +109,9 @@
 	function formatDiscount(promoCode: PromoCodeForAdmin): string {
 		const { discountType, discountValue, currency } = promoCode.coupon;
 		if (discountType === 'percent') {
-			return `-${discountValue}\u00a0%`;
+			return `−${discountValue}\u00a0%`;
 		}
-		return `-${formatCurrency(discountValue, currency ?? 'EUR', 'fr-FR')}`;
+		return `−${formatCurrency(discountValue, currency ?? 'EUR', 'fr-FR')}`;
 	}
 
 	// The day and the hour on the Event's clock, as they were typed (ADR 0006).
@@ -119,15 +121,52 @@
 
 	const VALUE_INPUT = 'w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm';
 
-	function isExpired(iso: string | null): boolean {
-		if (!iso) return false;
-		return new Date(iso) < new Date();
+	const uses = (code: PromoCodeForAdmin) => `${code.redemptionCount} / ${code.maxRedemptions ?? '∞'}`;
+
+	/** The codes on their way, so that a second press sends nothing. */
+	let sent = $state<string[]>([]);
+
+	/**
+	 * Sends « Désactiver » or « Réactiver ». Not a form: a code is drawn in the table and in a
+	 * card, and « Annuler » is pressed in a toast, perhaps once another page is open.
+	 */
+	async function send(action: 'deactivatePromoCode' | 'reactivatePromoCode', id: string) {
+		if (sent.includes(id)) return null;
+		sent.push(id);
+		const result = await callAction(`/admin/events/${data.event.id}?/${action}`, new URLSearchParams({ promoCodeId: id }));
+		sent = sent.filter((other) => other !== id);
+		if (result.type === 'success') {
+			await refreshAll();
+			return (result.data ?? {}) as { success?: string };
+		}
+		if (result.type === 'failure') {
+			const { error, another } = (result.data ?? {}) as { error?: string; another?: boolean };
+			toast.error('Erreur', error ?? 'Une erreur est survenue.', another ? { label: 'Nouveau code', run: openCreate } : undefined);
+			await refreshAll();
+		} else if (result.type === 'error') {
+			toastProblem(toast, problemOf(result.status, 'button'));
+		}
+		return null;
 	}
+
+	async function switchOn(id: string) {
+		const answer = await send('reactivatePromoCode', id);
+		if (answer) toast.success('Succès', answer.success ?? 'Code réactivé');
+	}
+
+	/** Asks nothing: the toast takes it back. Not for a code that is used up: it could not come back. */
+	async function switchOff(code: PromoCodeForAdmin) {
+		const back = promoStanding(code) === 'active';
+		const answer = await send('deactivatePromoCode', code.id);
+		if (!answer) return;
+		toast.success('Succès', `Code ${code.code} désactivé`, 10_000, back ? { label: 'Annuler', run: () => switchOn(code.id) } : undefined);
+	}
+
 </script>
 
 <div class="space-y-6">
 	<!-- Header -->
-	<div class="flex items-center justify-between">
+	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
 			<h2 class="text-xl font-semibold text-foreground">Codes promotionnels</h2>
 			<p class="text-sm text-muted-foreground mt-1">
@@ -151,98 +190,107 @@
 			<p class="text-muted-foreground text-sm mt-1">Créez un code pour offrir des réductions à vos participants</p>
 		</div>
 	{:else}
-		<div class="rounded-lg border border-border-card overflow-hidden">
+		<SlidingBox label="Codes promotionnels" class="hidden rounded-lg border border-border-card lg:block">
 			<table class="w-full text-sm">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
-						<th class="px-4 py-3 text-left font-medium text-foreground-alt">Code</th>
-						<th class="px-4 py-3 text-left font-medium text-foreground-alt">Réduction</th>
-						<th class="px-4 py-3 text-left font-medium text-foreground-alt">Utilisations</th>
-						<th class="px-4 py-3 text-left font-medium text-foreground-alt">Expiration</th>
-						<th class="px-4 py-3 text-left font-medium text-foreground-alt">Statut</th>
-						<th class="px-4 py-3 text-right font-medium text-foreground-alt">Action</th>
+						<th class="px-3 py-3 text-left font-medium text-foreground-alt xl:px-4">Code</th>
+						<th class="px-3 py-3 text-left font-medium text-foreground-alt xl:px-4">Réduction</th>
+						<th class="px-3 py-3 text-left font-medium text-foreground-alt xl:px-4">Utilisations</th>
+						<th class="px-3 py-3 text-left font-medium text-foreground-alt xl:px-4">Expiration</th>
+						<th class="px-3 py-3 text-left font-medium text-foreground-alt xl:px-4">Statut</th>
+						<th class="px-3 py-3 text-right font-medium text-foreground-alt xl:px-4">Action</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
 					{#each data.promoCodes as promoCode (promoCode.id)}
 						<tr class="bg-background hover:bg-muted/50 transition-colors">
-							<!-- Code + name -->
-							<td class="px-4 py-3">
-								<div class="font-mono font-semibold text-foreground text-sm">{promoCode.code}</div>
-								<div class="text-xs text-muted-foreground mt-0.5">{promoCode.coupon.name}</div>
+							<td class="px-3 py-3 xl:px-4">
+								<div class="break-all font-mono font-semibold text-foreground text-sm">{promoCode.code}</div>
+								<div class="break-words text-xs text-foreground-alt mt-0.5">{promoCode.coupon.name}</div>
 							</td>
-
-							<!-- Discount -->
-							<td class="px-4 py-3">
-								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700">
-									{#if promoCode.coupon.discountType === 'percent'}
-										<Percent size={11} />
-									{:else}
-										<DollarSign size={11} />
-									{/if}
-									{formatDiscount(promoCode)}
-								</span>
-							</td>
-
-							<!-- Redemptions -->
-							<td class="px-4 py-3 text-foreground-alt">
-								{promoCode.redemptionCount}
-								{#if promoCode.maxRedemptions !== null}
-									<span class="text-muted-foreground">/ {promoCode.maxRedemptions}</span>
-								{:else}
-									<span class="text-muted-foreground">/ ∞</span>
-								{/if}
-							</td>
-
-							<!-- Expiry -->
-							<td class="px-4 py-3">
-								{#if promoCode.expiresAt}
-									<span class="inline-flex items-center gap-1 {isExpired(promoCode.expiresAt) ? 'text-red-500' : 'text-foreground-alt'}">
-										<Clock size={13} />
-										{formatExpiry(promoCode.expiresAt)}
-									</span>
-								{:else}
-									<span class="text-muted-foreground">—</span>
-								{/if}
-							</td>
-
-							<!-- Status -->
-							<td class="px-4 py-3">
-								{#if !promoCode.active || isExpired(promoCode.expiresAt)}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
-										<XCircle size={11} />
-										Inactif
-									</span>
-								{:else}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700">
-										<CheckCircle2 size={11} />
-										Actif
-									</span>
-								{/if}
-							</td>
-
-							<!-- Actions -->
-							<td class="px-4 py-3 text-right">
-								{#if promoCode.active && !isExpired(promoCode.expiresAt)}
-									<RowAction
-										action="?/deactivatePromoCode"
-										fields={{ promoCodeId: promoCode.id }}
-										doing="Enregistrement…"
-										saved="Code désactivé"
-										onlyRead
-										class="text-xs text-muted-foreground hover:text-red-600 transition-colors font-medium"
-									>
-										Désactiver
-									</RowAction>
-								{/if}
-							</td>
+							<td class="whitespace-nowrap px-3 py-3 xl:px-4">{@render discount(promoCode)}</td>
+							<td class="whitespace-nowrap px-3 py-3 text-foreground-alt xl:px-4">{uses(promoCode)}</td>
+							<td class="px-3 py-3 xl:px-4">{@render expiry(promoCode)}</td>
+							<td class="px-3 py-3 xl:px-4">{@render status(promoCode)}</td>
+							<td class="px-3 py-3 text-right xl:px-4">{@render act(promoCode)}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
+
+		<ul class="space-y-3 lg:hidden">
+			{#each data.promoCodes as promoCode (promoCode.id)}
+				{@const standing = promoStanding(promoCode)}
+				<li>
+					{#snippet under()}
+						<p class="mb-1 break-words text-sm text-foreground-alt">{promoCode.coupon.name}</p>
+						{@render status(promoCode)}
+					{/snippet}
+					{#snippet reduction()}{@render discount(promoCode)}{/snippet}
+					{#snippet ends()}{@render expiry(promoCode)}{/snippet}
+					{#snippet actions()}{@render act(promoCode)}{/snippet}
+					<ValuesCard
+						title={promoCode.code}
+						level={3}
+						{under}
+						values={[
+							{ name: 'Réduction', value: reduction, large: true },
+							{ name: 'Utilisations', value: uses(promoCode) },
+							{ name: 'Expiration', value: ends, wide: true }
+						]}
+						actions={standing === 'expired' || (standing !== 'off' && !promoCode.active) ? undefined : actions}
+					/>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </div>
+
+{#snippet discount(promoCode: PromoCodeForAdmin)}
+	<span class="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-950 dark:text-green-300">
+		{formatDiscount(promoCode)}
+	</span>
+{/snippet}
+
+{#snippet expiry(promoCode: PromoCodeForAdmin)}
+	{#if promoCode.expiresAt}
+		<span class="inline-flex items-center gap-1 {promoStanding(promoCode) === 'expired' ? 'text-red-700 dark:text-red-300' : 'text-foreground-alt'}">
+			<Clock size={13} class="shrink-0" aria-hidden="true" />
+			{formatExpiry(promoCode.expiresAt)}
+		</span>
+	{:else}
+		<span class="text-foreground-alt">—</span>
+	{/if}
+{/snippet}
+
+{#snippet status(promoCode: PromoCodeForAdmin)}
+	{@const standing = promoStanding(promoCode)}
+	<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium {standing === 'active' ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-muted text-foreground-alt'}">
+		{#if standing === 'active'}
+			<CheckCircle2 size={11} aria-hidden="true" />
+		{:else}
+			<XCircle size={11} aria-hidden="true" />
+		{/if}
+		{PROMO_STANDING_FR[standing]}
+	</span>
+{/snippet}
+
+{#snippet act(promoCode: PromoCodeForAdmin)}
+	{@const standing = promoStanding(promoCode)}
+	{@const busy = sent.includes(promoCode.id)}
+	{@const style = 'inline-flex min-h-11 items-center text-sm font-medium text-foreground-alt transition-colors aria-disabled:opacity-60 lg:min-h-0 lg:text-xs'}
+	{#if standing === 'off'}
+		<button type="button" class="{style} hover:text-foreground" aria-disabled={busy} onclick={() => switchOn(promoCode.id)}>
+			{busy ? 'Enregistrement…' : 'Réactiver'}
+		</button>
+	{:else if standing !== 'expired' && promoCode.active}
+		<button type="button" class="{style} hover:text-red-700 dark:hover:text-red-300" aria-disabled={busy} onclick={() => switchOff(promoCode)}>
+			{busy ? 'Enregistrement…' : 'Désactiver'}
+		</button>
+	{/if}
+{/snippet}
 
 <!-- Create promo code modal -->
 <Modal bind:isOpen={createDialogOpen} title="Créer un code promotionnel">
@@ -312,7 +360,7 @@
 					onclick={() => { draft.discountType = 'amount'; valueRefusal = ''; }}
 					class="flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-colors {draft.discountType === 'amount' ? 'bg-foreground text-background border-foreground' : 'border-border-input text-foreground-alt hover:opacity-90'}"
 				>
-					<DollarSign size={14} />
+					<Banknote size={14} />
 					Montant fixe
 				</button>
 			</div>
