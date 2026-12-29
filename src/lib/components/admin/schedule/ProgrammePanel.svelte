@@ -84,6 +84,17 @@
 		});
 	});
 
+	/**
+	 * A menu or another window of the computer takes the keyboard without the
+	 * field being left: it is still the document's active element. The followers
+	 * are then kept, so that « 72 » can be finished on coming back without taking
+	 * the Day at 7. A time field saves its hour at that moment all the same; the
+	 * hour finished afterwards goes to the same Days.
+	 */
+	function leftField(event: FocusEvent) {
+		if (document.activeElement !== event.target) programme.releaseFollowers();
+	}
+
 	function removeSelected() {
 		programme.removeDays(selected);
 		selected = [];
@@ -166,7 +177,14 @@
 	</div>
 </div>
 
-<div id="{idPrefix}-meal" role="tabpanel" aria-labelledby="{idPrefix}-tab-{open}" class="px-5 py-5">
+<div
+	id="{idPrefix}-meal"
+	role="tabpanel"
+	aria-labelledby="{idPrefix}-tab-{open}"
+	class="px-5 py-5"
+	onfocusin={(e) => programme.holdFollowers(e.target!)}
+	onfocusout={leftField}
+>
 	{#key open}
 		{@const v = view(open)}
 		{@const kind = open}
