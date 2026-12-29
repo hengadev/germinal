@@ -52,6 +52,40 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
+describe('a drawer pulled down by a finger', () => {
+	const pull = async (from: number, to: number) => {
+		const drawer = screen.getByRole('dialog');
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: from }] });
+		await fireEvent.touchMove(drawer, { touches: [{ clientY: to }] });
+		await fireEvent.touchEnd(drawer);
+	};
+
+	it('closes from its top, and only goes back up from lower', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		screen.getByRole('dialog').scrollTop = 120;
+		await pull(200, 400);
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+		screen.getByRole('dialog').scrollTop = 0;
+		await pull(200, 400);
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('stays when a tap follows a gesture that the phone took away', async () => {
+		render(Drawer, { isOpen: true, children: content('Carte') });
+		await tick();
+		const drawer = screen.getByRole('dialog');
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 200 }] });
+		await fireEvent.touchMove(drawer, { touches: [{ clientY: 400 }] });
+		await fireEvent.touchCancel(drawer);
+		await fireEvent.touchStart(drawer, { touches: [{ clientY: 210 }] });
+		await fireEvent.touchEnd(drawer);
+		expect(drawer).toBeInTheDocument();
+		expect(screen.getByRole('dialog')).toBe(drawer);
+	});
+});
+
 describe.each([
 	['a window', Modal],
 	['a drawer', Drawer],

@@ -92,8 +92,14 @@
 		if (scrollLocked) unlockScroll();
 	});
 
+	let height = $state(0);
+	/** Taller than the screen lets it be: a finger scrolls it. */
+	const scrolls = $derived(height > 0 && drawerEl !== null && drawerEl.scrollHeight > drawerEl.clientHeight);
+	/** Pulled down from its top, it closes; from lower, it goes back up. */
+	let fromTop = true;
+
 	const onSwipe = (direction: 'top' | 'bottom') => {
-		if (direction === 'bottom') isOpen = false;
+		if (direction === 'bottom' && fromTop) isOpen = false;
 	};
 
 	const closeSwipeAction = createVerticalSwipeHandler(onSwipe);
@@ -117,6 +123,9 @@
 	bind:this={drawerEl}
 	{@attach isOpen && trapTab}
 	class:visible={isOpen}
+	bind:clientHeight={height}
+	style:touch-action={scrolls ? 'pan-y' : 'none'}
+	ontouchstart={() => (fromTop = (drawerEl?.scrollTop ?? 0) <= 0)}
 	use:closeSwipeAction.action
 	role="dialog"
 	aria-label={label}
@@ -156,6 +165,7 @@
 		width: 100%;
 		max-height: 90vh;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		padding: 1rem;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
 		border-top-left-radius: var(--border-top-radius);
