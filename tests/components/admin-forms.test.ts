@@ -1,0 +1,101 @@
+/**
+ * What each family of forms of the admin does with an answer, a refusal and a silence. The way
+ * of sending itself is in `sending.test.ts`.
+ */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Component } from 'svelte';
+import type { ActionResult } from '$app/forms';
+import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
+import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
+import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
+import { accept, answerWith, received, refuse, update } from './app-forms.ts';
+import { goto, refreshAll } from './app-navigation.ts';
+import WithToasts from './WithToasts.svelte';
+import { toastsShown } from './toasts.ts';
+
+const SILENCE = { type: 'error', error: { status: 500, message: 'Internal Error' } } as ActionResult;
+const ENDED = { type: 'error', status: 401, error: { status: 401, message: 'Authentication required' } } as ActionResult;
+const SESSION = /^Votre session est terminée\. Connectez-vous dans un nouvel onglet, puis réessayez\. Se connecter ↗$/;
+const CREATED_MAYBE = 'Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.';
+
+/** The answer that is waited for. */
+let reply: (answer: ActionResult) => void;
+const wait = () => answerWith(new Promise((resolve) => (reply = resolve)));
+
+const draw = (component: Component<any>, props: Record<string, unknown>) => render(WithToasts, { component, ...props });
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+/** Whatever the browser would ask to fill first: that is not what is looked at here. */
+function press(name: string) {
+	const pressed = button(name);
+	if (pressed.form) pressed.form.noValidate = true;
+	return fireEvent.click(pressed);
+}
+const type = (label: string | RegExp, value: string) => fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+beforeEach(() => {
+	received.length = 0;
+	for (const asked of [update, goto, refreshAll]) asked.mockClear();
+	accept('Fait');
+});
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe('a talent', () => {
+	const open = () => draw(NewTalent, { data: { categories: [], englishAuto: true }, form: null });
+
+	it('« Ajouter le Talent » pressed twice creates one, and opens the list', async () => {
+		wait();
+		open();
+		await type(/^Prénom/, 'Anna');
+		await press('Ajouter le Talent');
+		await press('Création…');
+		await fireEvent.submit(button('Création…').form!);
+		expect(received.map((form) => form.get('firstName'))).toEqual(['Anna']);
+
+		reply({ type: 'success', status: 200, location: '/', data: { success: 'Talent ajouté' } });
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team'));
+		expect(toastsShown()).toEqual(['Talent ajouté']);
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it('without an answer, keeps the text and says to look first', async () => {
+		answerWith(SILENCE);
+		open();
+		await type(/^Prénom/, 'Anna');
+		await press('Ajouter le Talent');
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(CREATED_MAYBE));
+		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Anna');
+		expect(toastsShown()).toEqual([]);
+		expect(button('Ajouter le Talent')).toBeEnabled();
+	});
+
+	it('says in the window why it was not deleted, and closes it once it is', async () => {
+		draw(TalentsTab, { talents: [{ id: 't1', firstName: 'Anna', lastName: 'Blum', roleEn: '', bioEn: '', published: true }], categories: [] });
+		await fireEvent.click(screen.getAllByTitle('Supprimer')[0]);
+		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le Talent' }));
+		answerWith(ENDED);
+		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
+		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent(SESSION));
+		expect(update).not.toHaveBeenCalled();
+
+		accept('Talent supprimé');
+		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
+		await waitFor(() => expect(toastsShown()).toEqual(['Talent supprimé']));
+		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
+		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+	});
+});
+
+describe('a category', () => {
+	it('says a refusal in the window, with the text still there', async () => {
+		refuse('Ce slug existe déjà.');
+		draw(TalentCategoriesTab, { categories: [], isMobile: false, createDialogOpen: true });
+		await type('Nom d\'affichage', 'Danse');
+		await press('Créer la Catégorie');
+		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Ce slug existe déjà.'));
+		expect(screen.getByLabelText('Nom d\'affichage')).toHaveValue('Danse');
+		expect(update).not.toHaveBeenCalled();
+	});
+});

@@ -11,10 +11,11 @@ export interface Toast {
 	action?: ToastAction;
 }
 
-export interface ToastAction {
-	label: string;
-	run: () => void;
-}
+export type ToastAction = { label: string } & (
+	| { run: () => void; href?: undefined }
+	/** A page to open in a new tab: this one stays as it is. */
+	| { href: string }
+);
 
 export const TOAST_LEVELS = {
 	Info: "info",

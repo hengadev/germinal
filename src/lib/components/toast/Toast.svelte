@@ -32,16 +32,28 @@
 		{#if toast.action}
 			{@const action = toast.action}
 			<!-- Gone at the first tap: the same thing is not asked twice. -->
-			<button
-				type="button"
-				onclick={() => {
-					toastState.remove(toast.id);
-					action.run();
-				}}
-				class="-mb-2 inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-foreground underline underline-offset-4"
-			>
-				{action.label}
-			</button>
+			{#if action.href !== undefined}
+				<a
+					href={action.href}
+					target="_blank"
+					rel="noopener"
+					onclick={() => toastState.remove(toast.id)}
+					class="-mb-2 inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-foreground underline underline-offset-4"
+				>
+					{action.label}
+				</a>
+			{:else}
+				<button
+					type="button"
+					onclick={() => {
+						toastState.remove(toast.id);
+						action.run();
+					}}
+					class="-mb-2 inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-foreground underline underline-offset-4"
+				>
+					{action.label}
+				</button>
+			{/if}
 		{/if}
 	</div>
 	<button

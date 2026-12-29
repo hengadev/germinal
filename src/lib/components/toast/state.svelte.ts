@@ -82,9 +82,9 @@ export function getToastContext() {
  */
 export function setQuietableToastContext(quiet: () => boolean): ToastState {
 	const parent = getToastContext();
-	const add = (level: ToastLevel, title: string, message: string, durationMs?: number) => {
+	const add = (level: ToastLevel, title: string, message: string, durationMs?: number, action?: ToastAction) => {
 		if (quiet() && (level === "success" || level === "error")) return;
-		parent.add(level, title, message, durationMs);
+		parent.add(level, title, message, durationMs, action);
 	};
 	const child: ToastState = {
 		get toasts() {
@@ -95,8 +95,8 @@ export function setQuietableToastContext(quiet: () => boolean): ToastState {
 		},
 		toastToTimeoutMap: parent.toastToTimeoutMap,
 		add,
-		success: (title, message, durationMs) => add("success", title, message, durationMs),
-		error: (title, message, durationMs) => add("error", title, message, durationMs),
+		success: (title, message, durationMs, action) => add("success", title, message, durationMs, action),
+		error: (title, message, durationMs, action) => add("error", title, message, durationMs, action),
 		warning: (title, message, durationMs) => add("warning", title, message, durationMs),
 		info: (title, message, durationMs) => add("info", title, message, durationMs),
 		remove: (id) => parent.remove(id),

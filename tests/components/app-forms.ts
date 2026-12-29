@@ -30,7 +30,7 @@ export function refuse(error: string) {
 export const applyAction = vi.fn(async (_result: ActionResult) => {});
 
 /** The same, for a page that leaves it to SvelteKit: a test says here what the page becomes. */
-export const update = vi.fn(async () => {});
+export const update = vi.fn(async (_options?: { reset?: boolean; navigate?: boolean }) => {});
 
 /** SvelteKit has a format of its own: here the answers of the server are plain JSON. */
 export const deserialize = (text: string): ActionResult => JSON.parse(text);

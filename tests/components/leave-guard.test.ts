@@ -278,7 +278,7 @@ describe('the page of a talent', () => {
 		await fireEvent.input(bio(), { target: { value: 'Nouvelle biographie.' } });
 		answerWith({ type: 'failure', location: '/', status: 400, data: { error: 'Non' } });
 		await press('Mettre à jour le Talent');
-		await waitFor(() => expect(screen.getByRole('listitem', { name: 'Erreur' })).toBeInTheDocument());
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Non'));
 		expect(await leave('/admin/bilan')).toBe(false);
 		await press('Rester');
 

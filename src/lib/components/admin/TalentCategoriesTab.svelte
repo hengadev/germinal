@@ -3,6 +3,9 @@
     import { Tag, Eye, EyeOff, Edit, Trash2, X, Hash } from "@lucide/svelte";
     import type { Snippet } from "svelte";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import SendButton from "#lib/components/admin/SendButton.svelte";
+    import SendProblem from "#lib/components/admin/SendProblem.svelte";
+    import { sending } from "#lib/utils/sending.svelte.ts";
     import Modal from "#lib/components/ui/Modal.svelte";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import { page } from "$app/state";
@@ -70,52 +73,42 @@
     let editSortOrder = $state("0");
     let editPublished = $state(true);
 
-    // Why the server refused the open window: written in it until the next try,
-    // because a toast would be gone before the mistake is corrected.
-    let refused = $state<string | null>(null);
-
-    $effect(() => {
-        if (createDialogOpen || editDialogOpen) refused = null;
+    const create = sending({
+        says: 'once',
+        reset: false,
+        done: ({ success }) => {
+            createDialogOpen = false;
+            resetCreateForm();
+            toast.success("Succès", success ?? 'Catégorie créée');
+        },
+    });
+    const edit = sending({
+        says: 'text',
+        reset: false,
+        done: ({ success }) => {
+            editDialogOpen = false;
+            toast.success("Succès", success ?? 'Catégorie mise à jour');
+        },
+    });
+    const remove = sending({
+        says: 'button',
+        reset: false,
+        done: ({ success }) => {
+            deleteDialogOpen = false;
+            toast.success("Succès", success ?? 'Catégorie supprimée');
+        },
     });
 
-    function createCatEnhance() {
-        refused = null;
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                createDialogOpen = false;
-                resetCreateForm();
-                toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie créée');
-            } else if (result.type === 'failure') {
-                refused = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-            }
-            await update({ reset: false });
-        };
-    }
-
-    function editCatEnhance() {
-        refused = null;
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                editDialogOpen = false;
-                toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie mise à jour');
-            } else if (result.type === 'failure') {
-                refused = (result.data as { error?: string })?.error ?? 'Une erreur est survenue';
-            }
-            await update({ reset: false });
-        };
-    }
-
-    function deleteCatEnhance() {
-        return async ({ result, update }: { result: import('$app/forms').ActionResult; update: (opts?: { reset?: boolean }) => Promise<void> }) => {
-            if (result.type === 'success') {
-                deleteDialogOpen = false;
-                toast.success("Succès", (result.data as { success?: string })?.success ?? 'Catégorie supprimée');
-            } else if (result.type === 'failure') {
-                toast.error("Erreur", (result.data as { error?: string })?.error ?? 'Une erreur est survenue');
- }
- await update({ reset: false });
- };
- }
+    // What went wrong stays in its window until the next try, or the next opening.
+    $effect(() => {
+        if (createDialogOpen) create.clear();
+    });
+    $effect(() => {
+        if (editDialogOpen) edit.clear();
+    });
+    $effect(() => {
+        if (deleteDialogOpen) remove.clear();
+    });
 
  function resetCreateForm() {
  createName = "";
@@ -211,12 +204,6 @@
  <input id="editTCatSortOrder" name="sortOrder" type="number" bind:value={editSortOrder} min="0"
  class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  {/if}
-{/snippet}
-
-{#snippet refusal(spacing = "")}
-    {#if refused}
-        <p role="alert" class="{spacing} bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm font-medium">{refused}</p>
-    {/if}
 {/snippet}
 
 {#snippet field(name: string, label: string, inputSnippet: InputSnippet, error: string | null)}
@@ -388,7 +375,7 @@
  </div>
  <p class="text-muted-foreground text-sm">Créer une nouvelle catégorie de talent</p>
  </div>
- <form method="POST" action="?/createCategory" use:enhance={createCatEnhance} class="grid gap-4 pt-4">
+ <form method="POST" action="?/createCategory" use:enhance={create.enhance} class="grid gap-4 pt-4">
  <div class="grid grid-cols-1 gap-4 w-full pt-6">
  {@render field("name", "Nom", createInput, null)}
  {@render field("displayNameFr", "Nom d'affichage", createInput, null)}
@@ -407,18 +394,18 @@
  </div>
  </div>
  </div>
- {@render refusal()}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (createDialogOpen = false)}
  class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <button type="submit"
- class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Créer la Catégorie</button>
+ <SendButton busy={create.busy} doing="Création…"
+ class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Créer la Catégorie</SendButton>
  </div>
+ <SendProblem problem={create.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
  </form>
  </Drawer>
 {:else}
  <Modal bind:isOpen={createDialogOpen} title="Créer une Nouvelle Catégorie" description="Créer une nouvelle catégorie de talent">
- <form method="POST" action="?/createCategory" use:enhance={createCatEnhance}>
+ <form method="POST" action="?/createCategory" use:enhance={create.enhance}>
  <div class="grid grid-cols-2 gap-4 w-full pt-6">
  <div class="col-span-2">{@render field("name", "Nom", createInput, null)}</div>
  <div class="col-span-2">{@render field("displayNameFr", "Nom d'affichage", createInput, null)}</div>
@@ -437,13 +424,13 @@
  <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
  </div>
  </div>
- {@render refusal("mt-4")}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (createDialogOpen = false)}
  class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
- <button type="submit"
- class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Créer la Catégorie</button>
+ <SendButton busy={create.busy} doing="Création…"
+ class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Créer la Catégorie</SendButton>
  </div>
+ <SendProblem problem={create.problem} />
  </form>
  </Modal>
 {/if}
@@ -460,7 +447,7 @@
  </div>
  <p class="text-muted-foreground text-sm">Mettre à jour les détails de la catégorie</p>
  </div>
- <form method="POST" action="?/updateCategory" use:enhance={editCatEnhance} class="grid gap-4 pt-4">
+ <form method="POST" action="?/updateCategory" use:enhance={edit.enhance} class="grid gap-4 pt-4">
  <input type="hidden" name="id" value={selectedCategory?.id} />
  <div class="grid grid-cols-1 gap-4 w-full pt-6">
  {@render field("name", "Nom", editInput, null)}
@@ -480,18 +467,18 @@
  </div>
  </div>
  </div>
- {@render refusal()}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (editDialogOpen = false)}
  class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <button type="submit"
- class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Enregistrer les Modifications</button>
+ <SendButton busy={edit.busy} doing="Enregistrement…"
+ class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">Enregistrer les Modifications</SendButton>
  </div>
+ <SendProblem problem={edit.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
  </form>
  </Drawer>
 {:else}
  <Modal bind:isOpen={editDialogOpen} title="Modifier la Catégorie" description="Mettre à jour les détails de la catégorie">
- <form method="POST" action="?/updateCategory" use:enhance={editCatEnhance}>
+ <form method="POST" action="?/updateCategory" use:enhance={edit.enhance}>
  <input type="hidden" name="id" value={selectedCategory?.id} />
  <div class="grid grid-cols-2 gap-4 w-full pt-6">
  <div class="col-span-2">{@render field("name", "Nom", editInput, null)}</div>
@@ -511,13 +498,13 @@
  <p class="text-xs text-muted-foreground">Afficher cette catégorie sur le site web</p>
  </div>
  </div>
- {@render refusal("mt-4")}
  <div class="flex w-full justify-end gap-3 pt-2">
  <button type="button" onclick={() => (editDialogOpen = false)}
  class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
- <button type="submit"
- class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Enregistrer les Modifications</button>
+ <SendButton busy={edit.busy} doing="Enregistrement…"
+ class="px-6 py-2.5 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium">Enregistrer les Modifications</SendButton>
  </div>
+ <SendProblem problem={edit.problem} />
  </form>
  </Modal>
 {/if}
@@ -537,28 +524,30 @@
  </p>
  </div>
  <div class="pt-4">
- <form method="POST" action="?/deleteCategory" use:enhance={deleteCatEnhance}>
+ <form method="POST" action="?/deleteCategory" use:enhance={remove.enhance}>
  <input type="hidden" name="id" value={selectedCategory?.id} />
  <div class="flex w-full justify-end gap-3">
  <button type="button" onclick={() => (deleteDialogOpen = false)}
  class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">Annuler</button>
- <button type="submit"
- class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">Supprimer</button>
+ <SendButton busy={remove.busy} doing="Suppression…"
+ class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">Supprimer</SendButton>
  </div>
+ <SendProblem problem={remove.problem} />
  </form>
  </div>
  </Drawer>
 {:else}
  <Modal bind:isOpen={deleteDialogOpen} title="Supprimer la Catégorie"
  description="Êtes-vous sûr de vouloir supprimer '{selectedCategory?.displayNameEn}' ? Cette action ne peut pas être annulée.">
-        <form method="POST" action="?/deleteCategory" use:enhance={deleteCatEnhance} class="mt-6">
+        <form method="POST" action="?/deleteCategory" use:enhance={remove.enhance} class="mt-6">
             <input type="hidden" name="id" value={selectedCategory?.id} />
             <div class="flex w-full justify-end gap-3">
                 <button type="button" onclick={() => (deleteDialogOpen = false)}
                     class="px-6 py-2.5 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium">Annuler</button>
-                <button type="submit"
-                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">Supprimer</button>
+                <SendButton busy={remove.busy} doing="Suppression…"
+                    class="px-6 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium">Supprimer</SendButton>
             </div>
+            <SendProblem problem={remove.problem} />
         </form>
     </Modal>
 {/if}
