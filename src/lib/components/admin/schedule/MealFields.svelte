@@ -79,6 +79,9 @@
 		menusOnly?: boolean;
 	} = $props();
 
+	// A mention, not a check: an open capacity is a choice.
+	const unlimited = $derived(value.capacity === null && words.venueCapacity == null && !mixed('capacity'));
+
 	const NEW_MENU = '__new__';
 	const NEW_DRINKS = '__new_drinks__';
 
@@ -306,6 +309,9 @@
 								<X size={14} />
 							</button>
 						</span>
+						{#if unlimited}
+							<span class="-ml-1 mr-1 text-xs text-foreground-alt">Sans limite de places</span>
+						{/if}
 					{/each}
 					<button
 						type="button"
