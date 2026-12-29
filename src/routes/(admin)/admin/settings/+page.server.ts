@@ -4,6 +4,8 @@ import { env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { senderEmailSchema } from '#lib/server/validators/site-settings.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
 /** The addresses set on the server: the sender without another one, and where replies go. */
 const addresses = () => ({ defaultSender: env.SMTP_FROM_EMAIL, contactEmail: env.CONTACT_EMAIL });
@@ -19,12 +21,15 @@ export const load: PageServerLoad = async ({ locals }) => {
     const maintenanceForcedByEnv = env.MAINTENANCE_MODE;
 
     if (env.USE_MOCK_DATA) {
-        return { settings: null, maintenanceForcedByEnv, ...addresses() };
+        return { settings: null, spotlightTitle: null, maintenanceForcedByEnv, ...addresses() };
     }
 
     const { getSiteSettings } = await import('#lib/server/services/site-settings.ts');
-    const settings = await getSiteSettings();
-    return { settings, maintenanceForcedByEnv, ...addresses() };
+    const { getSpotlightEvent } = await import('#lib/server/services/events.ts');
+    const [settings, spotlight] = await Promise.all([getSiteSettings(), getSpotlightEvent()]);
+    // « À la une » takes the place of both on the home page.
+    const spotlightTitle = spotlight ? adminEventTitle(spotlight) : null;
+    return { settings, spotlightTitle, maintenanceForcedByEnv, ...addresses() };
 };
 
 async function saveSender(senderEmail: string | null, adminId: string) {
@@ -45,84 +50,39 @@ async function saveSender(senderEmail: string | null, adminId: string) {
     });
 }
 
+/** A photo or a video that has arrived is made the home page's (`MediaUpload` sent it). */
+async function keepHero(request: Request, locals: App.Locals, siteRole: 'hero_image' | 'hero_video') {
+    requireAdmin(locals);
+    if (env.USE_MOCK_DATA) return fail(400, { error: 'Indisponible avec les données de démonstration.' });
+
+    const mediaId = String((await request.formData()).get('mediaId') ?? '');
+
+    try {
+        const { setHeroMedia } = await import('#lib/server/services/site-settings.ts');
+        if (!isUuid(mediaId) || !(await setHeroMedia(siteRole, mediaId))) {
+            return fail(400, { error: 'Ce fichier n’est plus là. Choisissez-le à nouveau.' });
+        }
+
+        const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
+        await recordAuditLog({
+            adminId: locals.user!.id,
+            action: 'settings.update',
+            entityType: 'settings',
+            entityId: 'site_settings',
+            metadata: { field: siteRole === 'hero_image' ? 'heroImage' : 'heroVideo' },
+        });
+
+        return { success: true };
+    } catch (err) {
+        logger.error({ err }, '[Settings] Failed to keep the home page file');
+        return fail(500, { error: NOT_SAVED });
+    }
+}
+
 export const actions: Actions = {
-    uploadHeroImage: async ({ request, locals }) => {
-        requireAdmin(locals);
-        if (env.USE_MOCK_DATA) return fail(400, { error: 'Indisponible avec les données de démonstration.' });
+    keepHeroImage: async ({ request, locals }) => keepHero(request, locals, 'hero_image'),
 
-        const formData = await request.formData();
-        const file = formData.get('file') as File | null;
-
-        if (!file || file.size === 0) {
-            return fail(400, { error: 'Choisissez un fichier.' });
-        }
-
-        if (file.size > env.MAX_FILE_SIZE) {
-            return fail(400, { error: `Le fichier dépasse la taille maximale de ${Math.round(env.MAX_FILE_SIZE / 1024 / 1024)} Mo.` });
-        }
-
-        if (!env.ALLOWED_IMAGE_TYPES.includes(file.type)) {
-            return fail(400, { error: `Ce type de fichier n’est pas accepté (${file.type}).` });
-        }
-
-        try {
-            const { updateHeroImage } = await import('#lib/server/services/site-settings.ts');
-            await updateHeroImage(file);
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'heroImage' },
-            });
-
-            return { success: true };
-        } catch (err) {
-            logger.error({ err }, '[Settings] Failed to upload hero image');
-            return fail(500, { error: 'L’envoi du fichier n’a pas abouti.' });
-        }
-    },
-
-    uploadHeroVideo: async ({ request, locals }) => {
-        requireAdmin(locals);
-        if (env.USE_MOCK_DATA) return fail(400, { error: 'Indisponible avec les données de démonstration.' });
-
-        const formData = await request.formData();
-        const file = formData.get('file') as File | null;
-
-        if (!file || file.size === 0) {
-            return fail(400, { error: 'Choisissez un fichier.' });
-        }
-
-        if (file.size > env.MAX_FILE_SIZE) {
-            return fail(400, { error: `Le fichier dépasse la taille maximale de ${Math.round(env.MAX_FILE_SIZE / 1024 / 1024)} Mo.` });
-        }
-
-        if (!env.ALLOWED_VIDEO_TYPES.includes(file.type)) {
-            return fail(400, { error: `Ce type de fichier n’est pas accepté (${file.type}).` });
-        }
-
-        try {
-            const { updateHeroVideo } = await import('#lib/server/services/site-settings.ts');
-            await updateHeroVideo(file);
-
-            const { recordAuditLog } = await import('#lib/server/services/audit-log.ts');
-            await recordAuditLog({
-                adminId: locals.user!.id,
-                action: 'settings.update',
-                entityType: 'settings',
-                entityId: 'site_settings',
-                metadata: { field: 'heroVideo' },
-            });
-
-            return { success: true };
-        } catch (err) {
-            logger.error({ err }, '[Settings] Failed to upload hero video');
-            return fail(500, { error: 'L’envoi du fichier n’a pas abouti.' });
-        }
-    },
+    keepHeroVideo: async ({ request, locals }) => keepHero(request, locals, 'hero_video'),
 
     clearHeroImage: async ({ locals }) => {
         requireAdmin(locals);

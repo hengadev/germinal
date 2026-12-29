@@ -4,6 +4,7 @@ import EventPage from '../../src/routes/(admin)/admin/events/[id]/+page.svelte';
 import { accept, answerWith, received, refuse } from './app-forms.ts';
 import { leaveFor, refreshAll } from './app-navigation.ts';
 import WithToasts from './WithToasts.svelte';
+import { choose, FakeUpload, fakeUploads, file } from './fake-uploads.ts';
 
 const seating = (id: string) => ({
 	id,
@@ -714,5 +715,50 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(days()).toEqual(['2099-12-27', '2099-12-28', '2099-12-30']);
 		expect(prices()).toHaveProperty('original-2099-12-30', 7200);
 		expect(field('titleFr')).toHaveValue('Table de printemps');
+	});
+});
+
+describe('a photo of an Event on its way', () => {
+	beforeEach(() => {
+		fakeUploads();
+		received.length = 0;
+		answerWith({ type: 'success', location: '/', status: 200, data: { success: true } });
+		server.mockImplementation(async () => Response.json([]));
+		vi.stubGlobal('fetch', server);
+		server.mockClear();
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	const cover = () => document.querySelector('input[type="file"]')!;
+	async function send() {
+		await choose(cover(), file('a.jpg'));
+		await waitFor(() => expect(FakeUpload.sent).toHaveLength(1));
+	}
+
+	it('is asked about before a Draft is left, which is not deleted as empty', async () => {
+		open(copy);
+		await send();
+		expect(leaveFor('/admin/events')).toBe(false);
+		await waitFor(() => expect(screen.getByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeVisible());
+		expect(asked().filter((request) => request.includes('/leave'))).toEqual([]);
+	});
+
+	it('is kept by a Draft once it has arrived', async () => {
+		open(copy);
+		await send();
+		FakeUpload.sent[0].arrive('m1');
+		await waitFor(() => expect(received.map((sent) => sent.get('coverMediaId'))).toContain('m1'), { timeout: 5000 });
+	}, 10_000);
+
+	it('makes « Enregistrer » of a published Event wait', async () => {
+		open(original);
+		await type('titleFr', 'Table d’été');
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled());
+		await send();
+		expect(screen.getByRole('button', { name: 'Envoi de la photo…' })).toBeDisabled();
+		FakeUpload.sent[0].arrive('m1');
+		await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled());
 	});
 });
