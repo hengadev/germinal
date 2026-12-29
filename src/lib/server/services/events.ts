@@ -204,6 +204,15 @@ export async function getEventById(id: string, options: { withInternalNotes?: bo
   return event;
 }
 
+/** The French name of the Spotlight, when it is another Event than `id`. */
+export async function getOtherSpotlight(id: string) {
+  const [other] = await db.select({ titleFr: events.titleFr, titleEn: events.titleEn })
+    .from(events)
+    .where(and(eq(events.isSpotlight, true), ne(events.id, id)))
+    .limit(1);
+  return other ?? null;
+}
+
 /** The Spotlight as any public page sees it: its Event row with its
  * published Seatings, without its Practical Info (issue 040) or its
  * Internal Notes (PUBLIC_EVENT_COLUMNS, issue 039). */

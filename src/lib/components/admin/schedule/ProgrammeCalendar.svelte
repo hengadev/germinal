@@ -17,11 +17,19 @@
 		programme,
 		selected = $bindable([]),
 		editable = true,
+		reserved = {},
 	}: {
 		programme: Programme;
 		selected?: string[];
 		editable?: boolean;
+		/** Confirmed Reservations to come, by Day: the limits, known before editing. */
+		reserved?: Record<string, number>;
 	} = $props();
+
+	const booked = (date: string) => {
+		const count = reserved[date] ?? 0;
+		return count === 0 ? '' : `, ${count} réservation${count > 1 ? 's' : ''}`;
+	};
 
 	// Opens on the Event's first month, or this month for a new Event.
 	const start = untrack(() => programme.days[0]) ?? new Date().toISOString().slice(0, 10);
@@ -232,7 +240,7 @@
 					role="button"
 					tabindex={isDay || editable ? 0 : -1}
 					aria-pressed={isDay && selected.includes(date)}
-					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}"
+					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}{booked(date)}"
 					onpointerdown={(e) => down(date, e)}
 					onpointerenter={() => {
 						hovered = date;
@@ -248,11 +256,15 @@
 					}}
 					class="group relative h-11 sm:h-12 rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-1 {cellClass(date)}"
 				>
-					<span class="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums {date === today ? 'underline underline-offset-2' : ''}">
+					<span class="absolute inset-0 flex items-center justify-center {reserved[date] ? 'pb-3' : ''} text-sm font-semibold tabular-nums {date === today ? 'underline underline-offset-2' : ''}">
 						{Number(date.slice(8))}
 					</span>
+					{#if reserved[date]}
+						<!-- Said in full in the cell's name. -->
+						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-[9px] min-[360px]:text-[10px] sm:text-[11px] leading-none tabular-nums">{reserved[date]} rés.</span>
+					{/if}
 					{#if isDay && programme.isCustom(date)}
-						<span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+						<span class="absolute {reserved[date] ? 'top-1 left-1.5' : 'bottom-1.5 left-1/2 -translate-x-1/2'} size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 					{/if}
 					{#if isDay && editable}
 						<button
