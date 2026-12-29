@@ -105,15 +105,16 @@ export async function askForLink({ request, getClientAddress, locals }: RequestE
 		return fail(429, { error: `Trop de demandes. Réessayez dans ${minutes} minute${minutes > 1 ? 's' : ''}.` });
 	}
 
-	const typed = (await request.formData()).get('email');
-	const email = normaliseEmail(typeof typed === 'string' ? typed : '');
+	const given = (await request.formData()).get('email');
+	const typed = typeof given === 'string' ? given : '';
+	const email = normaliseEmail(typed);
 	if (!email) return fail(400, { error: 'Indiquez votre adresse email.', field: 'email' });
 	if (!isEmailAddress(email)) return fail(400, { error: INVALID_EMAIL, field: 'email' });
 
 	if (!env.USE_MOCK_DATA) {
 		const app = locals.isAdminDomain ? 'admin' : 'staff';
 		setTimeout(() => {
-			sendForgottenLink(email, app).catch((error) => logger.error({ reason: nameOfError(error) }, 'A forgotten password got no link'));
+			sendForgottenLink(typed, app).catch((error) => logger.error({ reason: nameOfError(error) }, 'A forgotten password got no link'));
 		}, AFTER_THE_ANSWER_MS);
 	}
 	return { sent: FORGOTTEN };

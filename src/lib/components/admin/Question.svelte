@@ -11,8 +11,12 @@
 		says?: Says;
 		/** Said by a toast when the server gives no words of its own. */
 		saved?: string;
-		/** Once it is done: what the page has left to do. */
-		done?: () => unknown;
+		/** Once it is done: what the page has left to do, with what the server answered. */
+		done?: (answer: Record<string, any>) => unknown;
+		/** Refused because what it said is no longer so: the question to ask in its place. */
+		again?: (answer: Record<string, any>) => Asked | undefined;
+		/** The page has words of its own for its `form`: it is read again without it, once `done` is over. */
+		onlyRead?: boolean;
 		/** Nothing is taken away: the button is not red. */
 		plain?: boolean;
 	} & (
@@ -34,6 +38,7 @@
 	 */
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { rowButton } from '#lib/actions/focus-back.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
@@ -50,23 +55,31 @@
 	/** What is left to do of the question that has been answered: another may be asked meanwhile. */
 	let rest = async () => {};
 
-	function done({ message, success }: Record<string, any>) {
-		const { done: then, saved = '' } = asked!;
+	function done(answer: Record<string, any>) {
+		const { message, success } = answer;
+		const { done: then, saved = '', onlyRead = false } = asked!;
 		const back = goBack;
 		isOpen = false;
 		toast.success('Succès', message ?? (typeof success === 'string' ? success : saved));
 		rest = async () => {
-			await then?.();
+			await then?.(answer);
+			if (onlyRead) await refreshAll();
 			await tick();
 			if (!isOpen) back();
 		};
+		return !onlyRead;
 	}
 
 	const send = sending({
 		says: () => asked?.says ?? 'button',
 		reason: ({ error }, status) => (asked?.action !== undefined || asked?.saysWhy || status < 500 ? error : undefined),
 		done,
-		after: () => rest()
+		after: () => rest(),
+		// Said all the same, under the new question.
+		failed: (_problem, answer) => {
+			const next = answer && asked?.again?.(answer);
+			if (next) asked = next;
+		}
 	});
 
 	/** `from`: the button that asks, where the keyboard goes back. */

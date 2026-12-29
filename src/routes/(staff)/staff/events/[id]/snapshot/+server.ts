@@ -7,6 +7,8 @@ import { dayIsOverAt } from '#lib/staff/access.ts';
 import { getStaffEventAccess } from '#lib/server/services/staff-portal.ts';
 import { getDayGuestList } from '#lib/server/services/day-guest-list.ts';
 import { scanParty } from '#lib/server/services/scan-party.ts';
+import { signedInMark } from '#lib/server/signed-in-mark.ts';
+import { adminEventTitle } from '#lib/utils/event-text.ts';
 
 /**
  * Issue 060 — the Day's snapshot for the phone: every party of the Day,
@@ -18,7 +20,7 @@ import { scanParty } from '#lib/server/services/scan-party.ts';
  * The phone is the person's own: the text of a diet never goes there, whatever they may
  * read, and the copy says until when, and by whom, it may be read.
  */
-export const GET = async ({ locals, params }) => {
+export const GET = async ({ locals, params, url }) => {
 	if (!locals.user) throw error(401, 'Non authentifié');
 
 	const access = await getStaffEventAccess(locals.user, params.id);
@@ -50,6 +52,13 @@ export const GET = async ({ locals, params }) => {
 
 	const copy = {
 		account: locals.user.id,
+		// What the page that opens without a server cannot ask it: whether this person is still
+		// signed in, their name, the Event's, and how they let guests in.
+		signedInMark: signedInMark(url, locals.user.id),
+		firstName: locals.user.firstName,
+		title: adminEventTitle(access.event),
+		scans: access.can('scan_check_in'),
+		admitsByHand: access.can('manual_check_in'),
 		day: list.day,
 		// An instant: the phone may be in another Time Zone than the Event.
 		endsAt: dayIsOverAt(list.day, access.event.timeZone).toISOString(),

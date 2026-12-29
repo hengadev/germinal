@@ -3,7 +3,8 @@
 	 * Les raccourcis de l'en-tête du portail Staff, utilisables dès
 	 * l'ouverture de l'app (comme l'en-tête de l'admin bancpublic) : « + »
 	 * pour une Nouvelle réservation, et un menu ⋮ — ce qui touche à l'app
-	 * (Actualiser, l'installer, le thème, et sur téléphone Se déconnecter),
+	 * (Actualiser, l'installer, le thème, et sur téléphone Espace Admin pour un
+	 * admin et Se déconnecter),
 	 * avec Fermer aux réservations et Ajouter un walk-in tant que le ⋮ de
 	 * l'événement à l'écran ne les offre pas.
 	 *
@@ -13,7 +14,7 @@
 	 * l'événement, issues 038–040).
 	 */
 	import { DropdownMenu } from 'bits-ui';
-	import { EllipsisVertical, Download, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
+	import { EllipsisVertical, Download, LayoutDashboard, LoaderCircle, Lock, LogOut, Moon, Plus, RefreshCw, Sun, UserPlus } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { adminDarkMode } from '#lib/stores/adminDarkMode.svelte.ts';
 	import { openSpotForm } from '#lib/components/staff/event-menu/spot-form.svelte.ts';
@@ -23,7 +24,7 @@
 	import { pickEvent, type PickableEvent } from './event-picker.svelte';
 	import { signOut } from '#lib/staff/offline/sign-out.svelte.ts';
 	import { withoutReload } from '#lib/pwa/new-version.svelte.ts';
-	import { openPage, refreshPage } from '#lib/staff/offline/pages.ts';
+	import { leaveApp, openPage, refreshPage } from '#lib/staff/offline/pages.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { runFromMenu, take } from '#lib/actions/focus-back.ts';
 	import { eventMenuEntries, type EventPageData } from '#lib/components/staff/event-menu/event-menu-entries.ts';
@@ -32,8 +33,10 @@
 	let {
 		targets,
 		/** Sur un ordinateur, « Se déconnecter » est dans le menu de gauche, toujours en vue. */
-		signsOut = false
-	}: { targets: HeaderActionTargets; signsOut?: boolean } = $props();
+		signsOut = false,
+		/** « Espace Admin », pour un admin. Sur un ordinateur, il est dans le menu de gauche. */
+		adminHref = null
+	}: { targets: HeaderActionTargets; signsOut?: boolean; adminHref?: string | null } = $props();
 
 	const toast = getToastContext();
 	const isDark = $derived(adminDarkMode.get());
@@ -166,6 +169,25 @@
 				</DropdownMenu.Item>
 				{#if signsOut}
 					<DropdownMenu.Separator class="-mx-1 my-1 h-px bg-border" />
+					{#if adminHref}
+						<DropdownMenu.Item class={ITEM}>
+							{#snippet child({ props })}
+								<a
+									{...props}
+									href={adminHref}
+									data-sveltekit-reload
+									onclick={(event) => {
+										// The menu's own first: it closes.
+										(props.onclick as (event: MouseEvent) => void)(event);
+										leaveApp(event, toast);
+									}}
+								>
+									<LayoutDashboard class="size-4" aria-hidden="true" />
+									Espace Admin
+								</a>
+							{/snippet}
+						</DropdownMenu.Item>
+					{/if}
 					<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = () => signOut(toast, () => logoutForm?.requestSubmit()))}>
 						<LogOut class="size-4" aria-hidden="true" />
 						Se déconnecter

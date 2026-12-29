@@ -255,11 +255,13 @@ export class EditorSaveController {
 		this.emit();
 	}
 
-	/** A field of tab `id` lost focus: a draft saves it at once. */
+	/** A field of tab `id` lost focus, and may have written its value as it was
+	 * left (a Seating's time): a draft saves it at once. */
 	blurred(id: string): void {
 		const entry = this.tabs.get(id);
-		if (!entry || !this.autosaves(entry)) return;
+		if (!entry) return;
 		this.changed(id);
+		if (!this.autosaves(entry)) return;
 		// A change waiting for its idle time goes now.
 		for (const each of this.withFollowers(id)) {
 			const waiting = this.tabs.get(each);
