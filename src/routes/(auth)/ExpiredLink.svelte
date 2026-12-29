@@ -3,6 +3,8 @@
 	old, already used, or replaced by a newer one.
 -->
 <script lang="ts">
+	import { LINK_LASTS } from '#lib/utils/password-links.ts';
+
 	interface Props {
 		/** Who can send a new link, for example « un administrateur ». */
 		askWho: string;
@@ -14,7 +16,9 @@
 
 <div class="text-center">
 	<h1 class="text-2xl font-bold text-foreground text-balance">Ce lien ne fonctionne plus</h1>
-	<p class="text-foreground-alt mt-2 text-balance">Un lien est valable 24 heures et ne sert qu’une fois.</p>
+	<p class="text-foreground-alt mt-2 text-balance">
+		Une invitation est valable {LINK_LASTS.invitation.said}, un lien pour un nouveau mot de passe {LINK_LASTS.password.said}. Un lien ne sert qu’une fois.
+	</p>
 </div>
 
 <div class="mt-8 divide-y divide-border-card border-t border-border-card">

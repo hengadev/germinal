@@ -4,6 +4,7 @@ import { env } from '../env';
 import { staffLink } from '../app-urls.ts';
 import { logger } from '#lib/server/logger.ts';
 import { formatCurrency } from '#lib/utils/currency.ts';
+import { LINK_LASTS } from '#lib/utils/password-links.ts';
 import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { textablePhone } from '#lib/utils/phone.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
@@ -375,7 +376,7 @@ export async function sendStaffInviteSMS(options: {
 		options.phone,
 		`Germinal : bonjour ${options.firstName}, votre compte staff est ouvert.
 
-Choisissez votre mot de passe (lien valable 24 heures) : ${resetUrl}
+Choisissez votre mot de passe (lien valable ${LINK_LASTS.invitation.said}) : ${resetUrl}
 
 Ensuite, connectez-vous ici : ${staffLink('/staff')}`
 	);

@@ -15,7 +15,7 @@ async function expectRejectedWith(promise: unknown, status: number) {
 const staffUser = { id: '1', email: 'a@a.com', role: 'staff', createdAt: new Date() };
 
 describe('team-management and task-assignment admin APIs — staff is no longer permitted', () => {
-	// --- Team-management endpoints (create/deactivate/reset-password/generate-password) ---
+	// --- Team-management endpoints (create/deactivate/reset-password) ---
 
 	it('team staff list (GET /api/admin/team/staff) rejects a staff-role session (was previously allowed)', async () => {
 		const { GET } = await import('../../../src/routes/api/admin/team/staff/+server');
@@ -36,11 +36,6 @@ describe('team-management and task-assignment admin APIs — staff is no longer 
 			POST!({ locals: { user: staffUser }, request: new Request('http://x', { method: 'POST' }) } as any),
 			403,
 		);
-	});
-
-	it('generate-password (GET /api/admin/team/staff/generate-password) rejects a staff-role session', async () => {
-		const { GET } = await import('../../../src/routes/api/admin/team/staff/generate-password/+server');
-		await expectRejectedWith(GET!({ locals: { user: staffUser } } as any), 403);
 	});
 
 	it('reset-password (POST /api/admin/team/staff/reset-password) rejects a staff-role session', async () => {

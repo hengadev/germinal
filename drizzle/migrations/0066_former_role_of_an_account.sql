@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "former_role" "user_role";

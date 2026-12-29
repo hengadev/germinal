@@ -3,15 +3,16 @@
  * the two apps: « Changer le mot de passe », and the page that a link by email opens.
  */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { and, eq, gt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { users } from '#lib/server/db/schema.ts';
 import { env } from '#lib/server/env.ts';
 import { hashPassword, verifyPassword, verifyPasswordMock } from '#lib/server/auth.ts';
 import { getSessionCookieName } from '#lib/server/hostname.ts';
 import { loginFor } from '#lib/server/login-return.ts';
+import { useLink, whatLinkOpens } from '#lib/server/services/team-accounts.ts';
 import { revokeUserSessions } from '#lib/server/session.ts';
-import { hashResetToken } from '#lib/server/utils/password.ts';
+import { LINK_LASTS } from '#lib/utils/password-links.ts';
 import { passwordProblems, type PasswordProblems } from '#lib/utils/password-rules.ts';
 
 const refuse = (problems: PasswordProblems) => fail(400, { problems });
@@ -49,26 +50,23 @@ export async function changePassword({ request, locals, cookies, url }: RequestE
 
 	await db
 		.update(users)
-		.set({ passwordHash: await hashPassword(typed.newPassword), updatedAt: new Date() })
+		.set({
+			passwordHash: await hashPassword(typed.newPassword),
+			// An invitation, or a link asked for before, is of no use any more.
+			passwordResetToken: null,
+			passwordResetExpires: null,
+			updatedAt: new Date(),
+		})
 		.where(eq(users.id, user.id));
 	await revokeUserSessions(user.id, { except: cookies.get(getSessionCookieName(url.hostname)) });
 
 	return { success: true, message: 'Mot de passe mis à jour.' };
 }
 
-/** The account that a link was sent to, as long as the link works. */
-async function accountOf(token: string) {
-	const [user] = await db
-		.select()
-		.from(users)
-		.where(and(eq(users.passwordResetToken, hashResetToken(token)), gt(users.passwordResetExpires, new Date())))
-		.limit(1);
-	return user;
-}
-
-/** Whether the link that opens the page still works. Opening it does not use it up. */
-export async function linkWorks(token: string): Promise<boolean> {
-	return (await accountOf(token)) !== undefined;
+/** What the page of a link shows: whether it works, and for how long such a link does. */
+export async function linkPage(token: string): Promise<{ valid: boolean; lasts?: string }> {
+	const kind = await whatLinkOpens(token);
+	return kind ? { valid: true, lasts: LINK_LASTS[kind].said } : { valid: false };
 }
 
 /** The password chosen on the page of a link: the link is used up, and every session of the account ends. */
@@ -77,19 +75,7 @@ export async function choosePassword({ request, params }: RequestEvent<{ token: 
 	const problems = passwordProblems({ newPassword, confirmPassword });
 	if (Object.keys(problems).length > 0) return refuse(problems);
 
-	const user = await accountOf(params.token);
-	if (!user) return fail(410, { expired: true });
-
-	await db
-		.update(users)
-		.set({
-			passwordHash: await hashPassword(newPassword),
-			passwordResetToken: null,
-			passwordResetExpires: null,
-			updatedAt: new Date(),
-		})
-		.where(eq(users.id, user.id));
-	await revokeUserSessions(user.id);
-
-	return { success: true };
+	// Read first: a link that does not work costs no hash.
+	const works = (await whatLinkOpens(params.token)) !== null && (await useLink(params.token, await hashPassword(newPassword)));
+	return works ? { success: true } : fail(410, { expired: true });
 }

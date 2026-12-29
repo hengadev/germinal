@@ -117,7 +117,7 @@ describe('a question whose action is a request', () => {
 	const staff = { id: 's1', email: 'ana@example.com', firstName: 'Ana', lastName: 'Blum', phone: null, role: 'staff', createdAt: '2026-10-01T10:00:00Z' };
 
 	it('sends nothing before « Envoyer l’email », then once, and gives the keyboard back', async () => {
-		let answer = Response.json({ error: 'User not found' }, { status: 404 });
+		let answer = Response.json({ error: 'Compte introuvable' }, { status: 404 });
 		const fetched = vi.fn(async (_url: string, init?: RequestInit) => (init?.method === 'POST' ? answer : Response.json([staff])));
 		vi.stubGlobal('fetch', fetched);
 		const posted = () => fetched.mock.calls.filter(([, init]) => init?.method === 'POST');
@@ -129,7 +129,7 @@ describe('a question whose action is a request', () => {
 		expect(posted()).toEqual([]);
 
 		await press('Envoyer l’email');
-		await waitFor(() => expect(asked().getByRole('alert')).toHaveTextContent('User not found'));
+		await waitFor(() => expect(asked().getByRole('alert')).toHaveTextContent('Compte introuvable'));
 
 		answer = Response.json({ success: 'Email envoyé à ana@example.com' });
 		await press('Envoyer l’email');

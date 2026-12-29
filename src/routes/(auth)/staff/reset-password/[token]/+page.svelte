@@ -33,7 +33,7 @@
 					<p class="text-foreground-alt mt-2 text-balance">Créez un nouveau mot de passe pour accéder au portail staff</p>
 				</div>
 				<PasswordForm {form} action="Définir le mot de passe" />
-				<p class="mt-6 text-xs text-center text-foreground-alt">Ce lien est valable 24 heures après son envoi.</p>
+				<p class="mt-6 text-xs text-center text-foreground-alt">Ce lien est valable {data.lasts} après son envoi.</p>
 			{/if}
 		</div>
 	</div>

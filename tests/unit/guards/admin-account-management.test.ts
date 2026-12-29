@@ -111,7 +111,7 @@ describe('admin self-deactivation guard (defense in depth)', () => {
 
 		expect(response.status).toBe(400);
 		const body = await response.json();
-		expect(body.error).toMatch(/cannot deactivate your own account/i);
+		expect(body.error).toMatch(/désactiver votre propre compte/);
 	});
 
 	it('does not trip the self-deactivation guard when the target id differs from the current admin', async () => {
