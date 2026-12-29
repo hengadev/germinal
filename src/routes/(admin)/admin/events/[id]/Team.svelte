@@ -17,6 +17,8 @@
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
     import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import { readList, ROLES_NOT_LOADED, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
     import { isAdrift, take } from "#lib/actions/focus-back.ts";
@@ -157,6 +159,7 @@
     let adjustPermissions = $state<StaffPermission[]>([]);
 
     function startAdjust(staff: EventStaff) {
+        if (processing) return;
         if (adjustingUserId === staff.userId) {
             adjustingUserId = null;
             return;
@@ -192,7 +195,7 @@
         const id = adjustingUserId;
         adjustingUserId = null;
         await tick();
-        if (isAdrift()) take(document.querySelector(`[data-adjust="${id}"]`));
+        if (isAdrift()) take(document.querySelector(`[data-adjust="${id}"] button`));
     }
 
     async function saveAdjust(userId: string) {
@@ -223,6 +226,26 @@
             },
             from,
         );
+
+    const actionsOf = (staff: EventStaff): RowActionItem[] => {
+        const name = `${staff.user.firstName} ${staff.user.lastName}`;
+        return [
+            {
+                label: 'Ajuster les permissions',
+                said: `Ajuster les permissions de ${name}`,
+                icon: SlidersHorizontal,
+                expanded: adjustingUserId === staff.userId,
+                run: () => startAdjust(staff),
+            },
+            {
+                label: 'Retirer de l’événement',
+                said: `Retirer ${name} de l’événement`,
+                icon: UserMinus,
+                danger: true,
+                run: (from) => removeStaff(staff, from),
+            },
+        ];
+    };
 
     function getAssignedStaffIds(): Set<string> {
         return new Set(eventStaff.map(s => s.userId));
@@ -276,31 +299,12 @@
     {/if}
 {/snippet}
 
-<!-- A picture at the end of a row, words on a card. -->
-{#snippet staffActions(staff: EventStaff, written = false)}
-    <div class="flex items-center justify-end {written ? 'flex-wrap gap-2' : 'gap-1'}">
-        <button
-            type="button"
-            data-adjust={staff.userId}
-            onclick={() => startAdjust(staff)}
-            class="inline-flex items-center gap-1.5 text-sm text-foreground hover:bg-muted rounded-lg transition-colors {written ? 'min-h-11 border border-border-input px-3 font-medium' : 'px-2 py-1.5'}"
-            aria-label="Ajuster les permissions de {staff.user.firstName} {staff.user.lastName}"
-            aria-expanded={adjustingUserId === staff.userId}
-            disabled={processing}
-        >
-            <SlidersHorizontal size={16} />
-            <span>Ajuster</span>
-        </button>
-        <button
-            type="button"
-            data-asks="remove-staff"
-            onclick={(event) => removeStaff(staff, event.currentTarget)}
-            class="rounded-lg text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50 {written ? 'min-h-11 border border-border-input px-3 text-sm font-medium' : 'p-2'}"
-            title="Retirer de l’événement"
-            disabled={processing}
-        >
-            {#if written}Retirer de l’événement{:else}<UserMinus size={16} />{/if}
-        </button>
+<!-- A menu at the end of a row, the two in words on a card. -->
+{#snippet staffActions(staff: EventStaff, card = false)}
+    {@const name = `${staff.user.firstName} ${staff.user.lastName}`}
+    <!-- Where the keyboard comes back once the permissions are closed. -->
+    <div data-adjust={staff.userId}>
+        <RowActions {name} list="event-team" actions={actionsOf(staff)} {card} />
     </div>
 {/snippet}
 

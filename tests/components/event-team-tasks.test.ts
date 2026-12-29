@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EventPage from '../../src/routes/(admin)/admin/events/[id]/+page.svelte';
 import TellPerson from '../../src/routes/(admin)/admin/events/[id]/TellPerson.svelte';
 import WithToasts from './WithToasts.svelte';
+import { choose as chooseInMenu, menuName } from './row-menu.ts';
 import { toastsShown } from './toasts.ts';
 
 const theo = { id: 'theo', firstName: 'Théo', lastName: 'Marchand', email: 'theo@example.com', phone: '06 12 34 56 78', role: 'staff' };
@@ -62,6 +63,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+const editTask = async () => chooseInMenu(await screen.findByRole('button', { name: menuName('Dresser les tables') }), 'Modifier');
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const openTab = (name: 'Staff' | 'Tâches') => fireEvent.click(screen.getByRole('tab', { name }));
 const field = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
@@ -246,7 +248,7 @@ describe('« Tâches » of an Event', () => {
 		team = [theo, ines];
 		tasks = [task(theo)];
 		await open('Tâches');
-		await fireEvent.click(await screen.findByRole('button', { name: 'Modifier la tâche' }));
+		await editTask();
 		const drawer = await screen.findByRole('dialog', { name: 'Modifier la tâche' });
 		const end = drawer.querySelector<HTMLElement>('[data-drawer-end]')!;
 		expect(end.parentElement?.lastElementChild).toBe(end);
@@ -272,7 +274,7 @@ describe('« Tâches » of an Event', () => {
 		/** After a save, the window closes and the list loads again. */
 		async function openAgain() {
 			await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-			await fireEvent.click(await screen.findByRole('button', { name: 'Modifier la tâche' }));
+			await editTask();
 			await screen.findByRole('dialog');
 		}
 		const change = () => saved().at(-1);

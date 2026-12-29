@@ -41,7 +41,7 @@ describe('the Staff of an Event on a phone', () => {
 		expect(card.getByText(person.user.email)).toBeInTheDocument();
 		expect(card.getByText('Compte désactivé')).toBeInTheDocument();
 		expect(card.getByRole('button', { name: `Ajuster les permissions de ${name}` })).toHaveTextContent('Ajuster');
-		expect(card.getByRole('button', { name: 'Retirer de l’événement' })).toHaveTextContent('Retirer de l’événement');
+		expect(card.getByRole('button', { name: `Retirer ${name} de l’événement` })).toHaveTextContent('Retirer de l’événement');
 	});
 
 	it('opens the permissions once, under the card, and gives the keyboard back', async () => {
