@@ -544,9 +544,9 @@ describe('EditorSaveController — a tab that follows another', () => {
 	});
 });
 
-describe('EditorSaveController — another editor of the same Event has saved', () => {
+describe('EditorSaveController — another screen has saved the same Event', () => {
 	it('brings every tab without a change up to what is saved, and keeps the others', async () => {
-		const { controller } = setup({ autosave: false });
+		const { controller } = setup({ autosave: false, shown: '9:00' });
 		const [untouched, touched, saved, typed] = [fakeTab(), fakeTab(), fakeTab(), fakeTab()];
 		controller.register('lieu', untouched);
 		controller.register('programme', touched);
@@ -559,6 +559,7 @@ describe('EditorSaveController — another editor of the same Event has saved', 
 		await saving;
 		typed.type(controller, 'essentiel', 'Dîner');
 
+		controller.show('9:30');
 		controller.followSaved();
 		expect([untouched, touched, saved, typed].map((tab) => tab.restored)).toEqual([1, 1, 1, 0]);
 		expect(typed.value).toBe('Dîner');
@@ -569,11 +570,12 @@ describe('EditorSaveController — another editor of the same Event has saved', 
 	});
 
 	it('keeps a change that no input reported', () => {
-		const { controller } = setup({ autosave: false });
+		const { controller } = setup({ autosave: false, shown: '9:00' });
 		const photos = fakeTab();
 		controller.register('visuels', photos);
 		controller.touch('visuels');
 		photos.value = 'uploaded';
+		controller.show('9:30');
 		controller.followSaved();
 		expect(photos.value).toBe('uploaded');
 		expect(controller.state('visuels')).toBe('dirty');
@@ -634,9 +636,9 @@ describe('EditorSaveController — an Event changed on two screens', () => {
 		expect(controller.hasOlder()).toBe(false);
 		controller.show('9:30');
 		expect(controller.hasOlder()).toBe(true);
-		controller.followSaved(true);
+		controller.followSaved();
 		expect([tabs.essentiel, tabs.lieu, tabs.tarifs].map((tab) => tab.restored)).toEqual([0, 1, 1]);
-		controller.followSaved(true);
+		controller.followSaved();
 		expect(tabs.lieu.restored).toBe(1);
 
 		// This page then publishes, say: that does not tell the first tab what it missed.

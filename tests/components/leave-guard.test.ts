@@ -166,29 +166,20 @@ describe('the address of the person who wrote', () => {
 	});
 });
 
-describe('the two copies of a page', () => {
-	it('asks once, from the copy on screen, about what was typed in the other', async () => {
-		const put = document.createElement('div');
-		put.style.display = 'none';
-		document.body.append(put);
-		const data = client('Ancienne note');
-		render(ClientPage, { target: put, props: { data, form: null } });
-		await fireEvent.input(put.querySelector('textarea')!, { target: { value: 'Tapée avant d’élargir' } });
-		const seen = render(ClientPage, { data, form: null });
-
+describe('« Quitter »', () => {
+	it('makes the move that was asked for, and does not ask again on its way', async () => {
+		render(ClientPage, { data: client('Ancienne note'), form: null });
+		await write('Tapée puis abandonnée');
 		expect(await leave('/admin/events')).toBe(false);
-		const asked = screen.getAllByRole('dialog', { name: QUESTION, hidden: true }).filter((dialog) => dialog.getAttribute('aria-hidden') === 'false');
-		expect(asked).toHaveLength(1);
-		expect(seen.container).toContainElement(asked[0]);
 
-		// The move asked for is made: neither copy stops it on its way.
 		let through: boolean | undefined;
 		goto.mockImplementationOnce(async () => {
 			through = leaveFor('/admin/events');
 		});
-		await fireEvent.click(within(asked[0]).getByRole('button', { name: 'Quitter' }));
+		await fireEvent.click(within(question()!).getByRole('button', { name: 'Quitter' }));
+		expect(goto).toHaveBeenCalledTimes(1);
 		expect(through).toBe(true);
-		put.remove();
+		expect(question()).toBeNull();
 	});
 });
 

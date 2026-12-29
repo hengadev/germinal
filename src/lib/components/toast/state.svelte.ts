@@ -1,6 +1,9 @@
 import { getContext, onDestroy, setContext, untrack } from "svelte";
 import type { Toast, ToastAction, ToastLevel } from "./types";
 
+/** How many were asked for: the next one stands above them all. */
+let asked = 0;
+
 export class ToastState {
 	toasts = $state<Toast[]>([]);
 	toastToTimeoutMap = new Map<string, number>();
@@ -20,6 +23,7 @@ export class ToastState {
 		// for a toast would depend on the list it changes, and run again for ever.
 		untrack(() => this.toasts.push({
 			id,
+			place: asked++,
 			level,
 			title,
 			message,

@@ -91,9 +91,9 @@
 	{#if data.entries.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<ScrollText size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">
+			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucune entrée d'audit
-			</h3>
+			</h2>
 			<p class="text-muted-foreground">
 				Les actions sensibles effectuées par les administrateurs apparaîtront ici.
 			</p>

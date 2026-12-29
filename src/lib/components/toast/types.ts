@@ -2,6 +2,8 @@ export type ToastLevel = "info" | "success" | "error" | "warning";
 
 export interface Toast {
 	id: string;
+	/** Where it stands in the stack, from the bottom: the order they came in. */
+	place: number;
 	level: ToastLevel;
 	title: string;
 	message: string;

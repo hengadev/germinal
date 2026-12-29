@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('during a Day', () => {
-	it('reads the page again every thirty seconds, once for the two copies it is drawn in', async () => {
+	it('reads the page again every thirty seconds, once each time', async () => {
 		drawLayout();
 		await seconds(29);
 		expect(server).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe('during a Day', () => {
 		await seconds(30);
 		expect(refreshAll).not.toHaveBeenCalled();
 		expect(onlineState.online).toBe(false);
-		expect(screen.getAllByText('La liste des invités')).toHaveLength(2);
+		expect(screen.getByText('La liste des invités')).toBeInTheDocument();
 
 		network();
 		await seconds(10);

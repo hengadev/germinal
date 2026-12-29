@@ -8,6 +8,7 @@
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import type { LayoutData } from "./$types";
@@ -15,6 +16,7 @@
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import InstallCard from "#lib/components/install/InstallCard.svelte";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
+    import { keepHeight } from "#lib/actions/keep-height.ts";
     import { releaseNumberField } from '#lib/utils/number-wheel.ts';
     import { markAppOpened } from "#lib/components/launch/session.ts";
 
@@ -45,7 +47,10 @@
         .filter((group) => group.items.length > 0);
     const badgeOf = (item: AdminNavItem): number => (item.badge ? data[item.badge] : 0);
 
-    // Reference to the scrollable main content area
+    // Above the bottom bar of a phone
+    const aboveBottomBar = "calc(5.25rem + env(safe-area-inset-bottom))";
+
+    // The page, which scrolls in it on a phone
     let mainEl: HTMLElement;
 
     // After each client-side navigation, scroll main to top and force iOS Safari
@@ -85,13 +90,20 @@
 <svelte:window onwheel={releaseNumberField} />
 
 <div class="back-office contents">
-<!-- Mobile Layout -->
-<div class="lg:hidden h-screen h-[100dvh] flex flex-col overflow-hidden bg-muted/25">
-    <!-- Mobile Header - fixed at top -->
-    <header class="flex-shrink-0 bg-background border-b border-border-card z-40">
+<SkipLink />
+
+<!-- The page is drawn once; what surrounds it changes at `lg`. Below, it scrolls in <main>, between
+     the header and the bar. Above, the window scrolls: nothing around the page may have an
+     overflow there, or what is `sticky` would no longer stick to the window. -->
+<div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
+    <!-- Beside the page on a computer -->
+    <AdminSidebar {data} />
+
+    <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. -->
+    <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
         <div class="flex items-center justify-between px-4 py-3">
             <div class="flex items-center gap-3">
-                <h1 class="text-lg font-semibold text-foreground">Admin</h1>
+                <p class="text-lg font-semibold text-foreground">Admin</p>
             </div>
             <div class="flex items-center gap-2">
                 <ThemeToggle />
@@ -120,15 +132,19 @@
         </div>
     </header>
 
-    <!-- Main Content Area - scrollable -->
-    <main bind:this={mainEl} class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+    <main
+        id="contenu"
+        bind:this={mainEl}
+        {@attach keepHeight}
+        class="focus-override outline-none flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden lg:overflow-visible lg:bg-background"
+    >
         {@render children()}
     </main>
 
-    <!-- Mobile Bottom Navigation - fixed at bottom -->
+    <!-- Below it -->
     <nav
-        class="flex-shrink-0 bg-background border-t border-border-card z-50 pb-[env(safe-area-inset-bottom)]"
-        aria-label="Mobile navigation"
+        class="lg:hidden flex-shrink-0 bg-background border-t border-border-card z-50 pb-[env(safe-area-inset-bottom)]"
+        aria-label="Menu principal"
     >
         <div class="flex items-stretch">
             {#each mobileBar as item (item.href)}
@@ -153,29 +169,9 @@
             {/each}
         </div>
     </nav>
-
-    <!-- Toast notifications -->
-    <Toaster />
 </div>
 
-<!-- Toast notifications for desktop (outside flex container) -->
-<div class="hidden lg:block">
-    <Toaster />
-</div>
-
-<!-- Desktop Layout -->
-<div class="hidden lg:flex min-h-screen bg-muted/25">
-    <!-- Desktop Sidebar -->
-    <AdminSidebar {data} />
-
-    <!-- Main Content Area -->
-    <main class="flex-1 min-w-0 bg-background">
-        {@render children()}
-    </main>
-
-    <!-- Toast notifications -->
-    <Toaster />
-</div>
+<Toaster bottomOffset={aboveBottomBar} />
 
 <!-- Mobile Menu Drawer (outside container for proper z-index) -->
 <Drawer bind:isOpen={mobileMenuOpen}>
@@ -269,7 +265,7 @@
 
 <!-- L'offre d'installation (issue 075) : carte flottante au-dessus de la barre
      mobile ou en bas à droite sur bureau, et sa feuille iOS. -->
-<InstallCard app="admin" bottomOffset="calc(5.25rem + env(safe-area-inset-bottom))" />
+<InstallCard app="admin" bottomOffset={aboveBottomBar} />
 <IOSInstallSheet app="admin" />
 </div>
 

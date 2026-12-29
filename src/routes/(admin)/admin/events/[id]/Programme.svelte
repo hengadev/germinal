@@ -213,7 +213,7 @@
 
         <!-- Event Details -->
         <div class="space-y-4">
-            <h3 class="text-sm font-medium text-foreground-alt">Détails Supplémentaires (Optionnel)</h3>
+            <h2 class="text-sm font-medium text-foreground-alt">Détails Supplémentaires (Optionnel)</h2>
             <div>
                 <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Commissaire</label>
                 <input id="curatorFr" name="curatorFr" type="text" bind:value={curatorFr} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />

@@ -110,15 +110,16 @@ describe('the menus', () => {
 	});
 });
 
-/** The layout, which draws the menus twice: for a phone, then for a computer. */
+/** The layout, with its two menus: the header and the bar of a phone, the sidebar of a computer. */
 function drawLayout(path: string, targets = targetsFor(role('Admin'))) {
 	page.url = new URL(path, 'http://localhost/');
-	const { container } = render(StaffLayout, {
+	render(StaffLayout, {
 		data: { user: { email: 'camille@example.com', role: 'staff' }, scanTargets: underWay, doorDays: [], headerActions: targets } as never,
 		children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
 	});
-	const [phone, computer] = container.querySelectorAll<HTMLElement>('.back-office > div');
-	return { phone: within(phone), computer: within(computer) };
+	const [header, sidebar] = [screen.getByRole('banner'), screen.getByRole('complementary')];
+	const bar = screen.getAllByRole('navigation').find((nav) => !sidebar.contains(nav))!;
+	return { header: within(header), bar, sidebar: within(sidebar) };
 }
 /** The links of a menu, and which one is marked as open. */
 const links = (nav: HTMLElement) =>
@@ -133,10 +134,10 @@ describe.each([
 	['/staff/change-password', ['Événements', 'Tâches', 'Compte *']],
 ])('on %s', (path, expected) => {
 	it('the menu on the left and the bar of a phone read the same, and mark the page that is open', () => {
-		const { phone, computer } = drawLayout(path);
-		expect(links(phone.getByRole('navigation', { name: 'Navigation mobile' }))).toEqual(expected);
-		expect(links(computer.getByRole('navigation'))).toEqual(expected);
-		expect(computer.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
+		const { bar, sidebar } = drawLayout(path);
+		expect(links(bar)).toEqual(expected);
+		expect(links(sidebar.getByRole('navigation'))).toEqual(expected);
+		expect(sidebar.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
 	});
 });
 
@@ -145,8 +146,8 @@ describe('« Nouvelle réservation », opened from another page', () => {
 		preloadData.mockResolvedValue({ type: 'loaded' });
 		// SvelteKit leaves the focus on nothing once another page is open.
 		goto.mockImplementation(async () => (document.activeElement as HTMLElement).blur());
-		const { phone } = drawLayout('/staff/taches');
-		const plus = phone.getByRole('button', { name: 'Nouvelle réservation' });
+		const { header } = drawLayout('/staff/taches');
+		const plus = header.getByRole('button', { name: 'Nouvelle réservation' });
 		plus.focus();
 		await fireEvent.click(plus);
 		await waitFor(() => expect(inviteForm.open).toBe(true));

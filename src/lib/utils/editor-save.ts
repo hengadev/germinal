@@ -342,12 +342,12 @@ export class EditorSaveController {
 	}
 
 	/** Bring every tab holding no change up to what is saved now: another
-	 * editor of the same Event has saved. `onlyOlder` leaves alone the tabs
-	 * already filled from what the page data shows. */
-	followSaved(onlyOlder = false): void {
+	 * screen has saved the same Event. The tabs already filled from what the
+	 * page data shows are left alone. */
+	followSaved(): void {
 		this.refresh();
 		for (const entry of this.tabs.values()) {
-			if (UNSAVED.has(entry.state) || (onlyOlder && entry.known === this.shown)) continue;
+			if (UNSAVED.has(entry.state) || entry.known === this.shown) continue;
 			this.putBack(entry);
 		}
 	}

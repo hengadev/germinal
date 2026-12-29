@@ -33,7 +33,6 @@
 	} = $props();
 
 	const toast = getToastContext();
-	// The page is drawn twice: ids unique per copy.
 	const uid = $props.id();
 
 	const money = (cents: number) => formatCurrency(cents, reservation.currency, 'fr-FR');

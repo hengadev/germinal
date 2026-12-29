@@ -127,14 +127,13 @@ describe('the form of a walk-in', () => {
 		expect(screen.getByRole('group', { name: 'Personnes' })).toHaveTextContent('3');
 	});
 
-	// The page is drawn twice, and each copy has its own hour on screen.
-	it('lets each copy of the page keep its own hour', async () => {
-		draw();
-		render(WithToasts, { component: SpotForm, timeZone: 'Europe/Paris', seatings: SEATINGS, shown: { serviceId: 'lunch', seatingId: 'l12' } });
-		flushSync(() => openSpotForm('walk_in'));
-		await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
-		const chosen = screen.getAllByRole('dialog').map((sheet) => within(sheet).getByRole<HTMLInputElement>('radio', { checked: true }).value);
-		expect(chosen).toEqual(['d19', 'l12']);
+	it.each([
+		['dinner', 'd19'],
+		['lunch', 'l12'],
+	])('starts from the hour on screen, at %s', async (serviceId, seatingId) => {
+		render(WithToasts, { component: SpotForm, timeZone: 'Europe/Paris', seatings: SEATINGS, shown: { serviceId, seatingId } });
+		await open();
+		expect(screen.getByRole<HTMLInputElement>('radio', { checked: true }).value).toBe(seatingId);
 	});
 
 	it('has forgotten an old refusal when it is opened again', async () => {

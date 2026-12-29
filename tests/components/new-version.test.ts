@@ -97,7 +97,7 @@ describe('the line under the name of the Staff app', () => {
 			},
 			children: createRawSnippet(() => ({ render: () => '<p>La liste des invités</p>' })),
 		});
-		// Drawn for a phone and for a computer: here the phone.
+		// The sidebar of a computer says it too: here the phone.
 		const header = within(container.querySelector<HTMLElement>('header')!);
 		return {
 			said: () => header.getByRole('status').textContent!.replace(/\s+/g, ' ').trim(),

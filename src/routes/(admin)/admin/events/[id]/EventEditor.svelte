@@ -1,10 +1,3 @@
-<script module lang="ts">
-	// Leaving the editor of an empty Draft deletes it (issue 015): the
-	// beacon goes out once per visit. The admin layout mounts the page
-	// twice, and coming back to the editor arms it again.
-	const emptyDraftLeaveSent = new Set<string>();
-</script>
-
 <script lang="ts">
 	// The Event editor (ADR 0008, issue 036): one tabbed screen, always on a
 	// saved Event — « Nouvel événement » creates the Draft first (ADR 0010).
@@ -140,9 +133,7 @@
 
 	// The open tab lives in the page address (issue 011): the hash names
 	// the tab ('#tarifs' opens « Menus & tarifs »); an unknown or missing
-	// hash opens Essentiel. The admin layout mounts this editor twice
-	// (mobile and desktop); both follow the one shared hash, one address
-	// bar meaning one open tab.
+	// hash opens Essentiel.
 	const activeTab = $derived(tabIndexFromHash(openTab.hash, tabs));
 	let tabEls: HTMLButtonElement[] = $state([]);
 
@@ -190,8 +181,6 @@
 	// The Time Zone picked in Lieu; the Seatings follow the saved zone.
 	let timeZone = $state(data.event.timeZone);
 
-	// The admin layout mounts the page twice (mobile and desktop), so forms
-	// are looked up within this editor only.
 	let rootEl: HTMLElement | undefined = $state();
 
 	// « À vérifier » (issue 038, ADR 0008): what is missing for publishing;
@@ -380,7 +369,6 @@
 		// landed, and the sweep job catches whatever a lost beacon leaves.
 		// In-app moves are handled in `beforeNavigate`, which waits for the
 		// deletion so the page behind never shows the empty Draft.
-		emptyDraftLeaveSent.delete(event.id);
 		const pageLeaving = () => {
 			// Loaded again for a new version, the Event is not left: it is kept.
 			if (!saves.isDirty() && !isReloading()) sendLeaveBeacon();
@@ -441,30 +429,23 @@
 		setTimeout(() => void saves.save(unit.id));
 	}
 
-	const inSight = () => rootEl !== undefined && rootEl.getClientRects().length > 0;
-
-	// The admin layout mounts the page twice, and each keeps drafts of its
-	// own: the one out of sight follows each save, or it would put the old
-	// values back once the window is made narrower (or wider). The one in
-	// sight follows what was changed on another screen.
+	// The tabs holding no change follow what was changed on another screen.
 	$effect(() => {
 		void data;
 		saves.show(lastChange);
-		if (!rootEl) return;
-		if (!inSight()) untrack(() => saves.followSaved());
-		else void tick().then(followOtherScreens);
+		void tick().then(followOtherScreens);
 	});
 	function followOtherScreens() {
 		if (!saves.hasOlder()) return;
 		writeTypedTime();
-		saves.followSaved(true);
+		saves.followSaved();
 	}
 
 	// Someone comes back to the page: with nothing waiting to be saved, it shows
 	// the Event as it is now. A computer just woken may have no network yet:
 	// the page then stays as it is.
 	async function comeBack() {
-		if (!inSight() || savingAll || discarding || saves.isDirty()) return;
+		if (savingAll || discarding || saves.isDirty()) return;
 		if (await readPage()) await Promise.all([teamTab?.reload(), tasksTab?.reload(), briefTab?.reload()]);
 	}
 
@@ -602,24 +583,23 @@
 
 	// Leaving an empty Draft deletes it (issue 015, ADR 0010): best
 	// effort, the server alone deciding emptiness — a Draft with anything
-	// saved in it, and any non-Draft Event, is never deleted. The beacon
-	// goes out once per visit (the admin layout mounts the page twice, and
-	// coming back to the editor arms it again); the sweep job catches
-	// whatever a lost request leaves.
+	// saved in it, and any non-Draft Event, is never deleted. It is asked
+	// once per visit; the sweep job catches whatever a lost request leaves.
+	let emptyDraftLeaveSent = false;
 	const leaveUrl = () => `/admin/events/${data.event.id}/leave`;
-	const emptyDraftLeavePending = () => event.visibility === 'draft' && !emptyDraftLeaveSent.has(event.id);
+	const emptyDraftLeavePending = () => event.visibility === 'draft' && !emptyDraftLeaveSent;
 	// The deletion itself, awaitable: the leave guard holds the navigation
 	// until the server has decided, so the page behind never shows the
 	// empty Draft (issue 015).
 	function deleteEmptyDraftOnLeave(): Promise<unknown> {
 		if (!emptyDraftLeavePending()) return Promise.resolve();
-		emptyDraftLeaveSent.add(event.id);
+		emptyDraftLeaveSent = true;
 		return fetch(leaveUrl(), { method: 'POST', keepalive: true }).catch(() => {});
 	}
 	// A page being closed waits for nothing: a beacon, which survives it.
 	function sendLeaveBeacon() {
 		if (!emptyDraftLeavePending()) return;
-		emptyDraftLeaveSent.add(event.id);
+		emptyDraftLeaveSent = true;
 		if (!navigator.sendBeacon(leaveUrl())) void fetch(leaveUrl(), { method: 'POST', keepalive: true }).catch(() => {});
 	}
 

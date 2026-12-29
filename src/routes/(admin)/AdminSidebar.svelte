@@ -48,7 +48,7 @@
     class="hidden lg:flex lg:flex-col lg:border-r lg:border-border-card bg-background sticky top-0 h-screen transition-all duration-300 {isCollapsed
  ? 'lg:w-20'
  : 'lg:w-64'}"
- aria-label="Sidebar navigation"
+ aria-label="Menu principal"
 >
  <!-- Collapse Toggle Button -->
  <button
@@ -96,11 +96,11 @@
  >
  {#if !isCollapsed}
  <div>
- <h1
+ <p
  class="text-sm font-semibold tracking-tight text-foreground uppercase"
  >
  Germinal
- </h1>
+ </p>
  <p class="text-xs text-muted-foreground">Panneau d'Administration</p>
             </div>
             <ThemeToggle />
@@ -113,7 +113,7 @@
     </div>
 
     <!-- Navigation Items -->
-    <nav class="flex-1 overflow-y-auto py-6 {isCollapsed ? 'px-3' : 'px-4'}">
+    <nav class="flex-1 overflow-y-auto py-6 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">
         {#each ADMIN_NAV_GROUPS as group, groupIndex (group.label)}
             {#if isCollapsed}
                 {#if groupIndex > 0}

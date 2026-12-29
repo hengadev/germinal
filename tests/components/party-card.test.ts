@@ -341,9 +341,8 @@ describe('the minute after « Marquer réglé »', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('« Annuler » goes away by itself, its place stays, and one timer serves both copies of the page', async () => {
-		const party = { ...settled, ownUndoLeft: 60_000 };
-		const copies = [drawFor(role('Salle'), party), drawFor(role('Salle'), party)];
+	it('« Annuler » goes away by itself, its place stays, and one timer serves every card', async () => {
+		const cards = ['r1', 'r2'].map((reservationId) => drawFor(role('Salle'), { ...settled, reservationId, ownUndoLeft: 60_000 }));
 		const buttons = screen.getAllByRole('button', { name: /^Annuler le règlement/ });
 		expect(buttons).toHaveLength(2);
 		expect(vi.getTimerCount()).toBe(1);
@@ -354,7 +353,7 @@ describe('the minute after « Marquer réglé »', () => {
 		for (const button of buttons) expect(button).toHaveClass('invisible');
 		for (const button of buttons) expect(button).toBeInTheDocument();
 		expect(vi.getTimerCount()).toBe(0);
-		copies.forEach((copy) => copy.unmount());
+		cards.forEach((card) => card.unmount());
 	});
 
 	it('leaves no timer behind when the card goes first', async () => {

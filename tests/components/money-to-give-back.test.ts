@@ -136,7 +136,7 @@ describe('elsewhere', () => {
 			line('2', 'reservation.refund_failed', { by: 'guest' }),
 			line('3', 'reservation.given_otherwise', { amount: 3500 }),
 		] } } as never);
-		// Drawn twice: for a computer, and for a phone.
+		// In the table of a computer, and in the card of a phone.
 		for (const text of ['Stripe', 'Client', 'Administrateur supprimé', 'Rendu autrement']) expect(screen.getAllByText(text)).toHaveLength(2);
 	});
 

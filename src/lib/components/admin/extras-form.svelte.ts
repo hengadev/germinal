@@ -1,8 +1,4 @@
-/**
- * What was typed in « Suppléments » on the page of a Reservation. The admin
- * layout draws each page twice, for a phone and for a computer: the quantities
- * are the same in both, and are kept after a refusal.
- */
+/** What was typed in « Suppléments » on the page of a Reservation, kept after a refusal. */
 export const extrasForm = $state({
 	reservationId: null as string | null,
 	/** Only the fields that were touched: the others follow what is stored. */

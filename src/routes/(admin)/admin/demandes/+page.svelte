@@ -212,7 +212,7 @@
 	{#if data.demandes.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<Inbox size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">Aucune demande</h3>
+			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune demande</h2>
 			<p class="text-muted-foreground">Aucun message ne correspond à ces filtres.</p>
 		</div>
 	{:else}

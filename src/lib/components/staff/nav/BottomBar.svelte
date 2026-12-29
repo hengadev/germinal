@@ -23,7 +23,7 @@
 	}
 </script>
 
-<div class="flex-shrink-0 relative z-50">
+<div class="lg:hidden flex-shrink-0 relative z-50">
 	{#if scanTargets.length > 0}
 		<button
 			type="button"
@@ -35,7 +35,7 @@
 		</button>
 	{/if}
 
-	<nav class="bg-foreground dark:bg-black dark:border-t dark:border-border-card pb-1 [@media(display-mode:standalone)]:pb-6" aria-label="Navigation mobile">
+	<nav class="bg-foreground dark:bg-black dark:border-t dark:border-border-card pb-1 [@media(display-mode:standalone)]:pb-6" aria-label="Menu principal">
 		<div class="flex items-stretch">
 			<a href="/staff?liste" class={tabClass(events)} aria-current={events ? 'page' : undefined}>
 				<CalendarDays size={20} />

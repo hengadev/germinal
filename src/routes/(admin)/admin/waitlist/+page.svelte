@@ -170,9 +170,9 @@
 	{#if data.waitlistEntries.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
 			<User size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h3 class="text-xl font-semibold text-foreground mb-2">
+			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucune entrée de liste d'attente trouvée
-			</h3>
+			</h2>
 			<p class="text-muted-foreground">
 				{#if sessionFilter !== 'all' || notifiedFilter !== 'all'}
 					Essayez d'ajuster vos filtres
@@ -405,9 +405,9 @@
 						/>
 						<div class="flex-1 min-w-0">
 							<div class="flex items-start justify-between gap-2 mb-1">
-								<h3 class="font-semibold text-foreground truncate">
+								<h2 class="font-semibold text-foreground truncate">
 									{entry.name}
-								</h3>
+								</h2>
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {notifiedBadge.class} rounded-full flex-shrink-0">
 									{#if notifiedBadge.icon}
 										<svelte:component this={notifiedBadge.icon} size={10} />
@@ -460,7 +460,7 @@
 	<!-- Cleanup Actions -->
 	{#if data.waitlistEntries.length > 0}
 		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
-			<h3 class="text-sm font-semibold text-foreground mb-3">Actions de Nettoyage</h3>
+			<h2 class="text-sm font-semibold text-foreground mb-3">Actions de Nettoyage</h2>
 			<form method="POST" action="?/deleteExpired" use:enhance={({ formData, action, cancel }) => {
 					if (!confirm('Êtes-vous sûr de vouloir supprimer toutes les entrées expirées qui ont déjà été notifiées ?')) {
 						cancel();

@@ -28,7 +28,7 @@
 		</div>
 	</nav>
 
-	<main class="container mx-auto px-4 py-12">
+	<div class="container mx-auto px-4 py-12">
 		<div class="max-w-md mx-auto">
 			<div class="bg-background rounded-lg border border-border-card p-8">
 				<h1 class="text-2xl font-bold mb-6">Changer le mot de passe</h1>
@@ -47,5 +47,5 @@
 				/>
 			</div>
 		</div>
-	</main>
+	</div>
 </div>

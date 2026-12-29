@@ -44,7 +44,6 @@
 		onsaved?: (reservationId?: string) => void;
 	} = $props();
 
-	// The page renders twice (mobile and desktop): ids unique per copy.
 	const uid = $props.id();
 	const toast = getToastContext();
 	const isCompForm = $derived(spotForm.kind === 'comp');
@@ -72,7 +71,7 @@
 		}))
 	);
 
-	// The hour is this copy's own: the other copy of the page has another screen to start from.
+	// Not kept with the rest: it starts from the hour on screen.
 	let hours = $state({ walk_in: '', comp: '' });
 	const services = $derived(servicesOf(seatings));
 	const chosen = $derived(seatings.find((s) => s.id === hours[kind]));

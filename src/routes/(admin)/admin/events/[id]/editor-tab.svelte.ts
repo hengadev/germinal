@@ -3,9 +3,7 @@
  * ADR 0010): the address hash names the tab, '#tarifs' opening « Menus &
  * tarifs ».
  *
- * The admin layout mounts the editor twice (mobile and desktop), so the
- * hash is shared module state: one address bar, one open tab, both
- * instances in step. It is read from the address when the editor opens
+ * It is read from the address when the editor opens
  * (each Event has its own, so a copy just made opens on its first tab),
  * when the app moves to another address of the same Event and whenever
  * the hash changes from outside (the address bar, a link); opening a tab

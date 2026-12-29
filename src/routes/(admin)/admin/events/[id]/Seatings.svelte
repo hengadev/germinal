@@ -476,7 +476,7 @@
 		<input type="hidden" name="bookingClosesHoursBefore" value={bookingClosesHoursBefore ?? ''} />
 	{:else}
 	<section class="bg-background rounded-lg border border-border-card p-4 lg:p-6" aria-labelledby="booking-window-title">
-		<h3 id="booking-window-title" class="text-lg font-semibold text-foreground">Ouverture des réservations</h3>
+		<h2 id="booking-window-title" class="text-lg font-semibold text-foreground">Ouverture des réservations</h2>
 		<p class="text-sm text-muted-foreground">
 			Laissez vide pour ouvrir les réservations dès la publication et les fermer au début de chaque séance.
 		</p>
