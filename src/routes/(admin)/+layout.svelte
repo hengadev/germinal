@@ -3,7 +3,7 @@
     import { slide } from "svelte/transition";
     import { browser } from "$app/env";
     import { onMount, setContext } from "svelte";
-    import { afterNavigate } from "$app/navigation";
+    import { afterNavigate, snapshot } from "$app/navigation";
     import AdminSidebar from "./AdminSidebar.svelte";
     import NavBadge from "./NavBadge.svelte";
     import Toaster from "#lib/components/toast/Toaster.svelte";
@@ -60,12 +60,26 @@
     // compositing layer and show stale content until a hard refresh.
     // Shallow routing (a search box or a tab writing the address) runs
     // this too since SvelteKit 3: it is not a page change, so no scroll.
-    afterNavigate(({ shallow }) => {
-        if (shallow) return;
+    // A Back says `shallow` too when it goes to such an address.
+    afterNavigate(({ type, shallow, from, to }) => {
+        if (shallow && type !== "popstate") return;
         if (browser && mainEl) {
-            mainEl.scrollTop = 0;
+            // A Back is given its place (below), and a filter keeps it.
+            const filtered = type === "goto" && from?.url.pathname === to?.url.pathname;
+            if (type !== "popstate" && !filtered) mainEl.scrollTop = 0;
             void mainEl.getBoundingClientRect();
         }
+    });
+
+    // How far down <main> was, given back by a Back or a reload once the page is drawn. The
+    // browser does it for the window, which scrolls on a computer, not for this.
+    snapshot({
+        id: "admin-main-place",
+        capture: () => mainEl.scrollTop,
+        restore: (top: number) => {
+            mainEl.scrollTop = top;
+            void mainEl.getBoundingClientRect();
+        },
     });
 
     // Apply dark mode class to html element only when in admin routes
