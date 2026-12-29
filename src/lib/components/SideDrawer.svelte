@@ -161,4 +161,12 @@
 		pointer-events: auto;
 		transform: translateX(0);
 	}
+
+	/* Closed, its shadow would still be printed down the side of every page. */
+	@media print {
+		.overlay,
+		.side-drawer {
+			display: none;
+		}
+	}
 </style>

@@ -768,6 +768,7 @@ END:VCALENDAR`;
 			box-shadow: none;
 			border-radius: 0;
 			opacity: 1 !important;
+			zoom: 0.85;
 		}
 
 		/* Header: black text on white, no background colour */
@@ -803,11 +804,27 @@ END:VCALENDAR`;
 			border-bottom: 1px dashed #999 !important;
 		}
 
-		/* ---- QR code: full width ---- */
+		/* ---- All of it on one page, or cut between two parts ---- */
+		.py-6,
+		.py-7,
+		.py-8 {
+			padding-block: 0.75rem;
+		}
+		.py-2\.5 {
+			padding-block: 0.25rem;
+		}
+		.pt-6 {
+			padding-top: 0.75rem;
+			break-inside: avoid;
+		}
+		.space-y-6 > :global(:not(:last-child)) {
+			margin-block-end: 0.75rem;
+		}
+
+		/* ---- QR code: large enough for any phone ---- */
 		.w-48 {
-			width: 100% !important;
+			width: 6cm !important;
 			height: auto !important;
-			max-width: 400px;
 			print-color-adjust: exact;
 			-webkit-print-color-adjust: exact;
 		}
