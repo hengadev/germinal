@@ -88,6 +88,8 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		.set({
 			guestEmail: ANONYMISED_EMAIL,
 			guestName: ANONYMISED_NAME,
+			guestFirstName: null,
+			guestLastName: null,
 			guestPhone: null,
 			ipAddress: null,
 			userAgent: null,
@@ -108,6 +110,17 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 			)
 		)
 		.returning({ id: reservations.id });
+
+	// Anonymised while only the full name was emptied: the first and last names stayed behind.
+	await db
+		.update(reservations)
+		.set({ guestFirstName: null, guestLastName: null, updatedAt: now })
+		.where(
+			and(
+				eq(reservations.guestEmail, ANONYMISED_EMAIL),
+				or(isNotNull(reservations.guestFirstName), isNotNull(reservations.guestLastName))
+			)
+		);
 
 	// A party added at the door by mistake is deleted (services/spot-parties.ts), and its name
 	// stays in the Journal: it goes when it would have gone from the Reservation.

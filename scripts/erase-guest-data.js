@@ -64,7 +64,9 @@ try {
 		await sql.begin(async (tx) => {
 			await tx`
 				UPDATE reservations SET guest_email = ${ANONYMISED_EMAIL}, guest_name = ${ANONYMISED_NAME},
-					guest_phone = NULL, ip_address = NULL, user_agent = NULL, updated_at = now()
+					guest_first_name = NULL, guest_last_name = NULL, guest_phone = NULL,
+					dietary_requirements = NULL, dietary_consent_at = NULL,
+					ip_address = NULL, user_agent = NULL, updated_at = now()
 				WHERE lower(guest_email) = ${email}`;
 			await tx`DELETE FROM waitlist WHERE lower(email) = ${email}`;
 			await tx`DELETE FROM contact_submissions WHERE lower(email) = ${email}`;

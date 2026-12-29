@@ -98,6 +98,8 @@ async function seedReservation(
 			eventSessionId: sessionId,
 			guestEmail: 'guest@example.com',
 			guestName: 'Real Guest',
+			guestFirstName: 'Real',
+			guestLastName: 'Guest',
 			guestPhone: '+33600000000',
 			ipAddress: '203.0.113.7',
 			userAgent: 'Mozilla/5.0',
@@ -136,6 +138,8 @@ describe('purgePersonalData', () => {
 		expect(anonymised).toMatchObject({
 			guestEmail: ANONYMISED_EMAIL,
 			guestName: ANONYMISED_NAME,
+			guestFirstName: null,
+			guestLastName: null,
 			guestPhone: null,
 			ipAddress: null,
 			userAgent: null,
@@ -143,6 +147,17 @@ describe('purgePersonalData', () => {
 			status: 'confirmed',
 		});
 		expect((await reservation(recent.id)).guestEmail).toBe('guest@example.com');
+	});
+
+	it('takes the first and last names that an earlier run left behind, and touches nobody else', async () => {
+		const seating = (await seedSession(400)).id;
+		const before = await seedReservation(seating, { guestEmail: ANONYMISED_EMAIL, guestName: ANONYMISED_NAME });
+		const recent = await seedReservation((await seedSession(300)).id);
+
+		expect((await purgePersonalData(NOW)).reservationsAnonymised).toBe(0);
+
+		expect(await reservation(before.id)).toMatchObject({ guestName: ANONYMISED_NAME, guestFirstName: null, guestLastName: null });
+		expect(await reservation(recent.id)).toMatchObject({ guestName: 'Real Guest', guestFirstName: 'Real', guestLastName: 'Guest' });
 	});
 
 	it('anonymises a never-paid reservation 30 days after it expired', async () => {
