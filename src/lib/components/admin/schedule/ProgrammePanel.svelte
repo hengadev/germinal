@@ -56,7 +56,8 @@
 	const allDays = $derived(daysSummary(programme.days).toLowerCase());
 	const differs = $derived(dates.some((date) => programme.isCustom(date)));
 
-	let open: Kind = $state('lunch');
+	// An Event of dinners only does not open on « Pas de déjeuner ».
+	let open: Kind = $state(untrack(() => KINDS.find((kind) => programme.plan[kind].served) ?? KINDS[0]));
 
 	const view = (kind: Kind) => (exception ? programme.selection(dates, kind) : null);
 

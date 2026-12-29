@@ -123,7 +123,7 @@ describe('a time closed to bookings', () => {
 
 	it('leads to those who wait for it, even when no day is chosen', async () => {
 		open({ ...page(['2099-12-26', '2099-12-27']), waited: [{ id: 's2', day: 'dim. 27 déc. 2099', meal: 'Dîner de 19 h 00', seats: '12 places, aucune libre', waiting: 3 }] } as never);
-		await dinner();
+		// No lunch here: the dinner is open from the start.
 		const links = tab().getAllByRole('link', { name: '3 en attente', hidden: true });
 		expect(links.map((link) => link.getAttribute('href'))).toEqual(['/admin/waitlist?session=s2']);
 		expect(noButton('Fermer aux réservations')).toBeNull();
