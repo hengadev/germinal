@@ -14,7 +14,7 @@ import EmailsPage from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
 import SettingsPage from '../../src/routes/(admin)/admin/settings/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
-import TalentsTab from '../../src/routes/(admin)/admin/team/TalentsTab.svelte';
+import TalentsTab from '../../src/routes/(admin)/admin/talents/TalentsTab.svelte';
 import WaitlistPage from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
 import { alertsShown } from './alerts.ts';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
@@ -62,7 +62,7 @@ describe('a talent', () => {
 		expect(received.map((form) => form.get('firstName'))).toEqual(['Anna']);
 
 		reply({ type: 'success', status: 200, location: '/', data: { success: 'Talent ajouté' } });
-		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/team', { replace: true }));
+		await waitFor(() => expect(goto).toHaveBeenCalledWith('/admin/talents', { replace: true }));
 		expect(toastsShown()).toEqual(['Talent ajouté']);
 		expect(update).not.toHaveBeenCalled();
 	});
@@ -72,14 +72,14 @@ describe('a talent', () => {
 		open();
 		await type(/^Prénom/, 'Anna');
 		await press('Ajouter le Talent');
-		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Regardez dans « Équipe » si le talent est créé avant de réessayer.'));
+		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Regardez dans « Talents » si le talent est créé avant de réessayer.'));
 		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Anna');
 		expect(toastsShown()).toEqual([]);
 		expect(button('Ajouter le Talent')).toBeEnabled();
 	});
 
 	it('says in the window why it was not deleted, and closes it once it is', async () => {
-		draw(TalentsTab, { talents: [{ id: 't1', firstName: 'Anna', lastName: 'Blum', roleEn: '', bioEn: '', published: true }], categories: [] });
+		draw(TalentsTab, { talents: [{ id: 't1', firstName: 'Anna', lastName: 'Blum', roleEn: '', bioEn: '', published: true }] });
 		await fireEvent.click(screen.getAllByTitle('Supprimer')[0]);
 		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le Talent' }));
 		answerWith(ENDED);
@@ -98,11 +98,11 @@ describe('a talent', () => {
 describe('a category', () => {
 	it('says a refusal in the window, with the text still there', async () => {
 		refuse('Ce slug existe déjà.');
-		draw(TalentCategoriesTab, { categories: [], isMobile: false, createDialogOpen: true });
-		await type('Nom d\'affichage', 'Danse');
-		await press('Créer la Catégorie');
+		draw(TalentCategoriesTab, { categories: [], createDialogOpen: true });
+		await type('Nom', 'Danse');
+		await press('Créer la catégorie');
 		await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Ce slug existe déjà.'));
-		expect(screen.getByLabelText('Nom d\'affichage')).toHaveValue('Danse');
+		expect(screen.getByLabelText('Nom')).toHaveValue('Danse');
 		expect(update).not.toHaveBeenCalled();
 	});
 });

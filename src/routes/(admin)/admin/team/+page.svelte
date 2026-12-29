@@ -12,11 +12,10 @@
 
     let { data, form }: { data: PageData; form: ActionData } = $props();
 
-    // The open tab is in the address, for a Back from a talent to find it.
+    // The open tab is in the address: a reload and a Back find it.
     const list = listAddress({ inPage: ["onglet"] });
-    const tab = $derived(oneOf(list.get("onglet"), ["staff", "roles", "admin"]) || "talents");
+    const tab = $derived(oneOf(list.get("onglet"), ["staff", "roles", "admin"]) || "staff");
 
-    import TalentsTab from "./TalentsTab.svelte";
     import StaffTab from "./StaffTab.svelte";
     import AdminTab from "./AdminTab.svelte";
     import RolesTab from "./RolesTab.svelte";
@@ -30,10 +29,9 @@
     }
 
     let triggers: Trigger[] = [
-        { value: "talents", name: "Talents" },
         { value: "staff", name: "Staff" },
+        { value: "admin", name: "Administrateurs" },
         { value: "roles", name: "Rôles" },
-        { value: "admin", name: "Admin" },
     ];
 </script>
 
@@ -44,10 +42,10 @@
 <div class="container mx-auto px-4 py-8 lg:py-12">
     <div class="mb-8">
         <h1 class="text-3xl lg:text-4xl font-bold mb-2">Équipe</h1>
-        <p class="text-muted-foreground">Gérer les talents, le staff, les rôles et les comptes admin</p>
+        <p class="text-muted-foreground">Les personnes qui se connectent : staff, administrateurs et rôles</p>
     </div>
 
-    <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "talents" ? "" : onglet })} class="space-y-4">
+    <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "staff" ? "" : onglet })} class="space-y-4">
         <TabsList
             class="inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]"
         >
@@ -61,9 +59,6 @@
             {/each}
         </TabsList>
 
-        <TabsContent value="talents" class="p-6">
-            <TalentsTab talents={data.talents} categories={data.categories} {form} />
-        </TabsContent>
         <TabsContent value="staff" class="p-6">
             <StaffTab bind:this={staffTab} {form} textMessages={data.textMessages} onelsewhere={(id) => adminTab?.welcomeBack(id)} />
         </TabsContent>

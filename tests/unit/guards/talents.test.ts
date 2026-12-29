@@ -64,9 +64,9 @@ describe('talents/new/+page.server.ts action — auth guard', () => {
 	});
 });
 
-describe('team/+page.server.ts actions — auth guard', () => {
+describe('talents/+page.server.ts actions — auth guard', () => {
 	it('deleteTalent rejects unauthenticated request', async () => {
-		const { actions } = await import('../../../src/routes/(admin)/admin/team/+page.server');
+		const { actions } = await import('../../../src/routes/(admin)/admin/talents/+page.server');
 		await expectRejectedWith(
 			actions.deleteTalent!({
 				locals: { user: null },
@@ -77,7 +77,7 @@ describe('team/+page.server.ts actions — auth guard', () => {
 	});
 
 	it('deleteCategory rejects non-admin (staff) session', async () => {
-		const { actions } = await import('../../../src/routes/(admin)/admin/team/+page.server');
+		const { actions } = await import('../../../src/routes/(admin)/admin/talents/+page.server');
 		await expectRejectedWith(
 			actions.deleteCategory!({
 				locals: { user: staffUser },
@@ -88,7 +88,7 @@ describe('team/+page.server.ts actions — auth guard', () => {
 	});
 
 	it('createCategory rejects unauthenticated request', async () => {
-		const { actions } = await import('../../../src/routes/(admin)/admin/team/+page.server');
+		const { actions } = await import('../../../src/routes/(admin)/admin/talents/+page.server');
 		await expectRejectedWith(
 			actions.createCategory!({
 				locals: { user: null },
@@ -99,7 +99,7 @@ describe('team/+page.server.ts actions — auth guard', () => {
 	});
 
 	it('updateCategory rejects non-admin (staff) session', async () => {
-		const { actions } = await import('../../../src/routes/(admin)/admin/team/+page.server');
+		const { actions } = await import('../../../src/routes/(admin)/admin/talents/+page.server');
 		await expectRejectedWith(
 			actions.updateCategory!({
 				locals: { user: staffUser },

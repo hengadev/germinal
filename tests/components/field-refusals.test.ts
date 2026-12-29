@@ -148,26 +148,17 @@ describe('a role', () => {
 });
 
 describe('a category', () => {
-	it('with a slug already taken, is told under « Slug »', async () => {
-		refusal('Le slug est peut-être déjà utilisé', 'slug');
-		render(WithToasts, { component: Categories, categories: [], isMobile: false, createDialogOpen: true });
+	it('refused for its name, is told under « Nom »', async () => {
+		refusal('100 caractères au maximum.', 'displayNameFr');
+		render(WithToasts, { component: Categories, categories: [], createDialogOpen: true });
 		await type('Nom', 'Arts');
-		const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Créer la Catégorie' });
+		const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Créer la catégorie' });
 		button.form!.noValidate = true;
 		await fireEvent.click(button);
 
-		await waitFor(() => expect(field('Slug')).toHaveFocus());
-		expect(field('Slug')).toHaveAttribute('aria-invalid', 'true');
-		expect(field('Slug')).toHaveAccessibleDescription('Le slug est peut-être déjà utilisé');
-	});
-
-	it('with a slug that an address cannot hold, is refused by the browser', async () => {
-		render(WithToasts, { component: Categories, categories: [], isMobile: false, createDialogOpen: true });
-		const slug = () => (field('Slug') as HTMLInputElement).validity.patternMismatch;
-		await type('Slug', 'Arts visuels');
-		expect(slug()).toBe(true);
-		await type('Slug', 'arts-visuels-2');
-		expect(slug()).toBe(false);
+		await waitFor(() => expect(field('Nom')).toHaveFocus());
+		expect(field('Nom')).toHaveAttribute('aria-invalid', 'true');
+		expect(field('Nom')).toHaveAccessibleDescription('100 caractères au maximum.');
 	});
 });
 
