@@ -5,8 +5,9 @@
 	import type { PageData } from './$types';
 	import AppName from '#lib/components/AppName.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
-	import InstallCard from '#lib/components/install/InstallCard.svelte';
-	import IOSInstallSheet from '#lib/components/install/IOSInstallSheet.svelte';
+	// Nothing is offered here. The browser says only once, and early, that the app can be
+	// installed: heard here, it is still known once signed in.
+	import '#lib/components/install/install-prompt.svelte.ts';
 	import { tooManyAttempts } from '#lib/utils/login-refusals.ts';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 
@@ -194,9 +195,3 @@
 		{/if}
 	</div>
 </div>
-
-<!-- L'offre d'installation de l'app Admin (issue 075), sur le domaine admin. -->
-{#if data.isAdminDomain}
-	<InstallCard app="admin" bottomOffset="calc(1rem + env(safe-area-inset-bottom))" />
-	<IOSInstallSheet app="admin" />
-{/if}
