@@ -1,7 +1,8 @@
 /** Below 1024 px the tables of money are cards: every card says what its row says. */
 import { cleanup, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
+import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
 
 afterEach(cleanup);
 
@@ -28,5 +29,21 @@ describe('the card of an alert of À traiter', () => {
 		]);
 		expect(within(card).getByRole('link', { name: LONG })).toHaveAttribute('href', '/admin/reservations/r1');
 		expect(within(card).getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', '/admin/reservations/r1');
+	});
+});
+
+describe('the card of a gift card', () => {
+	const gift = {
+		id: 'c1', code: 'ABCDEFGHJKLM', origin: 'admin', status: 'active', recipientName: null, recipientEmail: null,
+		initialAmount: 1_000_000, balance: 3500, expiresAt: '2999-12-20T12:00:00Z',
+	};
+
+	it('says the code, the status, what is left of what it was worth, and when it ends', () => {
+		render(GiftCards, { data: { cards: [gift], search: '', status: '' } as never, form: null });
+		const card = screen.getByRole('article');
+		const link = within(card).getByRole('link');
+		expect(link).toHaveAttribute('href', '/admin/cartes-cadeaux/c1');
+		expect(within(card).getByText('Active')).toBeInTheDocument();
+		expect(pairs(card)).toEqual([['Solde', '35,00 € sur 10 000,00 €'], ['Destinataire', '—'], ['Expiration', '20 déc. 2999']]);
 	});
 });
