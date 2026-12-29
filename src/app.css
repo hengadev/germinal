@@ -373,6 +373,27 @@
 }
 
 @layer utilities {
+	/* A line that slides, cut where more of it is hidden (src/lib/utils/tab-strip.svelte.ts). */
+	[data-more] {
+		--more-start: #000;
+		--more-end: #000;
+		mask-image: linear-gradient(
+			to right,
+			var(--more-start),
+			#000 2.5rem,
+			#000 calc(100% - 2.5rem),
+			var(--more-end)
+		);
+	}
+	[data-more="start"],
+	[data-more="both"] {
+		--more-start: transparent;
+	}
+	[data-more="end"],
+	[data-more="both"] {
+		--more-end: transparent;
+	}
+
 	.animate-reveal {
 		will-change: opacity, transform;
 	}

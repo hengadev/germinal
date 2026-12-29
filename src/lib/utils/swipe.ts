@@ -42,40 +42,49 @@ export function createHorizontalSwipeHandler(
 	};
 }
 
+/**
+ * `counts` is asked when the finger lands: whether this gesture may do anything at all.
+ * What scrolls in `node` has to say so itself, with `touch-action`.
+ */
 export function createVerticalSwipeHandler(
 	onSwipe: SwipeVerticalCallback,
-	swipeTriggerValue: number = 50
+	{ counts = () => true, trigger = 50 }: { counts?: (event: TouchEvent) => boolean; trigger?: number } = {}
 ) {
 	let startY = 0;
 	let endY = 0;
+	let counted = false;
 
 	function handleTouchStart(event: TouchEvent): void {
-		// The phone may take a gesture away before its end: a tap that follows has moved nothing.
+		// A second finger zooms, or landed by accident: neither of them swipes any more.
+		counted = event.touches.length === 1 && counts(event);
 		startY = endY = event.touches[0].clientY;
 	}
 	function handleTouchMove(event: TouchEvent): void {
 		endY = event.touches[0].clientY;
 	}
 	function handleTouchEnd(): void {
-		if (startY - endY > swipeTriggerValue && endY > 0) onSwipe('top');
-		else if (endY - startY > swipeTriggerValue) onSwipe('bottom');
-		// reinitialise the value of endY so that we always catch new swipes that do not depend on previous values
-		endY = 0;
+		if (!counted) return;
+		counted = false;
+		if (startY - endY > trigger) onSwipe('top');
+		else if (endY - startY > trigger) onSwipe('bottom');
+	}
+	/** The phone took the gesture for itself. */
+	function handleTouchCancel(): void {
+		counted = false;
 	}
 
 	return {
 		action: (node: HTMLElement) => {
-			// 'none' lets JS own all touch handling. Click events still fire for
-			// genuine taps (iOS tap recogniser uses movement delta, not touch-action).
-			node.style.touchAction = 'none';
-			node.addEventListener('touchstart', handleTouchStart);
-			node.addEventListener('touchmove', handleTouchMove);
+			node.addEventListener('touchstart', handleTouchStart, { passive: true });
+			node.addEventListener('touchmove', handleTouchMove, { passive: true });
 			node.addEventListener('touchend', handleTouchEnd);
+			node.addEventListener('touchcancel', handleTouchCancel);
 			return {
 				destroy: () => {
 					node.removeEventListener('touchstart', handleTouchStart);
 					node.removeEventListener('touchmove', handleTouchMove);
 					node.removeEventListener('touchend', handleTouchEnd);
+					node.removeEventListener('touchcancel', handleTouchCancel);
 				}
 			};
 		}
