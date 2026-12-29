@@ -1,7 +1,7 @@
 /**
  * Where the keyboard goes once what had it is gone: a sheet closed, a card drawn again, a
- * button replaced. It never scrolls the page, and on a phone it never reaches a field, which
- * would bring up the keyboard of the screen.
+ * button replaced. It never scrolls the page, `takeInRow` apart, and on a phone it never
+ * reaches a field, which would bring up the keyboard of the screen.
  */
 import { tick } from 'svelte';
 
@@ -55,6 +55,16 @@ export function take(element: Element | null | undefined): boolean {
 export function takeAt(element: HTMLElement): boolean {
 	if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
 	return take(element);
+}
+
+/**
+ * The same for a button of a row, or of a card, once the form opened under it is closed: from
+ * the end of a long form, a phone would otherwise be left far below the row it was about.
+ */
+export function takeInRow(button: Element | null | undefined): boolean {
+	if (!take(button)) return false;
+	button!.closest('tr, article')?.scrollIntoView?.({ block: 'nearest' });
+	return true;
 }
 
 /** Whether the keyboard is nowhere: on nothing, on what is leaving the screen, or still in `within`. */

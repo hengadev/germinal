@@ -21,7 +21,7 @@
     import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import { readList, ROLES_NOT_LOADED, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
-    import { isAdrift, take } from "#lib/actions/focus-back.ts";
+    import { isAdrift, takeInRow } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import { getToastContext } from "#lib/components/toast/state.svelte.ts";
     import TellPerson, { whatWasSent } from "./TellPerson.svelte";
@@ -190,12 +190,12 @@
         };
     }
 
-    // The button pressed leaves with the permissions: the keyboard goes back to « Ajuster ».
+    // The button pressed leaves with the permissions: the keyboard goes back to the person's actions.
     async function closeAdjust() {
         const id = adjustingUserId;
         adjustingUserId = null;
         await tick();
-        if (isAdrift()) take(document.querySelector(`[data-adjust="${id}"] button`));
+        if (isAdrift()) takeInRow(document.querySelector(`[data-adjust="${id}"] button`));
     }
 
     async function saveAdjust(userId: string) {
@@ -207,7 +207,7 @@
             // Quietly: the list stays on screen while it is read again.
             await loadData(true);
         });
-        // After the answer: « Ajuster » is switched off until then.
+        // After the answer: nothing else can be opened until then.
         if (done) await closeAdjust();
     }
 
@@ -227,11 +227,12 @@
             from,
         );
 
-    const actionsOf = (staff: EventStaff): RowActionItem[] => {
+    /** On a card the two are written side by side: the first one in short. */
+    const actionsOf = (staff: EventStaff, card: boolean): RowActionItem[] => {
         const name = `${staff.user.firstName} ${staff.user.lastName}`;
         return [
             {
-                label: 'Ajuster les permissions',
+                label: card ? 'Ajuster' : 'Ajuster les permissions',
                 said: `Ajuster les permissions de ${name}`,
                 icon: SlidersHorizontal,
                 expanded: adjustingUserId === staff.userId,
@@ -304,7 +305,7 @@
     {@const name = `${staff.user.firstName} ${staff.user.lastName}`}
     <!-- Where the keyboard comes back once the permissions are closed. -->
     <div data-adjust={staff.userId}>
-        <RowActions {name} list="event-team" actions={actionsOf(staff)} {card} />
+        <RowActions {name} list="event-team" actions={actionsOf(staff, card)} {card} />
     </div>
 {/snippet}
 

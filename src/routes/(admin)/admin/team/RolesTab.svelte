@@ -13,7 +13,7 @@
     import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
     import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
     import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
-    import { isAdrift, take } from "#lib/actions/focus-back.ts";
+    import { isAdrift, takeInRow } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import PermissionList from "#lib/components/admin/PermissionList.svelte";
     import { STAFF_PERMISSION_LABELS_FR, type StaffPermission } from "#lib/staff/permissions.ts";
@@ -57,7 +57,7 @@
         newPermissions = [];
         editingId = null;
         await tick();
-        if (isAdrift()) take(opener);
+        if (isAdrift()) takeInRow(opener);
     }
 
     // Closes the open form once the server has accepted it.
