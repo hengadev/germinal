@@ -10,6 +10,7 @@ import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { escapeHtml, escapeHtmlAttr } from '#lib/utils/html.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
+import { giftCardLastDayText } from '#lib/utils/gift-card.ts';
 import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
 import { bookedUnitPriceAmount } from '#lib/utils/seating-price.ts';
 import { localizedText } from '#lib/utils/event-text.ts';
@@ -1494,10 +1495,20 @@ export interface GiftCardEmailData {
 	code: string;
 	/** Minor units (cents). */
 	amount: number;
+	/** What is left on it, for a card sent again: part of it may have been spent. */
+	balance?: number;
 	expiry: Date;
 	message: string | null;
 	/** The printable card page (issue 064), included when present. */
 	printUrl?: string | null;
+}
+
+/** Said right after the card's value, which would mislead alone once part of it is spent. */
+function giftCardLeftText({ amount, balance = amount }: GiftCardEmailData): string {
+	if (balance >= amount) return '';
+	return balance > 0
+		? ` Il vous reste ${formatCurrency(balance, 'EUR', 'fr-FR')} à utiliser.`
+		: ' Elle a déjà été utilisée en entier.';
 }
 
 export function generateGiftCardTextTemplate(data: GiftCardEmailData): string {
@@ -1514,10 +1525,10 @@ Votre carte cadeau Germinal
 
 ${intro}
 
-Voici votre carte cadeau d'une valeur de ${formatCurrency(data.amount, 'EUR', 'fr-FR')}.
+Voici votre carte cadeau d'une valeur de ${formatCurrency(data.amount, 'EUR', 'fr-FR')}.${giftCardLeftText(data)}
 
 Code : ${data.code}
-Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.
+Valable jusqu'au ${giftCardLastDayText(data.expiry)}.
 ${data.printUrl ? `Carte imprimable : ${data.printUrl}\n` : ''}${message ? `\n${message}\n` : ''}
 Présentez ce code lors de vos réservations pour l'utiliser.
 
@@ -1529,7 +1540,7 @@ Ceci est un message de service de Germinal.
   `.trim();
 }
 
-function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
+export function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
 	const message = data.message?.trim()
 		? `<p style="margin: 0 0 16px 0; color: #212529; white-space: pre-wrap;">${escapeHtml(data.message.trim())}</p>`
 		: '';
@@ -1545,9 +1556,9 @@ function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
   <div style="max-width: 600px; margin: 0 auto; padding: 32px 24px; background-color: #ffffff;">
     <h1 style="margin: 0 0 24px 0; font-size: 22px; color: #212529;">Votre carte cadeau Germinal</h1>
     <p style="margin: 0 0 16px 0; color: #212529;">${data.recipientName ? escapeHtml(`Bonjour ${data.recipientName},`) : 'Bonjour,'}</p>
-    <p style="margin: 0 0 16px 0; color: #212529;">Voici votre carte cadeau d'une valeur de <strong>${formatCurrency(data.amount, 'EUR', 'fr-FR')}</strong>.</p>
+    <p style="margin: 0 0 16px 0; color: #212529;">Voici votre carte cadeau d'une valeur de <strong>${formatCurrency(data.amount, 'EUR', 'fr-FR')}</strong>.${giftCardLeftText(data)}</p>
     <p style="margin: 24px 0; padding: 16px; background-color: #f8f9fa; border-radius: 8px; text-align: center; font-size: 20px; letter-spacing: 2px; color: #212529;"><strong>${escapeHtml(data.code)}</strong></p>
-    <p style="margin: 0 0 16px 0; color: #212529;">Valable jusqu'au ${data.expiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
+    <p style="margin: 0 0 16px 0; color: #212529;">Valable jusqu'au ${giftCardLastDayText(data.expiry)}.</p>
     ${data.printUrl ? `<p style="margin: 0 0 16px 0;"><a href="${data.printUrl}" style="color: #212529;">Imprimer la carte</a></p>` : ''}
     ${message}
     <p style="margin: 0 0 16px 0; color: #212529;">Présentez ce code lors de vos réservations pour l'utiliser.</p>
@@ -1569,9 +1580,13 @@ function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
 
 /**
  * The gift card email (issue 063): code, amount, expiry and message.
- * A service message, FR only, queued when an Admin issues a card.
+ * A service message, FR only, queued when a card is issued. With `now`, it
+ * leaves while whoever asks waits, and throws when it did not.
  */
-export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> {
+export async function sendGiftCardEmail(
+	data: GiftCardEmailData,
+	{ now = false }: { now?: boolean } = {}
+): Promise<void> {
 	if (!data.recipientEmail) return;
 	const textBody = generateGiftCardTextTemplate(data);
 	const htmlBody = generateGiftCardHtmlTemplate(data);
@@ -1581,8 +1596,8 @@ export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> 
 		return;
 	}
 
-	const { queueEmail } = await import('../jobs/process-email-queue');
-	await queueEmail({
+	const { queueEmail, sendEmailNow } = await import('../jobs/process-email-queue');
+	await (now ? sendEmailNow : queueEmail)({
 		type: 'gift_card',
 		recipient: data.recipientEmail,
 		subject: 'Votre carte cadeau Germinal',
@@ -1590,7 +1605,7 @@ export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> 
 		htmlBody,
 		metadata: { code: data.code, amount: data.amount }
 	});
-	logger.info({ to: data.recipientEmail }, '📋 Gift card email queued');
+	logger.info({ to: data.recipientEmail }, now ? '📧 Gift card email sent' : '📋 Gift card email queued');
 }
 
 export interface GiftCardReceiptEmailData {

@@ -223,7 +223,7 @@ describe('createReservation with a gift card', () => {
 		expect(unknown).toBeInstanceOf(svc.GiftCardUnusableError);
 		expect(unknown.reason).toBe('unknown');
 
-		const expired = await giftCards.issueGiftCard({ amount: 1000, expiresAt: new Date(Date.now() - 1000) });
+		const expired = await giftCards.issueGiftCard({ amount: 1000, expiresAt: new Date(Date.now() - 2 * 86_400_000) });
 		const refused = await svc.createReservation(makeInput(session.id, expired.code)).catch((e) => e);
 		expect(refused).toBeInstanceOf(svc.GiftCardUnusableError);
 		expect(refused.reason).toBe('expired');

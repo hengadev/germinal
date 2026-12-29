@@ -7,6 +7,8 @@
 		text: string;
 		/** The button, which names the action. */
 		confirm: string;
+		/** The button that goes back, when « Annuler » would read as the action itself. */
+		back?: string;
 		doing: string;
 		says?: Says;
 		/** Said by a toast when the server gives no words of its own. */
@@ -121,7 +123,7 @@
 			disabled={send.busy}
 			class="px-6 py-2.5 min-h-11 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium disabled:cursor-not-allowed disabled:opacity-50"
 		>
-			Annuler
+			{asked!.back ?? 'Annuler'}
 		</button>
 		<SendButton {type} busy={send.busy} doing={asked!.doing} onclick={type === 'button' ? request : undefined} class={look}>
 			{asked!.confirm}
