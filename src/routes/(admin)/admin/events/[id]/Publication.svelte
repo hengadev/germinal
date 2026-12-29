@@ -305,7 +305,7 @@
 	<div>
 		<label
 			for="{uid}-isSpotlight"
-			class="flex items-center gap-2 text-sm text-amber-900 cursor-pointer"
+			class="flex max-sm:min-h-11 items-center gap-2 text-sm text-amber-900 dark:text-amber-200 cursor-pointer"
 		>
 			<input
 				id="{uid}-isSpotlight"
@@ -319,7 +319,7 @@
 			<Sparkles size={14} aria-hidden="true" class="text-amber-500" />
 			<span>À la une</span>
 			{#if !spotlightAllowed}
-				<span class="text-amber-600">(public seulement)</span>
+				<span class="text-amber-700 dark:text-amber-300">(public seulement)</span>
 			{/if}
 		</label>
 		{#if replaced}
@@ -329,7 +329,7 @@
 	<!-- Portfolio Status (indigo) -->
 	<label
 		for="{uid}-isPortfolio"
-		class="flex items-center gap-2 text-sm text-indigo-900 cursor-pointer"
+		class="flex max-sm:min-h-11 items-center gap-2 text-sm text-indigo-900 dark:text-indigo-200 cursor-pointer"
 	>
 		<input
 			id="{uid}-isPortfolio"
@@ -342,7 +342,7 @@
 		<LayoutGrid size={14} aria-hidden="true" class="text-indigo-500" />
 		<span>Portfolio</span>
 		{#if !portfolioJoinable}
-			<span class="text-indigo-600">(après la dernière séance)</span>
+			<span class="text-indigo-600 dark:text-indigo-300">(après la dernière séance)</span>
 		{/if}
 	</label>
 {/snippet}
