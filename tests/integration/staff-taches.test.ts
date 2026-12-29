@@ -173,6 +173,8 @@ describe('« Annuler » on a finished Task', () => {
 		const svc = await import('../../src/lib/server/services/staff-tasks');
 		const result = await svc.updateUserTaskStatus(seeded.staffUser, id, 'done');
 		if (!result.ok || !result.undo) throw new Error('Nothing to take back');
+		// A colleague's change is told by its hour, in milliseconds: never in the same one here.
+		await new Promise((resolve) => setTimeout(resolve, 2));
 		const row = async () => (await testDb.select().from(tasks).where(eq(tasks.id, id)))[0];
 		return { ...seeded, id, svc, undo: result.undo, row };
 	}
