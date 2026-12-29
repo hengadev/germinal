@@ -351,7 +351,7 @@ describe('the settings', () => {
 	});
 
 	it.each([
-		['a refusal', { type: 'failure', status: 500, data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
+		['a refusal', { type: 'failure', status: 500, location: '/', data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
 		['no network', SILENCE],
 		['a session that has ended', ENDED],
 	])('says beside the switch that the site is still open after %s', async (_, answer) => {
@@ -364,7 +364,7 @@ describe('the settings', () => {
 	});
 
 	it.each([
-		['a refusal', { type: 'failure', status: 500, data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
+		['a refusal', { type: 'failure', status: 500, location: '/', data: { error: 'L’enregistrement n’a pas abouti.' } } as ActionResult],
 		['no network', SILENCE],
 		['a session that has ended', ENDED],
 	])('reopens without asking, and stays closed after %s', async (_, answer) => {
@@ -410,7 +410,7 @@ describe('the settings', () => {
 	});
 
 	it('says under the field why an address is refused, and keeps it', async () => {
-		answerWith({ type: 'failure', status: 400, data: { error: 'Utilisez une adresse en @example.com. Les autres seraient refusées.', field: 'senderEmail' } });
+		answerWith({ type: 'failure', status: 400, location: '/', data: { error: 'Utilisez une adresse en @example.com. Les autres seraient refusées.', field: 'senderEmail' } });
 		draws({ senderEmail: null });
 		await type('Adresse expéditeur', 'b@elsewhere.example');
 		await press('Enregistrer');

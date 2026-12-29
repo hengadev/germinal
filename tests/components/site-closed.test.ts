@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from '../../src/routes/(admin)/+layout.svelte';
+import Visitors from '../../src/routes/maintenance/+page.svelte';
 import { page } from './app-state-changing.svelte.ts';
 import InLayout from './InLayout.svelte';
 
@@ -67,5 +68,19 @@ describe('the closed site, said in the Admin app', () => {
 		expect(screen.getAllByText(SAID)).toHaveLength(2);
 		await open('/admin/events');
 		expect(screen.queryByText(SAID)).not.toBeInTheDocument();
+	});
+});
+
+describe('the page of the visitors', () => {
+	it.each([
+		['fr' as const, 'Une expérience se prépare — Printemps 2027', 'Vous avez une réservation ? Votre billet s’ouvre toujours. Une question :'],
+		['en' as const, 'An experience is being prepared — Spring 2027', 'You have a booking? Your ticket still opens. A question:'],
+	])('is written in the visitor’s language: %s', (lang, coming, booked) => {
+		vi.useFakeTimers({ now: new Date('2026-12-29T12:00:00Z') });
+		render(Visitors, { data: { lang, contactEmail: 'contact@example.com', csrfToken: '' } });
+		vi.useRealTimers();
+		expect(screen.getByText(coming)).toBeInTheDocument();
+		expect(screen.getByText(booked, { exact: false })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'contact@example.com' })).toHaveAttribute('href', 'mailto:contact@example.com');
 	});
 });
