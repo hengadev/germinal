@@ -127,7 +127,7 @@
 
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
-		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
+		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-foreground-alt',
 		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]',
 		// On a phone, a line of 44 px: a tab covers it whole, and its own line falls on the one under them.
 		'max-md:h-11 max-md:p-0 max-md:items-stretch'
@@ -727,7 +727,7 @@
 	<div class="relative flex flex-wrap items-start gap-3 max-lg:-mt-2 mb-1 lg:mb-8">
 		<div class="min-w-0 flex-1">
 			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-4xl font-bold mb-1 lg:mb-2">{headerTitle}</h1>
-			<p class="text-muted-foreground flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
+			<p class="text-foreground-alt flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->
 				<a
@@ -835,7 +835,7 @@
 													{warning.message}
 													{#if warning.detail}· {warning.detail}{/if}
 												</span>
-												<span class="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground whitespace-nowrap">
+												<span class="flex items-center gap-1 text-xs text-foreground-alt group-hover:text-foreground whitespace-nowrap">
 													{tabs.find((tab) => tab.id === warning.tab)?.title}
 													<ChevronRight size={14} aria-hidden="true" />
 												</span>

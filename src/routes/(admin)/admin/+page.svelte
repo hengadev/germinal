@@ -169,7 +169,7 @@
 				</div>
 				<a
 					href="/admin/reservations"
-					class="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
+					class="inline-flex items-center gap-1.5 text-xs text-foreground-alt hover:text-foreground transition-colors font-medium"
 				>
 					Voir tout
 					<ArrowRight size={12} />
@@ -221,7 +221,7 @@
 				</div>
 				<a
 					href="/admin/events"
-					class="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
+					class="inline-flex items-center gap-1.5 text-xs text-foreground-alt hover:text-foreground transition-colors font-medium"
 				>
 					Voir tout
 					<ArrowRight size={12} />

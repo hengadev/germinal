@@ -170,7 +170,7 @@
 			if (!editable) return 'border border-transparent text-muted-foreground/60 cursor-default';
 			return period?.first === date
 				? 'border-2 border-foreground text-foreground'
-				: 'border border-transparent text-muted-foreground hover:border-border-input hover:border-dashed';
+				: 'border border-transparent text-foreground-alt hover:border-border-input hover:border-dashed';
 		}
 		const ring = selected.includes(date) ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-background' : '';
 		return `border border-foreground bg-foreground text-background hover:bg-foreground/85 ${ring}`;
@@ -222,7 +222,7 @@
 							onclick={() => togglePeriodWeekday(weekday.day)}
 							class="size-8 max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 rounded-md text-xs font-medium border transition-colors cursor-pointer {period.weekdays.includes(weekday.day)
 								? 'bg-foreground text-background border-foreground'
-								: 'border-border-input bg-background text-muted-foreground'}"
+								: 'border-border-input bg-background text-foreground-alt'}"
 						>
 							{weekday.short}
 						</button>
@@ -293,7 +293,7 @@
 							}}
 							aria-label="Retirer le {plain(frDay(date, 'long'))}"
 							title="Retirer ce jour"
-							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-muted-foreground hover:text-red-600 hover:border-red-400 cursor-pointer"
+							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-foreground-alt hover:text-red-600 hover:border-red-400 cursor-pointer"
 						>
 							<X size={11} />
 						</button>

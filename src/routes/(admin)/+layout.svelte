@@ -227,7 +227,7 @@
                     aria-current={active ? "page" : undefined}
                     class="relative flex-1 flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
                         ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground-alt'}"
+                        : 'text-foreground-alt hover:text-foreground'}"
                 >
                     <item.icon size={20} strokeWidth={2} />
                     <span class="text-[10px] font-medium">{item.shortLabel ?? item.label}</span>

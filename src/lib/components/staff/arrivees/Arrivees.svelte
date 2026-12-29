@@ -362,7 +362,7 @@
 									? 'réservation'
 									: 'réservations'}"
 								class="{CHIP} {active ? SELECTED : IDLE} {count === 0 && !active
-									? 'text-muted-foreground'
+									? 'text-foreground-alt'
 									: ''}"
 							>
 								{#if seating.id === currentId}

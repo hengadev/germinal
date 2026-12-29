@@ -561,7 +561,7 @@
 												onclick={() => template.starts.splice(index, 1)}
 												aria-label="Retirer la séance {index + 1}"
 												title="Retirer cette heure"
-												class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-muted-foreground hover:text-red-600 hover:bg-muted"
+												class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-foreground-alt hover:text-red-600 hover:bg-muted"
 											>
 												<Trash2 size={14} />
 											</button>
@@ -688,7 +688,7 @@
 																onclick={() => resetEnd(seating)}
 																aria-label="Revenir à la durée par défaut"
 																title="Revenir à la durée par défaut"
-																class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+																class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted"
 															>
 																<RotateCcw size={14} />
 															</button>
@@ -721,7 +721,7 @@
 																onclick={() => resetCapacity(seating)}
 																aria-label="Revenir à la capacité du lieu"
 																title="Revenir à la capacité du lieu"
-																class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+																class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-foreground-alt hover:text-foreground hover:bg-muted"
 															>
 																<RotateCcw size={14} />
 															</button>

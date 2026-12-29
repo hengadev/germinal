@@ -888,8 +888,8 @@
 			{#if menus.length === 0}
 				<Plus size={14} aria-hidden="true" /> Créer un menu
 			{:else}
-				<UtensilsCrossed size={14} class="text-muted-foreground" aria-hidden="true" />
-				Menus <span class="text-muted-foreground tabular-nums">· {menus.length}</span>
+				<UtensilsCrossed size={14} class="text-foreground-alt" aria-hidden="true" />
+				Menus <span class="text-foreground-alt tabular-nums">· {menus.length}</span>
 			{/if}
 		</button>
 
@@ -897,8 +897,8 @@
 			{#if drinkCards.length === 0}
 				<Plus size={14} aria-hidden="true" /> Créer une carte des boissons
 			{:else}
-				<GlassWater size={14} class="text-muted-foreground" aria-hidden="true" />
-				Boissons <span class="text-muted-foreground tabular-nums">· {drinkCards.length}</span>
+				<GlassWater size={14} class="text-foreground-alt" aria-hidden="true" />
+				Boissons <span class="text-foreground-alt tabular-nums">· {drinkCards.length}</span>
 			{/if}
 		</button>
 
@@ -906,14 +906,14 @@
 		{#if deposit.way === 'deposit'}
 		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm whitespace-nowrap rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositRule ? depositSummary : undefined}>
 			Acompte
-			<span class="tabular-nums {depositRule ? 'text-muted-foreground' : 'text-amber-700'}">· {depositShort}</span>
+			<span class="tabular-nums {depositRule ? 'text-foreground-alt' : 'text-amber-700'}">· {depositShort}</span>
 		</button>
 		{/if}
 
 		{#if deposit.way !== 'on_site'}
 		<button type="button" onclick={() => (refundOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={refundPreview?.fr || undefined}>
 			Remboursement
-			<span class={refundPreview ? 'text-muted-foreground' : 'text-amber-700'}>· {refundShort}</span>
+			<span class={refundPreview ? 'text-foreground-alt' : 'text-amber-700'}>· {refundShort}</span>
 		</button>
 		{/if}
 		{/if}

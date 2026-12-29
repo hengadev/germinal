@@ -165,7 +165,7 @@
 				type="button"
 				onclick={close}
 				aria-label="Fermer"
-				class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+				class="-mr-2 flex size-11 items-center justify-center rounded-full text-foreground-alt hover:bg-muted hover:text-foreground"
 			>
 				<X class="size-5" aria-hidden="true" />
 			</button>

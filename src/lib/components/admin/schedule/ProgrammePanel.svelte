@@ -172,7 +172,7 @@
 						</span>
 					{/if}
 				</span>
-				<span class="block truncate text-xs tabular-nums text-muted-foreground">{summary(kind)}</span>
+				<span class="block truncate text-xs tabular-nums text-foreground-alt">{summary(kind)}</span>
 			</button>
 		{/each}
 	</div>

@@ -202,7 +202,7 @@
 									onclick={() => (dish.alternative = !dish.alternative)}
 									aria-pressed={dish.alternative}
 									title={dish.alternative ? 'Servi en même temps que le plat précédent' : 'Servi à la place du plat précédent (« ou »)'}
-									class="absolute left-0 top-1/2 -translate-y-1/2 h-9 px-1 font-serif text-sm italic cursor-pointer {dish.alternative ? 'text-foreground' : 'text-muted-foreground/40 hover:text-muted-foreground'}"
+									class="absolute left-0 top-1/2 -translate-y-1/2 h-9 px-1 font-serif text-sm italic cursor-pointer {dish.alternative ? 'text-foreground font-semibold underline underline-offset-4' : 'text-foreground-alt hover:text-foreground'}"
 								>
 									{english ? 'or' : 'ou'}
 								</button>
@@ -212,7 +212,7 @@
 									type="button"
 									onclick={() => course.dishes.splice(d, 1)}
 									aria-label="Retirer le plat {d + 1} de l’étape {i + 1}"
-									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-red-600 hover:bg-muted cursor-pointer"
+									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 hover:bg-muted cursor-pointer"
 								>
 									<X size={14} />
 								</button>
@@ -259,7 +259,7 @@
 						type="button"
 						onclick={() => addDish(course.key)}
 						disabled={course.dishes.length >= MAX_COURSE_DISHES}
-						class="mx-auto block min-h-9 px-4 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground cursor-pointer"
+						class="mx-auto block min-h-9 px-4 text-xs text-foreground-alt hover:text-foreground disabled:opacity-30 disabled:hover:text-foreground-alt cursor-pointer"
 						style="font-family: var(--font-sans)"
 					>
 						+ Ajouter un plat
@@ -268,7 +268,7 @@
 			{/each}
 		</ol>
 		{#if m.courses.length === 0}
-			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
+			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-foreground-alt hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
 				+ Ajouter une étape
 			</button>
 		{/if}

@@ -218,7 +218,7 @@
 										type="button"
 										onclick={() => section.drinks.splice(d, 1)}
 										aria-label="Retirer la boisson {d + 1} de la section {s + 1}"
-										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-red-600 hover:bg-muted cursor-pointer"
+										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 hover:bg-muted cursor-pointer"
 									>
 										<X size={14} />
 									</button>
@@ -247,7 +247,7 @@
 						type="button"
 						onclick={() => addDrink(section.key)}
 						disabled={section.drinks.length >= MAX_DRINKS_PER_SECTION}
-						class="mx-auto block min-h-9 px-4 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground cursor-pointer"
+						class="mx-auto block min-h-9 px-4 text-xs text-foreground-alt hover:text-foreground disabled:opacity-30 disabled:hover:text-foreground-alt cursor-pointer"
 						style="font-family: var(--font-sans)"
 					>
 						+ Ajouter une boisson
@@ -256,7 +256,7 @@
 			{/each}
 		</ol>
 		{#if c.sections.length === 0}
-			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
+			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-foreground-alt hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
 				+ Ajouter une section
 			</button>
 		{/if}

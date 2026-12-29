@@ -227,7 +227,7 @@
 			<button
 				type="button"
 				onclick={() => onreset(field)}
-				class="ml-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+				class="ml-2 inline-flex items-center gap-1 text-[11px] text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 				title="Revenir au programme : {inherited(field)}"
 			>
 				<RotateCcw size={11} aria-hidden="true" />
@@ -299,7 +299,7 @@
 									aria-label="Titre, description et badge de la séance de {plain(frClock(start))}"
 									title="Titre, description, badge"
 									class="inline-flex items-center gap-1 px-1.5 py-1.5 text-xs cursor-pointer {isBlankInfo(info)
-										? 'text-muted-foreground hover:text-foreground'
+										? 'text-foreground-alt hover:text-foreground'
 										: 'text-foreground font-medium'}"
 								>
 									{#if info.badge !== 'none'}
@@ -315,7 +315,7 @@
 								type="button"
 								onclick={() => removeStart(start)}
 								aria-label="Retirer la séance de {plain(frClock(start))}"
-								class="px-2 py-1.5 text-muted-foreground hover:text-red-600 cursor-pointer"
+								class="px-2 py-1.5 text-foreground-alt hover:text-red-600 cursor-pointer"
 							>
 								<X size={14} />
 							</button>
@@ -350,13 +350,13 @@
 									<button
 										type="button"
 										onclick={() => base && onsetinfo(start, infoAt(base, start))}
-										class="ml-2 inline-flex items-center gap-1 text-[11px] font-normal text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+										class="ml-2 inline-flex items-center gap-1 text-[11px] font-normal text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 									>
 										<RotateCcw size={11} aria-hidden="true" /> comme le programme
 									</button>
 								{/if}
 							</p>
-							<button type="button" onclick={() => (openStart = null)} aria-label="Fermer" class="p-1 -m-1 rounded text-muted-foreground hover:text-foreground cursor-pointer">
+							<button type="button" onclick={() => (openStart = null)} aria-label="Fermer" class="p-1 -m-1 rounded text-foreground-alt hover:text-foreground cursor-pointer">
 								<X size={16} />
 							</button>
 						</div>
@@ -372,7 +372,7 @@
 								<button
 									type="button"
 									onclick={() => setTitle(start, { titleFr: '', titleEn: '' })}
-									class="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+									class="mt-1 inline-flex items-center gap-1 text-[11px] text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 								>
 									<RotateCcw size={11} aria-hidden="true" /> Revenir au nom automatique
 								</button>

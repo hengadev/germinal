@@ -85,7 +85,7 @@
 				type="button"
 				onclick={onClose}
 				aria-label="Fermer"
-				class="min-h-11 rounded-lg px-3 text-base font-medium text-muted-foreground hover:text-foreground"
+				class="min-h-11 rounded-lg px-3 text-base font-medium text-foreground-alt hover:text-foreground"
 			>Fermer</button
 			>
 		</div>

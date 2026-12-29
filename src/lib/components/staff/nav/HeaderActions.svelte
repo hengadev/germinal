@@ -105,7 +105,7 @@
 		<DropdownMenu.Trigger
 			bind:ref={button}
 			aria-label="Menu"
-			class="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
+			class="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-alt transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
 		>
 			{#if reloading}
 				<LoaderCircle class="size-5 animate-spin" aria-hidden="true" />
