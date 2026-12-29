@@ -279,22 +279,72 @@ describe('a row of Emails', () => {
 });
 
 describe('the waiting list', () => {
-	it('keeps the selection until the server has done it', async () => {
-		const entry = (id: string) => ({
-			id, name: id, email: `${id}@example.com`, quantity: 2, notified: false, expiresAt: '2030-01-01T00:00:00Z', createdAt: '2026-10-01T10:00:00Z',
-			session: { eventTitle: 'Nocturne', title: 'Dîner', startTime: '2030-01-01T00:00:00Z' },
-		});
-		answerWith(ENDED);
-		draw(WaitlistPage, { data: { waitlistEntries: [entry('a'), entry('b')], sessions: [], filters: { session: '', notified: '' } } });
-		await fireEvent.click(screen.getAllByRole('checkbox')[0]);
-		await press('Notifier la Sélection');
-		await waitFor(() => expect(toastsShown()).toEqual(['Votre session est terminée. Connectez-vous dans un nouvel onglet, puis réessayez.']));
-		expect(received[0].getAll('entryIds')).toEqual(['a', 'b']);
-		expect(screen.getByText('entrées sélectionnées')).toHaveTextContent('2 entrées sélectionnées');
+	const person = (name: string, more = {}) => ({
+		id: name, name, email: `${name}@example.com`, phone: null, quantity: 1, rank: 1, state: 'waits', says: 'En attente', asked: 'Demande du 27 déc. à 9 h 12', hasRoom: false, ...more,
+	});
+	const line = (more = {}) => ({
+		id: 's1', event: 'Table d’hiver', day: 'ven. 22 janv.', meal: 'Dîner de 19 h 00', seats: '12 places, aucune libre', free: 0, waiting: 3,
+		off: 'Aucune place libre.', closed: false, next: [], people: [person('Alice Fontaine')], ...more,
+	});
+	const open = (...lines: object[]) => draw(WaitlistPage, { data: { lines, seatings: [], filters: { session: '', notified: '' } } });
+	const next = () => button('Prévenir les prochains');
 
-		answerWith({ type: 'success', status: 200, location: '/', data: { success: true, message: '2 waitlist entries notified successfully' } });
-		await press('Notifier la Sélection');
-		await waitFor(() => expect(screen.queryByText('entrées sélectionnées')).toBeNull());
+	it('names a Seating with its places and its line, and says why nobody can be told', async () => {
+		open(line());
+		expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+			/^Table d’hiver · ven\. 22 janv\. · Dîner de 19 h 00 · 12 places, aucune libre · 3 en attente$/
+		);
+		expect(next()).toHaveAttribute('aria-disabled', 'true');
+		expect(next()).toHaveAccessibleDescription('Aucune place libre.');
+		await fireEvent.click(next());
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('says to whom the message goes and for how many places, then sends those it named', async () => {
+		answerWith({ type: 'success', status: 200, location: '/', data: { success: true, message: '1 personne prévenue', missed: 'Le message n’est pas parti pour Marc Petit.' } });
+		open(line({
+			free: 3, off: null, seats: '12 places, 3 libres',
+			next: [{ id: 'a', name: 'Alice Fontaine', quantity: 2 }, { id: 'm', name: 'Marc Petit', quantity: 1 }],
+		}));
+		await fireEvent.click(next());
+		const dialog = within(screen.getByRole('dialog', { name: 'Prévenir les prochains ?' }));
+		expect(dialog.getByText('Le message part à Alice Fontaine (2 places) et Marc Petit (1 place), pour 3 places libres.')).toBeInTheDocument();
+		expect(received).toHaveLength(0);
+
+		await fireEvent.click(dialog.getByRole('button', { name: 'Prévenir 2 personnes' }));
+		await waitFor(() => expect(toastsShown()).toEqual(expect.arrayContaining(['1 personne prévenue', 'Le message n’est pas parti pour Marc Petit.'])));
+		expect(received[0].get('session')).toBe('s1');
+		expect(received[0].getAll('entryIds')).toEqual(['a', 'm']);
+	});
+
+	it('asks before writing to someone there is no room for', async () => {
+		open(line());
+		await press('Prévenir Alice Fontaine');
+		expect(received).toHaveLength(0);
+		const dialog = within(screen.getByRole('dialog', { name: 'Aucune place libre. Écrire quand même à Alice Fontaine ?' }));
+		await fireEvent.click(dialog.getByRole('button', { name: 'Écrire à Alice Fontaine' }));
+		await waitFor(() => expect(received).toHaveLength(1));
+		expect([received[0].get('entryId'), received[0].get('evenFull')]).toEqual(['Alice Fontaine', 'yes']);
+	});
+
+	it('writes without a question to someone there is room for, and reads the list again when refused', async () => {
+		refuse('Cette personne n’attend plus : elle a été prévenue ou retirée entre-temps.');
+		open(line({ free: 1, off: null, people: [person('Alice Fontaine', { hasRoom: true })] }));
+		await press('Prévenir Alice Fontaine');
+		await waitFor(() => expect(toastsShown()).toEqual(['Cette personne n’attend plus : elle a été prévenue ou retirée entre-temps.']));
+		expect(screen.queryByRole('dialog')).toBeNull();
+		expect(received[0].get('evenFull')).toBeNull();
+		expect(refreshAll).toHaveBeenCalledOnce();
+	});
+
+	it('offers to write neither to who was told, nor to anyone of a Seating that is closed', () => {
+		open(
+			line({ people: [person('Alice Fontaine', { state: 'told', rank: null, says: 'Prévenue le 29 déc. à 14 h 05' })] }),
+			line({ id: 's2', closed: true, off: 'Les réservations sont fermées : personne ne peut être prévenu.', people: [person('Marc Petit')] })
+		);
+		expect(screen.getByText(/Prévenue le 29 déc\. à 14 h 05/)).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Prévenir Alice Fontaine' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Prévenir Marc Petit' })).toBeNull();
 	});
 });
 

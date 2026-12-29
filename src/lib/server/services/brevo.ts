@@ -7,7 +7,15 @@
 const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 15_000;
 
-export class BrevoError extends Error {}
+export class BrevoError extends Error {
+	/** What Brevo answered; undefined when it did not answer (see `mayHaveLeft`). */
+	readonly status?: number;
+
+	constructor(message: string, { status, cause }: { status?: number; cause?: unknown } = {}) {
+		super(message, { cause });
+		this.status = status;
+	}
+}
 
 export interface BrevoAddress {
 	email: string;
@@ -42,7 +50,7 @@ export async function sendBrevoEmail(
 			signal: AbortSignal.timeout(TIMEOUT_MS),
 		});
 	} catch (err) {
-		throw new BrevoError(`Brevo unreachable: ${err instanceof Error ? err.message : String(err)}`);
+		throw new BrevoError(`Brevo unreachable: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
 	}
 
 	const body = (await response.json().catch(() => null)) as
@@ -51,7 +59,9 @@ export async function sendBrevoEmail(
 
 	if (!response.ok) {
 		// Brevo's error body is { code, message }, e.g. "unauthorized" for an unknown IP.
-		throw new BrevoError(`Brevo answered ${response.status}: ${body?.code ?? ''} ${body?.message ?? ''}`.trim());
+		throw new BrevoError(`Brevo answered ${response.status}: ${body?.code ?? ''} ${body?.message ?? ''}`.trim(), {
+			status: response.status,
+		});
 	}
 
 	return body?.messageId ?? '';

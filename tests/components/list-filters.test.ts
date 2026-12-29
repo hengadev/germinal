@@ -266,22 +266,14 @@ describe('Cartes cadeaux', () => {
 });
 
 describe('Liste d’attente', () => {
-	const entry = {
-		id: 'w1', name: 'Nora Bel', email: 'nora@example.com', phone: null, quantity: 2, notified: false, expiresAt: '2027-01-01T10:00:00Z',
-		createdAt: '2026-12-01T10:00:00Z', session: { id: 's1', title: 'Dîner', titled: false, startTime: '2026-12-30T18:00:00Z', timeZone: 'Europe/Paris', eventTitle: 'Table d’hiver' },
-	};
-	const data = { waitlistEntries: [entry], sessions: [{ id: 's1', title: 'Table d’hiver — Dîner' }], filters: { session: '', notified: '' } };
-
-	it('applies a filter at once, and forgets what was ticked', async () => {
-		goTo('/admin/waitlist');
-		const view = render(Waitlist, { data: data as never });
-		await fireEvent.click(screen.getAllByRole('checkbox')[1]);
-		expect(screen.getByText('entrées sélectionnées', { exact: false })).toBeInTheDocument();
-		await change('Filtrer par Statut', 'pending');
-		expect(shown()).toBe('/admin/waitlist?notified=pending');
-		await view.rerender({ data: { ...data, filters: { session: '', notified: 'pending' } } as never });
-		expect(screen.queryByText('entrées sélectionnées', { exact: false })).toBeNull();
-		expect(reset()).toBeInTheDocument();
+	it('applies a filter at once, and offers the whole list when nothing is found', async () => {
+		goTo('/admin/waitlist?session=s1');
+		render(Waitlist, { data: { lines: [], seatings: [{ id: 's1', title: 'Table d’hiver' }], filters: { session: 's1', notified: '' } } as never });
+		expect(value('Repas')).toBe('s1');
+		await change('Statut', 'pending');
+		expect(shown()).toBe('/admin/waitlist?session=s1&notified=pending');
+		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+		expect(shown()).toBe('/admin/waitlist');
 		expect(screen.queryByRole('button', { name: /Appliquer/ })).toBeNull();
 	});
 });

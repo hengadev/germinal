@@ -5,6 +5,8 @@ import { env, isBrevoConfigured } from '../env';
 import { emailLogger } from '../logger';
 import { getCachedSiteSettings } from '../services/site-settings';
 import { sendBrevoEmail } from '../services/brevo';
+import { settleWaitlistEmail } from '../services/waitlist-told';
+import { mayHaveLeft } from '../may-have-left';
 
 /**
  * Calculate the next retry time based on exponential backoff
@@ -92,6 +94,7 @@ export async function processEmailQueue() {
 					lastAttemptAt: new Date(),
 				})
 				.where(eq(emailQueue.id, email.id));
+			await settleWaitlistEmail(email.metadata, 'left');
 
 			emailLogger.info({ emailId: email.id, type: email.type, recipient: email.recipient }, '[Email Queue] Email sent successfully');
 			sentCount++;
@@ -110,6 +113,7 @@ export async function processEmailQueue() {
 				.where(eq(emailQueue.id, email.id));
 
 			const isFinalFailure = newStatus === 'failed';
+			if (isFinalFailure) await settleWaitlistEmail(email.metadata, mayHaveLeft(error) ? 'unknown' : 'refused');
 			emailLogger.error({
 				emailId: email.id,
 				type: email.type,

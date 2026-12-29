@@ -97,7 +97,7 @@ describe('the other lists', () => {
 		['Demandes', () => import('../../src/routes/(admin)/admin/demandes/+page.svelte'), { demandes: [], inquiryType: 'other', status: 'lost', search: '', period: '', from: '', to: '', linked: '', sort: '', filtered: true }, 'Filtres (2)'],
 		['Clients', () => import('../../src/routes/(admin)/admin/clients/+page.svelte'), { guests: [], total: 0, page: 1, pageCount: 1, search: '', sort: 'last-visit', tag: 'Presse', tags: ['Presse'], erased: false }, 'Filtres (1)'],
 		['Cartes cadeaux', () => import('../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte'), { cards: [], search: '', status: 'used_up', issued: false }, 'Filtres (1)'],
-		['Liste d’attente', () => import('../../src/routes/(admin)/admin/waitlist/+page.svelte'), { waitlistEntries: [], sessions: [], filters: { session: '', notified: 'pending' } }, 'Filtres (1)'],
+		['Liste d’attente', () => import('../../src/routes/(admin)/admin/waitlist/+page.svelte'), { lines: [], seatings: [], filters: { session: '', notified: 'pending' } }, 'Filtres (1)'],
 		['Emails', () => import('../../src/routes/(admin)/admin/emails/+page.svelte'), { emails: [], filters: { status: '', type: '' } }, 'Filtres'],
 		['Événements', () => import('../../src/routes/(admin)/admin/events/+page.svelte'), { events: [], servedKinds: {}, completeness: {}, filter: 'draft', sort: 'modified' }, 'Filtres (1)'],
 	];
