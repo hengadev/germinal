@@ -6,6 +6,9 @@ import { giftCardPaidAtDoor } from './door-payments';
 import { env } from '../env';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { reservationAmounts, balanceToCollect } from '#lib/utils/balance-due.ts';
+import { analyticsFigures, RANGE_DAYS, type DateRange } from '#lib/utils/analytics.ts';
+import { DEFAULT_EVENT_CURRENCY } from '#lib/utils/currency.ts';
+import { getAnalytics } from './analytics';
 
 /**
  * Format date to ISO-like string
@@ -332,80 +335,46 @@ export async function exportWaitlistToCSV(options: { limit?: number } = {}) {
 	return arrayToCSV(csvData, headers);
 }
 
-/**
- * Export analytics summary to CSV
- */
-export async function exportAnalyticsToCSV(options: {
-	startDate?: Date;
-	endDate?: Date;
-} = {}) {
-	// Get payment statistics
-	const payments_data = await db.query.payments.findMany({
-		where: options.startDate ? sql`${payments.createdAt} >= ${options.startDate}` : undefined,
-	});
+/** So that Excel opens a file as UTF-8, its accents with it. */
+const BOM = '\ufeff';
 
-	const succeededPayments = payments_data.filter((p: typeof payments_data[number]) => p.status === 'succeeded');
-	const totalRevenue = succeededPayments.reduce((sum: number, p: typeof succeededPayments[number]) => sum + p.amount, 0);
-	const totalTicketsSold = succeededPayments.reduce((sum: number, p: typeof succeededPayments[number]) => sum + ((p as any).reservation?.quantity || 0), 0);
-
-	// Comp Reservations have no Payment record, so they're counted separately
-	// off `reservations.isComp` rather than derived from the payments query above.
-	const [compRow] = await db
-		.select({ count: sql<number>`count(*)::int` })
-		.from(reservations)
-		.where(
-			options.startDate
-				? and(eq(reservations.isComp, true), sql`${reservations.createdAt} >= ${options.startDate}`)
-				: eq(reservations.isComp, true)
-		);
-	const compReservationsCount = compRow?.count ?? 0;
-
-	const csvData = [
-		{
-			'Metric': 'Total Revenue',
-			'Value': formatCurrency(totalRevenue),
-		},
-		{
-			'Metric': 'Total Payments',
-			'Value': payments_data.length.toString(),
-		},
-		{
-			'Metric': 'Successful Payments',
-			'Value': succeededPayments.length.toString(),
-		},
-		{
-			'Metric': 'Failed Payments',
-			'Value': payments_data.filter((p: typeof payments_data[number]) => p.status === 'failed').length.toString(),
-		},
-		{
-			'Metric': 'Refunded Payments',
-			'Value': payments_data.filter((p: typeof payments_data[number]) => p.status === 'refunded' || p.status === 'partially_refunded').length.toString(),
-		},
-		{
-			'Metric': 'Total Tickets Sold',
-			'Value': totalTicketsSold.toString(),
-		},
-		{
-			'Metric': 'Average Order Value',
-			'Value': succeededPayments.length > 0 ? formatCurrency(totalRevenue / succeededPayments.length) : '€0.00',
-		},
-		{
-			'Metric': 'Comp Reservations',
-			'Value': compReservationsCount.toString(),
-		},
-		{
-			'Metric': 'Export Date',
-			'Value': new Date().toISOString(),
-		},
-	];
-
-	const headers = ['Metric', 'Value'];
-
-	return arrayToCSV(csvData, headers);
+/** An amount in a file, in units: 87550 => « 875.50 ». Its currency has a column of its own. */
+function amountCell(cents: number): string {
+	return (cents / 100).toFixed(2);
 }
 
-function formatCurrency(cents: number): string {
-	return `€${(cents / 100).toFixed(2)}`;
+/**
+ * Export Analytiques to CSV, from the figures of the page for the same period:
+ * the figures, one per line and per currency, then the days, then the Events.
+ */
+export async function exportAnalyticsToCSV(range: DateRange) {
+	const { period, metrics, dailyRevenue, eventRevenue } = await getAnalytics(range);
+
+	const figures = analyticsFigures(metrics).flatMap((figure): Record<string, unknown>[] => {
+		if ('text' in figure) return [{ 'Indicateur': figure.label, 'Valeur': figure.text }];
+		if (figure.money.length === 0) return [{ 'Indicateur': figure.label, 'Valeur': amountCell(0), 'Devise': DEFAULT_EVENT_CURRENCY }];
+		return figure.money.map(({ amount, currency }) => ({ 'Indicateur': figure.label, 'Valeur': amountCell(amount), 'Devise': currency }));
+	});
+	const periodCell = period ? `${RANGE_DAYS[range]} jours (du ${period.from} au ${period.to})` : 'Tout';
+
+	return BOM + [
+		arrayToCSV([{ 'Indicateur': 'Période', 'Valeur': periodCell }, ...figures], ['Indicateur', 'Valeur', 'Devise']),
+		arrayToCSV(
+			dailyRevenue.map((day) => ({ 'Jour': day.date, 'Revenus': amountCell(day.revenue), 'Devise': day.currency })),
+			['Jour', 'Revenus', 'Devise']
+		),
+		arrayToCSV(
+			eventRevenue.map((event) => ({
+				'Événement': event.eventTitle,
+				'Revenus': amountCell(event.revenue),
+				'Devise': event.currency,
+				'Billets': event.ticketsSold,
+				'Commandes': event.payments,
+				'Part': `${event.share.toFixed(0)}%`,
+			})),
+			['Événement', 'Revenus', 'Devise', 'Billets', 'Commandes', 'Part']
+		),
+	].join('\n\n');
 }
 
 /**
@@ -436,17 +405,18 @@ export async function exportSubscribersToCSV(options: { limit?: number } = {}) {
 
 	const headers = ['Email', 'Name', 'Language', 'Source', 'Consent Date', 'Confirmation Date', 'Unsubscribe URL'];
 
-	// The BOM so Excel opens the file as UTF-8.
-	return '\ufeff' + arrayToCSV(csvData, headers);
+	return BOM + arrayToCSV(csvData, headers);
 }
 
 /**
  * Export the Admin Bilan page's filtered table to CSV (issue 058): one
  * row per Event × currency, in the same order as the page (newest first).
+ * « Remboursements » is out of « Acomptes conservés » already: « Total » is
+ * what the page shows.
  */
 export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 	const { getPastEventsBilan } = await import('./attendance');
-	const { summarizeEvent } = await import('#lib/utils/bilan.ts');
+	const { netMoney, summarizeEvent } = await import('#lib/utils/bilan.ts');
 	const pastEvents = await getPastEventsBilan(period);
 
 	const headers = [
@@ -464,6 +434,7 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 		'Acomptes conservés',
 		'Remboursements',
 		'Soldes encaissés',
+		'Total',
 	];
 
 	const csvData: Record<string, unknown>[] = [];
@@ -472,7 +443,7 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 		const currencies = event.money.length > 0 ? event.money : [null];
 		for (const money of currencies) {
 			csvData.push({
-				'Événement': event.titleFr,
+				'Événement': event.titleFr ?? event.titleEn ?? 'Sans titre',
 				'Dernière séance': event.lastSeatingEnd.toISOString().slice(0, 10),
 				'Réservés': summary.booked,
 				'Arrivés': summary.arrived,
@@ -483,11 +454,12 @@ export async function exportBilanToCSV(period: '3m' | '12m' | 'tout') {
 				'Taux de remplissage': summary.fillRate === null ? '' : summary.fillRate.toFixed(4),
 				'Taux de no-show': summary.noShowRate === null ? '' : summary.noShowRate.toFixed(4),
 				'Devise': money?.currency ?? '',
-				'Acomptes conservés': money?.depositsKept ?? '',
-				'Remboursements': money?.refunds ?? '',
-				'Soldes encaissés': money?.balancesCollected ?? '',
+				'Acomptes conservés': money ? amountCell(money.depositsKept) : '',
+				'Remboursements': money ? amountCell(money.refunds) : '',
+				'Soldes encaissés': money ? amountCell(money.balancesCollected) : '',
+				'Total': money ? amountCell(netMoney(money)) : '',
 			});
 		}
 	}
-	return arrayToCSV(csvData, headers);
+	return BOM + arrayToCSV(csvData, headers);
 }

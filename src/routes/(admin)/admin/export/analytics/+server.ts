@@ -1,20 +1,22 @@
 import { logger } from '#lib/server/logger.ts';
 import { exportAnalyticsToCSV } from '#lib/server/services/export.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
+import { parseDateRange } from '#lib/utils/analytics.ts';
 import type { RequestHandler } from './$types';
 
 /**
- * Export analytics to CSV
+ * Export the figures of Analytiques to CSV, for the same ?range= as the page.
  */
 export const GET: RequestHandler = async ({ url, locals }) => {
 	requireAdmin(locals);
+	const range = parseDateRange(url.searchParams.get('range'));
 	try {
-		const csv = await exportAnalyticsToCSV();
+		const csv = await exportAnalyticsToCSV(range);
 
 		return new Response(csv, {
 			headers: {
-				'Content-Type': 'text/csv',
-				'Content-Disposition': `attachment; filename="analytics-${Date.now()}.csv"`,
+				'Content-Type': 'text/csv; charset=utf-8',
+				'Content-Disposition': `attachment; filename="analytiques-${range}-${Date.now()}.csv"`,
 			},
 		});
 	} catch (error) {
