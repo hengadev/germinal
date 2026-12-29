@@ -3,6 +3,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { withPwa } from '@vite-pwa/sveltekit';
+import { doorPage } from './scripts/door-page.ts';
 
 // Only a production build (`vite build`) drops the dev allowances below.
 // Keying them on NODE_ENV broke local dev: the running dev server came to
@@ -20,6 +21,7 @@ const __localMediaDev = __productionBuild ? [] : (["http://localhost:9000"] as c
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
+		doorPage(),
 		// @vite-pwa/sveltekit 2 wraps the sveltekit() plugin: the SvelteKit
 		// options go first, the PWA options second.
 		withPwa(
@@ -78,13 +80,24 @@ export default defineConfig({
 						{
 							// Always fetch HTML pages from the network so server-side answers
 							// (e.g. maintenance mode) are never bypassed by the service worker cache.
-							// Only when the network fails, show the precached offline page.
+							// Only when the network fails, show the precached offline page: the one that
+							// opens the door in the Staff app (scripts/door-page.ts), the same words
+							// without it on the two other sites.
 							urlPattern: ({ request }) => request.mode === 'navigate',
 							handler: 'NetworkOnly',
 							options: {
 								plugins: [
 									{
-										handlerDidError: async () => await caches.match('/offline', { ignoreSearch: true }) ?? Response.error()
+										// Copied into sw.js as it is written: it can use nothing from outside.
+										// The sites are told apart as in `appAt` (src/lib/page-error.ts).
+										handlerDidError: async ({ request }: { request: Request }) => {
+											const { hostname, pathname } = new URL(request.url);
+											const staff = /^(localhost|127\.0\.0\.1|germinal\.henga\.dev)/.test(hostname)
+												? /^\/staff(\/|$)/.test(pathname)
+												: /^staff[.-]/.test(hostname);
+											const kept = (page: string) => caches.match(page, { ignoreSearch: true });
+											return (staff && (await kept('/staff-offline'))) || (await kept('/offline')) || Response.error();
+										}
 									}
 								]
 							}

@@ -85,6 +85,17 @@ describe.each([
 		expect(screen.getAllByLabelText('Nom')).toHaveLength(1);
 	});
 
+	it('begins the header of a phone and the menu of a computer with the logo, then the app', () => {
+		draw();
+		for (const place of [screen.getByRole('banner'), screen.getByRole('complementary', { name: 'Menu principal' })]) {
+			const logo = within(place).getByRole('img', { name: 'Germinal' });
+			expect(logo.parentElement).toHaveTextContent(new RegExp(`^${app}$`, 'i'));
+			// Nothing is written before it.
+			expect(place.textContent!.trim().toLowerCase().startsWith(app)).toBe(true);
+		}
+		expect(screen.queryByText(/Portail Staff|Panneau d/)).toBeNull();
+	});
+
 	it('leaves the main heading to the page', () => {
 		draw();
 		expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

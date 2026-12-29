@@ -673,6 +673,17 @@ describe('EditorSaveController — published mode', () => {
 		expect(controller.snapshot().dirtyCount).toBe(1);
 	});
 
+	it('sees what a field writes as it is left', () => {
+		const { controller } = setup({ mode: 'published' });
+		const tab = fakeTab();
+		controller.register('dates-seances', tab);
+		controller.touch('dates-seances');
+		tab.value = '20:15';
+		controller.blurred('dates-seances');
+		expect(controller.state('dates-seances')).toBe('dirty');
+		expect(tab.submits).toHaveLength(0);
+	});
+
 	it('switching to published cancels a pending draft save', () => {
 		const { clock, controller } = setup();
 		const tab = fakeTab();

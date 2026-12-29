@@ -40,6 +40,20 @@ afterAll(async () => {
 });
 
 describe('admin bootstrap', () => {
+	it('knows the account whatever the capitals of ADMIN_EMAIL, and stores it in small letters', async () => {
+		const typed = devConfig({ ADMIN_EMAIL: ' Bootstrap-Admin@Germinal.com ' });
+
+		expect(await bootstrapAdmin(client, typed)).toMatchObject({ created: true, email: DEMO.ADMIN_EMAIL });
+		// The next deploy, and the one after a change of the value.
+		expect(await bootstrapAdmin(client, typed)).toMatchObject({ created: false });
+		expect(await bootstrapAdmin(client, devConfig())).toMatchObject({ created: false });
+		// Stored with its capitals by an earlier version.
+		await client`update users set email = 'Bootstrap-Admin@germinal.com'`;
+		expect(await bootstrapAdmin(client, devConfig())).toMatchObject({ created: false });
+		const [{ count }] = await client`select count(*)::int as count from users`;
+		expect(count).toBe(1);
+	});
+
 	it('creates the admin with the given values on an empty database', async () => {
 		const config = devConfig();
 		const result = await bootstrapAdmin(client, config);

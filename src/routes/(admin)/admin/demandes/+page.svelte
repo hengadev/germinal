@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import type { PageData } from './$types';
 	import type { ContactSubmission } from '#lib/types/contact.ts';
@@ -39,6 +39,9 @@
 		lost: 'bg-red-100 text-red-800'
 	};
 
+	const fieldClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
+
 	const formatDate = (date: Date) => dateTime(new Date(date), PARIS);
 </script>
 
@@ -46,134 +49,132 @@
 	<title>Demandes — Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-8">
-	<div class="mb-6">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+	<div class="mb-4 lg:mb-6">
 		<h1 class="text-2xl font-semibold text-foreground">Demandes</h1>
 		<p class="text-sm text-muted-foreground mt-1">
-			Tous les messages du formulaire de contact : cherchez, filtrez et triez.
+			<span class="lg:hidden">Messages du formulaire de contact.</span>
+			<span class="hidden lg:inline">Tous les messages du formulaire de contact : cherchez, filtrez et triez.</span>
 		</p>
 	</div>
 
-	<!-- Filters -->
-	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<div class="flex flex-col gap-4">
-			<div class="flex flex-col sm:flex-row gap-4">
-				<div class="flex-1">
-					<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Recherche</label>
-					<input
-						id="{uid}-search"
-						type="search"
-						bind:value={list.typed.search}
-						placeholder="Nom, email, société, message"
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					/>
-				</div>
+	<ListFilters
+		active={[data.inquiryType, data.status, data.period, data.linked].filter(Boolean).length}
+		results={data.demandes.length}
+		filtered={data.filtered}
+		onreset={showAll}
+	>
+		{#snippet search(id)}
+			<div class="min-w-0 flex-1 lg:basis-full">
+				<label for="{id}-search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Recherche</label>
+				<input
+					id="{id}-search"
+					type="search"
+					bind:value={list.typed.search}
+					placeholder="Nom, email, société, message"
+					class={fieldClass}
+				/>
 			</div>
-			<div class="grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:gap-4">
-				<div class="flex-1">
-					<label for="{uid}-type" class="block text-sm font-medium text-foreground-alt mb-1">Type</label>
-					<select
-						id="{uid}-type"
-						value={data.inquiryType}
-						onchange={(event) => list.choose({ type: event.currentTarget.value })}
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>
-						<option value="">Tous les types</option>
-						{#each Object.entries(typeLabels) as [value, label] (value)}
-							<option value={value}>{label}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="flex-1">
-					<label for="{uid}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
-					<select
-						id="{uid}-status"
-						value={data.status}
-						onchange={(event) => list.choose({ status: event.currentTarget.value })}
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>
-						<option value="">Tous les statuts</option>
-						{#each Object.entries(statusLabels) as [value, label] (value)}
-							<option value={value}>{label}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="flex-1">
-					<label for="{uid}-period" class="block text-sm font-medium text-foreground-alt mb-1">Période reçue</label>
-					<select
-						id="{uid}-period"
-						value={data.period}
-						onchange={(event) => {
-							const period = event.currentTarget.value;
-							// The two dates belong to the custom period.
-							list.choose(period === 'custom' ? { period } : { period, from: '', to: '' });
-						}}
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>
-						<option value="">Toutes les dates</option>
-						<option value="today">Aujourd'hui</option>
-						<option value="7d">7 derniers jours</option>
-						<option value="30d">30 derniers jours</option>
-						<option value="custom">Personnalisée</option>
-					</select>
-				</div>
+		{/snippet}
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1 lg:min-w-40">
+				<label for="{id}-type" class="block text-sm font-medium text-foreground-alt mb-1">Type</label>
+				<select
+					id="{id}-type"
+					value={data.inquiryType}
+					onchange={(event) => list.choose({ type: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Tous les types</option>
+					{#each Object.entries(typeLabels) as [value, label] (value)}
+						<option value={value}>{label}</option>
+					{/each}
+				</select>
+			</div>
+			<div class="min-w-0 lg:flex-1 lg:min-w-40">
+				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
+				<select
+					id="{id}-status"
+					value={data.status}
+					onchange={(event) => list.choose({ status: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Tous les statuts</option>
+					{#each Object.entries(statusLabels) as [value, label] (value)}
+						<option value={value}>{label}</option>
+					{/each}
+				</select>
+			</div>
+			<div class="min-w-0 lg:flex-1 lg:min-w-40">
+				<label for="{id}-period" class="block text-sm font-medium text-foreground-alt mb-1">Période reçue</label>
+				<select
+					id="{id}-period"
+					value={data.period}
+					onchange={(event) => {
+						const period = event.currentTarget.value;
+						// The two dates belong to the custom period.
+						list.choose(period === 'custom' ? { period } : { period, from: '', to: '' });
+					}}
+					class={fieldClass}
+				>
+					<option value="">Toutes les dates</option>
+					<option value="today">Aujourd'hui</option>
+					<option value="7d">7 derniers jours</option>
+					<option value="30d">30 derniers jours</option>
+					<option value="custom">Personnalisée</option>
+				</select>
 			</div>
 			{#if data.period === 'custom'}
-				<div class="grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:gap-4">
-					<div class="flex-1">
-						<label for="{uid}-from" class="block text-sm font-medium text-foreground-alt mb-1">Du</label>
-						<input
-							id="{uid}-from"
-							type="date"
-							bind:value={list.typed.from}
-							class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-						/>
-					</div>
-					<div class="flex-1">
-						<label for="{uid}-to" class="block text-sm font-medium text-foreground-alt mb-1">Au</label>
-						<input
-							id="{uid}-to"
-							type="date"
-							bind:value={list.typed.to}
-							class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-						/>
-					</div>
+				<div class="min-w-0 lg:flex-1 lg:min-w-40">
+					<label for="{id}-from" class="block text-sm font-medium text-foreground-alt mb-1">Du</label>
+					<input
+						id="{id}-from"
+						type="date"
+						bind:value={list.typed.from}
+						class={fieldClass}
+					/>
+				</div>
+				<div class="min-w-0 lg:flex-1 lg:min-w-40">
+					<label for="{id}-to" class="block text-sm font-medium text-foreground-alt mb-1">Au</label>
+					<input
+						id="{id}-to"
+						type="date"
+						bind:value={list.typed.to}
+						class={fieldClass}
+					/>
 				</div>
 			{/if}
-			<div class="grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:gap-4">
-				<div class="flex-1">
-					<label for="{uid}-linked" class="block text-sm font-medium text-foreground-alt mb-1">Liée à un événement</label>
-					<select
-						id="{uid}-linked"
-						value={data.linked}
-						onchange={(event) => list.choose({ linked: event.currentTarget.value })}
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>
-						<option value="">Toutes</option>
-						<option value="yes">Oui</option>
-						<option value="no">Non</option>
-					</select>
-				</div>
-				<div class="flex-1">
-					<label for="{uid}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Tri</label>
-					<select
-						id="{uid}-sort"
-						value={data.sort}
-						onchange={(event) => list.choose({ sort: event.currentTarget.value })}
-						class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-					>
-						<option value="">Plus récentes</option>
-						<option value="oldest">Plus anciennes</option>
-						<option value="modified">Dernières modifiées</option>
-					</select>
-				</div>
+			<div class="min-w-0 lg:flex-1 lg:min-w-40">
+				<label for="{id}-linked" class="block text-sm font-medium text-foreground-alt mb-1">Liée à un événement</label>
+				<select
+					id="{id}-linked"
+					value={data.linked}
+					onchange={(event) => list.choose({ linked: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Toutes</option>
+					<option value="yes">Oui</option>
+					<option value="no">Non</option>
+				</select>
 			</div>
-		</div>
-		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+			<div class="min-w-0 lg:flex-1 lg:min-w-40">
+				<label for="{id}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Tri</label>
+				<select
+					id="{id}-sort"
+					value={data.sort}
+					onchange={(event) => list.choose({ sort: event.currentTarget.value })}
+					class={fieldClass}
+				>
+					<option value="">Plus récentes</option>
+					<option value="oldest">Plus anciennes</option>
+					<option value="modified">Dernières modifiées</option>
+				</select>
+			</div>
+		{/snippet}
+		{#snippet summary()}
 			<p>{data.demandes.length} demande{data.demandes.length > 1 ? 's' : ''}</p>
-			<ResetFilters shown={data.filtered} onreset={showAll} />
-		</div>
-	</div>
+		{/snippet}
+	</ListFilters>
 
 	{#if data.demandes.length === 0 && data.filtered}
 		<NoResult onreset={showAll} />

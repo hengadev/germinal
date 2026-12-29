@@ -5,118 +5,136 @@ import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
-import { giftCardPaidAtDoor } from '#lib/server/services/door-payments.ts';
+import { wholeHours } from '#lib/utils/french-dates.ts';
+import {
+	arrangeReservations,
+	bookedDay,
+	mealTime,
+	pageOf,
+	type ArrangedReservation,
+	type ReservationQuery
+} from '#lib/utils/reservation-arrange.ts';
 
-export const load: PageServerLoad = async ({ locals }) => {
+/** The page of the list that the address asks for. */
+function arranged(rows: ArrangedReservation[], url: URL, now: Date) {
+	const given = (name: string) => url.searchParams.get(name);
+	const query: ReservationQuery = { search: given('q'), status: given('status'), seating: given('seating'), sort: given('sort') };
+	const { matched, ...list } = arrangeReservations(rows, query, now);
+	const { rows: shown, page, pageCount } = pageOf(matched, Number(given('page') ?? 1));
+	return { shown, found: matched.length, page, pageCount, ...list };
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
 	// Carries Dietary Requirements (health data, issue 041): Admins only.
 	requireAdmin(locals);
-	// The search and the filters are applied on the page, from its address.
+	const now = new Date();
 	if (env.USE_MOCK_DATA) {
 		// Mock mode - join reservations with sessions to get derived fields
-		let reservations = MOCK_RESERVATIONS.map(r => {
-			const session = MOCK_SESSIONS.find(s => s.id === r.eventSessionId);
-			const event = MOCK_EVENTS.find(e => e.id === session?.eventId);
+		const rows = MOCK_RESERVATIONS.map((r) => {
+			const session = MOCK_SESSIONS.find((s) => s.id === r.eventSessionId);
+			const event = MOCK_EVENTS.find((e) => e.id === session?.eventId);
+			const timeZone = event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE;
+			const sessionTitle = session && event ? adminSeatingTitle(session, { timeZone }) : '';
+			// Mock rows carry no Deposit/Balance split: balance-due.ts treats
+			// them as paid in full online (Deposit = total, Balance = 0).
+			const extra = r as { depositAmount?: number; balanceAmount?: number; isComp?: boolean; origin?: 'online' | 'staff' | 'walk_in'; dietaryRequirements?: string | null };
 			return {
-				id: r.id,
-				guestName: r.guestName,
-				guestEmail: r.guestEmail,
-				guestPhone: r.guestPhone,
-				quantity: r.quantity,
-				totalAmount: r.totalAmount,
-				// Mock rows carry no Deposit/Balance split: balance-due.ts treats
-				// them as paid in full online (Deposit = total, Balance = 0).
-				depositAmount: (r as { depositAmount?: number }).depositAmount ?? null,
-				balanceAmount: (r as { balanceAmount?: number }).balanceAmount ?? null,
-				currency: r.currency,
-				status: r.status,
-				createdAt: r.createdAt,
-				confirmedAt: r.confirmedAt,
+				...r,
+				depositAmount: extra.depositAmount ?? null,
+				balanceAmount: extra.balanceAmount ?? null,
+				isComp: extra.isComp ?? false,
+				origin: extra.origin ?? 'online',
+				dietaryRequirements: extra.dietaryRequirements ?? null,
+				createdAt: new Date(r.createdAt),
+				seatingId: r.eventSessionId,
+				sessionTitle,
+				seatingTitle: session && hasOwnTitle(session) ? sessionTitle : '',
+				startTime: new Date(session?.startTime ?? r.createdAt),
+				endTime: new Date(session?.endTime ?? session?.startTime ?? r.createdAt),
+				timeZone,
 				eventTitle: adminEventTitle(event ?? {}),
 				searchAlso: [event?.titleEn, session?.titleEn],
-				seatingId: r.eventSessionId,
-				sessionTitle: session && event ? adminSeatingTitle(session, { timeZone: event.timeZone }) : '',
-				titled: Boolean(session) && hasOwnTitle(session!),
-				timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
-				sessionStartTime: session?.startTime?.toISOString() || '',
-				paymentStatus: r.paymentStatus,
-				isComp: (r as { isComp?: boolean }).isComp ?? false,
-				origin: ((r as { origin?: 'online' | 'staff' | 'walk_in' }).origin ?? 'online'),
-				balanceSettledAt: null as string | null,
 				balanceSettledAmount: 0,
-				giftCardPaidAtDoor: 0,
-				arrived: 0,
-				// Dietary Requirements (issue 041): Admins only.
-				dietaryRequirements: (r as { dietaryRequirements?: string | null }).dietaryRequirements ?? null
+				giftCardPaidAtDoor: 0
 			};
 		});
-
-		return { reservations };
+		const { shown, ...list } = arranged(rows, url, now);
+		return {
+			...list,
+			reservations: shown.map((row) => {
+				const r = row as (typeof rows)[number];
+				return {
+					...listed(r, now),
+					paymentStatus: r.paymentStatus,
+					balanceSettledAt: null as string | null,
+					arrived: 0
+				};
+			})
+		};
 	}
 
-	// Database mode - use actual database
-	const { db } = await import('#lib/server/db/index.ts');
-	const { reservations } = await import('#lib/server/db/schema.ts');
-	const { desc } = await import('drizzle-orm');
+	const { reservationsToArrange, reservationsInOrder } = await import('#lib/server/services/reservation-list.ts');
 	const { arrivedByReservation } = await import('#lib/server/services/check-ins.ts');
 
-	const allReservations = await db.query.reservations.findMany({
-		orderBy: [desc(reservations.createdAt)],
-		extras: { giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') },
-		with: {
-			eventSession: {
-				with: {
-					event: {
-						columns: {
-							titleEn: true,
-							titleFr: true,
-							timeZone: true
-						}
-					}
-				}
-			},
-			payment: {
-				columns: {
-					status: true,
-					amount: true,
-					currency: true
-				}
-			}
-		}
-	});
-
-	const arrived = await arrivedByReservation(allReservations.map((r: typeof allReservations[number]) => r.id));
+	const narrow = await reservationsToArrange();
+	const { shown, ...list } = arranged(narrow, url, now);
+	const ids = shown.map((row) => row.id);
+	const [whole, arrived] = await Promise.all([reservationsInOrder(ids), arrivedByReservation(ids)]);
+	const byId = new Map(shown.map((row) => [row.id, row]));
 
 	return {
-		reservations: allReservations.map((r: typeof allReservations[number]) => ({
-			id: r.id,
-			guestName: r.guestName,
-			guestEmail: r.guestEmail,
-			guestPhone: r.guestPhone,
-			quantity: r.quantity,
-			totalAmount: r.totalAmount,
-			depositAmount: r.depositAmount,
-			balanceAmount: r.balanceAmount,
-			currency: r.currency,
-			status: r.status,
-			createdAt: r.createdAt.toISOString(),
-			confirmedAt: r.confirmedAt?.toISOString(),
-			eventTitle: adminEventTitle(r.eventSession.event),
-			// Found by the English names too.
-			searchAlso: [r.eventSession.event.titleEn, r.eventSession.titleEn],
-			seatingId: r.eventSessionId,
-			sessionTitle: adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event.timeZone }),
-			titled: hasOwnTitle(r.eventSession),
-			timeZone: r.eventSession.event.timeZone,
-			sessionStartTime: r.eventSession.startTime.toISOString(),
+		...list,
+		reservations: whole.map((r: (typeof whole)[number]) => ({
+			...listed({ ...byId.get(r.id)!, ...r }, now),
 			paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
-			isComp: r.isComp,
-			origin: r.origin,
 			balanceSettledAt: r.balanceSettledAt?.toISOString() ?? null,
-			balanceSettledAmount: r.balanceSettledAmount,
-			giftCardPaidAtDoor: r.giftCardPaidAtDoor,
-			arrived: arrived.get(r.id) ?? 0,
-			// Dietary Requirements (issue 041): Admins only.
-			dietaryRequirements: r.dietaryRequirements
-		})),
+			arrived: arrived.get(r.id) ?? 0
+		}))
 	};
 };
+
+interface Listed {
+	id: string;
+	guestName: string;
+	guestEmail: string | null;
+	quantity: number;
+	totalAmount: number;
+	balanceAmount?: number | null;
+	balanceSettledAmount: number | null | undefined;
+	giftCardPaidAtDoor: number | null | undefined;
+	currency: string;
+	status: string;
+	isComp?: boolean | null;
+	origin: string;
+	dietaryRequirements: string | null;
+	createdAt: Date;
+	startTime: Date;
+	timeZone: string;
+	seatingTitle: string;
+	eventTitle?: string;
+}
+
+/** What a row and a card show of a Reservation. */
+function listed(r: Listed, now: Date) {
+	return {
+		id: r.id,
+		guestName: r.guestName,
+		guestEmail: r.guestEmail,
+		quantity: r.quantity,
+		totalAmount: r.totalAmount,
+		balanceAmount: r.balanceAmount,
+		balanceSettledAmount: r.balanceSettledAmount,
+		giftCardPaidAtDoor: r.giftCardPaidAtDoor,
+		currency: r.currency,
+		status: r.status,
+		isComp: r.isComp,
+		origin: r.origin,
+		// Dietary Requirements (issue 041): Admins only.
+		dietaryRequirements: r.dietaryRequirements,
+		eventTitle: r.eventTitle ?? '',
+		/** « mar. 29 déc. · 19 h 00 · Premier service ». */
+		meal: wholeHours([mealTime(r.startTime, r.timeZone, now), r.seatingTitle].filter(Boolean).join(' · ')),
+		bookedOn: bookedDay(r.createdAt, now),
+		createdAt: r.createdAt.toISOString()
+	};
+}

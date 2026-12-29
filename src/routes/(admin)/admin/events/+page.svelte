@@ -19,7 +19,7 @@
     import NewEventDialog from "#lib/components/admin/NewEventDialog.svelte";
     import SearchInput from "#lib/components/admin/SearchInput.svelte";
     import NoResult from "#lib/components/admin/NoResult.svelte";
-    import ResetFilters from "#lib/components/admin/ResetFilters.svelte";
+    import ListFilters from "#lib/components/admin/ListFilters.svelte";
     import { listAddress } from "#lib/utils/list-address.svelte.ts";
     import { fuzzyFilter } from "#lib/utils/fuzzy-search.ts";
     import { VISIBILITY_LABELS } from "#lib/utils/event-access.ts";
@@ -124,35 +124,46 @@
  <title>Événements | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="container mx-auto px-4 py-4 lg:py-12">
  <div
- class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8"
+ class="flex flex-wrap items-center justify-between gap-3 mb-4 lg:mb-8"
  >
  <div>
- <h1 class="text-3xl lg:text-4xl font-bold mb-2">Événements</h1>
- <p class="text-muted-foreground">Gérez vos événements</p>
+ <h1 class="text-3xl lg:text-4xl font-bold mb-1">Événements</h1>
+ <p class="text-muted-foreground text-sm lg:text-base">Gérez vos événements</p>
  </div>
- <div class="flex flex-col sm:flex-row sm:items-center gap-3">
- <SearchInput bind:value={list.typed.q} label="Rechercher un événement" placeholder="Rechercher : titre, lieu, date…" />
  <button
  type="button"
  onclick={() => (creating = true)}
- class="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
+ class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
  >
  <Plus size={18} />
  <span class="whitespace-nowrap">Nouvel événement</span>
  </button>
  </div>
- </div>
 
- <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
- <nav aria-label="Filtrer les événements" class="flex flex-wrap gap-2">
+ <ListFilters
+ card={false}
+ active={data.filter === "all" ? 0 : 1}
+ results={events.length}
+ {filtered}
+ onreset={showAll}
+ >
+ {#snippet search()}
+ <div class="min-w-0 flex-1 lg:flex-none">
+ <SearchInput bind:value={list.typed.q} label="Rechercher un événement" placeholder="Rechercher : titre, lieu, date…" />
+ </div>
+ {/snippet}
+ {#snippet fields()}
+ <nav aria-label="Filtrer les événements" class="flex flex-wrap gap-2 lg:flex-1">
  {#each FILTERS as f (f.value)}
  <a
  href={listHref(f.value, data.sort)}
  data-sveltekit-replacestate
+ data-sveltekit-noscroll
+ data-sveltekit-keepfocus
  aria-current={data.filter === f.value ? "page" : undefined}
- class="px-3 py-1.5 text-sm rounded-full border transition-colors {data.filter === f.value
+ class="inline-flex min-h-11 lg:min-h-0 items-center px-3 py-1.5 text-sm rounded-full border transition-colors {data.filter === f.value
  ? 'bg-foreground text-background border-foreground'
  : 'border-border-card text-foreground-alt hover:bg-muted'}"
  >
@@ -160,22 +171,23 @@
  </a>
  {/each}
  </nav>
- <div class="flex items-center justify-between gap-3">
  <label class="inline-flex items-center gap-2 text-sm text-foreground-alt">
  Trier par
  <select
  value={data.sort}
  onchange={(e) => list.choose({ sort: e.currentTarget.value === DEFAULT_EVENT_LIST_SORT ? "" : e.currentTarget.value })}
- class="px-3 py-1.5 text-sm border border-border-input rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-foreground cursor-pointer"
+ class="min-h-11 lg:min-h-0 px-3 py-1.5 text-sm border border-border-input rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-foreground cursor-pointer"
  >
  {#each EVENT_LIST_SORTS as option (option.value)}
  <option value={option.value}>{option.label}</option>
  {/each}
  </select>
  </label>
- <ResetFilters shown={filtered} onreset={showAll} />
- </div>
- </div>
+ {/snippet}
+ {#snippet summary()}
+ <span>{events.length} événement{events.length > 1 ? "s" : ""}</span>
+ {/snippet}
+ </ListFilters>
 
  {#if events.length === 0 && filtered}
  <NoResult onreset={showAll} />

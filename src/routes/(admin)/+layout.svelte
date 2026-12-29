@@ -13,6 +13,7 @@
     import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
+    import AppName from "#lib/components/AppName.svelte";
     import type { LayoutData } from "./$types";
     import { ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
@@ -119,9 +120,7 @@
     <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. -->
     <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
         <div class="flex items-center justify-between px-4 py-3">
-            <div class="flex items-center gap-3">
-                <p class="text-lg font-semibold text-foreground">Admin</p>
-            </div>
+            <AppName app="admin" />
             <div class="flex items-center gap-2">
                 <ThemeToggle />
                 <button

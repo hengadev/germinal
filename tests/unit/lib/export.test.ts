@@ -6,6 +6,24 @@ import { describe, it, expect, vi } from 'vitest';
 // so the test fails loudly (like the real bug did) if the export service
 // ever reads that non-existent field again.
 const findManyMock = vi.fn();
+/** The rows of the database: what `findMany` gives whole, `select` gives narrow. */
+let stored: any[] = [];
+const give = (rows: any[]) => {
+	stored = rows;
+	findManyMock.mockResolvedValue(rows);
+};
+const narrow = () =>
+	stored.map(({ eventSession, ...row }) => ({
+		...row,
+		seatingId: row.id,
+		seatingTitleFr: eventSession.titleFr,
+		seatingTitleEn: eventSession.titleEn,
+		startTime: eventSession.startTime,
+		endTime: eventSession.endTime,
+		eventTitleFr: eventSession.event.titleFr,
+		eventTitleEn: eventSession.event.titleEn,
+		timeZone: eventSession.event.timeZone,
+	}));
 
 vi.mock('../../../src/lib/server/db', () => ({
 	db: {
@@ -18,16 +36,11 @@ vi.mock('../../../src/lib/server/db', () => ({
 		// names through db.select chains (which then resolve empty).
 		select: () => ({
 			from: () => ({
+				// The few columns of every Reservation, from the rows the test gives.
+				innerJoin: () => ({ innerJoin: async () => narrow() }),
 				where: () => {
 					const promise = Promise.resolve([]);
-					const chain = {
-						groupBy: () => promise,
-						then: (
-							onFulfilled?: (value: unknown[]) => unknown,
-							onRejected?: (reason: unknown) => unknown
-						) => promise.then(onFulfilled, onRejected),
-					};
-					return chain;
+					return Object.assign(promise, { groupBy: () => promise });
 				},
 			}),
 		}),
@@ -36,8 +49,7 @@ vi.mock('../../../src/lib/server/db', () => ({
 
 describe('exportReservationsToCSV', () => {
 	it('does not throw when a search term is supplied, and matches on titleEn/titleFr', async () => {
-		findManyMock.mockReturnValue(
-			Promise.resolve([
+		give([
 					{
 						id: 'r1',
 						guestName: 'Alice Example',
@@ -86,8 +98,7 @@ describe('exportReservationsToCSV', () => {
 							},
 						},
 					},
-				]),
-		);
+				]);
 
 		const { exportReservationsToCSV } = await import(
 			'../../../src/lib/server/services/export'
@@ -103,8 +114,7 @@ describe('exportReservationsToCSV', () => {
 		expect(csv).not.toContain("Gala d'hiver");
 	});
 	it('exports the Dietary Requirements and their consent instant (issue 041)', async () => {
-		findManyMock.mockReturnValue(
-			Promise.resolve([
+		give([
 				{
 					id: 'r3',
 					guestName: 'Chloé Example',
@@ -128,8 +138,7 @@ describe('exportReservationsToCSV', () => {
 						event: { titleEn: 'Summer Festival', titleFr: "Festival d'été", timeZone: 'Europe/Paris' },
 					},
 				},
-			]),
-		);
+			]);
 
 		const { exportReservationsToCSV } = await import('../../../src/lib/server/services/export');
 		const [header, row] = (await exportReservationsToCSV()).split('\n');
@@ -175,7 +184,7 @@ describe('arrayToCSV — formula neutralisation', () => {
 	});
 
 	it('neutralises Guest-supplied text in the Reservations export', async () => {
-		findManyMock.mockResolvedValueOnce([
+		give([
 			{
 				id: 'r-formula',
 				guestName: '=cmd|" /C calc"!A0',

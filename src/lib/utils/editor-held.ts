@@ -49,6 +49,20 @@ export function saveConsequence(tabs: readonly HeldTab[]): string {
 	return `Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet${except}.`;
 }
 
+/** The guests of a Seating whose hour changes are told nothing by the save: said before it. */
+export function movedNotice(count: number): string {
+	if (count === 0) return '';
+	return count === 1
+		? '1 réservation confirmée change d’heure. Aucun message ne lui est envoyé.'
+		: `${count} réservations confirmées changent d’heure. Aucun message ne leur est envoyé.`;
+}
+
+/** What taking the Event off the site does to who has booked it. */
+export function offlineConsequence(count: number): string {
+	const kept = count === 1 ? '1 réservation confirmée reste valable' : `${count} réservations confirmées restent valables`;
+	return `Sa page ne sera plus accessible. ${kept} et personne n’est prévenu.`;
+}
+
 /** Who sees nothing of the modified `tabs` until they are saved. */
 export function heldNotice(tabs: readonly HeldTab[]): string {
 	return tabs.length > 0 && tabs.every(isForStaff)

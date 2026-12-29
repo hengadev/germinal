@@ -714,28 +714,6 @@
     "stillNothing": "Toujours pas de réponse."
   },
   "admin": {
-    "login": {
-      "pageTitle": "Connexion | Germinal",
-      "title": "Se connecter",
-      "description": "Entrez vos identifiants pour accéder à votre tableau de bord",
-      "email": "Adresse email",
-      "password": "Mot de passe",
-      "signIn": "Se connecter",
-      "rateLimited": "Limite de débit atteinte",
-      "invalidCredentials": "Email ou mot de passe invalide",
-      "notSaved": "Votre session avait expiré : votre dernière action n’a pas été enregistrée. Reconnectez-vous, puis recommencez.",
-      "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer.",
-      "errors": {
-        "rateLimit": "Trop de tentatives de connexion. Réessayez dans {seconds} secondes.",
-        "emailRequired": "L'email est requis",
-        "passwordRequired": "Le mot de passe est requis"
-      },
-      "showPassword": "Afficher le mot de passe",
-      "hidePassword": "Masquer le mot de passe",
-      "mockCredentials": "Pour le développement, utilisez :",
-      "mockPasswordHint": "(votre mot de passe)",
-      "metaDescription": "Connectez-vous à votre compte Germinal"
-    },
     "dashboard": {
       "title": "Tableau de bord",
       "welcome": "Bienvenue ! Voici un aperçu de votre contenu Germinal.",

@@ -58,7 +58,7 @@ const snapshotGet = () =>
 	import('../../src/routes/(staff)/staff/events/[id]/snapshot/+server').then((m) => m.GET);
 
 function ctx(user: { id: string } | null, eventId: string) {
-	return { locals: { user }, params: { id: eventId } } as any;
+	return { locals: { user }, params: { id: eventId }, url: new URL('https://staff.germinalstudio.co/staff') } as any;
 }
 
 /** An Event with one Day today (and one tomorrow), a Seating each, and reservations. */
@@ -201,6 +201,21 @@ describe('the Day snapshot endpoint', () => {
 		expect(snapshot.endsAt).toBe(wallClockToInstant(today, 30 * 60, zone).toISOString());
 		// The browser keeps no answer of its own.
 		expect(response.headers.get('cache-control')).toContain('no-store');
+	});
+
+	it('says what a page opened without a server cannot ask: who is signed in, the Event, how they let guests in', async () => {
+		const s = await seed(new Date());
+		const GET = await snapshotGet();
+		const copyOf = async (user: { id: string }) => (await GET(ctx(user, s.event.id))).json();
+		expect(await copyOf(s.admin)).toMatchObject({
+			signedInMark: `signed_in=${s.admin.id}`,
+			firstName: 'Jean',
+			title: 'Dîner',
+			scans: true,
+			admitsByHand: true,
+		});
+		expect(await copyOf(await s.staffMember(['scan_check_in']))).toMatchObject({ scans: true, admitsByHand: false });
+		expect(await copyOf(await s.staffMember(['manual_check_in']))).toMatchObject({ scans: false, admitsByHand: true });
 	});
 
 	it('is given on the same terms as the Days that the app lets the phone keep', async () => {

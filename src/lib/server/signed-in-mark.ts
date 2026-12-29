@@ -11,6 +11,10 @@ import type { Cookies } from '@sveltejs/kit';
 import { getCookieDomain, getSignedInCookieName } from './hostname.ts';
 import { SESSION_COOKIE_MAX_AGE } from './session.ts';
 
+/** The cookie as a script finds it. */
+export const signedInMark = (url: URL, userId: string) =>
+	`${getSignedInCookieName(url.hostname)}=${encodeURIComponent(userId)}`;
+
 /** Leaves the cookie, and returns it as a script finds it: what the page names. */
 export function markSignedIn(cookies: Cookies, url: URL, userId: string): string {
 	const { hostname, protocol } = url;
@@ -29,5 +33,5 @@ export function markSignedIn(cookies: Cookies, url: URL, userId: string): string
 			maxAge: SESSION_COOKIE_MAX_AGE
 		});
 	}
-	return `${name}=${encodeURIComponent(userId)}`;
+	return signedInMark(url, userId);
 }
