@@ -61,6 +61,24 @@ export const longDay = (day: string): string => formatDay(day);
 export const shortDay = (day: string, withYear = true): string =>
 	formatDay(day, { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }) });
 
+/**
+ * The days from one instant to another on the clock of `zone`: « 29–30 déc. 2026 »,
+ * « 30 nov. – 2 déc. 2026 », « 31 déc. 2026 – 1er janv. 2027 », or the one date.
+ * No space in it lets a line end; a line may still end after the dash, so show it `nowrap`.
+ */
+export function dayRange(start: Instant, end: Instant, zone: string): string {
+	const first = dayOf(start, zone);
+	const last = dayOf(end, zone);
+	const until = shortDay(last);
+	const range =
+		first === last
+			? until
+			: first.slice(0, 7) === last.slice(0, 7)
+				? `${formatDay(first, { day: 'numeric' })}–${until}`
+				: `${shortDay(first, first.slice(0, 4) !== last.slice(0, 4))} – ${until}`;
+	return range.replaceAll(' ', '\u00a0');
+}
+
 /** The Day of an instant in `zone`, « mercredi 30 décembre 2026 ». */
 export const longDate = (instant: Instant, zone: string): string => longDay(dayOf(instant, zone));
 

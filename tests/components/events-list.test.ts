@@ -44,7 +44,7 @@ afterEach(cleanup);
 /** jsdom draws both: the table of a computer, then the cards of a phone. */
 const SIZES = [
 	['a computer', () => within(screen.getByRole('table'))],
-	['a phone', () => within(screen.getByRole('table').parentElement!.nextElementSibling as HTMLElement)],
+	['a phone', () => within(screen.getByRole('table').parentElement!.parentElement!.nextElementSibling as HTMLElement)],
 ] as const;
 
 const deleteOf = (list: ReturnType<typeof within>, title: string) => {
