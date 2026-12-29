@@ -140,7 +140,7 @@
 </script>
 
 {#if !over}
-	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
 		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
 		<p class="text-sm text-foreground-alt">Disponible une fois l’événement terminé.</p>
 		<p class="text-sm text-muted-foreground mt-2">
@@ -156,7 +156,7 @@
 {:else}
 
 <div class="space-y-6">
-	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
 		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
 		<p class="text-sm text-muted-foreground">
 			{#if inPortfolio}
@@ -183,7 +183,7 @@
 	</div>
 
 	<!-- Recap -->
-	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
 		<form method="POST" action="?/updateEvent" data-editor-form="recap" use:enhance={saveRecap.enhance} class="space-y-6">
 			<div>
 				<h3 class="text-base font-semibold text-foreground mb-1">Récap</h3>
@@ -230,7 +230,7 @@
 	</div>
 
 	<!-- Event Photos -->
-	<div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
 		<form bind:this={photosFormEl} method="POST" action="?/updateEventPhotos" data-editor-form="event-photos" use:enhance={savePhotos.enhance} class="space-y-6">
 			<div>
 				<h3 class="text-base font-semibold text-foreground mb-1">Photos de l’événement</h3>
