@@ -74,8 +74,10 @@
     // A Back says `shallow` too when it goes to such an address.
     afterNavigate(({ type, shallow, from, to }) => {
         if (shallow && type !== "popstate") return;
-        // An address that names a place of the page has been brought to it already.
-        if (type !== "popstate" && to?.url.hash) return;
+        // An address that names a place of the page has been brought to it already. The tabs of
+        // the event editor are in the address too, and name no place.
+        const place = to?.url.hash.slice(1);
+        if (type !== "popstate" && place && document.getElementById(place)) return;
         if (browser && mainEl) {
             // A Back is given its place (below), and a filter keeps it.
             const filtered = type === "goto" && from?.url.pathname === to?.url.pathname;

@@ -281,6 +281,22 @@ describe.each([
 	});
 });
 
+describe('a link to a place of a page of the admin', () => {
+	it('leaves the page there, and a link to the tab of an Event is at the top', () => {
+		history.replaceState(null, '', '/admin/bilan');
+		render(InLayout, { layout: AdminLayout as never, data: ADMIN });
+		const main = document.querySelector('main')!, place = document.createElement('div');
+		place.id = 'maintenance';
+		main.append(place);
+		// The browser has brought the place in sight.
+		main.scrollTop = 300;
+		arriveAt('/admin/settings#maintenance');
+		expect(main.scrollTop).toBe(300);
+		arriveAt('/admin/events/e1#bilan');
+		expect(main.scrollTop).toBe(0);
+	});
+});
+
 describe('the menu of the admin, when the bookings to deal with could not be counted', () => {
 	const draw = (moneyAlertsTotal: number | null) => render(InLayout, { layout: AdminLayout as never, data: { ...ADMIN, moneyAlertsTotal } });
 	const beside = () => within(screen.getByRole('complementary'));
