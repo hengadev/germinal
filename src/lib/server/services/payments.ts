@@ -7,7 +7,7 @@ import { sendTicketNotifications } from './ticket-notifications';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import { confirmReservationForPayment, expireReservationForFailedPayment } from './reservation-transitions';
-import { OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION } from './deposit';
+import { depositPaid, OWED_OTHERWISE_ACTION as REFUND_FAILED_ACTION } from './deposit';
 import {
 	givenUpJournalId,
 	lastErrorAfterRefund,
@@ -165,6 +165,12 @@ async function refundLatePayment(payment: PaymentWithReservation, paymentIntentI
 		return;
 	}
 	if (payment.status === 'refunded') {
+		return;
+	}
+	// Someone has closed a refused refund by hand since, and Stripe does not
+	// know it: a delivery tried again would pay the Guest a second time.
+	if ((await depositPaid(db, payment.reservationId)).refusedClosed.length > 0) {
+		logger.warn({ paymentId: payment.id }, 'Late payment already settled by hand: not refunded again');
 		return;
 	}
 
