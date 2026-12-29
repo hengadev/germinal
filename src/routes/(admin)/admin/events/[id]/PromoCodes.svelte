@@ -130,10 +130,10 @@
 	 * Sends « Désactiver » or « Réactiver ». Not a form: a code is drawn in the table and in a
 	 * card, and « Annuler » is pressed in a toast, perhaps once another page is open.
 	 */
-	async function send(action: 'deactivatePromoCode' | 'reactivatePromoCode', id: string) {
+	async function send(action: 'deactivatePromoCode' | 'reactivatePromoCode', id: string, eventId: string) {
 		if (sent.includes(id)) return null;
 		sent.push(id);
-		const result = await callAction(`/admin/events/${data.event.id}?/${action}`, new URLSearchParams({ promoCodeId: id }));
+		const result = await callAction(`/admin/events/${eventId}?/${action}`, new URLSearchParams({ promoCodeId: id }));
 		sent = sent.filter((other) => other !== id);
 		if (result.type === 'success') {
 			await refreshAll();
@@ -149,19 +149,20 @@
 		return null;
 	}
 
-	async function switchOn(id: string) {
-		const answer = await send('reactivatePromoCode', id);
+	async function switchOn(id: string, eventId = data.event.id) {
+		const answer = await send('reactivatePromoCode', id, eventId);
 		if (answer) toast.success('Succès', answer.success ?? 'Code réactivé');
 	}
 
 	/** Asks nothing: the toast takes it back. Not for a code that is used up: it could not come back. */
 	async function switchOff(code: PromoCodeForAdmin) {
 		const back = promoStanding(code) === 'active';
-		const answer = await send('deactivatePromoCode', code.id);
+		// Kept now: once another page is open, `data` is the one of that page.
+		const eventId = data.event.id;
+		const answer = await send('deactivatePromoCode', code.id, eventId);
 		if (!answer) return;
-		toast.success('Succès', `Code ${code.code} désactivé`, 10_000, back ? { label: 'Annuler', run: () => switchOn(code.id) } : undefined);
+		toast.success('Succès', `Code ${code.code} désactivé`, 10_000, back ? { label: 'Annuler', run: () => switchOn(code.id, eventId) } : undefined);
 	}
-
 </script>
 
 <div class="space-y-6">
@@ -280,14 +281,22 @@
 {#snippet act(promoCode: PromoCodeForAdmin)}
 	{@const standing = promoStanding(promoCode)}
 	{@const busy = sent.includes(promoCode.id)}
-	{@const style = 'inline-flex min-h-11 items-center text-sm font-medium text-foreground-alt transition-colors aria-disabled:opacity-60 lg:min-h-0 lg:text-xs'}
-	{#if standing === 'off'}
-		<button type="button" class="{style} hover:text-foreground" aria-disabled={busy} onclick={() => switchOn(promoCode.id)}>
-			{busy ? 'Enregistrement…' : 'Réactiver'}
-		</button>
-	{:else if standing !== 'expired' && promoCode.active}
-		<button type="button" class="{style} hover:text-red-700 dark:hover:text-red-300" aria-disabled={busy} onclick={() => switchOff(promoCode)}>
-			{busy ? 'Enregistrement…' : 'Désactiver'}
+	{#if standing === 'off' || (standing !== 'expired' && promoCode.active)}
+		{@const says = busy ? 'Enregistrement…' : standing === 'off' ? 'Réactiver' : 'Désactiver'}
+		<!-- One button for both, so that the keyboard stays on it. Each word holds its place: the columns do not move. -->
+		<button
+			type="button"
+			class="inline-flex min-h-11 items-center text-sm font-medium text-foreground-alt transition-colors aria-disabled:opacity-60 lg:min-h-0 lg:text-xs {standing === 'off'
+				? 'hover:text-foreground'
+				: 'hover:text-red-700 dark:hover:text-red-300'}"
+			aria-disabled={busy}
+			onclick={() => (standing === 'off' ? switchOn(promoCode.id) : switchOff(promoCode))}
+		>
+			<span class="inline-grid lg:justify-items-end *:[grid-area:1/1]">
+				{#each ['Désactiver', 'Réactiver', 'Enregistrement…'] as word (word)}
+					<span class={word === says ? '' : 'invisible'} aria-hidden={word !== says || undefined}>{word}</span>
+				{/each}
+			</span>
 		</button>
 	{/if}
 {/snippet}

@@ -26,8 +26,15 @@ const code = (changed: Record<string, unknown> = {}, coupon: Record<string, unkn
 	coupon: { name: LONG, discountType: 'amount', discountValue: 1_250_000, currency: 'EUR', ...coupon },
 	...changed,
 });
-const draw = (...promoCodes: unknown[]) =>
-	render(WithToaster, { component: PromoCodes as never, data: { event: { id: 'dinner', timeZone: 'Europe/Paris', currency: 'EUR' }, promoCodes } });
+const shown = (eventId: string, ...promoCodes: unknown[]) =>
+	({ component: PromoCodes as never, data: { event: { id: eventId, timeZone: 'Europe/Paris', currency: 'EUR' }, promoCodes } });
+const draw = (...promoCodes: unknown[]) => render(WithToaster, shown('dinner', ...promoCodes));
+/** What a button says: the words that only hold its place are left out. */
+const says = (button: HTMLElement) => {
+	const copy = button.cloneNode(true) as HTMLElement;
+	copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+	return spaced(copy.textContent);
+};
 const card = () => screen.getByRole('article', { name: 'AUDIT12' });
 const row = () => within(screen.getByRole('table')).getAllByRole('row')[1];
 
@@ -52,7 +59,7 @@ describe('a promo code, in its row and in its card', () => {
 		draw(code(changed, { discountType: 'percent', discountValue: 10 }));
 		for (const drawn of [row(), card()]) {
 			expect(within(drawn).getByText(standing)).toBeInTheDocument();
-			expect(within(drawn).queryAllByRole('button').map((button) => spaced(button.textContent))).toEqual(offered ? [offered] : []);
+			expect(within(drawn).queryAllByRole('button').map(says)).toEqual(offered ? [offered] : []);
 			expect(spaced(drawn.textContent)).toContain('−10 %');
 		}
 	});
@@ -72,6 +79,26 @@ describe('switching a code off', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
 		await waitFor(() => expect(sent()).toEqual([off, on]));
 		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('takes it back on the same event once another one is open', async () => {
+		callAction.mockResolvedValue(done);
+		const { rerender } = draw(code());
+		await press('Désactiver');
+		const back = await screen.findByRole('button', { name: 'Annuler' });
+		await rerender(shown('other'));
+		await fireEvent.click(back);
+		await waitFor(() => expect(sent()).toEqual([off, on]));
+	});
+
+	it('keeps the keyboard on the button, which then switches it on', async () => {
+		callAction.mockResolvedValue(done);
+		const { rerender } = draw(code());
+		const button = within(card()).getByRole('button', { name: 'Désactiver' });
+		button.focus();
+		await fireEvent.click(button);
+		await rerender(shown('dinner', code({ active: false })));
+		expect(within(card()).getByRole('button', { name: 'Réactiver' })).toHaveFocus();
 	});
 
 	it('sends once when pressed twice, in the row and in the card', async () => {
