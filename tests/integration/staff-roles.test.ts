@@ -167,6 +167,52 @@ describe('staff roles', () => {
 		await cleanupRoles();
 	});
 
+	it('counts the Assignments and the people of each role, and keeps a role in use from deletion', async () => {
+		const { assignStaff } = await import('../../src/lib/server/services/event-staff');
+		const { createStaffRole, deleteStaffRole, listStaffRoles, setStaffRoleArchived } = await import(
+			'../../src/lib/server/services/staff-roles'
+		);
+		const make = async (label: string) => {
+			const role = await createStaffRole(
+				{ name: `Test ${label} ${crypto.randomUUID()}`, permissions: ['tasks'] },
+				'test-admin'
+			);
+			created.push(role.id);
+			return role.id;
+		};
+		const unused = await make('never');
+		const twice = await make('twice');
+		const archived = await make('archived');
+
+		// The same person on two Events, one of them over.
+		const first = await seedEventAndStaff();
+		const second = await seedEventAndStaff();
+		await testDb
+			.update(events)
+			.set({ startDate: new Date('2001-06-01T19:00:00Z'), endDate: new Date('2001-06-01T22:00:00Z') })
+			.where(eq(events.id, second.event.id));
+		await assignStaff(first.event.id, first.staff.id, twice);
+		await assignStaff(second.event.id, first.staff.id, twice);
+		await assignStaff(first.event.id, second.staff.id, archived);
+		await setStaffRoleArchived(archived, true, 'test-admin');
+
+		const usage = async (id: string) => {
+			const found = (await listStaffRoles()).find((role) => role.id === id)!;
+			return [found.assignmentCount, found.peopleCount];
+		};
+		expect(await usage(unused)).toEqual([0, 0]);
+		expect(await usage(twice)).toEqual([2, 1]);
+		expect(await usage(archived)).toEqual([1, 1]);
+
+		await expect(deleteStaffRole(twice, 'test-admin')).rejects.toMatchObject({ code: 'IN_USE' });
+		await expect(deleteStaffRole(archived, 'test-admin')).rejects.toMatchObject({ code: 'IN_USE' });
+		await expect(deleteStaffRole(unused, 'test-admin')).resolves.toBeUndefined();
+
+		// The roles in use can only go once their Assignments have.
+		await setupTestDatabase();
+		await cleanupRoles();
+	});
+
 	it('enforces the guest-list closure server-side', async () => {
 		const { createStaffRole } = await import('../../src/lib/server/services/staff-roles');
 		const run = crypto.randomUUID();

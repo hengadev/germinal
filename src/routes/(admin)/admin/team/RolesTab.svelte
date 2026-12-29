@@ -9,12 +9,8 @@
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { sending } from "#lib/utils/sending.svelte.ts";
-    import {
-        STAFF_PERMISSIONS,
-        STAFF_PERMISSION_LABELS_FR,
-        ACTS_ON_PARTIES_PERMISSIONS,
-        type StaffPermission,
-    } from "#lib/staff/permissions.ts";
+    import PermissionList from "#lib/components/admin/PermissionList.svelte";
+    import { STAFF_PERMISSION_LABELS_FR, type StaffPermission } from "#lib/staff/permissions.ts";
 
     interface Props {
         form?: ActionData;
@@ -27,6 +23,7 @@
         permissions: string[];
         archivedAt: Date | null;
         assignmentCount: number;
+        peopleCount: number;
     }
 
     let { form, roles }: Props = $props();
@@ -42,29 +39,6 @@
     let editingId = $state<string | null>(null);
     let editName = $state('');
     let editPermissions = $state<string[]>([]);
-
-    function toggle(list: string[], perm: string): string[] {
-        return list.includes(perm) ? list.filter((p) => p !== perm) : [...list, perm];
-    }
-
-    // Ticking a permission that acts on parties also ticks the guest list.
-    function toggleNew(perm: StaffPermission) {
-        if (!newPermissions.includes(perm) && ACTS_ON_PARTIES_PERMISSIONS.has(perm)) {
-            newPermissions = [...newPermissions, perm];
-            if (!newPermissions.includes('guest_list')) newPermissions = [...newPermissions, 'guest_list'];
-        } else {
-            newPermissions = toggle(newPermissions, perm);
-        }
-    }
-
-    function toggleEdit(perm: StaffPermission) {
-        if (!editPermissions.includes(perm) && ACTS_ON_PARTIES_PERMISSIONS.has(perm)) {
-            editPermissions = [...editPermissions, perm];
-            if (!editPermissions.includes('guest_list')) editPermissions = [...editPermissions, 'guest_list'];
-        } else {
-            editPermissions = toggle(editPermissions, perm);
-        }
-    }
 
     // Closes the open form once the server has accepted it.
     const accepted = ({ success }: { success?: string }) => {
@@ -93,7 +67,30 @@
             from,
         );
 
+    const usage = ({ assignmentCount }: StaffRoleRow) =>
+        assignmentCount === 0 ? 'Jamais utilisé' : `Utilisé ${assignmentCount} fois`;
+
+    // Whoever holds an archived role keeps it: only the pickers leave it out.
+    const askArchive = (role: StaffRoleRow, from: EventTarget | null) =>
+        question?.ask(
+            {
+                title: `Archiver le rôle « ${role.name} » ?`,
+                text: `${role.name} est utilisé ${role.assignmentCount} fois. ${
+                    role.peopleCount === 1 ? 'Cette personne garde ses accès' : 'Ces personnes gardent leurs accès'
+                } ; le rôle ne sera plus proposé.`,
+                confirm: 'Archiver le rôle',
+                doing: 'Enregistrement…',
+                action: '?/archiveStaffRole',
+                fields: { id: role.id },
+                saved: 'Rôle mis à jour',
+                plain: true,
+            },
+            from,
+        );
+
     function startEdit(role: StaffRoleRow) {
+        // Asked again for the open form: what was ticked there stays.
+        if (editingId === role.id) return;
         edit.clear();
         editingId = role.id;
         editName = role.name;
@@ -106,7 +103,8 @@
         <div>
             <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h2>
             <p class="text-sm text-muted-foreground">
-                Chaque rôle est un ensemble de permissions, attribué aux assignations.
+                Chaque rôle est un ensemble de permissions. Il est utilisé une fois par personne et par
+                événement, passé ou à venir.
             </p>
         </div>
         <button
@@ -140,23 +138,7 @@
             </div>
             <div>
                 <span class="block text-sm font-medium text-foreground mb-2">Permissions</span>
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-                    {#each STAFF_PERMISSIONS as perm (perm)}
-                        <label class="flex items-center gap-2 text-sm text-foreground">
-                            <input
-                                type="checkbox"
-                                name="permissions"
-                                value={perm}
-                                checked={newPermissions.includes(perm)}
-                                onchange={() => toggleNew(perm)}
-                            />
-                            {STAFF_PERMISSION_LABELS_FR[perm]}
-                        </label>
-                    {/each}
-                </div>
-                <p class="text-xs text-muted-foreground mt-1">
-                    Cocher une permission agissant sur les groupes coche aussi la liste des invités.
-                </p>
+                <PermissionList bind:chosen={newPermissions} name="permissions" />
             </div>
             <div class="flex items-center gap-3">
                 <SendButton busy={create.busy} doing="Création…" class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
@@ -177,100 +159,70 @@
     {/if}
 
     <div class="bg-background border border-border-card rounded-lg overflow-hidden">
-        <div class="overflow-x-auto">
+        <!-- The width of what is seen, for the form under a row: the table may be wider. -->
+        <div class="@container overflow-x-auto">
         <table class="w-full">
             <thead class="bg-muted border-b border-border-card">
                 <tr>
                     <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Rôle</th>
                     <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Permissions</th>
-                    <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Assignations</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Utilisation</th>
                     <th class="px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-border-card">
                 {#each activeRoles as role (role.id)}
                     <tr class="hover:bg-muted/50 transition-colors">
-                        <td class="px-6 py-4 text-sm font-medium text-foreground align-top">
-                            {#if editingId === role.id}
-                                <input
-                                    id="edit-role-name-{role.id}"
-                                    name="name"
-                                    type="text"
-                                    bind:value={editName}
-                                    class="w-full px-2 py-1 border border-border-input rounded-lg"
-                                    form="edit-role-{role.id}"
-                                />
-                                <FieldRefusal send={edit} name="name" of="edit-role-name-{role.id}" />
-                            {:else}
-                                {role.name}
-                            {/if}
-                        </td>
+                        <td class="px-6 py-4 text-sm font-medium text-foreground align-top">{role.name}</td>
                         <td class="px-6 py-4 align-top">
-                            {#if editingId === role.id}
-                                <form id="edit-role-{role.id}" method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="space-y-3">
-                                    <input type="hidden" name="id" value={role.id} />
-                                    <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                        {#each STAFF_PERMISSIONS as perm (perm)}
-                                            <label class="flex items-center gap-2 text-sm text-foreground">
-                                                <input
-                                                    type="checkbox"
-                                                    name="permissions"
-                                                    value={perm}
-                                                    checked={editPermissions.includes(perm)}
-                                                    onchange={() => toggleEdit(perm)}
-                                                />
-                                                {STAFF_PERMISSION_LABELS_FR[perm]}
-                                            </label>
-                                        {/each}
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <SendButton busy={edit.busy} doing="Enregistrement…" class="inline-flex items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90">
-                                            <CheckCircle2 size={14} />
-                                            <span>Enregistrer</span>
-                                        </SendButton>
-                                        <button type="button" onclick={() => (editingId = null)} class="inline-flex items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
-                                            <X size={14} />
-                                            <span>Annuler</span>
-                                        </button>
-                                    </div>
-                                    <SendProblem problem={edit.problem} place="-mt-1 -mb-4 min-h-15 sm:min-h-10" />
-                                </form>
-                            {:else}
-                                <div class="flex flex-wrap gap-1">
-                                    {#if role.permissions.length === 0}
-                                        <span class="text-sm text-muted-foreground">Aucune permission</span>
-                                    {:else}
-                                        {#each role.permissions as perm (perm)}
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
-                                                {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
-                                            </span>
-                                        {/each}
-                                    {/if}
-                                </div>
-                            {/if}
+                            <div class="flex flex-wrap gap-1">
+                                {#if role.permissions.length === 0}
+                                    <span class="text-sm text-muted-foreground">Aucune permission</span>
+                                {:else}
+                                    {#each role.permissions as perm (perm)}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
+                                            {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
+                                        </span>
+                                    {/each}
+                                {/if}
+                            </div>
                         </td>
-                        <td class="px-6 py-4 text-sm text-muted-foreground align-top">{role.assignmentCount}</td>
+                        <td class="px-6 py-4 text-sm text-foreground-alt whitespace-nowrap align-top">{usage(role)}</td>
                         <td class="px-6 py-4 align-top">
                             <div class="flex items-center justify-end gap-1">
                                 <button
                                     onclick={() => startEdit(role)}
                                     class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
                                     title="Modifier" aria-label="Modifier le rôle"
+                                    aria-expanded={editingId === role.id}
                                 >
                                     <Pencil size={16} />
                                 </button>
-                                <RowAction
-                                    action="?/archiveStaffRole"
-                                    fields={{ id: role.id }}
-                                    doing="Enregistrement…"
-                                    saved="Rôle mis à jour"
-                                    iconOnly
-                                    class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
-                                    title="Archiver"
-                                    aria-label="Archiver le rôle"
-                                >
-                                    <Archive size={16} />
-                                </RowAction>
+                                {#if role.assignmentCount === 0}
+                                    <RowAction
+                                        action="?/archiveStaffRole"
+                                        fields={{ id: role.id }}
+                                        doing="Enregistrement…"
+                                        saved="Rôle mis à jour"
+                                        iconOnly
+                                        class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                                        title="Archiver"
+                                        aria-label="Archiver le rôle"
+                                    >
+                                        <Archive size={16} />
+                                    </RowAction>
+                                {:else}
+                                    <button
+                                        type="button"
+                                        data-asks="archive-role"
+                                        onclick={(event) => askArchive(role, event.currentTarget)}
+                                        class="p-2 text-foreground hover:bg-muted rounded-lg transition-colors"
+                                        title="Archiver"
+                                        aria-label="Archiver le rôle"
+                                    >
+                                        <Archive size={16} />
+                                    </button>
+                                {/if}
                                 {#if role.assignmentCount === 0}
                                     <button
                                         type="button"
@@ -286,6 +238,45 @@
                             </div>
                         </td>
                     </tr>
+                    {#if editingId === role.id}
+                        <tr class="bg-muted/30">
+                            <td colspan="4" class="p-0">
+                                <form method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="sticky left-0 w-[100cqw] space-y-4 p-4 sm:p-6">
+                                    <input type="hidden" name="id" value={role.id} />
+                                    <div>
+                                        <label for="edit-role-name-{role.id}" class="block text-sm font-medium text-foreground mb-2">Nom du rôle</label>
+                                        <input
+                                            id="edit-role-name-{role.id}"
+                                            name="name"
+                                            type="text"
+                                            bind:value={editName}
+                                            class="w-full min-h-11 px-3 py-2 border border-border-input rounded-lg"
+                                        />
+                                        <FieldRefusal send={edit} name="name" of="edit-role-name-{role.id}" />
+                                    </div>
+                                    <PermissionList bind:chosen={editPermissions} name="permissions" />
+                                    {#if role.peopleCount > 0}
+                                        <p class="text-sm text-foreground">
+                                            {role.peopleCount === 1
+                                                ? 'S’applique tout de suite à la personne qui a ce rôle.'
+                                                : `S’applique tout de suite aux ${role.peopleCount} personnes qui ont ce rôle.`}
+                                        </p>
+                                    {/if}
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <SendButton busy={edit.busy} doing="Enregistrement…" class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 bg-foreground text-background rounded-lg text-sm hover:opacity-90">
+                                            <CheckCircle2 size={14} />
+                                            <span>Enregistrer</span>
+                                        </SendButton>
+                                        <button type="button" onclick={() => (editingId = null)} class="inline-flex min-h-11 items-center gap-2 px-3 py-1.5 border border-border-input text-foreground rounded-lg text-sm hover:bg-muted">
+                                            <X size={14} />
+                                            <span>Annuler</span>
+                                        </button>
+                                    </div>
+                                    <SendProblem problem={edit.problem} place="-mt-2 -mb-4 min-h-15 sm:min-h-10" />
+                                </form>
+                            </td>
+                        </tr>
+                    {/if}
                 {:else}
                     <tr>
                         <td colspan="4" class="px-6 py-8 text-center text-sm text-muted-foreground">
@@ -306,10 +297,7 @@
                     <div class="flex items-center justify-between px-6 py-4">
                         <div>
                             <p class="text-sm font-medium text-muted-foreground">{role.name}</p>
-                            <p class="text-xs text-muted-foreground">
-                                {role.assignmentCount} assignation{role.assignmentCount !== 1 ? 's' : ''} —
-                                toujours actif sur celles-ci, plus attribuable
-                            </p>
+                            <p class="text-xs text-foreground-alt">{usage(role)}</p>
                         </div>
                         <div class="flex items-center gap-1">
                             <RowAction
