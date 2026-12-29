@@ -280,8 +280,8 @@ export interface MoveChoices {
 	/** « Dîner du samedi 26 décembre ». */
 	meal: string;
 	fromSeatingId: string;
-	/** In order; the present one is among them. */
-	times: { id: string; hour: string; seatsLeft: number | null }[];
+	/** In order; the present one is among them. `onSale`: the public site shows it. */
+	times: { id: string; hour: string; seatsLeft: number | null; onSale: boolean }[];
 }
 
 /**
@@ -303,12 +303,13 @@ export async function moveChoices(
 		.where(eq(eventSessions.id, reservation.eventSessionId));
 	if (!present) return null;
 
-	const seatings: { id: string; startTime: Date; endTime: Date; totalCapacity: number | null }[] = await db
+	const seatings: { id: string; startTime: Date; endTime: Date; totalCapacity: number | null; published: boolean }[] = await db
 		.select({
 			id: eventSessions.id,
 			startTime: eventSessions.startTime,
 			endTime: eventSessions.endTime,
 			totalCapacity: eventSessions.totalCapacity,
+			published: eventSessions.published,
 		})
 		.from(eventSessions)
 		.where(eq(eventSessions.serviceId, present.serviceId))
@@ -322,10 +323,11 @@ export async function moveChoices(
 	return {
 		meal: `${present.kind === 'lunch' ? 'Déjeuner' : 'Dîner'} du ${day}`,
 		fromSeatingId: reservation.eventSessionId,
-		times: offered.map(({ id, startTime, totalCapacity }) => ({
+		times: offered.map(({ id, startTime, totalCapacity, published }) => ({
 			id,
 			hour: hourOf(startTime, present.timeZone),
 			seatsLeft: totalCapacity === null ? null : totalCapacity - (held.get(id) ?? 0),
+			onSale: published,
 		})),
 	};
 }

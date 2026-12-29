@@ -87,6 +87,7 @@ beforeEach(async () => {
 					totalCapacity: capacity,
 					availableCapacity: capacity,
 					allowWaitlist: true,
+					published: true,
 				})
 				.returning()
 		)[0].id;
@@ -393,8 +394,8 @@ describe('what « Déplacer » offers', () => {
 			meal: 'Dîner du vendredi 22 janvier',
 			fromSeatingId: early,
 			times: [
-				{ id: early, hour: '19 h 00', seatsLeft: 8 },
-				{ id: late, hour: '21 h 15', seatsLeft: 3 },
+				{ id: early, hour: '19 h 00', seatsLeft: 8, onSale: true },
+				{ id: late, hour: '21 h 15', seatsLeft: 3, onSale: true },
 			],
 		});
 	});
@@ -404,6 +405,13 @@ describe('what « Déplacer » offers', () => {
 		await booked({ eventSessionId: late, quantity: 5 });
 		const party = await booked();
 		expect((await choices(party.id))?.times.map((time) => time.seatsLeft)).toEqual([null, -1]);
+	});
+
+	it('a time taken off sale, which is said and can still be chosen', async () => {
+		await testDb.update(eventSessions).set({ published: false }).where(eq(eventSessions.id, late));
+		const party = await booked();
+		expect((await choices(party.id))?.times.map((time) => time.onSale)).toEqual([true, false]);
+		expect(await move(party.id, late)).toMatchObject({ success: true });
 	});
 
 	it('nothing when the meal has one time only', async () => {

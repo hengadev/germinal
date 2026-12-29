@@ -31,6 +31,10 @@ export function guestReach(guest: GuestContact): GuestReach {
 
 const UNTOLD = 'Le client ne sera pas prévenu : appelez-le.';
 
+/** Above the button that moves: a Move sends no SMS, so a mobile alone tells nothing. */
+export const moveNoticeFr = (reach: GuestReach, name: string): string =>
+	reach === 'email' ? `${name} recevra un email avec le nouvel horaire.` : UNTOLD;
+
 const CANCELLATION: Record<GuestReach, string> = {
 	email: 'Cette annulation est définitive. Un email sera envoyé au client.',
 	sms: 'Cette annulation est définitive. Un SMS sera envoyé au client.',
