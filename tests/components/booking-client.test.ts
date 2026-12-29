@@ -28,7 +28,7 @@ const ALLERGY = 'Allergie aux arachides (1 personne)';
 const client = {
 	id: '606aa1b0-0000-4000-8000-000000000000', accessToken: 'token', status: 'confirmed', isComp: true, quantity: 2, currency: 'EUR',
 	guestName: 'Greta Olsen', firstName: 'Greta', lastName: 'Olsen', guestEmail: 'greta@example.com' as string | null, guestPhone: null as string | null,
-	dietaryRequirements: null as string | null, dietaryConsentAt: null as string | null, createdAt: '2026-12-08T10:00:00Z',
+	dietaryRequirements: null as string | null, dietaryConsentAt: null as string | null, erased: false, createdAt: '2026-12-08T10:00:00Z',
 	totalAmount: 0, depositAmount: 0, balanceAmount: 0, discountAmount: 0, balanceSettledAmount: 0, giftCardPaidAtDoor: 0, giftCardAmount: 0,
 	giftCardOwedOtherwise: 0, giftCardOwedUpTo: 0, givenOtherwise: [], refusedClosed: [], giftCardDoorRedemptions: [], extras: [], checkIns: [],
 	payment: null,
@@ -80,6 +80,15 @@ describe('who booked', () => {
 	it('has no page to lead to without an email', () => {
 		show({ guestEmail: null }, {}, { guestKey: null });
 		expect(within(screen.getByRole('heading', { level: 1 })).queryByRole('link')).toBeNull();
+	});
+
+	it('says that they were erased, and offers neither to write to them nor to correct them', () => {
+		show({ guestName: 'Anonymised', guestEmail: 'anonymised@invalid', erased: true }, { resendable: false }, { guestKey: null });
+		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Client effacé');
+		expect(screen.getByText('Le nom, l’email et le téléphone de ce client ont été effacés.')).toBeVisible();
+		expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+		expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+		expect(document.body.textContent).not.toMatch(/anonymised/i);
 	});
 
 	it('opens the Ticket in a new tab, for a confirmed Reservation only', () => {

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { db } from '../db';
 import { reservations } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
+import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { recordAuditLog } from './audit-log';
 import { isTwilioEnabled } from './sms';
 import { ticketMobile } from './ticket-ways';
@@ -92,6 +93,10 @@ function write(
 	return db.transaction(async (tx: typeof db): Promise<CorrectGuestDetailsResult> => {
 		const [row] = await tx.select().from(reservations).where(eq(reservations.id, reservationId)).for('update');
 		if (!row) return { ok: false, error: 'Cette réservation n’existe plus. Rechargez la page.' };
+		// A name written again here would never be erased a second time.
+		if (row.guestEmail === ANONYMISED_EMAIL) {
+			return { ok: false, error: 'Les informations de ce client ont été effacées : elles ne peuvent plus être modifiées.' };
+		}
 
 		const current = clean({
 			...nameOf({ firstName: row.guestFirstName, lastName: row.guestLastName, fullName: row.guestName }),

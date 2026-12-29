@@ -35,6 +35,8 @@
 			quantity: number;
 			dietaryRequirements: string | null;
 			dietaryConsentAt: string | null;
+			/** Nothing is left of who booked, and nothing can be written again. */
+			erased: boolean;
 		};
 		ticket: { resendable: boolean; lastSent: { at: string } | null };
 		/** Asks before sending the Ticket; `from` is the button that asks. */
@@ -218,20 +220,26 @@
 	{:else}
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-lg font-semibold text-foreground">Informations du client</h2>
-			<button bind:this={modify} type="button" onclick={open} class={OUTLINE}>
-				<Pencil size={16} aria-hidden="true" />
-				Modifier
-			</button>
+			{#if !reservation.erased}
+				<button bind:this={modify} type="button" onclick={open} class={OUTLINE}>
+					<Pencil size={16} aria-hidden="true" />
+					Modifier
+				</button>
+			{/if}
 		</div>
 		<div class="grid gap-4">
-			<div class="flex items-center gap-3">
-				{@render icon(User)}
-				<div class="min-w-0">
-					<div class="text-sm text-foreground-alt">Nom</div>
-					<div class="font-medium break-words text-foreground">{reservation.guestName}</div>
+			{#if reservation.erased}
+				<p class="text-foreground-alt">Le nom, l’email et le téléphone de ce client ont été effacés.</p>
+			{:else}
+				<div class="flex items-center gap-3">
+					{@render icon(User)}
+					<div class="min-w-0">
+						<div class="text-sm text-foreground-alt">Nom</div>
+						<div class="font-medium break-words text-foreground">{reservation.guestName}</div>
+					</div>
 				</div>
-			</div>
-			{#if reservation.guestEmail}
+			{/if}
+			{#if reservation.guestEmail && !reservation.erased}
 				<div class="flex items-center gap-3">
 					{@render icon(Mail)}
 					<div class="min-w-0">

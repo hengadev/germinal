@@ -129,6 +129,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				isComp: (reservation as { isComp?: boolean }).isComp ?? false,
 				dietaryRequirements: (reservation as { dietaryRequirements?: string | null }).dietaryRequirements ?? null,
 				dietaryConsentAt: null as string | null,
+				erased: false,
 				accessToken: reservation.accessToken,
 				expiresAt: reservation.expiresAt,
 				confirmedAt: reservation.confirmedAt,
@@ -345,6 +346,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				// Dietary Requirements (issue 041): Admins only, with the consent instant.
 				dietaryRequirements: reservation.dietaryRequirements,
 				dietaryConsentAt: reservation.dietaryConsentAt?.toISOString() ?? null,
+				// Who booked has been erased: a year after the Seating, or when they asked.
+				erased: email === ANONYMISED_EMAIL,
 				accessToken: reservation.accessToken,
 				expiresAt: reservation.expiresAt.toISOString(),
 				confirmedAt: reservation.confirmedAt?.toISOString(),

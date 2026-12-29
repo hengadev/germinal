@@ -270,12 +270,15 @@
 		data.reservation.session.event.locationFr || data.reservation.session.event.locationEn || ''
 	);
 
+	/** A client who was erased has no name left to show. */
+	const guestName = $derived(data.reservation.erased ? 'Client effacé' : data.reservation.guestName);
+
 	// The Ticket as the client sees it, on the public site.
 	const publicTicketUrl = `/tickets/${data.reservation.accessToken}`;
 </script>
 
 <svelte:head>
-	<title>{data.reservation.guestName} — Réservation {reference} | Tableau de bord Admin</title>
+	<title>{guestName} — Réservation {reference} | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
@@ -287,9 +290,9 @@
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<h1 class="min-w-0 text-3xl lg:text-4xl font-bold break-words">
 						{#if data.guestKey}
-							<a href="/admin/clients/{data.guestKey}" class="inline-block py-1 underline decoration-1 underline-offset-4 hover:decoration-2">{data.reservation.guestName}</a>
+							<a href="/admin/clients/{data.guestKey}" class="inline-block py-1 underline decoration-1 underline-offset-4 hover:decoration-2">{guestName}</a>
 						{:else}
-							<span class="inline-block py-1">{data.reservation.guestName}</span>
+							<span class="inline-block py-1">{guestName}</span>
 						{/if}
 					</h1>
 					{#each data.tags as tag (tag)}

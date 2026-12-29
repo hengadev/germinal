@@ -224,6 +224,16 @@ describe('each field', () => {
 		expect(await getGuest(guestKeyFromEmail('greta@example.com')!)).toBeNull();
 	});
 
+	it('a client who was erased is not written again', async () => {
+		const page = await booked({ guestEmail: 'anonymised@invalid', guestName: 'Anonymised', guestFirstName: null, guestLastName: null, status: 'cancelled' });
+		expect(await save(page, { firstName: 'Greta', lastName: 'Olsen', phone: '06 12 34 56 78' })).toMatchObject({
+			status: 400,
+			data: { error: 'Les informations de ce client ont été effacées : elles ne peuvent plus être modifiées.' },
+		});
+		expect(await row(page.id)).toEqual(page);
+		expect(await journal()).toEqual([]);
+	});
+
 	it('a cancelled Reservation still lets the name and the contact be corrected', async () => {
 		const page = await booked({ status: 'cancelled' });
 		expect(await save(page, { firstName: 'Grete', email: 'grete@example.com', phone: '06 12 34 56 78' })).toMatchObject(saved);
