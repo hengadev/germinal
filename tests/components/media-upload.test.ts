@@ -73,13 +73,13 @@ describe.each([
 		await waitFor(() => expect(screen.getByText('Erreur réseau pendant l’envoi')).toBeVisible());
 		expect(button(name)).toBeEnabled();
 
-		await fireEvent.click(button('Réessayer'));
+		await fireEvent.click(button('Réessayer a.jpg'));
 		await started(2);
 		expect(FakeUpload.sent[1].body.get('uploadId')).toBe(FakeUpload.sent[0].body.get('uploadId'));
 		FakeUpload.sent[1].drop();
-		await waitFor(() => expect(button('Retirer')).toBeVisible());
+		await waitFor(() => expect(button('Retirer a.jpg')).toBeVisible());
 
-		await fireEvent.click(button('Retirer'));
+		await fireEvent.click(button('Retirer a.jpg'));
 		expect(screen.queryByText('Erreur réseau pendant l’envoi')).toBeNull();
 		expect(value(field)).toBe('');
 		expect(button(name)).toBeEnabled();
@@ -103,7 +103,7 @@ describe('a photo of a Talent taken away', () => {
 		await started();
 		// Wholly sent: only the answer is awaited.
 		FakeUpload.sent[0].upload.onload?.();
-		await fireEvent.click(button('Retirer'));
+		await fireEvent.click(button('Retirer a.jpg'));
 		FakeUpload.sent[0].arrive('m1');
 		await waitFor(() => expect(fetched).toHaveBeenCalledWith('/api/media/m1', { method: 'DELETE' }));
 		expect(value('newMediaId')).toBe('');
@@ -114,7 +114,7 @@ describe('a photo of a Talent taken away', () => {
 		openTalent();
 		await choose(input(), file('a.jpg'));
 		await started();
-		await fireEvent.click(button('Retirer'));
+		await fireEvent.click(button('Retirer a.jpg'));
 		expect(FakeUpload.sent[0].aborted).toBe(true);
 		expect(button('Mettre à jour le Talent')).toBeEnabled();
 	});
@@ -152,9 +152,9 @@ describe('the field of photos and videos', () => {
 		expect(format).toHaveTextContent('Ce format n’est pas accepté. Choisissez une photo JPEG, PNG, WebP ou GIF.');
 		expect(weight).toHaveTextContent('Cette photo est trop lourde : 12 Mo. Maximum : 10 Mo.');
 		expect(FakeUpload.sent).toHaveLength(0);
-		expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Réessayer/ })).toBeNull();
 		expect(screen.queryByText(/Envoi en cours/)).toBeNull();
-		await fireEvent.click(screen.getAllByRole('button', { name: 'Retirer' })[0]);
+		await fireEvent.click(button('Retirer menu.jpg'));
 		expect(screen.getAllByRole('alert')).toHaveLength(1);
 	});
 
@@ -164,7 +164,7 @@ describe('the field of photos and videos', () => {
 		await started();
 		FakeUpload.sent[0].answer(400, 'Cette photo est trop lourde : 12 Mo. Maximum : 10 Mo.');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('trop lourde'));
-		expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+		expect(screen.queryByRole('button', { name: /^Réessayer/ })).toBeNull();
 	});
 
 	it('of two files at once, keeps the one that arrives and says why the other did not', async () => {

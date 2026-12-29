@@ -573,12 +573,12 @@
 						{/if}
 						<div class="progress-actions">
 							{#if progress.error && !progress.refused}
-								<button type="button" class="retry-btn" onclick={() => handleRetry(progress.id)}>
+								<button type="button" class="retry-btn" aria-label="Réessayer {progress.file.name}" onclick={() => handleRetry(progress.id)}>
 									<RefreshCw size={14} />
 									Réessayer
 								</button>
 							{/if}
-							<button type="button" class="retry-btn" onclick={() => handleDismiss(progress.id)}>
+							<button type="button" class="retry-btn" aria-label="Retirer {progress.file.name}" onclick={() => handleDismiss(progress.id)}>
 								<X size={14} />
 								Retirer
 							</button>

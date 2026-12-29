@@ -22,7 +22,7 @@ export const MEDIA_TYPES: Record<MediaKind, readonly string[]> = {
 const FORMATS: Record<MediaKind, string> = { photo: 'JPEG, PNG, WebP ou GIF', video: 'MP4, WebM ou MOV' };
 
 /** How many of its first bytes say what a file is. */
-export const HEAD_BYTES = 32;
+export const HEAD_BYTES = 64;
 
 /** The type of a file read from its first bytes, whatever its name says; null when it is
  * none of those accepted. */
@@ -33,7 +33,8 @@ export function typeOfContent(head: Uint8Array): string | null {
 	if (at(0, '\x89PNG\r\n\x1a\n')) return 'image/png';
 	if (at(0, 'GIF87a') || at(0, 'GIF89a')) return 'image/gif';
 	if (at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
-	if (at(0, '\x1a\x45\xdf\xa3')) return 'video/webm';
+	// The same container holds the .mkv films, which browsers do not all play.
+	if (at(0, '\x1a\x45\xdf\xa3')) return head.some((_, i) => at(i, 'webm')) ? 'video/webm' : null;
 	if (at(4, 'ftyp')) {
 		// The same container holds the iPhone's photos (HEIC) and AVIF.
 		if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1', 'avif', 'avis'].some((brand) => at(8, brand))) return null;
