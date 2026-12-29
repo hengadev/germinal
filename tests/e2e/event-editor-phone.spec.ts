@@ -41,7 +41,7 @@ test.describe('An event on a phone', () => {
 
 	test('is as wide as the screen on every tab, and stops at its end', async ({ page }) => {
 		await page.goto('/admin/events');
-		await page.getByRole('main').getByRole('link', { name: 'Modifier' }).first().click();
+		await page.locator('main a[href^="/admin/events/"]:visible').first().click();
 		const tabs = page.getByRole('tablist', { name: 'Sections de l’événement' }).getByRole('tab');
 		await expect(tabs.first()).toBeVisible();
 
@@ -70,14 +70,18 @@ test.describe('An event on a phone', () => {
 		await expect(menu).toBeInViewport({ ratio: 0.99 });
 
 		const finger = await page.context().newCDPSession(page);
-		/** Down the screen, or up with less than 0. */
-		const drag = (yDistance: number) =>
-			finger.send('Input.synthesizeScrollGesture', {
-				x: 422,
-				y: yDistance > 0 ? 120 : 330,
-				yDistance,
-				gestureSourceType: 'touch',
-			});
+		/**
+		 * Down the screen, or up with less than 0. Point by point: without a window, Chromium's own
+		 * `synthesizeScrollGesture` puts the finger down and lifts it without moving it.
+		 */
+		const drag = async (distance: number) => {
+			const from = distance > 0 ? 120 : 330;
+			const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+				finger.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 422, y }] });
+			await send('touchStart', from);
+			for (let step = 1; step <= 12; step++) await send('touchMove', from + (distance * step) / 12);
+			await send('touchEnd');
+		};
 		const place = () => menu.evaluate((element) => element.scrollTop);
 
 		const signOut = menu.getByRole('button', { name: 'Déconnexion' });
