@@ -31,12 +31,12 @@
 </script>
 
 <div class="flex items-center justify-end gap-2 {written ? 'flex-wrap' : ''}">
-	<button type="button" data-asks="edit-account" onclick={onedit} class={plain} title="Modifier" aria-label="Modifier {name}">
+	<button type="button" data-asks="edit-account" onclick={onedit} class={plain} title={written ? undefined : 'Modifier'} aria-label="Modifier {name}">
 		{#if written}Modifier{:else}<Pencil size={16} aria-hidden="true" />{/if}
 	</button>
 	<!-- While an invitation waits, its button is beside the name, in words. -->
 	{#if !account.invitation}
-		<button type="button" data-asks="account-link" onclick={onlink} class={plain} title={linkName(account)} aria-label="{linkName(account)} : {name}">
+		<button type="button" data-asks="account-link" onclick={onlink} class={plain} title={written ? undefined : linkName(account)} aria-label="{linkName(account)} : {name}">
 			{#if written}{linkName(account)}{:else}<Key size={16} aria-hidden="true" />{/if}
 		</button>
 	{/if}
@@ -46,7 +46,7 @@
 			data-asks="deactivate-{list}"
 			onclick={ondeactivate}
 			class="{size} text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
-			title="Désactiver"
+			title={written ? undefined : 'Désactiver'}
 			aria-label="Désactiver {name}"
 		>
 			{#if written}Désactiver{:else}<UserX size={16} aria-hidden="true" />{/if}
