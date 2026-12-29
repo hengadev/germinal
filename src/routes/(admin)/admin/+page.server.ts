@@ -7,7 +7,7 @@ import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import { lastDays } from '#lib/utils/sales-days.ts';
-import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
+import { toHandleCounts } from '#lib/server/services/to-handle.ts';
 
 interface RecentBooking {
 	id: string;
@@ -231,7 +231,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		: await getDbDashboardData();
 
 	// Issue 042: the alerts block shows only when there is at least one, or when nobody can tell.
-	const moneyAlerts = await moneyAlertCounts().catch(() => null);
+	const moneyAlerts = await toHandleCounts().catch(() => null);
 
 	return { ...dashboard, moneyAlerts };
 };

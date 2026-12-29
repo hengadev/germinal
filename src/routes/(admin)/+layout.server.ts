@@ -1,7 +1,7 @@
 import type { LayoutServerLoad } from './$types';
 import { getStaffUrl } from '#lib/server/hostname.ts';
 import { guardAdminApp } from '#lib/server/auth-guards.ts';
-import { moneyAlertCounts } from '#lib/server/services/money-alerts.ts';
+import { toHandleCounts } from '#lib/server/services/to-handle.ts';
 import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { markSignedIn } from '#lib/server/signed-in-mark.ts';
@@ -24,10 +24,10 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cooki
 		staffPortalUrl: getStaffUrl(url.hostname) + '/staff',
 		// Null while the public site is open.
 		siteClosed: maintenance.effective ? { forced: maintenance.forcedByEnv } : null,
-		// Issue 042: open money alerts, for the « À traiter » badge. Best-effort:
+		// Money and emails that wait for an Admin, for the « À traiter » badge. Best-effort:
 		// a failure must not take the whole back office down. The badge then says that nothing is
 		// known: without one, there would seem to be nothing to deal with.
-		moneyAlertsTotal: await moneyAlertCounts()
+		moneyAlertsTotal: await toHandleCounts()
 			.then((counts) => counts.total)
 			.catch(() => null),
 		// Issue 069: « nouvelle » demandes, for the Demandes badge. Best-effort.

@@ -3,6 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
 import { oneOf } from '#lib/utils/one-of.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	requireAdmin(locals);
@@ -80,25 +81,13 @@ export const actions: Actions = {
 			return fail(400, { error: 'Email ID is required' });
 		}
 
-		try {
-			const { db } = await import('#lib/server/db/index.ts');
-			const { emailQueue } = await import('#lib/server/db/schema.ts');
-			const { eq } = await import('drizzle-orm');
-
-			// Reset email to pending status
-			await db.update(emailQueue)
-				.set({
-					status: 'pending',
-					attempts: 0,
-					lastError: null,
-					lastAttemptAt: null
-				})
-				.where(eq(emailQueue.id, emailId));
-
-			return { success: true, message: 'Email queued for retry' };
-		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to retry email' });
-		}
+		// The one way to send an email again: once, and never a link to a password.
+		const { failedEmails } = await import('#lib/server/services/failed-emails.ts');
+		const { sendFailedEmail } = await import('#lib/server/services/failed-email-sending.ts');
+		const [email] = isUuid(emailId) ? await failedEmails({ only: emailId }) : [];
+		if (!email) return fail(409, { error: 'Cet email n’est plus à renvoyer.' });
+		const outcome = await sendFailedEmail({ id: email.id, version: email.version, shown: email.to ?? '', actorId: locals.user!.id });
+		return outcome.ok ? { success: true, message: outcome.message } : fail(409, { error: outcome.error });
 	},
 
 	delete: async ({ request, locals }) => {

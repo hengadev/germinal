@@ -200,7 +200,8 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		.delete(emailQueue)
 		.where(
 			and(
-				inArray(emailQueue.status, ['sent', 'failed']),
+				// Whatever is not about to leave: sent, failed, settled by an Admin, cut while it was sent.
+				ne(emailQueue.status, 'pending'),
 				lt(emailQueue.createdAt, daysAgo(RETENTION.emailQueueDays, now))
 			)
 		)

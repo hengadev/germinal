@@ -2,6 +2,7 @@
 	import { dateTime } from '#lib/utils/french-dates.ts';
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import FailedEmails from './FailedEmails.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
@@ -99,16 +100,16 @@
 {/snippet}
 
 <svelte:head>
-	<title>À traiter | Germinal Admin</title>
+	<title>À traiter : argent et emails | Germinal Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-1">À traiter</h1>
-		<p class="text-muted-foreground">Réservations dont l'argent attend une décision</p>
+		<h1 class="text-3xl lg:text-4xl font-bold mb-1">À traiter : argent et emails</h1>
+		<p class="text-muted-foreground">Les réservations dont l’argent attend une décision, et les emails qui ne sont pas partis</p>
 	</div>
 
-	{#if data.alerts.length === 0}
+	{#if data.alerts.length === 0 && data.emails.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-8 text-center">
 			<p class="text-muted-foreground">Rien à traiter.</p>
 		</div>
@@ -204,4 +205,6 @@
 			</p>
 		{/each}
 	{/if}
+	<!-- Outside the condition: a question that closes gives its answer after the last row has gone. -->
+	<FailedEmails emails={data.emails} button={BUTTON} />
 </div>

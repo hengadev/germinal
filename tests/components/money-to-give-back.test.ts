@@ -36,7 +36,7 @@ const alert = (changes: object) => ({
 });
 /** The page draws a table and cards, one hidden by the style sheet: these read the table. */
 const table = () => within(screen.getByRole('table'));
-const toDo = (changes: object) => render(WithToasts, { component: ToDo, data: { alerts: [alert(changes)] } });
+const toDo = (changes: object) => render(WithToasts, { component: ToDo, data: { alerts: [alert(changes)], emails: [] } });
 
 describe('À traiter', () => {
 	it('gives the reason in French, and nothing to unfold when it is known', () => {
@@ -186,7 +186,7 @@ describe('« C’est rendu » on a refused refund', () => {
 		const error = 'Il n’y a plus rien à rendre sur ce remboursement.';
 		answerWith({ type: 'failure', status: 400, data: { error } } as never);
 		const { rerender } = refused();
-		refreshAll.mockImplementationOnce(async () => rerender({ component: ToDo, data: { alerts: [] } }));
+		refreshAll.mockImplementationOnce(async () => rerender({ component: ToDo, data: { alerts: [], emails: [] } }));
 		await fireEvent.click((await open()).getByRole('button', { name: 'Plus rien à rendre' }));
 		await waitFor(() => expect(toastsShown()).toEqual([error]));
 	});

@@ -193,6 +193,16 @@ describe('the sentence of a line of the Journal', () => {
 		expect(said(line('reservation.refund_failed', { by: 'stripe' }))).toContain('remboursement non abouti');
 	});
 
+	it('names an email sent again or closed, and its Reservation', () => {
+		const of = (action: string, metadata: object) => said(line(action, metadata, { entityType: 'email', entityId: 'm1' }));
+		expect(of('email.sent_again', { kind: 'ticket_confirmation', reservationId: 'r1', corrected: true })).toBe(
+			'Email « Billet » renvoyé à une adresse corrigée · Réservation d’Alice Fontaine'
+		);
+		expect(of('email.settled', { kind: 'newsletter_confirmation' })).toBe(
+			'Email « Inscription à la newsletter » retiré de la liste des emails non partis, sans être renvoyé'
+		);
+	});
+
 	it('names a role, a demande, a gift card and a client, with their page', () => {
 		const role = line('staff_role.update', { name: 'Salle' }, { entityType: 'staff_role', entityId: 'role1' });
 		expect(said(role)).toBe('Rôle « Salle » modifié');
