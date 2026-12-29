@@ -37,6 +37,20 @@ export type ValidatePromoCodeResult =
 	  }
 	| { valid: false; error: string };
 
+/** Why an Admin's request about a code was not done, in the words the page shows. */
+export class PromoCodeRefused extends Error {
+	/** The field of the form it is about. */
+	readonly field?: string;
+
+	constructor(message: string, { field }: { field?: string } = {}) {
+		super(message);
+		this.name = 'PromoCodeRefused';
+		this.field = field;
+	}
+}
+
+const UNKNOWN_CODE = 'Code promo introuvable. Rechargez la page.';
+
 /**
  * Calculate discount amount in cents for a given total — the Pricing
  * module's discount maths (rounded to the cent, never more than the total).
@@ -87,7 +101,7 @@ export async function createPromoCode(input: {
 		where: eq(promotionCodes.code, normalizedCode),
 	});
 	if (existing) {
-		throw new Error(`Promotion code "${normalizedCode}" already exists`);
+		throw new PromoCodeRefused(`Le code ${normalizedCode} existe déjà.`, { field: 'code' });
 	}
 
 	let stripeCouponId: string | null = null;
@@ -322,7 +336,7 @@ export async function deactivatePromoCode(
 		columns: { code: true, stripePromotionCodeId: true, couponId: true },
 		with: { coupon: { columns: { eventId: true } } },
 	});
-	if (!promoCode) throw new Error('Promotion code not found');
+	if (!promoCode) throw new PromoCodeRefused(UNKNOWN_CODE);
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	await db.transaction(async (tx: any) => {
