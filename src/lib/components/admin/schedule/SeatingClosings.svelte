@@ -51,6 +51,6 @@
 		{/each}
 	</ul>
 {/if}
-{#if closing && !offers && scope > 1}
+{#if !offers && rows.some((row) => !row.closedAt && !row.ended)}
 	<p class="mt-2 text-xs text-muted-foreground">Pour fermer une séance, touchez son jour sur le calendrier.</p>
 {/if}

@@ -58,6 +58,7 @@ const noButton = (name: string | RegExp) => tab().queryByRole('button', { name, 
 const field = (name: string) => document.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
 const days = (): { date: string; kinds: string[] }[] => JSON.parse(field('days').value);
 const dinner = () => fireEvent.click(tab().getByRole('tab', { name: /^Dîner/, hidden: true }));
+const hint = 'Pour fermer une séance, touchez son jour sur le calendrier.';
 const sentence = /Fermée aux réservations par Camille Roussel, le 25\sdéc\. à 18\sh\s40/;
 
 beforeEach(() => {
@@ -126,7 +127,14 @@ describe('a time closed to bookings', () => {
 		expect(tab().getAllByText(sentence)).toHaveLength(2);
 		expect(tab().getByText(/26\sdéc\., 19\sh\s00/)).toBeInTheDocument();
 		expect(noButton('Fermer aux réservations')).not.toBeInTheDocument();
-		expect(tab().getByText('Pour fermer une séance, touchez son jour sur le calendrier.')).toBeInTheDocument();
+		expect(tab().queryByText(hint)).not.toBeInTheDocument();
+	});
+
+	it('is closed from its day, and the programme says so when a time is open', async () => {
+		open(page(['2099-12-26', '2099-12-27']));
+		await dinner();
+		expect(tab().getByText(hint)).toBeInTheDocument();
+		expect(tab().getByText(/27\sdéc\. Touchez un jour pour l’en écarter\./)).toBeInTheDocument();
 	});
 });
 
@@ -155,10 +163,14 @@ describe('the first date of an Event', () => {
 		expect(await answer(...meals)).toEqual([kinds, kinds]);
 	});
 
-	it('adds nothing when the question is closed, and keeps the keyboard on the date', async () => {
+	it.each([
+		['« Annuler »', () => fireEvent.click(choice('Annuler'))],
+		['Escape', () => fireEvent.keyDown(dialog(), { key: 'Escape' })],
+	])('adds nothing when the question is closed by %s, and keeps the keyboard on the date', async (_, close) => {
 		open(page([]));
 		await fireEvent.click(cell(10));
-		await fireEvent.keyDown(dialog(), { key: 'Escape' });
+		await fireEvent.click(choice('Dîner'));
+		await close();
 		expect(days()).toEqual([]);
 		expect(cell(10)).toHaveFocus();
 		await fireEvent.click(cell(10));

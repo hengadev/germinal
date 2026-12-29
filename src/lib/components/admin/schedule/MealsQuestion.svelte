@@ -28,7 +28,14 @@
 			</button>
 		{/each}
 	</div>
-	<div class="flex justify-end mt-6">
+	<div class="flex flex-wrap justify-end gap-3 mt-6">
+		<button
+			type="button"
+			onclick={() => (isOpen = false)}
+			class="min-h-11 px-6 py-2.5 rounded-lg border border-border-input text-foreground-alt font-medium cursor-pointer transition-colors hover:bg-muted"
+		>
+			Annuler
+		</button>
 		<button
 			type="button"
 			disabled={picked.length === 0}
