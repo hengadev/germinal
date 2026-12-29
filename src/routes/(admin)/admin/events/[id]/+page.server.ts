@@ -1,3 +1,4 @@
+import { isUuid } from '#lib/utils/uuid.ts';
 import { fail, error, isActionFailure } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
 import { env } from '#lib/server/env.ts';
@@ -374,6 +375,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const talents = talentsData.data.map((t: typeof talentsData.data[number]) => ({ id: t.id, firstName: t.firstName, lastName: t.lastName }));
 
 		const days = await loadScheduleDays(id);
+		const { dietaryRoleNames } = await import('#lib/server/services/staff-roles.ts');
+		const dietaryRoles = await dietaryRoleNames();
 		const schedule = await loadSeatingsEditor(id);
 		const { loadPricingEditor } = await import('#lib/server/services/service-pricing.ts');
 		const pricing = await loadPricingEditor(id);
@@ -431,6 +434,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			talents,
 			days,
 			schedule,
+			dietaryRoles,
 			pricing,
 			venueCapacity: event.venueCapacity,
 			sessions: sessionsData.map((s: typeof sessionsData[number]) => ({
@@ -502,6 +506,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		throw err;
 	}
 };
+
+async function setBookingsClosedFromEditor(formData: FormData, eventId: string, adminId: string, closed: boolean) {
+	const seatingId = formData.get('seatingId');
+	if (typeof seatingId !== 'string' || !isUuid(seatingId)) return fail(400, { error: 'Aucune séance choisie.' });
+	const { setSeatingClosedByAdmin } = await import('#lib/server/services/admin-seating-closing.ts');
+	const result = await setSeatingClosedByAdmin({ eventId, seatingId, closed, adminId });
+	if (!result.ok) return fail(422, { error: result.error });
+	return { success: result.message };
+}
 
 const editorActions: Actions = {
 	// Save the staff Brief (issue 032): the general part plus one part
@@ -1041,6 +1054,17 @@ const editorActions: Actions = {
 			logger.error({ err }, 'Save seatings error');
 			return fail(500, { error: 'Échec de l’enregistrement des séances.' });
 		}
+	},
+
+	// « Fermer aux réservations » and « Rouvrir » act at once, apart from any save of the tab.
+	closeBookings: async ({ request, params, locals }) => {
+		requireAdmin(locals);
+		return setBookingsClosedFromEditor(await request.formData(), params.id, locals.user!.id, true);
+	},
+
+	reopenBookings: async ({ request, params, locals }) => {
+		requireAdmin(locals);
+		return setBookingsClosedFromEditor(await request.formData(), params.id, locals.user!.id, false);
 	},
 
 	// Save the « Menus & tarifs » tab (issue 022): the Event's Menus and,

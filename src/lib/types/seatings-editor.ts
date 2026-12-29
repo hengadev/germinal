@@ -33,8 +33,12 @@ export interface EditorSeating {
 	/** Reservations of any status pointing at the Seating (blocks removal). */
 	reservationCount: number;
 	/** « Fermée aux réservations » (039) : when it was closed, null = open.
-	 * Read-only in the editor (closed from the Staff portal). */
+	 * No save writes it: closing and reopening have actions of their own. */
 	bookingsClosedAt?: Date | string | null;
+	/** Null when whoever closed it has no name left to say. */
+	bookingsClosedByName?: string | null;
+	/** Over: there is nothing left to close. */
+	ended?: boolean;
 }
 
 /** One Service (a Day's lunch or dinner) with its Seatings, by start. */
