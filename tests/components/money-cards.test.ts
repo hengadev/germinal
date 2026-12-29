@@ -2,6 +2,8 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ToDo from '../../src/routes/(admin)/admin/a-traiter/+page.svelte';
+import Bilan from '../../src/routes/(admin)/admin/bilan/+page.svelte';
+import { summarizeEvent } from '../../src/lib/utils/bilan.ts';
 import GiftCards from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
 import GiftCard from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 
@@ -58,5 +60,32 @@ describe('the card of a movement of a gift card', () => {
 		const drawn = screen.getByRole('article', { name: /^20\sdéc\.\s2026\sà\s20\sh\s00$/ });
 		expect(pairs(drawn)).toEqual([['Montant', '−12 500,00 €'], ['Motif', 'Réservation'], ['Réservation', 'Voir'], ['Par', '—']]);
 		expect(within(drawn).getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/admin/reservations/r1');
+	});
+});
+
+describe('the card of an Event of Bilan', () => {
+	const summary = summarizeEvent([
+		{ eventId: 'e1', date: '2026-12-20', kind: 'dinner', booked: 10, arrived: 0, noShows: 10, walkInGuests: 0, compGuests: 0, totalCapacity: 20 },
+	]);
+	const event = { id: 'e1', titleFr: LONG, titleEn: null, timeZone: 'Europe/Paris', lastSeatingEnd: new Date('2026-12-20T22:00:00Z'), summary, money: [] };
+
+	it('has the money and the filling in large, and folds the other columns', () => {
+		render(Bilan, { data: { periode: 'tout', events: [event], averages: [] } as never });
+		const card = screen.getByRole('article', { name: LONG });
+		expect(spaced(card.textContent)).toContain('Terminé le 20 déc. 2026');
+		expect(pairs(card)).toEqual([
+			['Argent', '—'],
+			['Remplissage', '—'],
+			['Réservés', '10'],
+			['Arrivés', 'Pointage non utilisé'],
+			['No-shows', 'Pointage non utilisé'],
+			['Walk-ins', '0'],
+			['Invitations', '0'],
+			['Capacité', '20'],
+			['No-show', '—'],
+		]);
+		expect(within(card).getByRole('group')).not.toHaveAttribute('open');
+		expect(within(card).getByRole('link', { name: LONG })).toHaveAttribute('href', '/admin/events/e1#bilan');
+		expect(screen.getByRole('article', { name: 'Total' })).toBeInTheDocument();
 	});
 });

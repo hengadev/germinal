@@ -2,6 +2,8 @@
 	import { shortDate } from '#lib/utils/french-dates.ts';
 	import { Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { netMoney, totalOfEvents } from '#lib/utils/bilan.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
@@ -39,6 +41,24 @@
 	function over(count: number): string {
 		return `sur ${count} événement${count > 1 ? 's' : ''}`;
 	}
+
+	type Row = PageData['events'][number];
+
+	const titleOf = (event: Row) => event.titleFr ?? event.titleEn ?? 'Sans titre';
+
+	/** What a card keeps folded: the other columns of the table, in their order. */
+	function rest(figures: typeof totals, checkInUsed: boolean) {
+		return [
+			{ name: 'Réservés', value: figures.booked },
+			{ name: 'Arrivés', value: checkInUsed ? figures.arrived : NOT_USED },
+			{ name: 'No-shows', value: checkInUsed ? figures.noShows : NOT_USED },
+			{ name: 'Walk-ins', value: figures.walkInGuests },
+			{ name: 'Invitations', value: figures.compGuests },
+			{ name: 'Capacité', value: figures.capacity }
+		];
+	}
+
+	const walkIns = (value: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(value);
 
 	const lunchCells = $derived(data.averages.filter((c) => c.kind === 'lunch'));
 	const dinnerCells = $derived(data.averages.filter((c) => c.kind === 'dinner'));
@@ -79,94 +99,148 @@
 	</div>
 
 	<!-- Tableau des événements -->
-	<div class="bg-background rounded-lg border border-border-card overflow-hidden mb-6">
-		<div class="overflow-x-auto">
-			<table class="w-full text-sm tabular-nums">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-4 py-3 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Événement</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Réservés</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Arrivés</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">No-shows</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Walk-ins</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Invitations</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Capacité</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Remplissage</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">No-show</th>
-						<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Argent</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border-card">
-					{#each data.events as event (event.id)}
-						<tr class="hover:bg-muted transition-colors">
-							<td class="px-4 py-3">
-								<a href="/admin/events/{event.id}#bilan" class="font-medium text-foreground hover:underline">
-									{event.titleFr ?? event.titleEn ?? 'Sans titre'}
-								</a>
-								<div class="text-xs text-muted-foreground">Terminé le {shortDate(event.lastSeatingEnd, event.timeZone)}</div>
-							</td>
-							<td class="px-4 py-3 text-right text-foreground">{event.summary.booked}</td>
-							{#if event.summary.checkInUsed}
-								<td class="px-4 py-3 text-right text-foreground">{event.summary.arrived}</td>
-								<td class="px-4 py-3 text-right text-foreground">{event.summary.noShows}</td>
-							{:else}
-								<td colspan="2" class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{NOT_USED}</td>
-							{/if}
-							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.walkInGuests}</td>
-							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.compGuests}</td>
-							<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.capacity ?? '—'}</td>
-							<td class="px-4 py-3 text-right text-foreground">{percent(event.summary.fillRate)}</td>
-							<td class="px-4 py-3 text-right text-foreground">{percent(event.summary.noShowRate)}</td>
-							<td class="px-4 py-3 text-right text-foreground whitespace-nowrap">
-								{#if event.money.length > 0}
-									{#each event.money as m (m.currency)}
-										<div>{money(netMoney(m), m.currency)}</div>
-									{/each}
-								{:else}
-									—
-								{/if}
-							</td>
-						</tr>
-					{:else}
-						<tr>
-							<td colspan="10" class="px-4 py-8 text-center text-sm text-muted-foreground">
-								Aucun événement terminé sur cette période.
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-				{#if data.events.length > 0}
-					<tfoot class="border-t border-border-card bg-muted">
-						<tr class="font-bold text-foreground">
-							<td class="px-4 py-3">Total</td>
-							<td class="px-4 py-3 text-right">{totals.booked}</td>
-							<td class="px-4 py-3 text-right">{totals.arrived}</td>
-							<td class="px-4 py-3 text-right">{totals.noShows ?? '—'}</td>
-							<td class="px-4 py-3 text-right">{totals.walkInGuests}</td>
-							<td class="px-4 py-3 text-right">{totals.compGuests}</td>
-							<td class="px-4 py-3 text-right">{totals.capacity ?? '—'}</td>
-							<td class="px-4 py-3 text-right align-top whitespace-nowrap">
-								{percent(totals.fillRate)}
-								{#if totals.fillRateEvents > 0}
-									<div class="text-xs font-normal text-foreground-alt">{over(totals.fillRateEvents)}</div>
-								{/if}
-							</td>
-							<td class="px-4 py-3 text-right align-top whitespace-nowrap">
-								{percent(totals.noShowRate)}
-								{#if totals.noShowRateEvents > 0}
-									<div class="text-xs font-normal text-foreground-alt">{over(totals.noShowRateEvents)}</div>
-								{/if}
-							</td>
-							<td class="px-4 py-3 text-right whitespace-nowrap">
-								{#each Object.entries(moneyTotals) as [currency, amount] (currency)}
-									<div>{money(amount, currency)}</div>
+	<SlidingBox label="Bilan des événements" class="bg-background rounded-lg border border-border-card mb-6 hidden lg:block">
+		<table class="w-full text-sm tabular-nums">
+			<thead class="bg-muted border-b border-border-card">
+				<tr>
+					<th class="px-4 py-3 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Événement</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Réservés</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Arrivés</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">No-shows</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Walk-ins</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Invitations</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Capacité</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Remplissage</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">No-show</th>
+					<th class="px-4 py-3 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider whitespace-nowrap">Argent</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-border-card">
+				{#each data.events as event (event.id)}
+					<tr class="hover:bg-muted transition-colors">
+						<td class="px-4 py-3">
+							<a href="/admin/events/{event.id}#bilan" class="font-medium text-foreground hover:underline">
+								{titleOf(event)}
+							</a>
+							<div class="text-xs text-muted-foreground">Terminé le {shortDate(event.lastSeatingEnd, event.timeZone)}</div>
+						</td>
+						<td class="px-4 py-3 text-right text-foreground">{event.summary.booked}</td>
+						{#if event.summary.checkInUsed}
+							<td class="px-4 py-3 text-right text-foreground">{event.summary.arrived}</td>
+							<td class="px-4 py-3 text-right text-foreground">{event.summary.noShows}</td>
+						{:else}
+							<td colspan="2" class="px-4 py-3 text-right text-foreground-alt whitespace-nowrap">{NOT_USED}</td>
+						{/if}
+						<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.walkInGuests}</td>
+						<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.compGuests}</td>
+						<td class="px-4 py-3 text-right text-foreground-alt">{event.summary.capacity ?? '—'}</td>
+						<td class="px-4 py-3 text-right text-foreground">{percent(event.summary.fillRate)}</td>
+						<td class="px-4 py-3 text-right text-foreground">{percent(event.summary.noShowRate)}</td>
+						<td class="px-4 py-3 text-right text-foreground whitespace-nowrap">
+							{#if event.money.length > 0}
+								{#each event.money as m (m.currency)}
+									<div>{money(netMoney(m), m.currency)}</div>
 								{/each}
-							</td>
-						</tr>
-					</tfoot>
+							{:else}
+								—
+							{/if}
+						</td>
+					</tr>
+				{:else}
+					<tr>
+						<td colspan="10" class="px-4 py-8 text-center text-sm text-muted-foreground">
+							Aucun événement terminé sur cette période.
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+			{#if data.events.length > 0}
+				<tfoot class="border-t border-border-card bg-muted">
+					<tr class="font-bold text-foreground">
+						<td class="px-4 py-3">Total</td>
+						<td class="px-4 py-3 text-right">{totals.booked}</td>
+						<td class="px-4 py-3 text-right">{totals.arrived}</td>
+						<td class="px-4 py-3 text-right">{totals.noShows ?? '—'}</td>
+						<td class="px-4 py-3 text-right">{totals.walkInGuests}</td>
+						<td class="px-4 py-3 text-right">{totals.compGuests}</td>
+						<td class="px-4 py-3 text-right">{totals.capacity ?? '—'}</td>
+						<td class="px-4 py-3 text-right align-top whitespace-nowrap">
+							{percent(totals.fillRate)}
+							{#if totals.fillRateEvents > 0}
+								<div class="text-xs font-normal text-foreground-alt">{over(totals.fillRateEvents)}</div>
+							{/if}
+						</td>
+						<td class="px-4 py-3 text-right align-top whitespace-nowrap">
+							{percent(totals.noShowRate)}
+							{#if totals.noShowRateEvents > 0}
+								<div class="text-xs font-normal text-foreground-alt">{over(totals.noShowRateEvents)}</div>
+							{/if}
+						</td>
+						<td class="px-4 py-3 text-right whitespace-nowrap">
+							{#each Object.entries(moneyTotals) as [currency, amount] (currency)}
+								<div>{money(amount, currency)}</div>
+							{/each}
+						</td>
+					</tr>
+				</tfoot>
+			{/if}
+		</table>
+	</SlidingBox>
+
+	<div class="space-y-3 mb-6 tabular-nums lg:hidden">
+		{#each data.events as event (event.id)}
+			{#snippet under()}
+				<p class="text-xs text-muted-foreground">Terminé le {shortDate(event.lastSeatingEnd, event.timeZone)}</p>
+			{/snippet}
+			{#snippet eventMoney()}
+				{#each event.money as m (m.currency)}
+					<div>{money(netMoney(m), m.currency)}</div>
+				{:else}
+					—
+				{/each}
+			{/snippet}
+			<ValuesCard
+				title={titleOf(event)}
+				href="/admin/events/{event.id}#bilan"
+				{under}
+				values={[
+					{ name: 'Argent', value: eventMoney, large: true },
+					{ name: 'Remplissage', value: percent(event.summary.fillRate), large: true }
+				]}
+				folded={[...rest(event.summary, event.summary.checkInUsed), { name: 'No-show', value: percent(event.summary.noShowRate) }]}
+			/>
+		{:else}
+			<p class="rounded-lg border border-border-card bg-background px-4 py-8 text-center text-sm text-muted-foreground">Aucun événement terminé sur cette période.</p>
+		{/each}
+		{#if data.events.length > 0}
+			{#snippet totalMoney()}
+				{#each Object.entries(moneyTotals) as [currency, amount] (currency)}
+					<div>{money(amount, currency)}</div>
+				{:else}
+					—
+				{/each}
+			{/snippet}
+			{#snippet fillRate()}
+				{percent(totals.fillRate)}
+				{#if totals.fillRateEvents > 0}
+					<div class="text-xs font-normal text-foreground-alt">{over(totals.fillRateEvents)}</div>
 				{/if}
-			</table>
-		</div>
+			{/snippet}
+			{#snippet noShowRate()}
+				{percent(totals.noShowRate)}
+				{#if totals.noShowRateEvents > 0}
+					<div class="text-xs font-normal text-foreground-alt">{over(totals.noShowRateEvents)}</div>
+				{/if}
+			{/snippet}
+			<ValuesCard
+				title="Total"
+				values={[
+					{ name: 'Argent', value: totalMoney, large: true },
+					{ name: 'Remplissage', value: fillRate, large: true }
+				]}
+				folded={[...rest(totals, true), { name: 'No-show', value: noShowRate }]}
+			/>
+		{/if}
 	</div>
 
 	<!-- Moyennes : Service × jour de la semaine -->
@@ -178,7 +252,7 @@
 				Une case reste vide sous 3 séances. Les événements sans aucune arrivée n’y sont pas.
 			</p>
 		</div>
-		<div class="overflow-x-auto">
+		<div class="hidden lg:block">
 			<table class="w-full text-sm tabular-nums">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
@@ -197,7 +271,7 @@
 								<td class="px-4 py-3 text-foreground">{WEEKDAYS[cell.weekday]}</td>
 								<td class="px-4 py-3 text-right text-foreground-alt">{cell.seatings}</td>
 								<td class="px-4 py-3 text-right text-foreground">{cell.noShowRate === null ? '' : percent(cell.noShowRate)}</td>
-								<td class="px-4 py-3 text-right text-foreground">{cell.walkInsPerSeating === null ? '' : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(cell.walkInsPerSeating)}</td>
+								<td class="px-4 py-3 text-right text-foreground">{cell.walkInsPerSeating === null ? '' : walkIns(cell.walkInsPerSeating)}</td>
 							</tr>
 						{:else}
 							<tr>
@@ -209,6 +283,23 @@
 					{/each}
 				</tbody>
 			</table>
+		</div>
+		<div class="space-y-3 p-3 tabular-nums lg:hidden">
+			{#each [{ label: 'Déjeuner', cells: lunchCells }, { label: 'Dîner', cells: dinnerCells }] as service (service.label)}
+				{#each service.cells as cell (cell.weekday)}
+					<ValuesCard
+						title="{service.label} · {WEEKDAYS[cell.weekday]}"
+						level={3}
+						values={[
+							{ name: 'No-show', value: cell.noShowRate === null ? null : percent(cell.noShowRate), large: true },
+							{ name: 'Walk-ins / séance', value: cell.walkInsPerSeating === null ? null : walkIns(cell.walkInsPerSeating) },
+							{ name: 'Séances', value: cell.seatings }
+						]}
+					/>
+				{:else}
+					<p class="py-1 text-sm text-muted-foreground">Pas de {service.label.toLowerCase()} terminé sur cette période.</p>
+				{/each}
+			{/each}
 		</div>
 	</div>
 </div>
