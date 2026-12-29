@@ -14,6 +14,9 @@
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import MediaUpload from "#lib/components/MediaUpload.svelte";
+    import LeaveDialog from "#lib/components/admin/LeaveDialog.svelte";
+    import { guardForm } from "#lib/utils/leave-guard.svelte.ts";
+    import { mediaSending } from "#lib/utils/media-sending.svelte.ts";
     import type { ActionData } from "./$types";
     import type { PageData } from "./$types";
     import type { Media } from "#lib/types/media.ts";
@@ -63,6 +66,9 @@
  let categoryId = $state("");
  let published = $state(false);
 
+ // Left during a sending, the photo would be lost.
+ const guard = guardForm(() => mediaSending.busy);
+
  // Media upload state
  let profileMediaId: string | null = $state(null);
 
@@ -103,7 +109,6 @@
  <MediaUpload
  mode="single"
  entityType="talent"
- maxSizeMB={5}
  onUpload={handleProfileUpload}
  onRemove={handleProfileRemove}
  />
@@ -590,8 +595,8 @@
                     class="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border-card"
                 >
                     <SendButton
-                        busy={create.busy}
-                        doing="Création…"
+                        busy={create.busy || mediaSending.busy}
+                        doing={mediaSending.busy ? mediaSending.doing : 'Création…'}
                         name="action"
                         value="create"
                         class="flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
@@ -609,3 +614,5 @@
             </form>
         </div>
 </div>
+
+<LeaveDialog {guard} />

@@ -214,20 +214,20 @@ describe('webhooks admin actions — auth guard', () => {
 });
 
 describe('settings admin actions — auth guard', () => {
-	it('uploadHeroImage rejects unauthenticated request', async () => {
+	it('keepHeroImage rejects unauthenticated request', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/settings/+page.server');
 		await expectRejectedWith(
-			actions.uploadHeroImage!(
+			actions.keepHeroImage!(
 				{ locals: { user: null }, request: new Request('http://x', { method: 'POST' }) } as any
 			),
 			401
 		);
 	});
 
-	it('uploadHeroImage rejects non-admin (staff) session', async () => {
+	it('keepHeroImage rejects non-admin (staff) session', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/settings/+page.server');
 		await expectRejectedWith(
-			actions.uploadHeroImage!(
+			actions.keepHeroImage!(
 				{
 					locals: { user: staffUser },
 					request: new Request('http://x', { method: 'POST' })

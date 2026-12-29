@@ -1,7 +1,20 @@
 <script lang="ts">
+	import { onDestroy, tick, untrack } from 'svelte';
+	import { page } from '$app/state';
 	import { Upload, X, Image as ImageIcon, AlertCircle, RefreshCw, GripVertical } from '@lucide/svelte';
 	import type { Media } from '#lib/types/media.ts';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
+	import { holdSending } from '#lib/utils/media-sending.svelte.ts';
+	import MediaAltText from './MediaAltText.svelte';
+	import {
+		DEFAULT_LIMITS,
+		HEAD_BYTES,
+		limitsHint,
+		refusalOf,
+		typeOfContent,
+		type MediaKind,
+		type MediaLimits
+	} from '#lib/utils/media-files.ts';
 
 	const toast = getToastContext();
 
@@ -9,17 +22,19 @@
 		mode: 'single' | 'multiple';
 		accept?: string;
 		maxFiles?: number;
-		maxSizeMB?: number;
 		existingMedia?: Media[];
-		entityType: 'talent' | 'event';
+		entityType: 'talent' | 'event' | 'site';
 		entityId?: string;
 		/** What an Event's uploads are for (issue 045): Visuals (the
 		 * default) or Event Photos. */
-		role?: 'visual' | 'event_photo';
+		/** For the site, which of the home page's two it is. */
+		role?: 'visual' | 'event_photo' | 'hero_image' | 'hero_video';
+		/** The one shown as the cover among several. */
+		coverId?: string | null;
 		onUpload: (media: Media[]) => void;
 		onRemove: (mediaId: string) => void;
 		onReorder?: (mediaIds: string[]) => void;
-		onBeforeRemove?: (mediaId: string) => Promise<boolean>;
+		onBeforeRemove?: (mediaId: string, pressed: HTMLElement) => Promise<boolean>;
 		/** Called once an image's alt texts are saved (issue 043). */
 		onAltChange?: (mediaId: string, alt: { altEn: string | null; altFr: string | null }) => void;
 	}
@@ -28,11 +43,11 @@
 		mode,
 		accept = 'image/*',
 		maxFiles,
-		maxSizeMB = 10,
 		existingMedia = [],
 		entityType,
 		entityId,
 		role,
+		coverId,
 		onUpload,
 		onRemove,
 		onReorder,
@@ -45,55 +60,75 @@
 		existingMedia.map((m) => ({ ...m, isNew: false }))
 	);
 
-	// Track files currently being uploaded
+	// The files chosen and not yet kept: on their way, waiting, failed or refused.
 	interface UploadProgress {
+		/** Names the sending: sent again, it gives no second photo. */
 		id: string;
 		file: File;
 		progress: number;
+		sending: boolean;
 		error?: string;
+		/** It will never go: nothing to try again. */
+		refused?: boolean;
 		preview?: string;
-		media?: Media;
 	}
 
 	let uploadingFiles: UploadProgress[] = $state([]);
 	let isDragOver = $state(false);
 	let fileInput: HTMLInputElement;
+	let opener: HTMLElement | undefined = $state();
 
-	// Allowed MIME types for validation
-	const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-	const allowedVideoTypes = ['video/mp4', 'video/webm', 'video/quicktime'];
+	const kinds: MediaKind[] = $derived(
+		accept === 'image/*' ? ['photo'] : accept === 'video/*' ? ['video'] : ['photo', 'video']
+	);
+	const limits = $derived((page.data.mediaLimits as MediaLimits | undefined) ?? DEFAULT_LIMITS);
+	const hints = $derived(limitsHint(kinds, limits));
 
-	function getAllowedMimeTypes(): string[] {
-		if (accept === 'image/*') return allowedImageTypes;
-		if (accept === 'video/*') return allowedVideoTypes;
-		return [...allowedImageTypes, ...allowedVideoTypes];
+	/** How a photo or a video is called. */
+	const nounOf = (media: Media) => (media.type === 'video' ? 'vidéo' : 'photo');
+	const videoOnly = $derived(kinds.length === 1 && kinds[0] === 'video');
+	const noun = $derived(videoOnly ? 'vidéo' : 'photo');
+
+	const onItsWay = $derived(uploadingFiles.some((p) => !p.error));
+	const sendingKind: MediaKind | null = $derived(
+		!onItsWay ? null : uploadingFiles.every((p) => p.error || p.file.type.startsWith('video/')) ? 'video' : 'photo'
+	);
+	const beingSent = $derived(uploadingFiles.find((p) => p.sending));
+	$effect(() => {
+		const kind = sendingKind;
+		if (kind) return untrack(() => holdSending(kind));
+	});
+
+	const find = (id: string) => uploadingFiles.find((p) => p.id === id);
+
+	/** The first bytes of a file say what it is. */
+	function headOf(file: File): Promise<Uint8Array> {
+		return new Promise((resolve) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+			reader.onerror = () => resolve(new Uint8Array());
+			reader.readAsArrayBuffer(file.slice(0, HEAD_BYTES));
+		});
 	}
 
-	function validateFile(file: File): string | null {
-		// Check file type
-		const allowedTypes = getAllowedMimeTypes();
-		if (!allowedTypes.includes(file.type)) {
-			return `Type de fichier non autorisé : ${file.type}. Autorisés : ${allowedTypes.join(', ')}`;
-		}
-
-		// Check file size
-		const maxBytes = maxSizeMB * 1024 * 1024;
-		if (file.size > maxBytes) {
-			return `Fichier trop volumineux : ${(file.size / 1024 / 1024).toFixed(1)} Mo. Max : ${maxSizeMB} Mo`;
-		}
-
-		// Check file count for multiple mode (only when a limit is set)
-		if (mode === 'multiple' && maxFiles !== undefined) {
-			const currentTotal = uploadedMedia.length + uploadingFiles.length;
-			if (currentTotal >= maxFiles) {
-				return `Maximum ${maxFiles} fichiers autorisés`;
-			}
-		}
-
-		return null; // Valid
+	async function refusalOfFile(id: string, file: File): Promise<string | null> {
+		const type = typeOfContent(await headOf(file));
+		const refusal = refusalOf({ size: file.size, type }, kinds, limits);
+		if (refusal) return refusal;
+		const before = uploadingFiles.slice(0, uploadingFiles.findIndex((p) => p.id === id));
+		const kept = uploadedMedia.length + before.filter((p) => !p.error).length;
+		return mode === 'multiple' && maxFiles !== undefined && kept >= maxFiles
+			? `Maximum ${maxFiles} fichiers autorisés`
+			: null;
 	}
 
-	async function uploadFile(file: File, onProgress: (pct: number) => void): Promise<Media> {
+	/** An answer that says no to this file: the same one again would get the same. */
+	class Refused extends Error {}
+
+	// The requests under way. `left` once the whole file has gone to the server.
+	const requests = new Map<string, { xhr: XMLHttpRequest; left: boolean }>();
+
+	async function uploadFile(id: string, file: File, onProgress: (pct: number) => void): Promise<Media> {
 		// Check for mock data mode
 		const useMockData = import.meta.env.VITE_USE_MOCK_DATA === 'true';
 
@@ -103,7 +138,6 @@
 				await new Promise((resolve) => setTimeout(resolve, 150 + Math.random() * 200));
 				onProgress(pct);
 			}
-			onProgress(100);
 
 			// Return mock media
 			return {
@@ -116,7 +150,7 @@
 				eventId: null,
 				talentId: null,
 				isCover: false,
-				role: entityType === 'event' ? (role ?? 'visual') : null,
+				role: entityType === 'event' ? ((role as 'visual' | 'event_photo') ?? 'visual') : null,
 				siteRole: null,
 				altEn: null,
 				altFr: null,
@@ -127,8 +161,11 @@
 		// Real upload using XMLHttpRequest for progress tracking
 		return new Promise((resolve, reject) => {
 			const xhr = new XMLHttpRequest();
+			const request = { xhr, left: false };
+			requests.set(id, request);
 			const formData = new FormData();
 			formData.append('file', file);
+			formData.append('uploadId', id);
 			formData.append('entityType', entityType);
 			if (entityId) formData.append('entityId', entityId);
 			if (role) formData.append('role', role);
@@ -138,6 +175,7 @@
 					onProgress(Math.round((e.loaded / e.total) * 100));
 				}
 			};
+			xhr.upload.onload = () => (request.left = true);
 
 			xhr.onload = () => {
 				if (xhr.status === 200 || xhr.status === 201) {
@@ -148,20 +186,22 @@
 						} else {
 							reject(new Error('Réponse du serveur invalide'));
 						}
-					} catch (e) {
+					} catch {
 						reject(new Error('Impossible de lire la réponse du serveur'));
 					}
 				} else if (xhr.status === 401) {
 					reject(new Error('Session expirée. Veuillez vous reconnecter.'));
+				} else if (xhr.status === 413) {
+					reject(new Refused('Ce fichier est trop lourd pour le serveur.'));
 				} else {
 					let message = 'Échec de l’envoi';
 					try {
 						const parsed = JSON.parse(xhr.responseText);
 						if (parsed?.message) message = parsed.message;
 					} catch {
-						if (xhr.responseText) message = xhr.responseText;
+						// An error page says nothing to the person.
 					}
-					reject(new Error(message));
+					reject(xhr.status === 400 ? new Refused(message) : new Error(message));
 				}
 			};
 
@@ -173,57 +213,95 @@
 		});
 	}
 
-	function createPreview(file: File): string {
-		return URL.createObjectURL(file);
+	function createPreview(file: File): string | undefined {
+		return file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
 	}
 
+	// One file at a time, in the order they were chosen.
+	let queue = Promise.resolve();
+	const enqueue = (id: string) => (queue = queue.then(() => send(id)));
+
+	async function send(id: string) {
+		const item = find(id);
+		if (!item || item.error) return;
+		item.sending = true;
+		try {
+			const media = await uploadFile(id, item.file, (pct) => {
+				const current = find(id);
+				if (current) current.progress = pct;
+			});
+			// Taken away while it travelled: it must not come back.
+			if (!find(id)) return void discard(media.id);
+
+			const newMedia = { ...media, isNew: true };
+			uploadedMedia = mode === 'single' ? [newMedia] : [...uploadedMedia, newMedia];
+			onUpload([newMedia]);
+			forget(id);
+		} catch (err) {
+			const current = find(id);
+			if (!current) return;
+			current.sending = false;
+			current.error = err instanceof Error ? err.message : 'Échec de l’envoi';
+			current.refused = err instanceof Refused;
+		} finally {
+			requests.delete(id);
+		}
+	}
+
+	/** A file that arrived after all, but was not wanted any more. */
+	function discard(mediaId: string) {
+		// Unanswered, it stays unlinked or in the Event's photos, where it can be removed.
+		void fetch(`/api/media/${mediaId}`, { method: 'DELETE' }).catch(() => {});
+	}
+
+	function dropPreview(id: string) {
+		const item = find(id);
+		if (!item?.preview) return;
+		URL.revokeObjectURL(item.preview);
+		item.preview = undefined;
+	}
+
+	function forget(id: string) {
+		dropPreview(id);
+		uploadingFiles = uploadingFiles.filter((p) => p.id !== id);
+	}
+
+	/** « Retirer » : what has not wholly left is stopped, what has is deleted on arrival. */
+	function takeAway(id: string) {
+		const request = requests.get(id);
+		forget(id);
+		if (request && !request.left) request.xhr.abort();
+	}
+
+	onDestroy(() => {
+		for (const { id } of [...uploadingFiles]) takeAway(id);
+	});
+
 	async function handleFiles(files: FileList | File[]) {
-		const filesArray = Array.from(files);
+		let chosen = Array.from(files);
+		if (mode === 'single') {
+			chosen = chosen.slice(0, 1);
+			if (chosen.length > 0) for (const { id } of [...uploadingFiles]) takeAway(id);
+		}
 
-		for (const file of filesArray) {
-			const progressId = crypto.randomUUID();
+		// All listed at once: the button that saves waits for the last of them.
+		const added: UploadProgress[] = chosen.map((file) => ({
+			id: crypto.randomUUID(),
+			file,
+			progress: 0,
+			sending: false,
+			preview: createPreview(file)
+		}));
+		uploadingFiles = [...uploadingFiles, ...added];
 
-			// Validate file
-			const error = validateFile(file);
-			if (error) {
-				toast?.error('Fichier invalide', error);
-				uploadingFiles = [
-					...uploadingFiles,
-					{ id: progressId, file, progress: 0, error, preview: createPreview(file) }
-				];
-				continue;
-			}
-
-			uploadingFiles = [
-				...uploadingFiles,
-				{ id: progressId, file, progress: 0, preview: createPreview(file) }
-			];
-
-			// Upload file — update progress through the reactive array to trigger re-renders
-			try {
-				const media = await uploadFile(file, (pct) => {
-					const idx = uploadingFiles.findIndex((p) => p.id === progressId);
-					if (idx >= 0) uploadingFiles[idx].progress = pct;
-				});
-
-				const idx = uploadingFiles.findIndex((p) => p.id === progressId);
-				if (idx >= 0) uploadingFiles[idx].media = media;
-
-				// Add to uploaded media
-				const newMedia = { ...media, isNew: true };
-				uploadedMedia = [...uploadedMedia, newMedia];
-				onUpload([newMedia]);
-
-				// Remove from uploading list after a short delay
-				setTimeout(() => {
-					uploadingFiles = uploadingFiles.filter((p) => p.id !== progressId);
-				}, 500);
-			} catch (err) {
-				const message = err instanceof Error ? err.message : 'Échec de l’envoi';
-				const idx = uploadingFiles.findIndex((p) => p.id === progressId);
-				if (idx >= 0) uploadingFiles[idx].error = message;
-				toast?.error('Erreur upload', message);
-			}
+		for (const { id, file } of added) {
+			const refusal = await refusalOfFile(id, file);
+			const item = find(id);
+			if (!item) continue;
+			if (refusal) {
+				item.error = refusal;
+				item.refused = true;
+			} else enqueue(id);
 		}
 	}
 
@@ -250,6 +328,13 @@
 		fileInput?.click();
 	}
 
+	function handleKey(e: KeyboardEvent) {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		// The space bar would scroll the page.
+		e.preventDefault();
+		handleClick();
+	}
+
 	function handleInputChange(e: Event) {
 		const target = e.target as HTMLInputElement;
 		if (target.files) {
@@ -258,20 +343,29 @@
 		}
 	}
 
-	async function handleRemove(mediaId: string) {
+	async function handleRemove(mediaId: string, pressed: HTMLElement) {
 		if (onBeforeRemove) {
-			const confirmed = await onBeforeRemove(mediaId);
+			const confirmed = await onBeforeRemove(mediaId, pressed);
 			if (!confirmed) return;
 		}
 		uploadedMedia = uploadedMedia.filter((m) => m.id !== mediaId);
 		onRemove(mediaId);
 	}
 
-	function handleRetry(progressId: string) {
-		const item = uploadingFiles.find((p) => p.id === progressId);
+	async function handleRetry(id: string) {
+		const item = find(id);
 		if (!item) return;
-		uploadingFiles = uploadingFiles.filter((p) => p.id !== progressId);
-		handleFiles([item.file]);
+		item.error = undefined;
+		item.progress = 0;
+		enqueue(id);
+		await tick();
+		opener?.focus();
+	}
+
+	async function handleDismiss(id: string) {
+		takeAway(id);
+		await tick();
+		opener?.focus();
 	}
 
 	function handleDragStart(e: DragEvent, index: number) {
@@ -289,65 +383,36 @@
 		e.preventDefault();
 		const fromIndex = parseInt(e.dataTransfer!.getData('text/plain'));
 
-		if (fromIndex !== targetIndex) {
-			const newMedia = [...uploadedMedia];
-			const [moved] = newMedia.splice(fromIndex, 1);
-			newMedia.splice(targetIndex, 0, moved);
-			uploadedMedia = newMedia;
-			onReorder(newMedia.map((m) => m.id));
-		}
+		if (fromIndex !== targetIndex) move(fromIndex, targetIndex);
 	}
 
-	// Alt text per image (issue 043): typed under each image and saved on
-	// its own as soon as a field is left, so it is editable after upload.
-	type AltKey = 'altEn' | 'altFr';
-	let altSaving: Record<string, boolean> = $state({});
-	let altSaved: Record<string, boolean> = $state({});
+	function move(fromIndex: number, targetIndex: number) {
+		const newMedia = [...uploadedMedia];
+		const [moved] = newMedia.splice(fromIndex, 1);
+		newMedia.splice(targetIndex, 0, moved);
+		uploadedMedia = newMedia;
+		onReorder?.(newMedia.map((m) => m.id));
+	}
 
-	async function saveAlt(mediaId: string, key: AltKey, value: string) {
+	// The new place of what was moved with « Avancer » or « Reculer », said to screen readers.
+	let moved = $state('');
+
+	async function step(index: number, by: -1 | 1, pressed: HTMLButtonElement) {
+		const target = index + by;
+		if (target < 0 || target >= uploadedMedia.length) return;
+		const media = uploadedMedia[index];
+		move(index, target);
+		const name = media.type === 'video' ? 'Vidéo' : 'Photo';
+		moved = `${name} ${target + 1} sur ${uploadedMedia.length}${media.id === coverId ? ', couverture' : ''}`;
+		await tick();
+		// The browser lets the keyboard go when what holds it changes place.
+		pressed.focus();
+	}
+
+	function altSaved(mediaId: string, alt: { altEn: string | null; altFr: string | null }) {
 		const item = uploadedMedia.find((m) => m.id === mediaId);
-		if (!item) return;
-		const text = value.trim() === '' ? null : value.trim();
-		if ((item[key] ?? null) === text) return;
-
-		const previous = item[key] ?? null;
-		item[key] = text;
-		altSaved[mediaId] = false;
-
-		if (import.meta.env.VITE_USE_MOCK_DATA === 'true') {
-			onAltChange?.(mediaId, { altEn: item.altEn ?? null, altFr: item.altFr ?? null });
-			altSaved[mediaId] = true;
-			return;
-		}
-
-		altSaving[mediaId] = true;
-		try {
-			const res = await fetch(`/api/media/${mediaId}`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ [key]: text })
-			});
-			if (!res.ok) {
-				let message = 'Échec de l’enregistrement du texte alternatif';
-				try {
-					const parsed = await res.json();
-					if (parsed?.message) message = parsed.message;
-				} catch {
-					// keep the default message
-				}
-				throw new Error(message);
-			}
-			// The English may have been generated from the French.
-			const saved = (await res.json()) as { altEn?: string | null };
-			if (key === 'altFr') item.altEn = saved.altEn ?? null;
-			onAltChange?.(mediaId, { altEn: item.altEn ?? null, altFr: item.altFr ?? null });
-			altSaved[mediaId] = true;
-		} catch (err) {
-			item[key] = previous;
-			toast?.error('Erreur', err instanceof Error ? err.message : 'Échec de l’enregistrement');
-		} finally {
-			altSaving[mediaId] = false;
-		}
+		if (item) Object.assign(item, alt);
+		onAltChange?.(mediaId, alt);
 	}
 
 	// Sync with existingMedia prop changes
@@ -356,41 +421,18 @@
 	});
 </script>
 
+{#snippet preview(media: Media)}
+	{#if media.type === 'video'}
+		<!-- svelte-ignore a11y_media_has_caption -->
+		<video src={media.url} class="media-preview" preload="metadata" muted playsinline></video>
+	{:else}
+		<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+	{/if}
+{/snippet}
+
 {#snippet altFields(media: Media)}
 	{#if media.type === 'image'}
-		<div class="media-alt">
-			<label class="alt-label">
-				<span>Texte alternatif (FR)</span>
-				<input
-					type="text"
-					class="alt-input"
-					maxlength="500"
-					value={media.altFr ?? ''}
-					placeholder="Décrire l’image"
-					onchange={(e) => saveAlt(media.id, 'altFr', e.currentTarget.value)}
-				/>
-			</label>
-			<label class="alt-label">
-				<span>Texte alternatif (EN)</span>
-				<input
-					type="text"
-					class="alt-input"
-					maxlength="500"
-					value={media.altEn ?? ''}
-					placeholder="Describe the image"
-					onchange={(e) => saveAlt(media.id, 'altEn', e.currentTarget.value)}
-				/>
-			</label>
-			<p class="alt-status" aria-live="polite">
-				{#if altSaving[media.id]}
-					Enregistrement…
-				{:else if altSaved[media.id]}
-					Texte alternatif enregistré
-				{:else if !media.altFr?.trim() || !media.altEn?.trim()}
-					Texte alternatif manquant
-				{/if}
-			</p>
-		</div>
+		<MediaAltText {media} onSaved={(alt) => altSaved(media.id, alt)} />
 	{/if}
 {/snippet}
 
@@ -413,37 +455,45 @@
 			{#each uploadedMedia as media (media.id)}
 				<div class="media-cell">
 				<div class="media-item">
-					<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+					{@render preview(media)}
 					<button
 						type="button"
 						class="remove-btn"
-						onclick={() => handleRemove(media.id)}
-						aria-label="Supprimer le média"
+						onclick={(e) => handleRemove(media.id, e.currentTarget)}
+						aria-label="Supprimer la {nounOf(media)}"
 					>
 						<X size={16} />
 					</button>
-					<div class="media-badge">Couverture</div>
+					{#if entityType !== 'site'}
+						<div class="media-badge">Couverture</div>
+					{/if}
 				</div>
 				{@render altFields(media)}
 				</div>
 			{/each}
 		</div>
 		<button
+			bind:this={opener}
 			type="button"
 			class="replace-btn"
-			onclick={handleClick}
-			class:loading={uploadingFiles.length > 0}
+			onclick={() => !onItsWay && handleClick()}
+			class:loading={onItsWay}
+			aria-disabled={onItsWay}
 		>
-			{#if uploadingFiles.length > 0}
+			{#if onItsWay}
 				<RefreshCw size={16} class="animate-spin" />
-				Envoi en cours...
+				<span class="tabular-nums">Envoi en cours… {beingSent?.progress ?? 0}&nbsp;%</span>
 			{:else}
 				<Upload size={16} />
-				Remplacer la photo
+				Remplacer la {noun}
 			{/if}
 		</button>
+		<p class="mt-1 text-xs text-foreground-alt">
+			{#each hints as hint (hint)}<span class="block">{hint}</span>{/each}
+		</p>
 	{:else if mode === 'single' || maxFiles === undefined || uploadedMedia.length < maxFiles}
 		<div
+			bind:this={opener}
 			class="upload-zone"
 			class:drag-over={isDragOver}
 			ondrop={handleDrop}
@@ -452,19 +502,14 @@
 			onclick={handleClick}
 			role="button"
 			tabindex="0"
-			onkeydown={(e) => e.key === 'Enter' && handleClick()}
+			onkeydown={handleKey}
 		>
 			<Upload size={32} class="upload-icon" />
 			<p class="upload-text">
-				{mode === 'single' ? 'Cliquer ou glisser une photo' : maxFiles !== undefined ? `Cliquer ou glisser des fichiers (max ${maxFiles})` : 'Cliquer ou glisser des fichiers'}
+				{mode === 'single' ? `Cliquer ou glisser une ${noun}` : `Cliquer ou glisser des ${videoOnly ? 'vidéos' : 'fichiers'}${maxFiles !== undefined ? ` (max ${maxFiles})` : ''}`}
 			</p>
 			<p class="upload-hint">
-				{accept === 'image/*'
-					? 'JPEG, PNG, WebP, GIF'
-					: accept === 'video/*'
-						? 'MP4, WebM, MOV'
-						: 'JPEG, PNG, WebP, GIF · MP4, WebM, MOV'}
-				· max {maxSizeMB} Mo
+				{#each hints as hint (hint)}<span class="block">{hint}</span>{/each}
 			</p>
 		</div>
 	{/if}
@@ -475,7 +520,8 @@
 			{#each uploadingFiles as progress (progress.id)}
 				<div class="upload-progress-item" class:error={!!progress.error}>
 					{#if progress.preview}
-						<img src={progress.preview} alt="" class="progress-preview" />
+						<!-- A file that is no image after all, or one the browser cannot draw (HEIC). -->
+						<img src={progress.preview} alt="" class="progress-preview" onerror={() => dropPreview(progress.id)} />
 					{:else}
 						<div class="progress-placeholder">
 							<ImageIcon size={24} />
@@ -484,20 +530,30 @@
 					<div class="progress-info">
 						<p class="progress-name">{progress.file.name}</p>
 						{#if progress.error}
-							<p class="progress-error">
-								<AlertCircle size={14} />
+							<p class="progress-error" role="alert">
+								<AlertCircle size={14} class="shrink-0" />
 								{progress.error}
 							</p>
-							<button type="button" class="retry-btn" onclick={() => handleRetry(progress.id)}>
-								<RefreshCw size={14} />
-								Réessayer
-							</button>
-						{:else}
+						{:else if progress.sending}
 							<div class="progress-bar-container">
 								<div class="progress-bar" style="width: {progress.progress}%"></div>
 							</div>
-							<p class="progress-percent">{progress.progress}%</p>
+							<p class="progress-percent">Envoi en cours… {progress.progress}&nbsp;%</p>
+						{:else}
+							<p class="progress-percent">En attente…</p>
 						{/if}
+						<div class="progress-actions">
+							{#if progress.error && !progress.refused}
+								<button type="button" class="retry-btn" aria-label="Réessayer {progress.file.name}" onclick={() => handleRetry(progress.id)}>
+									<RefreshCw size={14} />
+									Réessayer
+								</button>
+							{/if}
+							<button type="button" class="retry-btn" aria-label="Retirer {progress.file.name}" onclick={() => handleDismiss(progress.id)}>
+								<X size={14} />
+								Retirer
+							</button>
+						</div>
 					</div>
 				</div>
 			{/each}
@@ -506,6 +562,9 @@
 
 	<!-- Uploaded Media Grid (for multiple mode) -->
 	{#if mode === 'multiple' && uploadedMedia.length > 0}
+		{#if onReorder}
+			<p class="mt-4 text-xs text-foreground-alt">Changez l’ordre avec « Avancer » et « Reculer », ou en glissant à la souris.</p>
+		{/if}
 		<div class="media-grid">
 			{#each uploadedMedia as media, index (media.id)}
 				<div class="media-cell">
@@ -516,16 +575,16 @@
 					ondragover={(e) => handleDragOverItem(e, index)}
 					ondrop={(e) => handleDropItem(e, index)}
 				>
-					<img src={media.url} alt={media.altFr || media.altEn || 'Média envoyé'} class="media-preview" />
+					{@render preview(media)}
 					<button
 						type="button"
 						class="remove-btn"
-						onclick={() => handleRemove(media.id)}
-						aria-label="Supprimer le média"
+						onclick={(e) => handleRemove(media.id, e.currentTarget)}
+						aria-label="Supprimer la {nounOf(media)} {index + 1}"
 					>
 						<X size={16} />
 					</button>
-					{#if index === 0}
+					{#if media.id === coverId}
 						<div class="media-badge cover-badge">Couverture</div>
 					{:else}
 						<div class="media-badge">{index + 1}</div>
@@ -536,11 +595,28 @@
 						</div>
 					{/if}
 				</div>
+				{#if onReorder}
+					<div class="order-actions">
+						{#each [{ by: -1, verb: 'Avancer', off: index === 0 }, { by: 1, verb: 'Reculer', off: index === uploadedMedia.length - 1 }] as const as { by, verb, off } (by)}
+							<!-- Switched off, it keeps the keyboard. -->
+							<button
+								type="button"
+								class="order-btn"
+								aria-disabled={off}
+								aria-label="{verb} la {nounOf(media)} {index + 1} sur {uploadedMedia.length}"
+								onclick={(e) => step(index, by, e.currentTarget)}
+							>
+								{verb}
+							</button>
+						{/each}
+					</div>
+				{/if}
 				{@render altFields(media)}
 				</div>
 			{/each}
 		</div>
 	{/if}
+	<p class="sr-only" aria-live="polite">{moved}</p>
 </div>
 
 <style>
@@ -592,8 +668,9 @@
 
 	.upload-hint {
 		font-size: 0.75rem;
-		color: #9ca3af;
+		color: #6b7280;
 		margin: 0.25rem 0 0 0;
+		text-align: center;
 	}
 
 	.hidden-input {
@@ -663,8 +740,15 @@
 		align-items: center;
 		gap: 0.25rem;
 		font-size: 0.75rem;
-		color: #dc2626;
+		color: #b91c1c;
 		margin: 0 0 0.25rem 0;
+	}
+
+	.progress-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.25rem;
 	}
 
 	.retry-btn {
@@ -673,16 +757,23 @@
 		gap: 0.25rem;
 		padding: 0.25rem 0.5rem;
 		font-size: 0.75rem;
-		color: #dc2626;
+		color: #374151;
 		background-color: white;
-		border: 1px solid #fecaca;
+		border: 1px solid #d1d5db;
 		border-radius: 0.25rem;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 
 	.retry-btn:hover {
-		background-color: #fef2f2;
+		background-color: #f3f4f6;
+	}
+
+	@media (max-width: 1023px) {
+		.retry-btn,
+		.replace-btn {
+			min-height: 44px;
+		}
 	}
 
 	.progress-bar-container {
@@ -728,39 +819,31 @@
 		min-width: 0;
 	}
 
-	.media-alt {
+	.order-actions {
 		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
+		gap: 0.5rem;
 	}
 
-	.alt-label {
-		display: flex;
-		flex-direction: column;
-		gap: 0.125rem;
-		font-size: 0.75rem;
-		color: #6b7280;
-	}
-
-	.alt-input {
-		width: 100%;
+	.order-btn {
+		flex: 1;
 		padding: 0.25rem 0.5rem;
-		font-size: 0.8125rem;
-		border: 1px solid #e5e7eb;
-		border-radius: 0.375rem;
-		background-color: #fff;
-		color: #111827;
-	}
-
-	.alt-input:focus {
-		outline: 2px solid #111827;
-		outline-offset: 1px;
-	}
-
-	.alt-status {
-		min-height: 1rem;
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: #374151;
+		background-color: white;
+		border: 1px solid #d1d5db;
+		border-radius: 0.25rem;
+		cursor: pointer;
+	}
+
+	.order-btn[aria-disabled='true'] {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	@media (max-width: 1023px) {
+		.order-btn {
+			min-height: 44px;
+		}
 	}
 
 	.media-item:active {

@@ -6,6 +6,7 @@ import { countNewDemandes } from '#lib/server/services/contact.ts';
 import { launchScreenFor } from '#lib/server/launch-screen.ts';
 import { markSignedIn } from '#lib/server/signed-in-mark.ts';
 import { getMaintenanceState } from '#lib/server/maintenance.ts';
+import { mediaLimits } from '#lib/server/media-limits.ts';
 
 export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cookies }) => {
 	const user = guardAdminApp({ locals, url });
@@ -16,6 +17,8 @@ export const load: LayoutServerLoad = async ({ locals, url, isDataRequest, cooki
 	return {
 		user,
 		csrfToken: locals.csrfToken,
+		// What a photo and a video may weigh: the server alone decides.
+		mediaLimits: mediaLimits(),
 		// Signed out, a page that the browser kept shows nothing.
 		signedInMark: markSignedIn(cookies, url, user.id),
 		staffPortalUrl: getStaffUrl(url.hostname) + '/staff',

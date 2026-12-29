@@ -7,6 +7,7 @@
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
+	import { mediaSending } from '#lib/utils/media-sending.svelte.ts';
 	import MediaUpload from '#lib/components/MediaUpload.svelte';
 	import LeaveDialog from '#lib/components/admin/LeaveDialog.svelte';
 	import { guardForm } from '#lib/utils/leave-guard.svelte.ts';
@@ -83,8 +84,9 @@
 	}
 
 	function handleRemove(mediaId: string) {
-		if (profileMediaId === mediaId) {
-			mediaAction = 'removed';
+		// The one just sent too: taken away, it must not be saved.
+		if (profileMediaId === mediaId || newMediaId === mediaId) {
+			mediaAction = profileMediaId ? 'removed' : 'unchanged';
 			newMediaId = null;
 		}
 	}
@@ -101,7 +103,7 @@
 		);
 	}
 	let saved = $state.raw(entered());
-	const guard = guardForm(() => entered() !== saved);
+	const guard = guardForm(() => entered() !== saved || mediaSending.busy);
 </script>
 
 <svelte:head>
@@ -140,7 +142,6 @@
 						mode="single"
 						entityType="talent"
 						existingMedia={existingProfileMedia}
-						maxSizeMB={5}
 						onUpload={handleUpload}
 						onRemove={handleRemove}
 					/>
@@ -578,8 +579,8 @@
 				<div class="contents lg:flex lg:flex-wrap lg:gap-x-3 lg:gap-y-2 lg:pt-4 lg:border-t lg:border-border-card">
 					<div {@attach raisesToasts} class="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-6 max-lg:border-t max-lg:border-border-card max-lg:bg-background max-lg:px-6 max-lg:py-3 lg:contents">
 						<SendButton
-							busy={save.busy}
-							doing="Enregistrement…"
+							busy={save.busy || mediaSending.busy}
+							doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 							class="w-full lg:w-auto lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 						>
 							Mettre à jour le Talent
