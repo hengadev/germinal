@@ -2,8 +2,10 @@
 	A row of a table as a card, for the screens too narrow for the table: its name, what is under
 	it, names and values, and its actions. A screen reader hears a list of names and values.
 
-	With `href`, the name is a link and the whole card answers to a tap; what is in `actions` and
-	in the folded part stays above it. An empty value is written « — »: a card never drops a line.
+	With `href`, the name is a link and the whole card answers to a tap. What can be tapped in
+	`under`, in a value, in `actions` or in the folded part stays above it.
+
+	`level` is that of the name: one under the title above the cards, if there is one. An empty value is written « — »: a card never drops a line.
 -->
 <script lang="ts" module>
 	import type { Snippet } from 'svelte';
@@ -23,6 +25,7 @@
 	interface Props {
 		title: string;
 		href?: string;
+		level?: 2 | 3 | 4;
 		/** Under the name: badges, an email. */
 		under?: Snippet;
 		values?: CardValue[];
@@ -31,9 +34,10 @@
 		actions?: Snippet;
 	}
 
-	let { title, href, under, values = [], folded = [], actions }: Props = $props();
+	let { title, href, level = 2, under, values = [], folded = [], actions }: Props = $props();
 
 	const id = $props.id();
+	const above = '[&_a]:relative [&_a]:z-10 [&_button]:relative [&_button]:z-10';
 </script>
 
 {#snippet list(items: CardValue[])}
@@ -41,7 +45,7 @@
 		{#each items as item (item.name)}
 			<div class="min-w-0 {item.wide ? 'col-span-2' : ''}">
 				<dt class="text-xs text-foreground-alt">{item.name}</dt>
-				<dd class="break-words text-foreground {item.large ? 'text-lg font-semibold' : 'text-sm font-medium'}">
+				<dd class="{above} break-words text-foreground {item.large ? 'text-lg font-semibold' : 'text-sm font-medium'}">
 					{#if typeof item.value === 'function'}
 						{@render item.value()}
 					{:else}
@@ -54,15 +58,15 @@
 {/snippet}
 
 <article aria-labelledby="{id}-title" class="relative rounded-lg border border-border-card bg-background p-4">
-	<h2 id="{id}-title" class="break-words font-semibold text-foreground">
+	<svelte:element this={`h${level}`} id="{id}-title" class="break-words font-semibold text-foreground">
 		{#if href}
 			<a {href} class="after:absolute after:inset-0 after:rounded-lg">{title}</a>
 		{:else}
 			{title}
 		{/if}
-	</h2>
+	</svelte:element>
 	{#if under}
-		<div class="mt-1 min-w-0">{@render under()}</div>
+		<div class="mt-1 min-w-0 {above}">{@render under()}</div>
 	{/if}
 	{#if values.length}
 		<div class="mt-3">{@render list(values)}</div>

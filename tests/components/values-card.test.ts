@@ -32,4 +32,17 @@ describe('a card of names and values', () => {
 		expect(screen.getByRole('button', { name: 'Ouvrir' })).toBeInTheDocument();
 		expect(screen.queryByText('Plus de détails')).toBeNull();
 	});
+
+	it('keeps what can be tapped above the link of the whole card', () => {
+		const under = createRawSnippet(() => ({ render: () => '<a href="mailto:a@example.com">a@example.com</a>' }));
+		const phone = createRawSnippet(() => ({ render: () => '<span><button>Appeler</button></span>' }));
+		render(ValuesCard, { title: 'Alice', href: '/a', under, values: [{ name: 'Téléphone', value: phone }] });
+		for (const block of [screen.getByRole('link', { name: 'a@example.com' }).parentElement!, screen.getByRole('button').closest('dd')!])
+			expect(block).toHaveClass('[&_a]:relative', '[&_a]:z-10', '[&_button]:relative', '[&_button]:z-10');
+	});
+
+	it('takes the level asked for, under a title of the page', () => {
+		render(ValuesCard, { title: 'Alice', level: 3 });
+		expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Alice');
+	});
 });
