@@ -8,7 +8,7 @@ import { generateAccessToken } from '#lib/utils/tokens.ts';
 import { createCheckoutSession } from './stripe';
 import { events } from '../db/schema';
 import { env } from '../env';
-import type { CreateReservationInput, CreateCompReservationInput, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
+import type { CreateReservationInput, CreateCompReservationInput, DoorPaid, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
 import type { TicketDelivery } from './ticket-notifications';
 import { validatePromoCode, incrementRedemption } from './promo-codes';
 import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '#lib/utils/pricing.ts';
@@ -21,6 +21,7 @@ import { subscribeFromReservation } from './subscribers';
 import { cancelReservationTransition, expireReservationOnHoldTimeout } from './reservation-transitions';
 import { notifyGuestOfCancellation, notifyWaitlistOfFreedSeats, applyRefundWithGiftCard } from './cancellation-effects';
 import { depositPaid } from './deposit';
+import { giftCardPaidAtDoor } from './door-payments';
 import { heldTotal, type DoorCredit } from '#lib/utils/deposit-refund.ts';
 import { findUsableGiftCard, redeemGiftCard, type GiftCardUnusableReason } from './gift-cards';
 import { resolveBookingExtras, type ReservationExtraSnapshot } from './event-extras';
@@ -665,12 +666,16 @@ export async function createStaffReservation(
 	return { reservation };
 }
 
+/** The column `DoorPaid` adds to a relational query on Reservations. */
+const doorPaid = () => ({ giftCardPaidAtDoor: giftCardPaidAtDoor.as('gift_card_paid_at_door') });
+
 /**
  * Get reservation by access token (for ticket display)
  */
-export async function getReservationByToken(token: string): Promise<ReservationWithDetails | null> {
+export async function getReservationByToken(token: string): Promise<(ReservationWithDetails & DoorPaid) | null> {
 	const reservation = await db.query.reservations.findFirst({
 		where: eq(reservations.accessToken, token),
+		extras: doorPaid(),
 		with: {
 			eventSession: {
 				with: {
@@ -723,7 +728,7 @@ export async function getReservationByToken(token: string): Promise<ReservationW
  * same reason.
  */
 export async function resendTicketsForEmail(email: string): Promise<void> {
-	let matches: ReservationWithDetails[] = [];
+	let matches: (ReservationWithDetails & DoorPaid)[] = [];
 
 	try {
 		matches = await db.query.reservations.findMany({
@@ -731,6 +736,7 @@ export async function resendTicketsForEmail(email: string): Promise<void> {
 				eq(reservations.guestEmail, email),
 				eq(reservations.status, 'confirmed')
 			),
+			extras: doorPaid(),
 			with: {
 				eventSession: {
 					with: {
@@ -797,6 +803,7 @@ export async function resendTicketsForEmail(email: string): Promise<void> {
 				},
 				guestName: reservation.guestName,
 				guestEmail: reservation.guestEmail,
+				giftCardPaidAtDoor: reservation.giftCardPaidAtDoor,
 				accessToken: reservation.accessToken,
 				// Issue 026: each re-sent email uses its own Reservation's language.
 				locale: (reservation.locale as 'fr' | 'en' | null) ?? null,
@@ -814,9 +821,10 @@ export async function resendTicketsForEmail(email: string): Promise<void> {
 /**
  * Get reservation by ID (for admin or status checks)
  */
-export async function getReservationById(id: string): Promise<ReservationWithDetails> {
+export async function getReservationById(id: string): Promise<ReservationWithDetails & DoorPaid> {
 	const reservation = await db.query.reservations.findFirst({
 		where: eq(reservations.id, id),
+		extras: doorPaid(),
 		with: {
 			eventSession: {
 				with: {
@@ -1122,6 +1130,7 @@ export async function sendReservationReminder(reservationId: string) {
 		},
 		guestName: reservation.guestName,
 		guestEmail: reservation.guestEmail,
+		giftCardPaidAtDoor: reservation.giftCardPaidAtDoor,
 		accessToken: reservation.accessToken,
 		// Issue 026: the email is written in the Guest's language.
 		locale: (reservation.locale as 'fr' | 'en' | null) ?? null,

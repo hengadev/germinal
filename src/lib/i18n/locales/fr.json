@@ -528,6 +528,8 @@
     "depositPaid": "Acompte payé",
     "giftCardPaid": "dont payé par carte cadeau",
     "balanceDue": "Reste à régler sur place",
+    "paidOnSite": "Réglé sur place",
+    "balanceSettled": "Solde réglé",
     "extras": "Suppléments"
   },
   "newsletterSignup": {

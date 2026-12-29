@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { seatingTitlesWithFallback } from '#lib/utils/seating-title.ts';
 import { refundPolicyOf } from '#lib/utils/refund-policy.ts';
 import { loadReservationExtras } from '#lib/server/services/event-extras.ts';
+import { balanceToCollect, paidOnSite } from '#lib/utils/balance-due.ts';
 
 export const load = async ({ params }) => {	const reservation = await getReservationByToken(params.token);
 
@@ -44,6 +45,10 @@ export const load = async ({ params }) => {	const reservation = await getReserva
 			// Issue 065: the share of the Deposit a gift card paid.
 			giftCardAmount: reservation.giftCardAmount,
 			balanceAmount: reservation.balanceAmount,
+			// The page is open to whoever has the link: the two amounts only,
+			// nothing about who took the money, nor when.
+			paidOnSite: paidOnSite(reservation),
+			balanceToCollect: balanceToCollect(reservation),
 			currency: reservation.currency,
 			status: reservation.status,
 			confirmedAt: reservation.confirmedAt?.toISOString(),
