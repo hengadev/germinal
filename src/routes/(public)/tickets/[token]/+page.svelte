@@ -742,10 +742,12 @@ END:VCALENDAR`;
 			background: white !important;
 		}
 
-		/* Hide site-wide chrome */
+		/* Hide site-wide chrome, the question about cookies with it: it is fixed, and would be
+		   printed over the Ticket. */
 		:global(nav),
 		:global(footer),
-		:global(.print\:hidden) {
+		:global(.print\:hidden),
+		:global([role='region'].fixed) {
 			display: none !important;
 		}
 
