@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from "./$types";
 	import Logo from "#lib/components/Logo.svelte";
+	import { giftCardLastDayText } from "#lib/utils/gift-card.ts";
 
 	let { data }: { data: PageData } = $props();
 
@@ -9,16 +10,6 @@
 			style: "currency",
 			currency: "EUR",
 		}).format(cents / 100);
-	}
-
-	function formatDate(date: Date): string {
-		return new Date(date).toLocaleDateString("fr-FR", {
-			day: "numeric",
-			month: "long",
-			year: "numeric",
-			// The day the card stops paying is Paris's, wherever it is read from.
-			timeZone: "Europe/Paris",
-		});
 	}
 </script>
 
@@ -57,7 +48,7 @@
 			<p class="text-4xl md:text-5xl py-4">{formatEuro(data.card.amount)}</p>
 			<p class="text-lg tracking-widest">{data.card.code}</p>
 			<p class="text-sm text-muted-foreground">
-				Valable jusqu'au {formatDate(data.card.expiresAt)}.
+				Valable jusqu'au {giftCardLastDayText(data.card.expiresAt)}.
 			</p>
 			{#if data.card.message}
 				<p class="whitespace-pre-wrap border-t border-border pt-4 text-sm">
