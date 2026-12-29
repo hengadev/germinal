@@ -137,7 +137,7 @@
 					<!-- As high as a sentence on two lines: « Annuler » below does not move. -->
 					<div class="min-h-10">
 						{#if form?.extendSuccess && !extend.busy && !extend.problem}
-							<p role="status" class="text-sm text-muted-foreground">Carte prolongée.</p>
+							<p role="status" class="text-sm text-muted-foreground">{form.message}</p>
 						{/if}
 						<SendProblem problem={extend.problem} place="" />
 					</div>
@@ -158,7 +158,7 @@
 							jamais en entier dans le journal d'audit (quatre derniers caractères seulement).
 						</p>
 						<form action="?/cancel" method="post" use:enhance={cancel.enhance}>
-							<input type="hidden" name="confirm" value="1" />
+							<input type="hidden" name="balance" value={card.balance} />
 							<div class="flex justify-end gap-2">
 								<button type="button" class="px-4 py-2 rounded-lg text-sm border border-border-input text-foreground hover:bg-muted" onclick={() => (cancelModalOpen = false)}>Retour</button>
 								<SendButton busy={cancel.busy} doing="Enregistrement…" class="px-4 py-2 rounded-lg text-sm font-medium bg-foreground text-background hover:opacity-90">Annuler la carte</SendButton>

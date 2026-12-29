@@ -159,10 +159,10 @@ describe('a gift card', () => {
 		expect(screen.getByLabelText('Nouvelle date d\'expiration')).toHaveValue('2101-01-01');
 		expect(update).not.toHaveBeenCalled();
 
-		answerWith({ type: 'success', status: 200, location: '/', data: { extendSuccess: true } });
-		update.mockImplementationOnce(() => rerender(page({ extendSuccess: true })));
+		answerWith({ type: 'success', status: 200, location: '/', data: { extendSuccess: true, message: 'Carte prolongée jusqu’au 1er juin 2028.' } });
+		update.mockImplementationOnce(() => rerender(page({ extendSuccess: true, message: 'Carte prolongée jusqu’au 1er juin 2028.' })));
 		await press('Prolonger');
-		expect(await screen.findByText('Carte prolongée.')).toBeVisible();
+		expect(await screen.findByText('Carte prolongée jusqu’au 1er juin 2028.')).toBeVisible();
 		expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
 		expect(received.map((form) => form.get('expiresAt'))).toEqual(['2101-01-01', '2101-01-01']);
 	});

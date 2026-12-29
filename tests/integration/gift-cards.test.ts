@@ -104,7 +104,7 @@ describe('findUsable', () => {
 		expect(await svc.findUsableGiftCard(expired.code)).toEqual({ ok: false, reason: 'expired' });
 
 		const cancelled = await svc.issueGiftCard({ amount: 1000 });
-		await svc.cancelGiftCard(cancelled.code, ACTOR);
+		await svc.cancelGiftCard(cancelled.code, ACTOR, 1000);
 		expect(await svc.findUsableGiftCard(cancelled.code)).toEqual({ ok: false, reason: 'cancelled' });
 
 		const empty = await svc.issueGiftCard({ amount: 1000 });
@@ -187,20 +187,20 @@ describe('email', () => {
 describe('extend and cancel', () => {
 	it('moves the expiry', async () => {
 		const card = await svc.issueGiftCard({ amount: 1000 });
-		const future = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
-		const result = await svc.extendGiftCard(card.id, future);
+		const day = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+		const result = await svc.extendGiftCard(card.id, day, ACTOR);
 		expect(result.ok).toBe(true);
 		const [after] = await testDb.select().from(giftCards).where(eq(giftCards.id, card.id));
-		expect(after.expiresAt.toISOString()).toBe(future.toISOString());
+		expect(after.expiresAt.toISOString()).toBe(new Date(`${day}T12:00:00`).toISOString());
 	});
 
 	it('cancels once, keeps the ledger, audits the masked code', async () => {
 		const card = await svc.issueGiftCard({ amount: 1000 });
 		await svc.redeemGiftCard(card.code, { amount: 400, reason: 'door' });
-		const result = await svc.cancelGiftCard(card.id, ACTOR);
+		const result = await svc.cancelGiftCard(card.id, ACTOR, 600);
 		expect(result.ok).toBe(true);
 
-		const again = await svc.cancelGiftCard(card.id, ACTOR);
+		const again = await svc.cancelGiftCard(card.id, ACTOR, 600);
 		expect(again.ok).toBe(false);
 
 		const [after] = await testDb.select().from(giftCards).where(eq(giftCards.id, card.id));
@@ -222,7 +222,7 @@ describe('list (issue 076)', () => {
 	it('hides cancelled cards by default, shows them via all and cancelled, and a search finds them', async () => {
 		const active = await svc.issueGiftCard({ amount: 1000 });
 		const cancelled = await svc.issueGiftCard({ amount: 1000 });
-		await svc.cancelGiftCard(cancelled.id, ACTOR);
+		await svc.cancelGiftCard(cancelled.id, ACTOR, 1000);
 
 		// Default list (no status): cancelled cards are hidden.
 		let rows = await svc.listGiftCards({});

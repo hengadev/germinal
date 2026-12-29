@@ -207,6 +207,14 @@ describe('the sentence of a line of the Journal', () => {
 		expect(said({ ...notes, entityId: 'sha256:gone' })).toBe('Notes d’un client modifiées (Client effacé)');
 	});
 
+	it('says whether a gift card was prolonged or shortened', () => {
+		const card = { entityType: 'gift_card', entityId: 'g1' };
+		const code = { code: '••••AB' };
+		const until = { ...code, expiresAt: '2028-06-01T12:00:00.000Z' };
+		expect(said(line('gift_card.extend', until, card)).replace(/\s/g, ' ')).toBe('Carte cadeau ••••AB prolongée jusqu’au 1er juin 2028');
+		expect(said(line('gift_card.extend', { ...until, shortened: true }, card))).toContain('raccourcie jusqu’au');
+	});
+
 	it('says « Autre action », never a code, for an action it does not know', () => {
 		expect(said(line('spaceship.launch'))).toBe(UNKNOWN_ACTION);
 		expect(said(line('reservation.something'))).toBe(UNKNOWN_ACTION);

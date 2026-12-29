@@ -1,9 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
-import { cancelGiftCard, extendGiftCard, getGiftCard } from '#lib/server/services/gift-cards.ts';
-import { recordAuditLog } from '#lib/server/services/audit-log.ts';
-import { maskGiftCardCode } from '#lib/utils/gift-card.ts';
+import {
+	cancelGiftCard,
+	extendGiftCard,
+	getGiftCard
+} from '#lib/server/services/gift-cards.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	requireAdmin(locals);
@@ -13,33 +15,22 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	// « Prolonger » : move the expiry (default one year from today).
+	// « Prolonger » : move the card's last day.
 	extend: async ({ locals, params, request }) => {
 		requireAdmin(locals);
 		const form = await request.formData();
-		const expiryParam = String(form.get('expiresAt') ?? '').trim();
-		if (expiryParam === '')
-			return fail(400, { extendError: 'Date d’expiration requise.' });
-		const expiresAt = new Date(`${expiryParam}T12:00:00`);
-		if (Number.isNaN(expiresAt.getTime()))
-			return fail(400, { extendError: 'Date d’expiration invalide.' });
-
-		const result = await extendGiftCard(params.id, expiresAt);
-		if (!result.ok) return fail(400, { extendError: result.error });
-		await recordAuditLog({
-			adminId: locals.user!.id,
-			action: 'gift_card.extend',
-			entityType: 'gift_card',
-			entityId: result.card.id,
-			metadata: { code: maskGiftCardCode(result.card.code), expiresAt: expiresAt.toISOString() }
-		});
-		return { extendSuccess: true };
+		const day = String(form.get('expiresAt') ?? '').trim();
+		const result = await extendGiftCard(params.id, day, locals.user!.id);
+		if (!result.ok) return fail(400, { extendError: result.error, field: result.field });
+		return { extendSuccess: true, message: result.message };
 	},
 
-	// « Annuler » : status cancelled, ledger kept, audit with masked code.
-	cancel: async ({ locals, params }) => {
+	// « Annuler la carte » : `balance` is what the question named as lost.
+	cancel: async ({ locals, params, request }) => {
 		requireAdmin(locals);
-		const result = await cancelGiftCard(params.id, locals.user!.id);
+		const form = await request.formData();
+		const balance = Number(form.get('balance') ?? Number.NaN);
+		const result = await cancelGiftCard(params.id, locals.user!.id, balance);
 		if (!result.ok) return fail(400, { cancelError: result.error });
 		return { cancelSuccess: true };
 	}

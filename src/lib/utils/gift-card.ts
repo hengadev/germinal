@@ -4,8 +4,9 @@
  * glyph (no 0/O, no 1/I), shown in groups like GERM-XXXX-XXXX and
  * matched case-insensitively after stripping spaces and dashes.
  */
-import { dayOf, dayStart } from './event-time.ts';
-import { PARIS } from './french-dates.ts';
+import { formatCurrency } from './currency.ts';
+import { addDays, dayOf, dayStart } from './event-time.ts';
+import { formatDay, PARIS } from './french-dates.ts';
 
 // No 0/O (zero/oh) and no 1/I (one/eye): both pairs look alike in print.
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -93,4 +94,32 @@ export function giftCardState(
 	if (card.status === 'cancelled') return 'cancelled';
 	if (!giftCardStillPays(card.expiresAt, now)) return 'expired';
 	return card.balance <= 0 ? 'used_up' : 'active';
+}
+
+/** The first day a card can be issued or extended to: tomorrow in Paris. */
+export function firstGiftCardDay(now: Date = new Date()): string {
+	return addDays(dayOf(now, PARIS), 1);
+}
+
+export const GIFT_CARD_DATE_REFUSAL = 'Choisissez une date à venir.';
+
+/** The typed day as it is stored (at noon), or null when it is not a day to come. */
+export function readGiftCardDay(day: string, now: Date = new Date()): Date | null {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < firstGiftCardDay(now)) return null;
+	const stored = new Date(`${day}T12:00:00`);
+	// « 30 février » would otherwise be read as a day of March.
+	if (Number.isNaN(stored.getTime()) || dayOf(stored, PARIS) !== day) return null;
+	return stored;
+}
+
+/** The last day a card pays, « 1er juin 2028 ». */
+export function giftCardLastDayText(expiresAt: Date | string): string {
+	return formatDay(dayOf(expiresAt, PARIS), { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** What cancelling a card loses, as the question says it. */
+export function giftCardLossText(balance: number): string {
+	const end = 'Personne n’est prévenu. C’est définitif.';
+	if (balance <= 0) return end;
+	return `Il reste ${formatCurrency(balance, 'EUR', 'fr-FR')} sur cette carte. Ils seront perdus, et l’acheteur ne sera pas remboursé. ${end}`;
 }

@@ -687,7 +687,8 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 			return [card(), { text: ` annulée${typeof meta.balance === 'number' ? ` (solde ${euros(meta.balance)})` : ''}` }];
 		case 'gift_card.extend': {
 			const until = text(meta.expiresAt);
-			return [card(), { text: ` prolongée${until ? ` jusqu’au ${shortDate(until, PARIS)}` : ''}` }];
+			const done = meta.shortened === true ? 'raccourcie' : 'prolongée';
+			return [card(), { text: ` ${done}${until ? ` jusqu’au ${shortDate(until, PARIS)}` : ''}` }];
 		}
 		case 'guest.notes.update': {
 			const client = names.clients.get(id);
