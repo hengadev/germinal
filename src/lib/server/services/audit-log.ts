@@ -42,20 +42,40 @@ interface RecordAuditLogInput {
  */
 export async function recordAuditLog(input: RecordAuditLogInput): Promise<void> {
 	try {
-		await db.insert(auditLog).values({
-			id: input.id,
-			adminId: input.adminId,
-			action: input.action,
-			entityType: input.entityType,
-			entityId: input.entityId ?? null,
-			metadata: input.metadata ?? null,
-		}).onConflictDoNothing();
+		await write(db, input);
 	} catch (err) {
-		logger.error(
-			{ err, action: input.action, entityType: input.entityType, entityId: input.entityId },
-			'[AuditLog] Failed to record audit entry'
-		);
+		failed(err, input);
 	}
+}
+
+/**
+ * The same line, written inside the action's own transaction: it is kept only if the action
+ * is. It has its own savepoint, so that a line the database refuses is undone alone.
+ */
+export async function recordAuditLogIn(tx: typeof db, input: RecordAuditLogInput): Promise<void> {
+	try {
+		await tx.transaction(async (savepoint: typeof db) => write(savepoint, input));
+	} catch (err) {
+		failed(err, input);
+	}
+}
+
+async function write(on: typeof db, input: RecordAuditLogInput) {
+	await on.insert(auditLog).values({
+		id: input.id,
+		adminId: input.adminId,
+		action: input.action,
+		entityType: input.entityType,
+		entityId: input.entityId ?? null,
+		metadata: input.metadata ?? null,
+	}).onConflictDoNothing();
+}
+
+function failed(err: unknown, input: RecordAuditLogInput) {
+	logger.error(
+		{ err, action: input.action, entityType: input.entityType, entityId: input.entityId },
+		'[AuditLog] Failed to record audit entry'
+	);
 }
 
 /** The last time an action was done to something, and by whom; null for a deleted account. */

@@ -84,7 +84,7 @@ export const POST: RequestHandler = async (event) => {
   // new Event may be created Private or Public, with no Seating yet.
 
   try {
-    const createdEvent = await createEvent(parsed.data);
+    const createdEvent = await createEvent(parsed.data, { actorId: event.locals.user!.id });
     return Response.json(createdEvent, { status: 201 });
   } catch (createError) {
     if (createError instanceof SpotlightRequiresPublicError) {

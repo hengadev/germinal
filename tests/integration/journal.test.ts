@@ -188,6 +188,7 @@ describe('the names', () => {
 		const alice = await book(session.id, 'Alice Fontaine', 'Alice@Example.com ');
 		const erased = await book(session.id, 'Anonymised', 'anonymised@invalid');
 		const [role] = await testDb.insert(staffRoles).values({ name: 'Vestiaire' }).returning();
+		const clerk = await account('Marc', 'Salle');
 		const [demande] = await testDb
 			.insert(contactSubmissions)
 			.values({ name: 'Marc Duval', email: 'marc@example.com', inquiryType: 'other', message: 'Bonjour' })
@@ -197,14 +198,15 @@ describe('the names', () => {
 			{ action: 'staff_role.update', entityType: 'staff_role', entityId: role.id, metadata: { name: 'Vestiaire' } },
 			{ action: 'demande.create_event', entityType: 'contact_submission', entityId: demande.id, metadata: { eventId: event.id } },
 			{ action: 'guest.notes.update', entityType: 'guest', entityId: guestAuditId('alice@example.com') },
+			{ action: 'event_staff.assign', entityType: 'event', entityId: event.id, metadata: { userId: clerk.id, role: 'Salle' } },
 			// Not an id: an old or odd line must not make the page fail.
 			{ action: 'seating.close_bookings', entityType: 'session', entityId: 'nonsense' },
 		]);
 
 		const select = vi.spyOn(testDb, 'select');
 		const { entries } = await readJournal(NONE);
-		// The lines, then the Reservations, the Events, the roles, the demandes and the Clients.
-		expect(select).toHaveBeenCalledTimes(6);
+		// The lines, then the Reservations, the Events, the roles, the accounts, the demandes and the Clients.
+		expect(select).toHaveBeenCalledTimes(7);
 		select.mockRestore();
 
 		const sentences = entries.map(said);

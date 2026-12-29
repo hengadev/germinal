@@ -1,4 +1,6 @@
 import { db } from '../db';
+import { recordAuditLogIn } from './audit-log.ts';
+import { changesOf } from './event-changes.ts';
 import { coupons, eventDays, eventDrinkCards, eventMenus, eventServices, eventSessions, events, reservations } from '../db/schema';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type {
@@ -645,6 +647,68 @@ export interface SavedPricing {
 }
 
 /**
+ * What each Seating is booked at, by its id; by the Service's for a meal that has none yet.
+ */
+async function shownPrices(tx: typeof db, eventId: string) {
+	const rows: {
+		serviceId: string;
+		seatingId: string | null;
+		servicePriceAmount: number | null;
+		eventCurrency: string;
+		legacyPriceAmount: number | null;
+		legacyCurrency: string | null;
+	}[] = await tx.select({
+		serviceId: eventServices.id,
+		seatingId: eventSessions.id,
+		servicePriceAmount: eventServices.priceAmount,
+		eventCurrency: events.currency,
+		legacyPriceAmount: eventSessions.legacyPriceAmount,
+		legacyCurrency: eventSessions.legacyCurrency,
+	})
+		.from(eventServices)
+		.innerJoin(eventDays, eq(eventServices.dayId, eventDays.id))
+		.innerJoin(events, eq(eventDays.eventId, events.id))
+		.leftJoin(eventSessions, eq(eventSessions.serviceId, eventServices.id))
+		.where(eq(eventDays.eventId, eventId));
+	return new Map(rows.map((row) => {
+		const price = resolveSeatingPrice(row);
+		return [row.seatingId ?? row.serviceId, {
+			seatingId: row.seatingId,
+			amount: price?.amount ?? null,
+			currency: price?.currency ?? row.eventCurrency,
+		}];
+	}));
+}
+
+/** One line for the save, however many Seatings it reprices. */
+async function journalPrices(
+	tx: typeof db,
+	actorId: string,
+	eventId: string,
+	before: Awaited<ReturnType<typeof shownPrices>>
+) {
+	const after = await shownPrices(tx, eventId);
+	const changed = changesOf([...after].flatMap(([key, now]) => {
+		const was = before.get(key);
+		// A change of currency alone says nothing where there is no price.
+		if (!was || (was.amount === null && now.amount === null)) return [];
+		return [{
+			seatingId: now.seatingId,
+			before: { amount: was.amount, currency: was.currency },
+			after: { amount: now.amount, currency: now.currency },
+		}];
+	}));
+	if (!changed) return;
+	await recordAuditLogIn(tx, {
+		adminId: actorId,
+		action: 'event.prices',
+		entityType: 'event',
+		entityId: eventId,
+		metadata: changed,
+	});
+}
+
+/**
  * Save the « Menus & tarifs » tab in one transaction: new Menus are
  * created, listed ones updated, Menus left out deleted; each listed Service
  * gets its Menu and price (and optionally loses its legacy per-Seating
@@ -657,9 +721,13 @@ export interface SavedPricing {
  * of the payload or emptied is deleted; the Services that offered it then
  * offer none.
  */
-export async function savePricing(eventId: string, payload: PricingPayload): Promise<SavedPricing> {
+export async function savePricing(
+	eventId: string,
+	payload: PricingPayload,
+	{ actorId }: { actorId?: string } = {}
+): Promise<SavedPricing> {
 	return db.transaction(async (tx: typeof db): Promise<SavedPricing> => {
-		const [event] = await tx.select({ id: events.id, currency: events.currency })
+		const [event] = await tx.select({ id: events.id, currency: events.currency, visibility: events.visibility })
 			.from(events)
 			.where(eq(events.id, eventId))
 			.limit(1)
@@ -667,6 +735,8 @@ export async function savePricing(eventId: string, payload: PricingPayload): Pro
 		if (!event) {
 			throw new Error('Event not found');
 		}
+		// The Journal keeps the prices of an Event that is shown, not those of a Draft.
+		const shown = actorId && event.visibility !== 'draft' ? await shownPrices(tx, eventId) : null;
 
 		// The currency is locked once the Event has a Reservation (issue
 		// 042): Reservations and payments keep the one they recorded.
@@ -843,6 +913,7 @@ export async function savePricing(eventId: string, payload: PricingPayload): Pro
 					.where(inArray(eventDrinkCards.id, removedCards.map((card) => card.id)));
 			}
 		}
+		if (shown) await journalPrices(tx, actorId!, eventId, shown);
 		return {
 			menuIds: Object.fromEntries(menuIdByKey),
 			drinkCardIds: Object.fromEntries(drinkCardIdByKey),

@@ -108,6 +108,7 @@ async function namesFor(lines: JournalLine[]): Promise<JournalNames> {
 	const giftCardIds = ids(refs.giftCards);
 	const roleIds = ids(refs.roles);
 	const demandeIds = ids(refs.demandes);
+	const userIds = ids(refs.users);
 	const hashes = [...refs.clients];
 
 	await Promise.all([
@@ -184,6 +185,14 @@ async function namesFor(lines: JournalLine[]): Promise<JournalNames> {
 				.from(staffRoles)
 				.where(inArray(staffRoles.id, roleIds));
 			for (const row of rows) names.roles.set(row.id, row.name);
+		})(),
+		(async () => {
+			if (!userIds.length) return;
+			const rows = await db
+				.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email })
+				.from(users)
+				.where(inArray(users.id, userIds));
+			for (const row of rows) names.users.set(row.id, accountName(row));
 		})(),
 		(async () => {
 			if (!demandeIds.length) return;

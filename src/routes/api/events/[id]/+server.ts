@@ -38,7 +38,7 @@ export const PUT: RequestHandler = async (event) => {
   // Event without a Seating is announced but not bookable.
 
   try {
-    const updatedEvent = await updateEvent(event.params.id, parsed.data);
+    const updatedEvent = await updateEvent(event.params.id, parsed.data, { actorId: event.locals.user!.id });
     return Response.json(updatedEvent);
   } catch (updateError) {
     if (updateError instanceof SpotlightRequiresPublicError) {

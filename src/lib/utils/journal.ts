@@ -7,6 +7,7 @@
  * is left out of the sentence, never shown as « undefined ».
  */
 import { formatCurrency } from './currency.ts';
+import { VISIBILITY_LABELS, type Visibility } from './event-access.ts';
 import { hourOf, PARIS, shortDate } from './french-dates.ts';
 
 export interface JournalLine {
@@ -42,6 +43,8 @@ export interface JournalNames {
 	events: Map<string, string>;
 	giftCards: Set<string>;
 	roles: Map<string, string>;
+	/** The accounts of the team that a line is about. */
+	users: Map<string, string>;
 	/** The name of who asked. */
 	demandes: Map<string, string>;
 	/** By the id the Journal knows a Client by: a hash of their address. */
@@ -54,6 +57,7 @@ export const noNames = (): JournalNames => ({
 	events: new Map(),
 	giftCards: new Set(),
 	roles: new Map(),
+	users: new Map(),
 	demandes: new Map(),
 	clients: new Map(),
 });
@@ -126,6 +130,16 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'talent.delete': 'evenements',
 	'seating.close_bookings': 'evenements',
 	'seating.reopen_bookings': 'evenements',
+	'event.publication': 'evenements',
+	'event.spotlight': 'evenements',
+	'event.portfolio': 'evenements',
+	'event.prices': 'evenements',
+	'event.seats': 'evenements',
+	'event.extra_price': 'evenements',
+	'event_staff.assign': 'comptes',
+	'event_staff.change_role': 'comptes',
+	'event_staff.adjust': 'comptes',
+	'event_staff.remove': 'comptes',
 	'demande.create_event': 'evenements',
 	'demande.update': 'site',
 	'staff_role.create': 'comptes',
@@ -155,6 +169,7 @@ export function journalRefs(lines: JournalLine[]) {
 		events: new Set<string>(),
 		giftCards: new Set<string>(),
 		roles: new Set<string>(),
+		users: new Set<string>(),
 		demandes: new Set<string>(),
 		clients: new Set<string>(),
 	};
@@ -170,6 +185,7 @@ export function journalRefs(lines: JournalLine[]) {
 			event: refs.events,
 			gift_card: refs.giftCards,
 			staff_role: refs.roles,
+			user: refs.users,
 			contact_submission: refs.demandes,
 			guest: refs.clients,
 		};
@@ -179,6 +195,8 @@ export function journalRefs(lines: JournalLine[]) {
 		for (const id of [meta.fromSeatingId, meta.toSeatingId, ...texts(meta.seatingIds)]) add(refs.seatings, id);
 		add(refs.events, meta.eventId);
 		add(refs.events, meta.sourceId);
+		add(refs.events, meta.replacedEventId);
+		add(refs.users, meta.userId);
 	}
 	return refs;
 }
@@ -451,6 +469,104 @@ function setting(line: JournalLine): string {
 	}
 }
 
+const visibilityLabel = (value: unknown): string | null =>
+	Object.hasOwn(VISIBILITY_LABELS, String(value)) ? VISIBILITY_LABELS[String(value) as Visibility] : null;
+
+/** « 85,00 € → 95,00 € » ; nothing when the line does not hold both. */
+function priceChange(value: unknown): string | null {
+	const { before, after } = object(value);
+	const price = (side: unknown) => {
+		const { amount: cents, currency } = object(side);
+		if (cents === null) return 'aucun';
+		return typeof cents === 'number' && text(currency) ? formatCurrency(cents, String(currency), 'fr-FR') : null;
+	};
+	const [from, to] = [price(before), price(after)];
+	return from && to ? `${from} → ${to}` : null;
+}
+
+function seatChange(value: unknown): string | null {
+	const { before, after } = object(value);
+	const places = (side: unknown) => (side === null ? 'sans limite' : typeof side === 'number' ? String(side) : null);
+	const [from, to] = [places(before), places(after)];
+	return from && to ? `${from} → ${to}` : null;
+}
+
+/** Which Seatings a change of prices or of places reached: its hour when it is one, else how many. */
+function reached(line: JournalLine, names: JournalNames): string {
+	const ids = texts(metaOf(line).seatingIds);
+	if (ids.length > 1) return ` · ${ids.length} séances`;
+	const seating = ids.length ? names.seatings.get(ids[0]) : undefined;
+	return seating ? ` · ${when(seating.start, seating.timeZone)}` : '';
+}
+
+/** What is done to an Event: its title, then what changed. */
+function aboutEvent(line: JournalLine, names: JournalNames): Part[] | null {
+	const meta = metaOf(line);
+	const event = (key: unknown): Part => {
+		const id = text(key) ?? '';
+		const title = names.events.get(id);
+		return title === undefined ? { text: 'Événement supprimé' } : eventPart(id, title);
+	};
+	const subject = event(line.entityId);
+	const said = (what: string): Part[] => [subject, { text: what }];
+	const changes = (label: string, of: (change: unknown) => string | null, unknown: string) => {
+		const list = (Array.isArray(meta.changes) ? meta.changes : []).flatMap((change) => of(change) ?? []);
+		return said(list.length ? ` : ${label} ${list.join(', ')}${reached(line, names)}` : ` : ${unknown}`);
+	};
+	// « Rôle « Salle » donné à Marc Duval · Table d’hiver »
+	const person = names.users.get(text(meta.userId) ?? '');
+	const role = text(meta.role) ? `Rôle « ${meta.role} »` : 'Rôle';
+	const on = (what: string): Part[] => [{ text: `${what} · ` }, subject];
+	const to = person ? `à ${person}` : 'à un compte supprimé';
+
+	switch (line.action) {
+		case 'event.publication': {
+			const after = visibilityLabel(meta.after);
+			const before = visibilityLabel(meta.before);
+			if (!after) return said(' : publication modifiée');
+			// No « before »: the Event was created this way.
+			if (meta.before === null) return said(` créé : ${after}`);
+			return said(before ? ` : ${before} → ${after}` : ` : ${after}`);
+		}
+		case 'event.spotlight': {
+			if (typeof meta.enabled !== 'boolean') return said(' : « À la une » modifié');
+			if (!meta.enabled) return said(' retiré de la une');
+			return text(meta.replacedEventId)
+				? [subject, { text: ' mis à la une, à la place de : ' }, event(meta.replacedEventId)]
+				: said(' mis à la une');
+		}
+		case 'event.portfolio':
+			if (typeof meta.enabled !== 'boolean') return said(' : Portfolio modifié');
+			return said(meta.enabled ? ' ajouté au Portfolio' : ' retiré du Portfolio');
+		case 'event.prices':
+			return changes('prix', priceChange, 'prix modifiés');
+		case 'event.seats':
+			return changes('places', seatChange, 'places modifiées');
+		case 'event.extra_price': {
+			const name = text(meta.name);
+			const extra = name ? `de l’extra « ${name} »` : 'd’un extra';
+			const change = priceChange({
+				before: { amount: meta.before, currency: meta.currency },
+				after: { amount: meta.after, currency: meta.currency },
+			});
+			return said(change ? ` : prix ${extra} ${change}` : ` : prix ${extra} modifié`);
+		}
+		case 'event_staff.assign':
+			return on(`${role} donné ${to}`);
+		case 'event_staff.change_role': {
+			const { before, after } = object(meta.role);
+			const change = text(before) && text(after) ? ` : ${before} → ${after}` : '';
+			return on(`Rôle ${person ? elided(person) : 'd’un compte supprimé'} changé${change}`);
+		}
+		case 'event_staff.adjust':
+			return on(`Droits ${person ? elided(person) : 'd’un compte supprimé'} ajustés`);
+		case 'event_staff.remove':
+			return on(`${role} retiré ${to}`);
+		default:
+			return null;
+	}
+}
+
 /** Everything that is not about one Reservation. */
 function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 	const meta = metaOf(line);
@@ -541,7 +657,7 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 export function journalSentence(line: JournalLine, names: JournalNames): Part[] {
 	const reservation = aboutReservation(line, names);
 	if (reservation) return [...reservation, ...reservationTail(line, names)];
-	return aboutTheRest(line, names) ?? [{ text: UNKNOWN_ACTION }];
+	return aboutEvent(line, names) ?? aboutTheRest(line, names) ?? [{ text: UNKNOWN_ACTION }];
 }
 
 /** « Par »: who, when no account of the team did it. */

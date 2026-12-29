@@ -101,6 +101,35 @@ describe('the sentence of a line of the Journal', () => {
 		);
 	});
 
+	it('says the publication, « À la une » and the Portfolio of an Event, even a deleted one', () => {
+		const of = (action: string, metadata: unknown, entityId = 'e1') => said(line(action, metadata, { entityType: 'event', entityId }));
+		expect(of('event.publication', { before: 'private', after: 'public' })).toBe('Table d’hiver : Privé → Public');
+		expect(of('event.publication', { before: null, after: 'private' })).toBe('Table d’hiver créé : Privé');
+		expect(of('event.publication', { before: 'public', after: 'draft' }, 'gone')).toBe('Événement supprimé : Public → Brouillon');
+		expect(of('event.spotlight', { enabled: true, replacedEventId: 'gone' })).toBe('Table d’hiver mis à la une, à la place de : Événement supprimé');
+		expect(of('event.portfolio', { enabled: false })).toBe('Table d’hiver retiré du Portfolio');
+	});
+
+	it('says each pair of prices or of places once', () => {
+		const of = (action: string, metadata: unknown) => said(line(action, metadata, { entityType: 'event', entityId: 'e1' }));
+		const eur = (amount: number | null) => ({ amount, currency: 'EUR' });
+		const changes = [{ before: eur(8500), after: eur(9500) }, { before: eur(6000), after: eur(null) }];
+		expect(of('event.prices', { changes, seatingIds: ['s1', 's2'] })).toBe(
+			'Table d’hiver : prix 85,00 € → 95,00 €, 60,00 € → aucun · 2 séances'
+		);
+		expect(of('event.seats', { changes: [{ before: null, after: 40 }], seatingIds: [] })).toBe('Table d’hiver : places sans limite → 40');
+		// A Seating deleted since: the change stays, its hour is gone.
+		expect(of('event.seats', { changes: [{ before: 40, after: 30 }], seatingIds: ['gone'] })).toBe('Table d’hiver : places 40 → 30');
+		expect(of('event.prices', {})).toBe('Table d’hiver : prix modifiés');
+		expect(of('event.seats', null)).toBe('Table d’hiver : places modifiées');
+	});
+
+	it('says an account that is gone without inventing a name', () => {
+		const given = line('event_staff.assign', { userId: 'gone', role: 'Salle' }, { entityType: 'event', entityId: 'e1' });
+		expect(said(given)).toBe('Rôle « Salle » donné à un compte supprimé · Table d’hiver');
+		expect(said({ ...given, action: 'event_staff.adjust' })).toBe('Droits d’un compte supprimé ajustés · Table d’hiver');
+	});
+
 	it('says from which Event another was made, deleted since or not', () => {
 		const copy = (entityId: string) => line('event.duplicate', { sourceId: 'e1' }, { entityType: 'event', entityId });
 		expect(said(copy('e1'))).toBe('Table d’hiver créé en dupliquant : Table d’hiver');
@@ -214,7 +243,7 @@ function writtenLines() {
 		// The helper itself passes on what it is given.
 		.filter(({ path }) => !path.endsWith(join('services', 'audit-log.ts')))
 		.flatMap(({ path, source }) => {
-			const calls = [...source.matchAll(/\brecordAuditLog\(|\.insert\(auditLog\)/g)];
+			const calls = [...source.matchAll(/\brecordAuditLog\(|\brecordAuditLogIn\(\s*\w+,|\.insert\(auditLog\)/g)];
 			return calls.map((call) => {
 				const after = source.slice(call.index + call[0].length);
 				const opening = after.match(/^(\s*\.values\()?\s*\{/);
