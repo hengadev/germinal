@@ -33,7 +33,8 @@
     const englishAuto = data.englishAuto ?? false;
 
     const create = sending({
-        says: 'once',
+        // This page holds only the form: read again, it would be empty and say nothing.
+        says: { then: 'Regardez dans «\u00a0Équipe\u00a0» si le talent est créé avant de réessayer.' },
         done: async ({ success }) => {
             toast.success('Succès', success ?? 'Talent créé');
             await goto('/admin/team');
