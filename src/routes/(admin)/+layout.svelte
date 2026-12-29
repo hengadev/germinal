@@ -9,6 +9,7 @@
     import Toaster from "#lib/components/toast/Toaster.svelte";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import Drawer from "#lib/components/ui/Drawer.svelte";
+    import NavigationBar from "#lib/components/ui/NavigationBar.svelte";
     import SkipLink from "#lib/components/ui/SkipLink.svelte";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
@@ -92,6 +93,7 @@
 
 <div class="back-office contents">
 <SkipLink />
+<NavigationBar />
 
 <!-- The page is drawn once; what surrounds it changes at `lg`. Below, it scrolls in <main>, between
      the header and the bar. Above, the window scrolls: nothing around the page may have an

@@ -6,10 +6,12 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminLayout from '../../src/routes/(admin)/+layout.svelte';
+import Dashboard from '../../src/routes/(admin)/admin/+page.svelte';
 import AuthLayout from '../../src/routes/(auth)/+layout.svelte';
 import StaffLayout from '../../src/routes/(staff)/+layout.svelte';
 import { newPhone } from '../fixtures/phone-storage.ts';
-import { arriveAt } from './app-navigation.ts';
+import { settle } from './app-navigating.svelte.ts';
+import { arriveAt, changePage, goto, leaveFor, preloadData } from './app-navigation.ts';
 import { page } from './app-state.ts';
 import InLayout from './InLayout.svelte';
 import { pressTab } from './tab-key.ts';
@@ -158,6 +160,55 @@ describe.each([
 		});
 	});
 
+	describe('a page that takes its time', () => {
+		const bar = () => screen.queryByRole('progressbar', { name: 'Chargement de la page' });
+		const after = async (ms: number) => {
+			vi.advanceTimersByTime(ms);
+			await tick();
+		};
+		beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+		afterEach(() => {
+			settle();
+			vi.useRealTimers();
+		});
+
+		it('is said by a bar after 300 ms, until it is there or given up', async () => {
+			draw();
+			changePage(`/${app}/autre`);
+			await tick();
+			await after(299);
+			expect(bar()).toBeNull();
+			await after(1);
+			expect(bar()).toBeVisible();
+			settle();
+			await tick();
+			expect(bar()).toBeNull();
+		});
+
+		it('is not said when it comes sooner, or when the change of page is cancelled', async () => {
+			draw();
+			changePage(`/${app}/autre`);
+			await tick();
+			await after(200);
+			settle();
+			await tick();
+			await after(1000);
+			expect(bar()).toBeNull();
+		});
+
+		it.each([
+			['an address that the page writes', { shallow: true }],
+			['a file', { willUnload: true }],
+			['a form', { type: 'form' }],
+		])('is not said of %s', async (_, how) => {
+			draw();
+			changePage(`/${app}?onglet=brief`, how);
+			await tick();
+			await after(1000);
+			expect(bar()).toBeNull();
+		});
+	});
+
 	describe('what scrolls', () => {
 		let top = 0;
 		const scrollWindow = (to: number) => {
@@ -218,7 +269,60 @@ describe.each([
 	});
 });
 
+describe('the menu of the admin, when the bookings to deal with could not be counted', () => {
+	const draw = (moneyAlertsTotal: number | null) => render(InLayout, { layout: AdminLayout as never, data: { ...ADMIN, moneyAlertsTotal } });
+	const beside = () => within(screen.getByRole('complementary'));
+	const toDealWith = () => beside().getByRole('link', { name: /^À traiter/ });
+
+	it('says that the number is not known, and says nothing else of zero', () => {
+		draw(null);
+		expect(toDealWith()).toHaveAccessibleName('À traiter nombre inconnu');
+		expect(within(toDealWith()).getByText('?')).toBeVisible();
+	});
+
+	it('the same in a menu reduced to its icons, and in ☰', async () => {
+		draw(null);
+		await fireEvent.click(beside().getByRole('button', { name: 'Réduire la barre latérale' }));
+		expect(beside().getByTitle('À traiter')).toHaveTextContent('nombre inconnu');
+		await fireEvent.click(screen.getByRole('button', { name: /menu/i }));
+		expect(within(screen.getByRole('dialog')).getByRole('link', { name: /^À traiter/ })).toHaveAccessibleName('À traiter nombre inconnu');
+	});
+
+	it('is said on the first page too, with the way to look for oneself', () => {
+		const data = { moneyAlerts: null, recentBookings: [], upcomingSessions: [], stats: { pendingReservationsCount: 0, revenueThisWeek: 0, ticketsThisWeek: 0, upcomingSessionsCount: 0 } };
+		render(Dashboard, { data: data as never });
+		expect(screen.getByText('Impossible de vérifier les réservations à traiter.')).toBeVisible();
+		expect(screen.getByRole('link', { name: 'À traiter' })).toHaveAttribute('href', '/admin/a-traiter');
+	});
+
+	it('has the number when there is one, and none for zero', () => {
+		const { unmount } = draw(3);
+		expect(toDealWith()).toHaveTextContent(/3$/);
+		unmount();
+		draw(0);
+		expect(toDealWith()).toHaveTextContent(/^À traiter$/);
+	});
+});
+
 describe('the Staff layout', () => {
+	it('says that a page is on its way while its data is asked for, before the change', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		let come!: (page: { type: string }) => void;
+		preloadData.mockImplementationOnce(() => new Promise((resolve) => (come = resolve)));
+		render(InLayout, { layout: StaffLayout as never, data: STAFF });
+		expect(leaveFor('/staff/taches')).toBe(false);
+		await tick();
+		expect(screen.queryByRole('progressbar')).toBeNull();
+		vi.advanceTimersByTime(300);
+		await tick();
+		expect(screen.getByRole('progressbar', { name: 'Chargement de la page' })).toBeVisible();
+
+		come({ type: 'loaded' });
+		await vi.waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
+		expect(goto).toHaveBeenCalledWith(new URL('/staff/taches', location.href).href, { replace: false });
+		vi.useRealTimers();
+	});
+
 	it('puts messages above the scan button when there is one', () => {
 		render(InLayout, { layout: StaffLayout as never, data: { ...STAFF, scanTargets: underWay } });
 		const stack = screen.getByRole('alert').parentElement!;
