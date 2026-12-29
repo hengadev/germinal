@@ -24,6 +24,7 @@
 	<button
 		type="button"
 		data-asks="account-invitation"
+		aria-label="{account.invitation ? 'Renvoyer l’invitation' : 'Renvoyer un lien'} : {account.firstName} {account.lastName}"
 		onclick={onlink}
 		class="min-h-11 text-xs font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-fine:min-h-6"
 	>

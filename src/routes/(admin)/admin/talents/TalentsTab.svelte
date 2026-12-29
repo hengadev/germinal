@@ -9,6 +9,8 @@
         Edit,
         Trash2,
     } from "@lucide/svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import Question from "#lib/components/admin/Question.svelte";
     import SearchInput from "#lib/components/admin/SearchInput.svelte";
     import NoResult from "#lib/components/admin/NoResult.svelte";
@@ -50,6 +52,12 @@
     function openFromRow(event: MouseEvent, talent: Talent) {
         if (!(event.target as Element).closest('a, button')) goto(`/admin/talents/${talent.id}`);
     }
+
+    const nameOf = (talent: Talent) => `${talent.firstName} ${talent.lastName}`;
+    const actionsOf = (talent: Talent): RowActionItem[] => [
+        { label: 'Modifier', icon: Edit, href: `/admin/talents/${talent.id}` },
+        { label: 'Supprimer', icon: Trash2, danger: true, run: (from) => askDelete(talent, from) },
+    ];
 
     const askDelete = (talent: Talent, from: EventTarget | null) =>
         question?.ask(
@@ -115,7 +123,7 @@
                                         <User size={24} class="text-muted-foreground" />
                                     </div>
                                 {/if}
-                                <div class="font-medium text-foreground">{talent.firstName} {talent.lastName}</div>
+                                <a href="/admin/talents/{talent.id}" class="font-medium text-foreground hover:underline">{nameOf(talent)}</a>
                             </div>
                         </td>
                         <td class="px-4 xl:px-6 py-4">
@@ -139,24 +147,7 @@
                             {/if}
                         </td>
                         <td class="px-4 xl:px-6 py-4">
-                            <div class="flex items-center justify-end gap-2">
-                                <a
-                                    href="/admin/talents/{talent.id}"
-                                    class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                                    title="Modifier"
-                                >
-                                    <Edit size={18} />
-                                </a>
-                                <button
-                                    type="button"
-                                    data-asks="delete-talent"
-                                    onclick={(e) => askDelete(talent, e.currentTarget)}
-                                    class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                    title="Supprimer"
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
+                            <RowActions name={nameOf(talent)} list="talents" actions={actionsOf(talent)} />
                         </td>
                     </tr>
                 {/each}
@@ -180,7 +171,9 @@
                         </div>
                     {/if}
                     <div class="min-w-0 flex-1">
-                        <h2 class="font-semibold text-foreground truncate">{talent.firstName} {talent.lastName}</h2>
+                        <h2 class="font-semibold text-foreground break-words">
+                            <a href="/admin/talents/{talent.id}" class="hover:underline">{nameOf(talent)}</a>
+                        </h2>
                         <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
                             <Briefcase size={14} />
                             <span class="truncate">{talent.roleFr || talent.roleEn}</span>
@@ -188,7 +181,7 @@
                         <p class="text-sm text-muted-foreground line-clamp-2 mt-1">{talent.bioFr || talent.bioEn}</p>
                     </div>
                 </div>
-                <div class="flex items-center justify-between pt-3 border-t border-border-card">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-card">
                     <div>
                         {#if talent.published}
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-foreground text-background rounded-full">
@@ -200,24 +193,7 @@
                             </span>
                         {/if}
                     </div>
-                    <div class="flex items-center gap-2">
-                        <a
-                            href="/admin/talents/{talent.id}"
-                            class="flex size-11 items-center justify-center text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                            title="Modifier"
-                        >
-                            <Edit size={18} />
-                        </a>
-                        <button
-                            type="button"
-                            data-asks="delete-talent"
-                            onclick={(e) => askDelete(talent, e.currentTarget)}
-                            class="flex size-11 items-center justify-center text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Supprimer"
-                        >
-                            <Trash2 size={18} />
-                        </button>
-                    </div>
+                    <RowActions name={nameOf(talent)} list="talents" actions={actionsOf(talent)} card />
                 </div>
             </div>
         {/each}

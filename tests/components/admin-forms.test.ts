@@ -3,6 +3,7 @@
  * of sending itself is in `sending.test.ts`.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { choose, menuName } from './row-menu.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Component } from 'svelte';
 import type { ActionResult } from '$app/forms';
@@ -80,7 +81,7 @@ describe('a talent', () => {
 
 	it('says in the window why it was not deleted, and closes it once it is', async () => {
 		draw(TalentsTab, { talents: [{ id: 't1', firstName: 'Anna', lastName: 'Blum', roleEn: '', bioEn: '', published: true }] });
-		await fireEvent.click(screen.getAllByTitle('Supprimer')[0]);
+		await choose(screen.getByRole('button', { name: menuName('Anna Blum') }), 'Supprimer');
 		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le Talent' }));
 		answerWith(ENDED);
 		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer le talent' }));

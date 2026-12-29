@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { dateTime } from '#lib/utils/french-dates.ts';
-    import { onMount } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { enhance } from "$app/forms";
     import { browser } from "$app/env";
     import {
@@ -18,6 +18,10 @@
     import type { EventStaffWithUser } from "#lib/server/services/event-staff.ts";
     import FieldRefusal from "#lib/components/admin/FieldRefusal.svelte";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
+    import RowActions from "#lib/components/admin/RowActions.svelte";
+    import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
+    import { isAdrift, rowButton } from "#lib/actions/focus-back.ts";
+    import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
     import { readList } from "#lib/utils/read-list.ts";
@@ -39,6 +43,13 @@
     let { data, form, eventStaff }: Props = $props();
 
     const toast = getToastContext();
+    const wide = wideScreen();
+    const actionsOf = (task: Task): RowActionItem[] => [
+        { label: 'Modifier', icon: Edit, run: (from) => openEditDialog(task, from) },
+        { label: 'Supprimer', icon: Trash2, danger: true, run: (from) => openDeleteDialog(task, from) },
+    ];
+    /** Where the keyboard goes once the task that was asked about has left the list. */
+    let goOn = () => {};
 
     interface Task {
         id: string;
@@ -205,10 +216,16 @@
             toast.success('Succès', 'Tâche supprimée avec succès');
             deleteDialogOpen = false;
             selectedTask = null;
-            await loadData();
+            // Without the spinner, which would take every row away.
+            await loadData(true);
+            await tick();
+            if (isAdrift()) goOn();
         });
 
-    function openDeleteDialog(task: Task) {
+    /** `from` has the keyboard for the window to give it back: Safari gives none at a click. */
+    function openDeleteDialog(task: Task, from: HTMLButtonElement) {
+        from.focus({ preventScroll: true });
+        goOn = rowButton(from);
         selectedTask = task;
         remove.clear();
         deleteDialogOpen = true;
@@ -232,7 +249,8 @@
     }
     type EditFields = ReturnType<typeof savedFields>;
 
-    function openEditDialog(task: Task) {
+    function openEditDialog(task: Task, from: HTMLButtonElement) {
+        from.focus({ preventScroll: true });
         selectedTask = task;
         edit.clear();
         ({
@@ -289,7 +307,7 @@
             );
             emptyKeptText(editKey(edited));
             editDialogOpen = false;
-            await loadData();
+            await loadData(true);
         });
     }
 
@@ -489,7 +507,7 @@
             {#each tasks as task (task.id)}
                 {@const statusBadge = getStatusBadge(task.status)}
                 <div class="bg-background border border-border-card rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                    <div class="flex items-start justify-between gap-4">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                                 <h3 class="min-w-0 basis-full break-words text-base font-semibold text-foreground lg:basis-auto">{task.title}</h3>
@@ -513,24 +531,7 @@
                                 <span>• {formatDate(task.dueDate)}</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button
-                                onclick={() => openEditDialog(task)}
-                                class="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                                title="Modifier la tâche"
-                                disabled={processing}
-                            >
-                                <Edit size={16} />
-                            </button>
-                            <button
-                                onclick={() => openDeleteDialog(task)}
-                                class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
-                                title="Supprimer la tâche"
-                                disabled={processing}
-                            >
-                                <Trash2 size={16} />
-                            </button>
-                        </div>
+                        <RowActions name={task.title} list="event-tasks" actions={actionsOf(task)} card={wide.current === false} />
                     </div>
                 </div>
             {/each}

@@ -1,5 +1,6 @@
 /** Windows and sheets: the keyboard stays in the one on top, and closing one by accident costs nothing. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { choose, menuName } from './row-menu.ts';
 import { createRawSnippet, flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GiftCardsPage from '../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte';
@@ -323,8 +324,7 @@ describe('a task being edited', () => {
 	const title = () => field('Titre *');
 	const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 	const edit = async (name: string) => {
-		const card = (await screen.findByText(name)).closest<HTMLElement>('.rounded-lg')!;
-		await fireEvent.click(within(card).getByTitle('Modifier la tâche'));
+		await choose(await screen.findByRole('button', { name: menuName(name) }), 'Modifier');
 	};
 
 	beforeEach(async () => {
