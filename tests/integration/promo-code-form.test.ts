@@ -10,10 +10,20 @@ import { getTestDatabase, setupTestDatabase, closeTestDatabase, TEST_DATABASE_UR
 
 const testDb = getTestDatabase();
 
+/** Stripe is never called: whether it is on, and what it answers. */
+const stripe = vi.hoisted(() => ({
+	on: false,
+	createStripeCoupon: vi.fn(async () => ({ id: 'coupon_1' })),
+	createStripePromotionCode: vi.fn(async () => ({ id: 'promo_1' })),
+	deactivateStripePromotionCode: vi.fn(async () => {}),
+	reactivateStripePromotionCode: vi.fn(async (_id: string) => {}),
+}));
+vi.mock('../../src/lib/server/services/stripe', () => stripe);
+
 vi.mock('../../src/lib/server/env', () => ({
 	env: { DATABASE_URL: TEST_DATABASE_URL, USE_MOCK_DATA: false },
 	config: { reservations: { maxTicketsPerReservation: 10 } },
-	isStripeEnabled: () => false,
+	isStripeEnabled: () => stripe.on,
 	isAWSConfigured: () => false,
 	isBrevoConfigured: () => false,
 	isDevelopment: () => true,
@@ -42,6 +52,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
 	await setupTestDatabase();
+	stripe.on = false;
+	vi.clearAllMocks();
 });
 
 async function anEvent(timeZone: string) {
@@ -51,6 +63,18 @@ async function anEvent(timeZone: string) {
 		.returning();
 	return event.id;
 }
+
+type Answer = { success?: string; status?: number; data?: { error: string; field?: string; another?: boolean } };
+
+/** Presses « Désactiver » or « Réactiver ». */
+const press = (action: 'deactivatePromoCode' | 'reactivatePromoCode', promoCodeId: string, as = 'admin') => {
+	const body = new FormData();
+	body.set('promoCodeId', promoCodeId);
+	return actions[action]({
+		request: new Request('http://localhost/', { method: 'POST', body }),
+		locals: { user: { id: as, role: 'admin' }, isAdminDomain: true },
+	} as never) as Promise<Answer>;
+};
 
 /** Sends the form, then gives back its answer and the codes of the Event. */
 async function create(eventId: string, typed: Record<string, string>) {
@@ -145,7 +169,7 @@ describe('what the Journal keeps of a promo code', () => {
 	const said = async () =>
 		(await readJournal({ par: '', type: '' })).entries.map((entry) => sentenceText(entry.sentence).replace(/\s/g, ' ')).reverse();
 
-	const send = (action: 'createPromoCode' | 'deactivatePromoCode', eventId: string, typed: Record<string, string>, as = admin) => {
+	const send = (action: 'createPromoCode' | 'deactivatePromoCode' | 'reactivatePromoCode', eventId: string, typed: Record<string, string>, as = admin) => {
 		const body = new FormData();
 		for (const [name, value] of Object.entries(typed)) body.set(name, value);
 		return actions[action]({
@@ -181,6 +205,24 @@ describe('what the Journal keeps of a promo code', () => {
 		expect(JSON.stringify(created.metadata)).not.toContain('Nina');
 	});
 
+	it('keeps it switched on again, once, and only when it was off', async () => {
+		const eventId = await anEvent('Europe/Paris');
+		await send('createPromoCode', eventId, amountOff);
+		const [{ id }] = await getPromoCodesForEvent(eventId);
+		await send('reactivatePromoCode', eventId, { promoCodeId: id });
+		await send('deactivatePromoCode', eventId, { promoCodeId: id });
+		await send('reactivatePromoCode', eventId, { promoCodeId: id });
+		await send('reactivatePromoCode', eventId, { promoCodeId: id });
+
+		expect(await said()).toEqual([
+			'Code promo NOEL10 créé (−15,00 €) · Moisson',
+			'Code promo NOEL10 désactivé · Moisson',
+			'Code promo NOEL10 réactivé · Moisson',
+		]);
+		expect((await kept())[2]).toMatchObject({ action: 'promo_code.reactivate', entityId: id, metadata: { code: 'NOEL10', eventId } });
+		expect((await readJournal({ par: '', type: 'evenements' })).entries).toHaveLength(3);
+	});
+
 	it('writes nothing for a code that was refused', async () => {
 		const eventId = await anEvent('Europe/Paris');
 		await send('createPromoCode', eventId, amountOff);
@@ -199,5 +241,93 @@ describe('what the Journal keeps of a promo code', () => {
 
 		expect((await getPromoCodesForEvent(eventId))[0].active).toBe(false);
 		expect(await kept()).toEqual([]);
+	});
+});
+
+describe('a promo code switched off and brought back', () => {
+	/** A code of an Event of Paris, created through the form. */
+	async function aCode(typed: Record<string, string> = {}) {
+		const eventId = await anEvent('Europe/Paris');
+		await create(eventId, typed);
+		const [code] = await getPromoCodesForEvent(eventId);
+		return { eventId, id: code.id, read: async () => (await getPromoCodesForEvent(eventId))[0] };
+	}
+	const isOff = async (id: string) => {
+		const [code] = await testDb.select().from(promotionCodes).where(eq(promotionCodes.id, id));
+		return !code.active;
+	};
+
+	it('is on again for a guest', async () => {
+		const { id } = await aCode();
+		await press('deactivatePromoCode', id);
+		expect(await isOff(id)).toBe(true);
+		expect((await press('reactivatePromoCode', id)).success).toBe('Code AUDIT12 réactivé');
+		expect(await isOff(id)).toBe(false);
+	});
+
+	it('stays off once it has ended', async () => {
+		const { id } = await aCode({ expiresAt: '2020-01-01T10:00' });
+		await press('deactivatePromoCode', id);
+		expect(await press('reactivatePromoCode', id)).toMatchObject({
+			status: 400,
+			data: { error: 'Le code AUDIT12 a expiré : il ne peut pas être réactivé. Créez un autre code.', another: true },
+		});
+		expect(await isOff(id)).toBe(true);
+	});
+
+	it('stays off once it is used up', async () => {
+		const { id } = await aCode({ maxRedemptions: '2' });
+		await testDb.update(promotionCodes).set({ redemptionCount: 2 }).where(eq(promotionCodes.id, id));
+		await press('deactivatePromoCode', id);
+		expect(await press('reactivatePromoCode', id)).toMatchObject({
+			status: 400,
+			data: { error: 'Le code AUDIT12 est épuisé : il ne peut pas être réactivé. Créez un autre code.', another: true },
+		});
+		expect(await isOff(id)).toBe(true);
+	});
+
+	it('cannot be created twice, even switched off', async () => {
+		const { eventId, id } = await aCode();
+		await press('deactivatePromoCode', id);
+		expect((await create(eventId, {})).answer).toMatchObject({ status: 400, data: { error: 'Le code AUDIT12 existe déjà.', field: 'code' } });
+		expect((await create(await anEvent('Europe/London'), {})).answer.data?.error).toBe('Le code AUDIT12 existe déjà.');
+	});
+
+	it('that does not exist is refused in French', async () => {
+		const nothing = crypto.randomUUID();
+		for (const action of ['deactivatePromoCode', 'reactivatePromoCode'] as const) {
+			expect(await press(action, nothing)).toMatchObject({ status: 400, data: { error: 'Code promo introuvable. Rechargez la page.' } });
+		}
+	});
+
+	it('is brought back at Stripe too', async () => {
+		stripe.on = true;
+		const { id } = await aCode();
+		await press('deactivatePromoCode', id);
+		await press('reactivatePromoCode', id);
+		expect(stripe.reactivateStripePromotionCode).toHaveBeenCalledExactlyOnceWith('promo_1');
+		expect(await isOff(id)).toBe(false);
+	});
+
+	it.each([
+		['StripeInvalidRequestError', 'Stripe refuse de réactiver le code AUDIT12 : il reste désactivé. Créez un autre code.', true],
+		['StripeConnectionError', 'Stripe ne répond pas : le code AUDIT12 reste désactivé. Réessayez.', false],
+	])('stays off when Stripe answers with a %s', async (type, error, another) => {
+		stripe.on = true;
+		const { id } = await aCode();
+		await press('deactivatePromoCode', id);
+		stripe.reactivateStripePromotionCode.mockRejectedValueOnce(Object.assign(new Error('Coupon is no longer valid'), { type }));
+		expect(await press('reactivatePromoCode', id)).toMatchObject({ status: 400, data: { error, another } });
+		expect(await isOff(id)).toBe(true);
+	});
+
+	it('is not said to be back when the database fails after Stripe', async () => {
+		stripe.on = true;
+		const { id } = await aCode();
+		await press('deactivatePromoCode', id);
+		const down = vi.spyOn(testDb, 'transaction').mockRejectedValueOnce(new Error('down'));
+		expect(await press('reactivatePromoCode', id)).toMatchObject({ status: 500, data: { error: 'Le code n’a pas pu être réactivé. Réessayez.' } });
+		down.mockRestore();
+		expect(await isOff(id)).toBe(true);
 	});
 });

@@ -1260,6 +1260,29 @@ const editorActions: Actions = {
 			logger.error({ err }, 'Deactivate promo code error');
 			return fail(500, { error: 'Le code n’a pas pu être désactivé. Réessayez.' });
 		}
+	},
+
+	// « Réactiver », and « Annuler » after « Désactiver »
+	reactivatePromoCode: async ({ request, locals }) => {
+		requireAdmin(locals);
+		if (env.USE_MOCK_DATA) {
+			return { success: 'Code promo réactivé (mode démo — non persisté)' };
+		}
+
+		const formData = await request.formData();
+		const promoCodeId = formData.get('promoCodeId')?.toString();
+		if (!promoCodeId) return fail(400, { error: 'Code promo introuvable. Rechargez la page.' });
+
+		try {
+			const { reactivatePromoCode } = await import('#lib/server/services/promo-codes.ts');
+			const code = await reactivatePromoCode(promoCodeId, { actorId: locals.user!.id });
+			return { success: `Code ${code} réactivé` };
+		} catch (err) {
+			const { PromoCodeRefused } = await import('#lib/server/services/promo-codes.ts');
+			if (err instanceof PromoCodeRefused) return fail(400, { error: err.message, another: err.another });
+			logger.error({ err }, 'Reactivate promo code error');
+			return fail(500, { error: 'Le code n’a pas pu être réactivé. Réessayez.' });
+		}
 	}
 };
 
