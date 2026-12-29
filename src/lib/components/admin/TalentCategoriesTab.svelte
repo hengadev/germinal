@@ -131,7 +131,7 @@
  {
  title: "Supprimer la Catégorie",
  text: `Êtes-vous sûr de vouloir supprimer « ${category.displayNameEn} » ? Cette action ne peut pas être annulée.`,
- confirm: "Supprimer",
+ confirm: "Supprimer la catégorie",
  doing: "Suppression…",
  action: "?/deleteCategory",
  fields: { id: category.id },
@@ -158,7 +158,7 @@
  <input id="createTCatDisplayNameFr" name="displayNameFr" type="text" bind:value={createDisplayNameFr} required placeholder="Arts visuels"
  class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  {:else if fieldName === "slug"}
- <input id="createTCatSlug" name="slug" type="text" bind:value={createSlug} required pattern="^[a-z0-9-]+$" placeholder="visual-arts"
+ <input id="createTCatSlug" name="slug" type="text" bind:value={createSlug} required pattern="[a-z0-9\-]+" title="Lettres minuscules sans accent, chiffres et tirets, sans espace." placeholder="visual-arts"
  class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  {:else if fieldName === "description"}
  <textarea id="createTCatDescription" name="description" bind:value={createDescription} rows="3" placeholder="Description facultative..."
@@ -168,9 +168,9 @@
             class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
     {:else if fieldName === "color"}
         <div class="flex items-center gap-3">
-            <input id="createTCatColor" type="color" bind:value={createColor} class="w-12 h-10 border border-border-input rounded-lg cursor-pointer" />
+            <input id="createTCatColor" type="color" bind:value={createColor} class="w-12 h-10 shrink-0 border border-border-input rounded-lg cursor-pointer" />
             <input name="color" type="text" bind:value={createColor} placeholder="#000000"
-                class="flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+                class="min-w-0 flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
         </div>
     {:else if fieldName === "sortOrder"}
         <input id="createTCatSortOrder" name="sortOrder" type="number" bind:value={createSortOrder} min="0"
@@ -189,7 +189,7 @@
         <input id="editTCatDisplayNameFr" name="displayNameFr" type="text" bind:value={editDisplayNameFr} required placeholder="Arts visuels"
             class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
     {:else if fieldName === "slug"}
-        <input id="editTCatSlug" name="slug" type="text" bind:value={editSlug} required pattern="^[a-z0-9-]+$" placeholder="visual-arts"
+        <input id="editTCatSlug" name="slug" type="text" bind:value={editSlug} required pattern="[a-z0-9\-]+" title="Lettres minuscules sans accent, chiffres et tirets, sans espace." placeholder="visual-arts"
             class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
     {:else if fieldName === "description"}
         <textarea id="editTCatDescription" name="description" bind:value={editDescription} rows="3" placeholder="Description facultative..."
@@ -199,9 +199,9 @@
  class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  {:else if fieldName === "color"}
  <div class="flex items-center gap-3">
- <input id="editTCatColor" type="color" bind:value={editColor} class="w-12 h-10 border border-border-input rounded-lg cursor-pointer" />
+ <input id="editTCatColor" type="color" bind:value={editColor} class="w-12 h-10 shrink-0 border border-border-input rounded-lg cursor-pointer" />
  <input name="color" type="text" bind:value={editColor} placeholder="#000000"
- class="flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+ class="min-w-0 flex-1 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
  </div>
  {:else if fieldName === "sortOrder"}
  <input id="editTCatSortOrder" name="sortOrder" type="number" bind:value={editSortOrder} min="0"

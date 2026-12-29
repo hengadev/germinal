@@ -21,7 +21,7 @@
 		of: string;
 		/** The size of the place. */
 		class?: string;
-		/** What the line says when nothing is wrong. */
+		/** What the line says when nothing is wrong. The control is tied to it: `aria-describedby="{of}-refusal"`. */
 		children?: Snippet;
 	} = $props();
 
@@ -32,7 +32,10 @@
 		if (!field) return;
 		const describedBy = field.getAttribute('aria-describedby');
 		field.setAttribute('aria-invalid', 'true');
-		field.setAttribute('aria-describedby', [describedBy, `${of}-refusal`].filter(Boolean).join(' '));
+		// A field with a hint on this line is tied to it already.
+		if (!describedBy?.split(' ').includes(`${of}-refusal`)) {
+			field.setAttribute('aria-describedby', [describedBy, `${of}-refusal`].filter(Boolean).join(' '));
+		}
 		field.addEventListener('input', send.clear);
 		// After the form is free again: its fields may have been blocked while it was on its way.
 		tick().then(() => field.focus());

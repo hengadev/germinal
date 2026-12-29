@@ -266,6 +266,7 @@
 				bind:value={draft.name}
 				required
 				placeholder="Ex: Lancement ouverture"
+				aria-describedby="promo-name-refusal"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm"
 			/>
 			<FieldRefusal send={create} name="name" of="promo-name">
@@ -285,6 +286,7 @@
 				bind:value={draft.code}
 				required
 				placeholder="Ex: SUMMER20"
+				aria-describedby="promo-code-refusal"
 				class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground text-sm font-mono uppercase"
 				oninput={(e) => draft.code = (e.target as HTMLInputElement).value.toUpperCase()}
 			/>

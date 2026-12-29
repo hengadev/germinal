@@ -83,12 +83,12 @@ describe('a talent', () => {
 		await fireEvent.click(screen.getAllByTitle('Supprimer')[0]);
 		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le Talent' }));
 		answerWith(ENDED);
-		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
+		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer le talent' }));
 		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent(SESSION));
 		expect(update).not.toHaveBeenCalled();
 
 		accept('Talent supprimé');
-		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer' }));
+		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer le talent' }));
 		await waitFor(() => expect(toastsShown()).toEqual(['Talent supprimé']));
 		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

@@ -151,7 +151,7 @@
                 text: `Un email partira à ${email}, avec un lien pour choisir un mot de passe. Un email parti ne se rattrape pas.`,
                 confirm: 'Envoyer l’email',
                 doing: 'Envoi…',
-                says: 'once',
+                says: { then: 'Réessayez\u00a0: seul le dernier email reçu comptera.' },
                 plain: true,
                 request: [
                     '/api/admin/team/staff/reset-password',

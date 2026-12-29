@@ -116,6 +116,7 @@ describe('a promo code', () => {
 		await type(/^Code \*/, 'NOEL10');
 		expect(field(/^Code \*/)).not.toHaveAttribute('aria-invalid');
 		expect(screen.queryByText(CODE)).toBeNull();
+		expect(field(/^Code \*/)).toHaveAccessibleDescription('Lettres, chiffres, tirets et underscores uniquement');
 	});
 
 	it('refused by the server, is said under the field it names', async () => {
@@ -159,6 +160,15 @@ describe('a category', () => {
 		expect(field('Slug')).toHaveAttribute('aria-invalid', 'true');
 		expect(field('Slug')).toHaveAccessibleDescription('Le slug est peut-être déjà utilisé');
 	});
+
+	it('with a slug that an address cannot hold, is refused by the browser', async () => {
+		render(WithToasts, { component: Categories, categories: [], isMobile: false, createDialogOpen: true });
+		const slug = () => (field('Slug') as HTMLInputElement).validity.patternMismatch;
+		await type('Slug', 'Arts visuels');
+		expect(slug()).toBe(true);
+		await type('Slug', 'arts-visuels-2');
+		expect(slug()).toBe(false);
+	});
 });
 
 describe('a talent and an invitation', () => {
@@ -190,7 +200,7 @@ describe('a talent and an invitation', () => {
 		expect(email).toHaveAttribute('aria-invalid', 'true');
 		expect(email).toHaveAccessibleDescription(/Il faut un email valide pour envoyer le billet\./);
 		await type(/^Email de l'invité/, 'ana@example.com');
-		expect(email).toHaveAttribute('aria-describedby', 'email-line');
+		expect(email).toHaveAttribute('aria-describedby', 'email-refusal');
 		expect(email).not.toHaveAttribute('aria-invalid');
 	});
 });

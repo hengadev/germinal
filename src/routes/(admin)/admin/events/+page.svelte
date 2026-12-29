@@ -79,7 +79,7 @@
  {
  title: "Supprimer l'Événement",
  text: `Êtes-vous sûr de vouloir supprimer « ${adminEventTitle(event)} » ? Cette action ne peut pas être annulée.`,
- confirm: "Supprimer",
+ confirm: "Supprimer l’événement",
  doing: "Suppression…",
  action: "?/deleteEvent",
  fields: { id: event.id },

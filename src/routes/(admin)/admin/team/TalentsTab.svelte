@@ -80,7 +80,7 @@
             {
                 title: 'Supprimer le Talent',
                 text: `Êtes-vous sûr de vouloir supprimer « ${talent.firstName} ${talent.lastName} » ? Cette action ne peut pas être annulée.`,
-                confirm: 'Supprimer',
+                confirm: 'Supprimer le talent',
                 doing: 'Suppression…',
                 action: '?/deleteTalent',
                 fields: { id: talent.id },
@@ -271,8 +271,8 @@
                             </a>
                             <button
                                 type="button"
-                                        data-asks="delete-talent"
-                                        onclick={(e) => { e.stopPropagation(); askDelete(talent, e.currentTarget); }}
+                                data-asks="delete-talent"
+                                onclick={(e) => { e.stopPropagation(); askDelete(talent, e.currentTarget); }}
                                 class="p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
                                 title="Supprimer"
                             >

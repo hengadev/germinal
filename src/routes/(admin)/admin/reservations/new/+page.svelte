@@ -94,7 +94,7 @@
 			<label for="sessionId" class={LABEL}>
 				Séance {@render star()}
 			</label>
-			<select id="sessionId" name="sessionId" required bind:value={selectedSessionId} class={FIELD}>
+			<select id="sessionId" name="sessionId" required aria-describedby="sessionId-refusal" bind:value={selectedSessionId} class={FIELD}>
 				<option value="" disabled selected>Choisir une séance…</option>
 				{#each data.sessions as session (session.id)}
 					<option value={session.id}>{session.label}</option>
@@ -103,18 +103,18 @@
 			<!-- It keeps its place, even empty: choosing a seating moves nothing. -->
 			<p class="mt-2 min-h-10 sm:min-h-5 max-[359px]:min-h-12 text-sm max-[359px]:text-xs text-foreground-alt">
 				<FieldRefusal send={invite} name="sessionId" of="sessionId" class="">
-				{#if data.sessions.length === 0}
-					Aucune séance publiée à venir.
-				{:else if selectedSession}
-					{#if overflowSeats > 0}
-						<span class="font-medium text-amber-700 dark:text-amber-400" role="alert">
-							{overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité.
-						</span>
+					{#if data.sessions.length === 0}
+						Aucune séance publiée à venir.
+					{:else if selectedSession}
+						{#if overflowSeats > 0}
+							<span class="font-medium text-amber-700 dark:text-amber-400" role="alert">
+								{overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité.
+							</span>
+						{/if}
+						{selectedSession.priceAmount === null
+							? 'Offert. Ce repas n’a pas encore de prix.'
+							: `Offert, au lieu de ${formatCurrency(selectedSession.priceAmount, selectedSession.currency, 'fr-FR')} par personne.`}
 					{/if}
-					{selectedSession.priceAmount === null
-						? 'Offert. Ce repas n’a pas encore de prix.'
-						: `Offert, au lieu de ${formatCurrency(selectedSession.priceAmount, selectedSession.currency, 'fr-FR')} par personne.`}
-				{/if}
 				</FieldRefusal>
 			</p>
 		</div>
@@ -167,10 +167,10 @@
 					autocomplete="off"
 					required={!byText}
 					bind:value={email}
-					aria-describedby="email-line"
+					aria-describedby="email-refusal"
 					class={FIELD}
 				/>
-				<p id="email-line" class="mt-1 min-h-8 text-sm leading-4 text-foreground-alt">
+				<p class="mt-1 min-h-8 text-sm leading-4 text-foreground-alt">
 					<FieldRefusal send={invite} name="email" of="email" class="">
 						{#if byEmail || !data.textMessages}
 							Le billet part à cette adresse.
