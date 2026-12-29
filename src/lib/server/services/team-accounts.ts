@@ -233,6 +233,26 @@ function checked(typed: TypedAccount, forTexts = false): TypedAccount {
 /** The stored addresses may still have capitals, or a space around. */
 const hasAddress = (email: string) => sql`lower(btrim(${users.email})) = ${email}`;
 
+/**
+ * Which account is meant by what was typed, when several have the address: accounts made before
+ * that was refused may differ by a capital only, and migration 0067 leaves them as they are. The
+ * one that opens an app, then the one stored as typed, then the oldest.
+ */
+const meantBy = (typed: string) => {
+	const opens = ({ role }: Row) => Number(role !== 'user');
+	const asTyped = ({ email }: Row) => Number(email === typed || email === typed.trim());
+	return (a: Row, b: Row) => opens(b) - opens(a) || asTyped(b) - asTyped(a) || a.createdAt.getTime() - b.createdAt.getTime();
+};
+
+/** The account that signs in with this address, capitals and spaces around aside. One at most:
+ * one password is checked, whatever there is to find, and the time of the answer tells nothing. */
+export async function accountToSignIn(typed: string): Promise<Row | undefined> {
+	const email = normaliseEmail(typed);
+	if (!email) return undefined;
+	const rows: Row[] = await db.select().from(users).where(hasAddress(email));
+	return rows.sort(meantBy(typed))[0];
+}
+
 const TAKEN = 'Un compte existe déjà avec cet email.';
 
 /** Refuses an address that another account has, or that nobody can be given. */
@@ -487,17 +507,20 @@ export async function reactivateAccount(list: TeamList, callerId: string, id: st
 // ---------------------------------------------------------------------------
 
 /** « Mot de passe oublié ? »: sends a link to the account that has this address, if it works.
- * Whoever asked is told nothing of what happened. */
-export async function sendForgottenLink(email: string, app: TeamList): Promise<void> {
+ * Whoever asked is told nothing of what happened. The account is the one that would sign in
+ * with what was typed. */
+export async function sendForgottenLink(typed: string, app: TeamList): Promise<void> {
+	const email = normaliseEmail(typed);
+	if (!email) return;
 	const found = await db.transaction(async (tx: Tx) => {
-		const [account]: Row[] = await tx
+		const rows: Row[] = await tx
 			.select()
 			.from(users)
 			.where(and(hasAddress(email), inArray(users.role, ['staff', 'admin'])))
-			// Two old accounts may differ by a capital only.
-			.orderBy(sql`${users.email} = ${email} desc`, asc(users.createdAt))
-			.limit(1)
+			// In the order that `lock` takes them.
+			.orderBy(asc(users.id))
 			.for('no key update');
+		const [account] = rows.sort(meantBy(typed));
 		return account ? { account, link: await replaceLink(tx, account) } : null;
 	});
 	if (!found) return;

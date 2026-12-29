@@ -470,6 +470,13 @@
       "when": 1798559073835,
       "tag": "0066_former_role_of_an_account",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798562651775,
+      "tag": "0067_small_letter_addresses",
+      "breakpoints": true
     }
   ]
 }
