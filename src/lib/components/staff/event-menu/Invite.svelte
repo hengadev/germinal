@@ -215,7 +215,7 @@
 				</fieldset>
 
 				{#if overflowSeats > 0}
-					<p role="alert" class="text-sm font-medium text-amber-600">
+					<p role="alert" class="text-sm font-medium text-amber-700 dark:text-amber-300">
 						Cette séance est complète : {overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité
 					</p>
 				{/if}

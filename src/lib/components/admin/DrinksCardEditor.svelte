@@ -218,7 +218,7 @@
 										type="button"
 										onclick={() => section.drinks.splice(d, 1)}
 										aria-label="Retirer la boisson {d + 1} de la section {s + 1}"
-										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 hover:bg-muted cursor-pointer"
+										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:bg-muted cursor-pointer"
 									>
 										<X size={14} />
 									</button>
@@ -278,7 +278,7 @@
 		<button type="button" class={TOOL} disabled={at === -1 || at === c.sections.length - 1} onclick={() => move(at + 1)}><ArrowDown size={18} aria-hidden="true" />Descendre</button>
 		<button type="button" class={TOOL} disabled={at === -1 || c.sections[at].drinks.length >= MAX_DRINKS_PER_SECTION} onclick={() => addDrink(c.sections[at].key)}><Plus size={18} aria-hidden="true" />Boisson</button>
 		<button type="button" class={TOOL} disabled={c.sections.length >= MAX_DRINK_SECTIONS} onclick={insert}><Plus size={18} aria-hidden="true" />Section</button>
-		<button type="button" class="{TOOL} text-red-600" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
+		<button type="button" class="{TOOL} text-red-700 dark:text-red-300" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
 	</div>
 
 	<p class="border-t border-border-card pt-3 text-sm text-muted-foreground">

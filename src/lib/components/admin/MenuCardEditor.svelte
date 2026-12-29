@@ -212,7 +212,7 @@
 									type="button"
 									onclick={() => course.dishes.splice(d, 1)}
 									aria-label="Retirer le plat {d + 1} de l’étape {i + 1}"
-									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 hover:bg-muted cursor-pointer"
+									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:bg-muted cursor-pointer"
 								>
 									<X size={14} />
 								</button>
@@ -290,7 +290,7 @@
 		<button type="button" class={TOOL} disabled={at === -1 || at === m.courses.length - 1} onclick={() => move(at + 1)}><ArrowDown size={18} aria-hidden="true" />Descendre</button>
 		<button type="button" class={TOOL} disabled={at === -1 || m.courses[at].dishes.length >= MAX_COURSE_DISHES} onclick={() => addDish(m.courses[at].key)}><Plus size={18} aria-hidden="true" />Plat</button>
 		<button type="button" class={TOOL} disabled={m.courses.length >= MAX_MENU_COURSES} onclick={insert}><Plus size={18} aria-hidden="true" />Étape</button>
-		<button type="button" class="{TOOL} text-red-600" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
+		<button type="button" class="{TOOL} text-red-700 dark:text-red-300" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
 	</div>
 
 	<p class="border-t border-border-card pt-3 text-sm text-muted-foreground">

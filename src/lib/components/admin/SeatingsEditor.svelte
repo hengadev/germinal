@@ -561,7 +561,7 @@
 												onclick={() => template.starts.splice(index, 1)}
 												aria-label="Retirer la séance {index + 1}"
 												title="Retirer cette heure"
-												class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-foreground-alt hover:text-red-600 hover:bg-muted"
+												class="shrink-0 inline-flex items-center justify-center size-8 rounded-md text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:bg-muted"
 											>
 												<Trash2 size={14} />
 											</button>
@@ -596,7 +596,7 @@
 								Appliquer à tous les {MEAL_PLURAL[kind].toLowerCase()}
 							</button>
 						</div>
-						<p aria-live="polite" class="text-xs {template.message?.tone === 'error' ? 'text-red-600' : 'text-muted-foreground'}">
+						<p aria-live="polite" class="text-xs {template.message?.tone === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}">
 							{template.message?.text ?? ''}
 						</p>
 					</div>
@@ -755,7 +755,7 @@
 														title={seating.reservationCount > 0
 															? 'Cette séance a des réservations : elle ne peut pas être supprimée.'
 															: 'Supprimer cette séance'}
-														class="inline-flex items-center justify-center size-8 rounded-md text-red-600 hover:bg-red-50 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+														class="inline-flex items-center justify-center size-8 rounded-md text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
 													>
 														<Trash2 size={16} />
 													</button>
@@ -764,12 +764,12 @@
 
 											<div id="seating-{seating.key}-flags" aria-live="polite" class="space-y-1">
 												{#if timeError}
-													<p class="flex items-center gap-1.5 text-xs text-red-600">
+													<p class="flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
 														<AlertTriangle size={14} class="shrink-0" />{timeError}
 													</p>
 												{/if}
 												{#if review?.mealMismatch}
-													<p class="flex items-center gap-1.5 text-xs text-red-600">
+													<p class="flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
 														<AlertTriangle size={14} class="shrink-0" />
 														{service.kind === 'lunch'
 															? wholeHours('Une séance du déjeuner doit commencer avant 16 h 00.')
@@ -777,7 +777,7 @@
 													</p>
 												{/if}
 												{#if review?.overlapsPreviousEndingAt != null}
-													<p class="flex items-center gap-1.5 text-xs text-amber-700">
+													<p class="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
 														<AlertTriangle size={14} class="shrink-0" />
 														Chevauchement : commence avant la fin de la séance précédente ({frClock(review.overlapsPreviousEndingAt)}).
 													</p>
@@ -875,7 +875,7 @@
 		{/each}
 
 		{#if overlapCount > 0}
-			<p class="flex items-center gap-1.5 text-sm text-amber-700" role="status">
+			<p class="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-300" role="status">
 				<AlertTriangle size={16} class="shrink-0" />
 				{overlapCount} séance{overlapCount > 1 ? 's' : ''} en chevauchement — vérifiez avant d’enregistrer.
 			</p>

@@ -441,7 +441,7 @@
 				{/if}
 				<p
 					class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums {capacity.over
-						? 'border-red-600 text-red-600'
+						? 'border-red-600 text-red-700 dark:text-red-300'
 						: 'border-border-card text-muted-foreground'}"
 				>
 					<Users size={14} aria-hidden="true" />

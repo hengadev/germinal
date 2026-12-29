@@ -328,7 +328,7 @@
             <form method="POST" action="/logout">
                 <button
                     type="submit"
-                    class="w-full flex items-center gap-3 px-4 py-3 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                    class="w-full flex items-center gap-3 px-4 py-3 text-red-700 dark:text-red-300 hover:text-red-900 dark:hover:text-red-200 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition-colors"
                 >
                     <LogOut size={20} strokeWidth={1.5} />
                     <span class="text-sm font-medium">Déconnexion</span>

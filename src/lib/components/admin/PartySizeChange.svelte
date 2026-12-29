@@ -202,13 +202,13 @@
 				</div>
 			{/if}
 			{#if overflow > 0}
-				<div class="flex items-center gap-1.5 text-xs text-amber-700">
+				<div class="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
 					<AlertCircle size={14} />
 					<span>{overflow} {overflow > 1 ? 'places' : 'place'} au-delà de la capacité</span>
 				</div>
 			{/if}
 		{:else if !quote.ok && changed}
-			<div class="flex items-center gap-1.5 text-xs text-red-600">
+			<div class="flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
 				<AlertCircle size={14} />
 				<span>{quote.error}</span>
 			</div>

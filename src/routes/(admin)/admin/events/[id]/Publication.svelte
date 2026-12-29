@@ -314,9 +314,9 @@
 				disabled={!spotlightAllowed}
 				onchange={(change) => choose({ ...shown, isSpotlight: change.currentTarget.checked })}
 				aria-describedby={replaced && !shown.isSpotlight ? `${uid}-replaces` : undefined}
-				class="w-4 h-4 text-amber-900 border-amber-300 rounded focus:ring-amber-900 disabled:opacity-50"
+				class="w-4 h-4 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800 rounded focus:ring-amber-900 disabled:opacity-50"
 			/>
-			<Sparkles size={14} aria-hidden="true" class="text-amber-500" />
+			<Sparkles size={14} aria-hidden="true" class="text-amber-700 dark:text-amber-300" />
 			<span>À la une</span>
 			{#if !spotlightAllowed}
 				<span class="text-amber-700 dark:text-amber-300">(public seulement)</span>
@@ -337,7 +337,7 @@
 			checked={shown.isPortfolio}
 			disabled={!portfolioJoinable}
 			onchange={(change) => choose({ ...shown, isPortfolio: change.currentTarget.checked })}
-			class="w-4 h-4 text-indigo-900 border-indigo-300 rounded focus:ring-indigo-900 disabled:opacity-50"
+			class="w-4 h-4 text-indigo-900 dark:text-indigo-200 border-indigo-300 dark:border-indigo-800 rounded focus:ring-indigo-900 disabled:opacity-50"
 		/>
 		<LayoutGrid size={14} aria-hidden="true" class="text-indigo-500" />
 		<span>Portfolio</span>
@@ -390,7 +390,7 @@
 				class="inline-block size-2 rounded-full {shown.visibility === 'public' ? 'bg-green-600' : shown.visibility === 'private' ? 'bg-amber-500' : 'bg-muted-foreground/50'}"
 			></span>
 			{VISIBILITY_LABELS[shown.visibility]}
-			{#if spotlightAllowed && shown.isSpotlight}<Sparkles size={13} aria-hidden="true" class="text-amber-500" aria-label="À la une" />{/if}
+			{#if spotlightAllowed && shown.isSpotlight}<Sparkles size={13} aria-hidden="true" class="text-amber-700 dark:text-amber-400" aria-label="À la une" />{/if}
 			{#if shown.isPortfolio}<LayoutGrid size={13} aria-hidden="true" class="text-indigo-500" aria-label="Portfolio" />{/if}
 			{#if saving}<span class="text-xs text-muted-foreground" aria-live="polite">…</span>{/if}
 			{#if event.visibility !== 'draft'}<ChevronDown size={14} aria-hidden="true" class="text-foreground-alt" />{/if}
@@ -436,7 +436,7 @@
 							type="button"
 							onclick={addToPortfolio}
 							disabled={saving}
-							class="disabled:opacity-50 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-background bg-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-700 hover:border-indigo-700 transition-colors cursor-pointer"
+							class="disabled:opacity-50 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-700 hover:border-indigo-700 transition-colors cursor-pointer"
 						>
 							<LayoutGrid size={15} aria-hidden="true" />
 							Ajouter au Portfolio

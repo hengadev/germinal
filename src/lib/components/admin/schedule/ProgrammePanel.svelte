@@ -109,23 +109,23 @@
 </script>
 
 {#if exception}
-	<header class="px-3 sm:px-5 pt-4 pb-4 bg-amber-50 border-b border-amber-200 rounded-t-lg">
+	<header class="px-3 sm:px-5 pt-4 pb-4 bg-amber-50 dark:bg-amber-950 border-b border-amber-200 dark:border-amber-800 rounded-t-lg">
 		<button
 			type="button"
 			onclick={() => (selected = [])}
-			class="-ml-1 mb-2 inline-flex items-center gap-1 px-1 py-0.5 text-sm text-amber-900/80 hover:text-amber-950 rounded cursor-pointer"
+			class="-ml-1 mb-2 inline-flex items-center gap-1 px-1 py-0.5 text-sm text-amber-900/80 dark:text-amber-200/80 hover:text-amber-950 dark:hover:text-amber-200 rounded cursor-pointer"
 		>
 			<ArrowLeft size={14} aria-hidden="true" /> Programme type
 		</button>
-		<h2 class="text-lg font-semibold text-amber-950 first-letter:uppercase">
+		<h2 class="text-lg font-semibold text-amber-950 dark:text-amber-200 first-letter:uppercase">
 			Exception — {dates.length === 1 ? frDay(dates[0], 'long') : `${dates.length} jours`}
 		</h2>
 		{#if dates.length > 1}
-			<p class="text-sm text-amber-900 first-letter:uppercase">
+			<p class="text-sm text-amber-900 dark:text-amber-200 first-letter:uppercase">
 				{dates.slice(0, 5).map((d) => frDay(d)).join(', ')}{dates.length > 5 ? `… (+${dates.length - 5})` : ''}
 			</p>
 		{/if}
-		<p class="mt-1 text-sm text-amber-900/80">
+		<p class="mt-1 text-sm text-amber-900/80 dark:text-amber-200/80">
 			Ce que vous changez ici ne vaut que pour {dates.length > 1 ? 'ces jours' : 'ce jour'} ; le reste suit le programme type.
 		</p>
 	</header>
@@ -137,7 +137,7 @@
 				Ce qui se passe chaque jour. {programme.canEditDays ? 'Choisissez les jours sur le calendrier.' : ''}
 			{:else}
 				S’applique à chaque jour — {allDays}{#if custom.length > 0}, sauf
-					<span class="text-amber-700">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>.{:else if !allDays.endsWith('.')}.{/if}
+					<span class="text-amber-700 dark:text-amber-300">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>.{:else if !allDays.endsWith('.')}.{/if}
 				Touchez un jour pour l’en écarter.
 			{/if}
 		</p>
@@ -166,7 +166,7 @@
 				<span class="flex flex-wrap items-center justify-between gap-x-2">
 					<span class="text-sm font-semibold {active ? 'text-foreground' : 'text-foreground-alt'}">{MEAL[kind]}</span>
 					{#if m.differs || m.count > 0}
-						<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+						<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
 							<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 							{m.differs ? 'personnalisé' : `${m.count} exception${m.count > 1 ? 's' : ''}`}
 						</span>
@@ -228,7 +228,7 @@
 			<button
 				type="button"
 				onclick={removeSelected}
-				class="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+				class="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg cursor-pointer"
 			>
 				<Trash2 size={14} aria-hidden="true" /> Retirer {dates.length > 1 ? 'ces jours' : 'ce jour'} de l’événement
 			</button>

@@ -192,7 +192,7 @@
     {#if event.isSpotlight}
         {@const over = data.standings?.[event.id]?.over}
         <span
-            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-amber-50 text-amber-700"
+            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
         >
             <Tag size={12} class="flex-shrink-0" />
             {over ? "À la une, mais terminé" : "À la une"}
@@ -377,14 +377,14 @@
  <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 text-green-700"
+ class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300"
  >
  <Eye size={12} />
  {VISIBILITY_LABELS.public}
  </span>
  {:else if event.visibility === 'private'}
  <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 text-sky-700"
+ class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
  >
  <Lock size={12} />
  {VISIBILITY_LABELS.private}
@@ -468,14 +468,14 @@
  <div class="flex flex-wrap items-center gap-2">
  {#if event.visibility === 'public'}
  <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 text-green-700"
+ class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300"
  >
  <Eye size={12} />
  {VISIBILITY_LABELS.public}
  </span>
  {:else if event.visibility === 'private'}
  <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 text-sky-700"
+ class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
  >
  <Lock size={12} />
  {VISIBILITY_LABELS.private}

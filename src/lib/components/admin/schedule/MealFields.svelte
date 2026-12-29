@@ -219,7 +219,7 @@
 
 {#snippet mark(field: Field)}
 	{#if base && overridden(field)}
-		<span class="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+		<span class="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
 			<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 			personnalisé
 		</span>
@@ -315,7 +315,7 @@
 								type="button"
 								onclick={() => removeStart(start)}
 								aria-label="Retirer la séance de {plain(frClock(start))}"
-								class="px-2 py-1.5 text-foreground-alt hover:text-red-600 cursor-pointer"
+								class="px-2 py-1.5 text-foreground-alt hover:text-red-600 dark:hover:text-red-300 cursor-pointer"
 							>
 								<X size={14} />
 							</button>
@@ -344,7 +344,7 @@
 							<p class="text-sm font-semibold text-foreground">
 								Séance de {frClock(start)}
 								{#if infoDiffers(start)}
-									<span class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+									<span class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
 										<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>personnalisée
 									</span>
 									<button

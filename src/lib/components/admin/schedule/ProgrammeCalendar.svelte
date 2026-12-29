@@ -164,7 +164,7 @@
 		if (preview?.dates.includes(date)) {
 			return preview.adding
 				? 'border-2 border-dashed border-foreground bg-muted text-foreground'
-				: 'border-2 border-dashed border-red-400 bg-red-50 text-red-700';
+				: 'border-2 border-dashed border-red-400 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300';
 		}
 		if (!isDay) {
 			if (!editable) return 'border border-transparent text-muted-foreground/60 cursor-default';
@@ -293,7 +293,7 @@
 							}}
 							aria-label="Retirer le {plain(frDay(date, 'long'))}"
 							title="Retirer ce jour"
-							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-foreground-alt hover:text-red-600 hover:border-red-400 cursor-pointer"
+							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:border-red-400 cursor-pointer"
 						>
 							<X size={11} />
 						</button>
