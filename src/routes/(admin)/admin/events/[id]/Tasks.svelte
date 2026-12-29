@@ -32,7 +32,7 @@
     interface Props {
         data: PageData;
         form?: ActionData;
-        /** Who a task can go to: the list of « Team ». */
+        /** Who a task can go to: the list of « Staff ». */
         eventStaff: EventStaffWithUser[];
     }
 
@@ -540,11 +540,11 @@
 
 <!-- Delete Task Dialog/Drawer -->
 {#if isMobile}
-    <Drawer bind:isOpen={deleteDialogOpen}>
+    <Drawer bind:isOpen={deleteDialogOpen} label="Supprimer la tâche">
         <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-xl font-semibold tracking-tight">Supprimer la tâche</h2>
-                <button type="button" onclick={() => (deleteDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
+                <button type="button" onclick={() => (deleteDialogOpen = false)} aria-label="Fermer" class="-m-1 p-3 hover:bg-muted rounded-md transition-colors">
                     <X class="text-foreground size-5" />
                 </button>
             </div>
@@ -555,11 +555,11 @@
         <div class="pt-4">
             <div class="flex w-full justify-end gap-3">
                 <button type="button" onclick={() => (deleteDialogOpen = false)}
-                    class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
+                    class="min-h-11 px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
                     Annuler
                 </button>
                 <SendButton type="button" busy={remove.busy} disabled={processing} doing="Suppression…"
-                    onclick={() => selectedTask && deleteTask(selectedTask)} class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
+                    onclick={() => selectedTask && deleteTask(selectedTask)} class="min-h-11 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium text-sm">
                     Supprimer
                 </SendButton>
             </div>
@@ -588,11 +588,11 @@
 
 <!-- Edit Task Dialog/Drawer -->
 {#if isMobile}
-    <Drawer bind:isOpen={editDialogOpen}>
+    <Drawer bind:isOpen={editDialogOpen} label="Modifier la tâche">
         <div class="sticky top-0 bg-background pb-4 border-b border-border-card -mx-4 px-4 -mt-4 pt-4 z-10">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-xl font-semibold tracking-tight">Modifier la tâche</h2>
-                <button type="button" onclick={() => (editDialogOpen = false)} class="p-2 hover:bg-muted rounded-md transition-colors">
+                <button type="button" onclick={() => (editDialogOpen = false)} aria-label="Fermer" class="-m-1 p-3 hover:bg-muted rounded-md transition-colors">
                     <X class="text-foreground size-5" />
                 </button>
             </div>
@@ -698,17 +698,20 @@
 
             <TellPerson person={editPerson} known={samePerson} textMessages={data.textMessages} bind:notify={editNotify} disabled={processing} />
 
-            <div class="flex w-full justify-end gap-3 pt-2">
-                <button type="button" onclick={cancelEdit}
-                    class="px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
-                    Annuler
-                </button>
-                <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
-                    class="px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
-                    Enregistrer
-                </SendButton>
+            <div data-drawer-end>
+                <!-- Above the buttons, which so stay under the finger when a reason comes. -->
+                <SendProblem problem={edit.problem} place={edit.problem ? "mb-3" : ""} />
+                <div class="flex w-full justify-end gap-3">
+                    <button type="button" onclick={cancelEdit}
+                        class="min-h-11 px-4 py-2 border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm">
+                        Annuler
+                    </button>
+                    <SendButton busy={edit.busy} disabled={processing} doing="Enregistrement…"
+                        class="min-h-11 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm">
+                        Enregistrer
+                    </SendButton>
+                </div>
             </div>
-            <SendProblem problem={edit.problem} />
         </form>
     </Drawer>
 {:else}

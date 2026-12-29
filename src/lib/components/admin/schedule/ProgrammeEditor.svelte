@@ -78,7 +78,8 @@
 	}
 </script>
 
-<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] items-start">
+<!-- Below `xl`, one above the other: beside its settings the calendar would have days of 24 px. -->
+<div class="grid gap-6 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] items-start">
 	<!-- Left: the Days -->
 	<section class="bg-background rounded-lg border border-border-card" aria-labelledby="{idPrefix}-days-title">
 		<header class="px-4 sm:px-5 pt-5 pb-3">
@@ -100,7 +101,7 @@
 
 		<!-- Stacked layout: from the selected Days to their settings -->
 		{#if selected.length > 0}
-			<div class="lg:hidden mx-3 sm:mx-5 mb-4 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+			<div class="xl:hidden mx-3 sm:mx-5 mb-4 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
 				<p class="min-w-0 flex-1 truncate text-sm text-amber-950">
 					<span class="font-semibold">Exception</span> —
 					{selected.length === 1 ? frDay(selected[0]) : `${selected.length} jours`}
@@ -135,7 +136,7 @@
 								type="button"
 								onclick={() => {
 									selected = [date];
-									if (window.matchMedia('(max-width: 1023px)').matches) showPanel();
+									if (window.matchMedia('(max-width: 1279px)').matches) showPanel();
 								}}
 								class="w-full flex flex-col sm:flex-row sm:items-baseline gap-x-3 px-2 py-2 rounded-md text-left text-sm transition-colors cursor-pointer {isSelected
 									? 'bg-amber-50'
@@ -154,7 +155,7 @@
 	<!-- Right: lunch and dinner -->
 	<aside
 		bind:this={aside}
-		class="scroll-mt-16 lg:sticky lg:top-4 bg-background rounded-lg border {selected.length ? 'border-amber-300' : 'border-border-card'}"
+		class="scroll-mt-16 xl:sticky xl:top-4 bg-background rounded-lg border {selected.length ? 'border-amber-300' : 'border-border-card'}"
 		aria-label="Déjeuner et dîner"
 	>
 		<ProgrammePanel bind:this={panel} {programme} bind:selected {words} {menus} {drinkCards} {currency} {menusOnly} {idPrefix} {programmeExtra} {onnewmenu} {onnewdrinkscard} />

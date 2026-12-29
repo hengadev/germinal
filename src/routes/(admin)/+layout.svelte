@@ -241,7 +241,7 @@
 <Toaster bottomOffset={aboveBottomBar} />
 
 <!-- Mobile Menu Drawer (outside container for proper z-index) -->
-<Drawer bind:isOpen={mobileMenuOpen}>
+<Drawer bind:isOpen={mobileMenuOpen} label="Menu">
     <div class="flex flex-col gap-4 pt-2">
         <!-- User Info -->
         <div class="flex items-center gap-3 pb-4 border-b border-border-card">

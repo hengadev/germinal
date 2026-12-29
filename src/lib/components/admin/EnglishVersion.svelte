@@ -27,14 +27,14 @@
 </script>
 
 <details class="group rounded-lg border border-border-card" open={!englishAuto}>
-	<summary class="flex items-center gap-2 px-4 py-3 cursor-pointer text-sm font-medium text-foreground-alt hover:text-foreground select-none">
+	<summary class="flex items-center gap-2 px-2.5 sm:px-4 py-3 cursor-pointer text-sm font-medium text-foreground-alt hover:text-foreground select-none">
 		<Languages size={16} aria-hidden="true" />
 		Version anglaise
 		<span class="ml-auto text-xs font-normal text-muted-foreground">
 			{englishAuto ? 'Traduite automatiquement' : 'À saisir'}
 		</span>
 	</summary>
-	<div class="space-y-6 px-4 pb-4">
+	<div class="space-y-6 px-2.5 sm:px-4 pb-4">
 		<p class="text-xs text-muted-foreground">
 			{#if englishAuto}
 				Générée depuis le français à chaque enregistrement. Une correction faite ici est gardée tant que le

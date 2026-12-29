@@ -109,7 +109,7 @@
 </script>
 
 {#if exception}
-	<header class="px-5 pt-4 pb-4 bg-amber-50 border-b border-amber-200 rounded-t-lg">
+	<header class="px-3 sm:px-5 pt-4 pb-4 bg-amber-50 border-b border-amber-200 rounded-t-lg">
 		<button
 			type="button"
 			onclick={() => (selected = [])}
@@ -130,7 +130,7 @@
 		</p>
 	</header>
 {:else}
-	<header class="px-5 pt-5 pb-4 border-b border-border-card">
+	<header class="px-3 sm:px-5 pt-5 pb-4 border-b border-border-card">
 		<h2 class="text-lg font-semibold text-foreground">Programme type</h2>
 		<p class="text-sm text-muted-foreground">
 			{#if programme.days.length === 0}
@@ -182,7 +182,7 @@
 	id="{idPrefix}-meal"
 	role="tabpanel"
 	aria-labelledby="{idPrefix}-tab-{open}"
-	class="px-5 py-5"
+	class="px-3 sm:px-5 py-5"
 	onfocusin={(e) => programme.holdFollowers(e.target!)}
 	onfocusout={leftField}
 >
