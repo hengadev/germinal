@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
  * A gift card is money someone paid: it is never issued or moved to a day already past, its last
- * day counts whole in Paris, and cancelling names what is lost.
+ * day counts whole in Paris, cancelling names what is lost, and its email is sent again to an
+ * address kept only once the email has left.
  */
 import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -218,19 +219,126 @@ describe('cancelling', () => {
 		expect((await stored(held.id)).balance).toBe(3500);
 	});
 
-	it('is done before a new date that follows it, which is then refused', async () => {
+	it('is done before an email or a new date that follow it, which then refuse', async () => {
 		const held = await card();
-		const both = await Promise.all([
-			svc.cancelGiftCard(held.id, ACTOR, 3500),
-			svc.extendGiftCard(held.id, '2099-01-01', ACTOR)
-		]);
-		expect(both[0].ok).toBe(true);
-		expect((await stored(held.id)).status).toBe('cancelled');
+		let cancelled!: Promise<unknown>;
+		let sent!: ReturnType<typeof svc.resendGiftCardEmail>;
+		let extended!: ReturnType<typeof svc.extendGiftCard>;
+		const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+		// The row is held, so the cancellation waits while the two others are asked for.
+		await testDb.transaction(async (tx) => {
+			await tx.select().from(giftCards).where(eq(giftCards.id, held.id)).for('update');
+			cancelled = svc.cancelGiftCard(held.id, ACTOR, 3500);
+			await pause();
+			sent = svc.resendGiftCardEmail(held.id, 'camille@example.com', ACTOR);
+			extended = svc.extendGiftCard(held.id, '2099-01-01', ACTOR);
+			await pause();
+		});
+		expect(await cancelled).toMatchObject({ ok: true });
+		expect(await sent).toMatchObject({ ok: false });
+		expect(await extended).toMatchObject({ ok: false });
+		expect(brevo.send).not.toHaveBeenCalled();
+	});
+
+	it('waits for an email that is leaving, and a payment does not', async () => {
+		const held = await card();
+		let leave!: () => void;
+		brevo.send.mockImplementation(() => new Promise<string>((resolve) => (leave = () => resolve('id'))));
+		const sent = svc.resendGiftCardEmail(held.id, 'autre@example.com', ACTOR);
+		await vi.waitFor(() => expect(brevo.send).toHaveBeenCalled());
+
+		let done = false;
+		const cancelled = svc.cancelGiftCard(held.id, ACTOR, 2500).finally(() => (done = true));
+		expect((await svc.redeemGiftCard(held.code, { amount: 1000, reason: 'door' })).ok).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(done).toBe(false);
+
+		leave();
+		expect(await sent).toMatchObject({ ok: true });
+		expect(await cancelled).toMatchObject({ ok: true });
+		expect(await stored(held.id)).toMatchObject({ status: 'cancelled', balance: 2500, recipientEmail: 'autre@example.com' });
+	});
+});
+
+describe('sending the card again', () => {
+	it('sends the code to the new address, then keeps it on the card, without any address in the Journal', async () => {
+		const held = await card({ buyerFirstName: 'Paul', buyerEmail: 'paul@example.com' });
+		expect(await svc.resendGiftCardEmail(held.id, ' Camille.New@Example.com ', ACTOR)).toEqual({
+			ok: true,
+			message: 'Email envoyé à camille.new@example.com.'
+		});
+		// One email, the card: the buyer gets nothing.
+		expect(brevo.send).toHaveBeenCalledTimes(1);
+		const [, sent] = brevo.send.mock.calls[0];
+		expect(sent.to).toEqual([{ email: 'camille.new@example.com' }]);
+		expect(sent.textContent).toContain(rules.formatGiftCardCode(held.code));
+		expect(await stored(held.id)).toMatchObject({ recipientEmail: 'camille.new@example.com', buyerEmail: 'paul@example.com' });
+		expect((await emails()).map((row) => [row.type, row.status])).toEqual([['gift_card', 'sent']]);
+
+		const [line] = await journal(held.id);
+		expect(line).toMatchObject({ action: 'gift_card.resend', adminId: ACTOR });
+		expect(line.metadata).toMatchObject({ to: 'recipient', addressChanged: true });
+		expect(JSON.stringify(line)).not.toMatch(/@|example/);
+		expect(JSON.stringify(line)).not.toContain(held.code);
+		expect(JSON.stringify(Object.values(log).map((spy) => spy.mock.calls))).not.toContain(rules.formatGiftCardCode(held.code));
+	});
+
+	it('goes to the buyer when the card was sent to them, and keeps a correction as theirs', async () => {
+		const held = await card({ recipientEmail: null, buyerFirstName: 'Paul', buyerEmail: 'paul@example.com' });
+		expect((await svc.resendGiftCardEmail(held.id, 'paul.b@example.com', ACTOR)).ok).toBe(true);
+		expect(brevo.send.mock.calls[0][1].textContent).toContain('Bonjour Paul,');
+		expect(await stored(held.id)).toMatchObject({ recipientEmail: null, buyerEmail: 'paul.b@example.com' });
+		expect((await journal(held.id))[0].metadata).toMatchObject({ to: 'buyer' });
+	});
+
+	it('corrects both addresses of a card issued by hand, which has one person', async () => {
+		const held = await card({ buyerEmail: 'camille@example.com', origin: 'admin' });
+		await svc.resendGiftCardEmail(held.id, 'juste@example.com', ACTOR);
+		expect(await stored(held.id)).toMatchObject({ recipientEmail: 'juste@example.com', buyerEmail: 'juste@example.com' });
+	});
+
+	it('keeps the old address and writes nothing in the Journal when the email does not leave', async () => {
+		const held = await card();
+		brevo.send.mockRejectedValue(new Error('Brevo answered 401: unauthorized'));
+		expect(await svc.resendGiftCardEmail(held.id, 'autre@example.com', ACTOR)).toEqual({
+			ok: false,
+			error: 'L’email n’est pas parti.'
+		});
+		expect((await stored(held.id)).recipientEmail).toBe('camille@example.com');
+		expect(await journal(held.id)).toHaveLength(0);
+		// Kept as failed, never as waiting: it must not leave later.
+		expect((await emails()).map((row) => row.status)).toEqual(['failed']);
+		expect(log.error).toHaveBeenCalled();
+		expect(JSON.stringify(log.error.mock.calls)).not.toContain(held.code);
+	});
+
+	it('refuses a bad address, a cancelled card and an expired one, saying why', async () => {
+		const held = await card({ expiresAt: new Date('2027-03-03T12:00:00') });
+		at('2027-03-03T20:00:00Z');
+		expect(await svc.resendGiftCardEmail(held.id, 'camille', ACTOR)).toEqual({
+			ok: false,
+			error: 'Saisissez une adresse email valide.',
+			field: 'email'
+		});
+		// Its last day: still sent.
+		expect((await svc.resendGiftCardEmail(held.id, 'camille@example.com', ACTOR)).ok).toBe(true);
+
+		at('2027-03-04T08:00:00Z');
+		const expired = await svc.resendGiftCardEmail(held.id, 'camille@example.com', ACTOR);
+		expect(!expired.ok && expired.error.replace(/\s/g, ' ')).toBe(
+			'Cette carte a expiré, elle était valable jusqu’au 3 mars 2027 : son email ne part plus. Prolongez-la d’abord.'
+		);
+		await svc.cancelGiftCard(held.id, ACTOR, 3500);
+		expect(await svc.resendGiftCardEmail(held.id, 'camille@example.com', ACTOR)).toEqual({
+			ok: false,
+			error: 'Cette carte est annulée : son email ne part plus.'
+		});
+		expect(brevo.send).toHaveBeenCalledTimes(1);
 	});
 });
 
 describe('the forms of the page', () => {
-	const post = async (name: 'extend' | 'cancel', id: string, fields: Record<string, string>) => {
+	const post = async (name: 'extend' | 'cancel' | 'resend', id: string, fields: Record<string, string>) => {
 		const { actions } = await import('../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.server');
 		return actions[name]({
 			locals: { user: { id: ACTOR, role: 'admin' } },
@@ -246,6 +354,14 @@ describe('the forms of the page', () => {
 			data: { extendError: 'Choisissez une date à venir.', field: 'expiresAt' }
 		});
 		expect(await post('extend', held.id, { expiresAt: '2099-01-01' })).toMatchObject({ extendSuccess: true });
+		expect(await post('resend', held.id, { email: '' })).toMatchObject({
+			status: 400,
+			data: { resendError: 'Saisissez une adresse email valide.', field: 'email' }
+		});
+		expect(await post('resend', held.id, { email: 'camille@example.com' })).toEqual({
+			resendSuccess: true,
+			message: 'Email envoyé à camille@example.com.'
+		});
 		expect(await post('cancel', held.id, {})).toMatchObject({ status: 400 });
 		expect(await post('cancel', held.id, { balance: '3500' })).toEqual({ cancelSuccess: true });
 	});

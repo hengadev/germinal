@@ -4,7 +4,8 @@ import { requireAdmin } from '#lib/server/auth-guards.ts';
 import {
 	cancelGiftCard,
 	extendGiftCard,
-	getGiftCard
+	getGiftCard,
+	resendGiftCardEmail
 } from '#lib/server/services/gift-cards.ts';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -33,5 +34,14 @@ export const actions: Actions = {
 		const result = await cancelGiftCard(params.id, locals.user!.id, balance);
 		if (!result.ok) return fail(400, { cancelError: result.error });
 		return { cancelSuccess: true };
+	},
+
+	// « Renvoyer l’email » : the card itself, to the address shown in the field.
+	resend: async ({ locals, params, request }) => {
+		requireAdmin(locals);
+		const form = await request.formData();
+		const result = await resendGiftCardEmail(params.id, String(form.get('email') ?? ''), locals.user!.id);
+		if (!result.ok) return fail(400, { resendError: result.error, field: result.field });
+		return { resendSuccess: true, message: result.message };
 	}
 };

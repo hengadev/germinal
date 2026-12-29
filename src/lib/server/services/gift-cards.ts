@@ -16,13 +16,16 @@ import {
 	generateGiftCardCode,
 	GIFT_CARD_DATE_REFUSAL,
 	giftCardCutoff,
+	giftCardHolder,
 	giftCardLastDayText,
+	giftCardResendRefusal,
 	giftCardStillPays,
 	maskGiftCardCode,
 	normaliseGiftCardCode,
 	readGiftCardDay
 } from '#lib/utils/gift-card.ts';
 import type Stripe from 'stripe';
+import { z } from 'zod';
 import { fuzzyFilter } from '#lib/utils/fuzzy-search.ts';
 import { joinName, nameColumns, nameFromInput } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -421,6 +424,83 @@ export async function cancelGiftCard(
 			metadata: { code: maskGiftCardCode(card.code), balance: card.balance }
 		});
 		return { ok: true, card: updated };
+	});
+}
+
+export type ResendResult =
+	| { ok: true; message: string }
+	| { ok: false; error: string; field?: 'email' };
+
+/**
+ * Send the card itself again, to the address typed, which is kept on the card only once the
+ * email has left. It takes the card's turn, so that no card leaves that another Admin is
+ * cancelling or moving; a payment changes nothing the email says, and goes on meanwhile.
+ */
+export async function resendGiftCardEmail(
+	cardId: string,
+	typedAddress: string,
+	actorId: string
+): Promise<ResendResult> {
+	const address = typedAddress.trim().toLowerCase();
+	if (!z.string().email().max(255).safeParse(address).success)
+		return { ok: false, error: 'Saisissez une adresse email valide.', field: 'email' };
+	if (!isUuid(cardId)) return { ok: false, error: 'Carte inconnue.' };
+
+	return db.transaction(async (tx: typeof db): Promise<ResendResult> => {
+		await takeCardTurn(tx, cardId);
+		const [card] = await tx.select().from(giftCards).where(eq(giftCards.id, cardId)).limit(1);
+		if (!card) return { ok: false, error: 'Carte inconnue.' };
+		const refusal = giftCardResendRefusal(card);
+		if (refusal) return { ok: false, error: refusal };
+
+		const holder = giftCardHolder(card);
+		try {
+			await sendGiftCardEmail(
+				{
+					recipientEmail: address,
+					recipientName: holder.name,
+					code: formatGiftCardCode(card.code),
+					amount: card.initialAmount,
+					expiry: card.expiresAt,
+					message: card.message,
+					printUrl: giftCardPrintUrl(card.id)
+				},
+				{ now: true }
+			);
+		} catch (err) {
+			// The mail service's own words only: nothing of the card.
+			logger.error(
+				{ reason: err instanceof Error ? err.message : String(err), giftCardId: card.id },
+				'Failed to send a gift card email again'
+			);
+			return { ok: false, error: 'L’email n’est pas parti.' };
+		}
+
+		const changed = address !== holder.email;
+		if (changed) {
+			// A card issued by hand has one person, both recipient and buyer.
+			const alsoBuyer = card.origin === 'admin' && card.buyerEmail === card.recipientEmail;
+			await tx
+				.update(giftCards)
+				.set({
+					...(holder.who === 'buyer' ? { buyerEmail: address } : { recipientEmail: address }),
+					...(holder.who === 'recipient' && alsoBuyer && { buyerEmail: address }),
+					updatedAt: new Date()
+				})
+				.where(eq(giftCards.id, card.id));
+		}
+		await recordAuditLogIn(tx, {
+			adminId: actorId,
+			action: 'gift_card.resend',
+			entityType: 'gift_card',
+			entityId: card.id,
+			metadata: {
+				code: maskGiftCardCode(card.code),
+				to: holder.who,
+				...(changed && { addressChanged: true })
+			}
+		});
+		return { ok: true, message: `Email envoyé à ${address}.` };
 	});
 }
 

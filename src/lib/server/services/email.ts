@@ -1569,9 +1569,13 @@ function generateGiftCardHtmlTemplate(data: GiftCardEmailData): string {
 
 /**
  * The gift card email (issue 063): code, amount, expiry and message.
- * A service message, FR only, queued when an Admin issues a card.
+ * A service message, FR only, queued when a card is issued. With `now`, it
+ * leaves while whoever asks waits, and throws when it did not.
  */
-export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> {
+export async function sendGiftCardEmail(
+	data: GiftCardEmailData,
+	{ now = false }: { now?: boolean } = {}
+): Promise<void> {
 	if (!data.recipientEmail) return;
 	const textBody = generateGiftCardTextTemplate(data);
 	const htmlBody = generateGiftCardHtmlTemplate(data);
@@ -1581,8 +1585,8 @@ export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> 
 		return;
 	}
 
-	const { queueEmail } = await import('../jobs/process-email-queue');
-	await queueEmail({
+	const { queueEmail, sendEmailNow } = await import('../jobs/process-email-queue');
+	await (now ? sendEmailNow : queueEmail)({
 		type: 'gift_card',
 		recipient: data.recipientEmail,
 		subject: 'Votre carte cadeau Germinal',
@@ -1590,7 +1594,7 @@ export async function sendGiftCardEmail(data: GiftCardEmailData): Promise<void> 
 		htmlBody,
 		metadata: { code: data.code, amount: data.amount }
 	});
-	logger.info({ to: data.recipientEmail }, '📋 Gift card email queued');
+	logger.info({ to: data.recipientEmail }, now ? '📧 Gift card email sent' : '📋 Gift card email queued');
 }
 
 export interface GiftCardReceiptEmailData {

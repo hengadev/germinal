@@ -123,3 +123,29 @@ export function giftCardLossText(balance: number): string {
 	if (balance <= 0) return end;
 	return `Il reste ${formatCurrency(balance, 'EUR', 'fr-FR')} sur cette carte. Ils seront perdus, et l’acheteur ne sera pas remboursé. ${end}`;
 }
+
+/**
+ * Who the card itself (with its code) goes to. A recipient's address is kept only when the card
+ * was sent straight to them: without one, it went to the buyer, and goes there again.
+ */
+export function giftCardHolder(card: {
+	recipientEmail: string | null;
+	recipientName: string | null;
+	buyerEmail: string | null;
+	buyerName: string | null;
+}): { who: 'recipient' | 'buyer'; email: string; name: string | null } {
+	if (!card.recipientEmail && card.buyerEmail)
+		return { who: 'buyer', email: card.buyerEmail, name: card.buyerName };
+	return { who: 'recipient', email: card.recipientEmail ?? '', name: card.recipientName };
+}
+
+/** Why a card's email cannot be sent again, or null when it can. */
+export function giftCardResendRefusal(
+	card: { status: string; expiresAt: Date | string },
+	now: Date = new Date()
+): string | null {
+	if (card.status === 'cancelled') return 'Cette carte est annulée : son email ne part plus.';
+	if (!giftCardStillPays(card.expiresAt, now))
+		return `Cette carte a expiré, elle était valable jusqu’au ${giftCardLastDayText(card.expiresAt)} : son email ne part plus. Prolongez-la d’abord.`;
+	return null;
+}
