@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
-	import { Search, ChevronLeft, ChevronRight, Users, Download } from '@lucide/svelte';
+	import { Search, Users, Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
+	import Pages from '#lib/components/admin/Pages.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -34,6 +35,9 @@
 		return query ? `/admin/clients?${query}` : '/admin/clients';
 	}
 
+	const selectClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
+
 	const sortOptions: { value: string; label: string }[] = [
 		{ value: 'last-visit', label: 'Dernière visite' },
 		{ value: 'visits', label: 'Visites' },
@@ -45,8 +49,8 @@
 	<title>Clients — Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-8">
-	<div class="mb-6">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+	<div class="mb-4 lg:mb-6">
 		<h1 class="text-2xl font-semibold text-foreground">Clients</h1>
 		{#if data.erased}
 			<p class="mt-3 rounded-lg border border-border-card bg-muted/50 px-4 py-3 text-sm text-foreground">
@@ -55,52 +59,51 @@
 			</p>
 		{/if}
 		<p class="text-sm text-muted-foreground mt-1">
-			Un client est identifié par son email. L'identité d'un client est effacée un an après sa
-			séance : l'historique ne remonte qu'à environ un an.
+			<span class="lg:hidden">Un client, c'est un email.</span>
+			<span class="hidden lg:inline">
+				Un client est identifié par son email. L'identité d'un client est effacée un an après sa
+				séance : l'historique ne remonte qu'à environ un an.
+			</span>
 		</p>
 		<a
 			href="/admin/export/subscribers"
-			class="mt-3 inline-flex items-center gap-1 text-sm text-foreground-alt hover:text-foreground"
+			class="mt-1 lg:mt-3 inline-flex min-h-11 lg:min-h-0 items-center gap-1 text-sm text-foreground-alt hover:text-foreground"
 		>
 			<Download size={14} /> Exporter les abonnés à l'infolettre (CSV)
 		</a>
 	</div>
 
-	<!-- Search and sort -->
-	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<div class="flex flex-col sm:flex-row gap-4">
-			<div class="flex-1">
-				<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Rechercher</label>
+	<ListFilters active={data.tag ? 1 : 0} results={data.total} {filtered} onreset={showAll}>
+		{#snippet search(id)}
+			<div class="min-w-0 flex-1">
+				<label for="{id}-search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Rechercher</label>
 				<div class="relative">
 					<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
-						id="{uid}-search"
+						id="{id}-search"
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Nom ou email"
-						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+						class="w-full min-h-11 lg:min-h-0 pl-10 pr-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
 				</div>
 			</div>
-			<div class="flex-1">
-				<label for="{uid}-tag" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par tag</label>
-				<select
-					id="{uid}-tag"
-					value={data.tag}
-					onchange={(event) => list.choose({ tag: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				>
+		{/snippet}
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-tag" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par tag</label>
+				<select id="{id}-tag" value={data.tag} onchange={(event) => list.choose({ tag: event.currentTarget.value })} class={selectClass}>
 					<option value="">Tous les tags</option>
 					{#each data.tags as tag (tag)}
 						<option value={tag}>{tag}</option>
 					{/each}
 				</select>
 			</div>
-			<div class="flex-1">
-				<label for="{uid}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Trier par</label>
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-sort" class="block text-sm font-medium text-foreground-alt mb-1">Trier par</label>
 				<select
-					id="{uid}-sort"
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					id="{id}-sort"
+					class={selectClass}
 					value={data.sort}
 					onchange={(event) => {
 						const sort = event.currentTarget.value;
@@ -112,12 +115,11 @@
 					{/each}
 				</select>
 			</div>
-		</div>
-		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+		{/snippet}
+		{#snippet summary()}
 			<p>{data.total} client{data.total > 1 ? 's' : ''}</p>
-			<ResetFilters shown={filtered} onreset={showAll} />
-		</div>
-	</div>
+		{/snippet}
+	</ListFilters>
 
 	{#if data.guests.length === 0 && filtered}
 		<NoResult onreset={showAll} />
@@ -195,12 +197,10 @@
 					href="/admin/clients/{guestKeyFromEmail(guest.email)}"
 					class="block bg-background rounded-lg border border-border-card p-4"
 				>
-					<div class="flex items-center justify-between gap-2">
-						<span class="font-medium text-foreground truncate">{guest.name}</span>
-						{#if guest.lastVisit}
-							<span class="text-xs text-muted-foreground whitespace-nowrap">{shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
-						{/if}
-					</div>
+					<span class="block font-medium text-foreground break-words">{guest.name}</span>
+					{#if guest.lastVisit}
+						<span class="block text-xs text-muted-foreground">{shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
+					{/if}
 					<p class="text-sm text-muted-foreground truncate">{guest.email}</p>
 				{#if guest.tags.length > 0}
 					<div class="mt-1 flex flex-wrap gap-1">
@@ -228,23 +228,6 @@
 			{/each}
 		</div>
 
-		<!-- Pagination -->
-		{#if data.pageCount > 1}
-			<div class="mt-6 flex items-center justify-between">
-				<a
-					href={hrefWith({ page: data.page - 1 })}
-					class="inline-flex items-center gap-1 px-4 py-2 border border-border-input rounded-lg text-sm text-foreground-alt hover:text-foreground {data.page <= 1 ? 'pointer-events-none opacity-50' : ''}"
-				>
-					<ChevronLeft size={16} /> Précédent
-				</a>
-				<span class="text-sm text-muted-foreground">Page {data.page} sur {data.pageCount}</span>
-				<a
-					href={hrefWith({ page: data.page + 1 })}
-					class="inline-flex items-center gap-1 px-4 py-2 border border-border-input rounded-lg text-sm text-foreground-alt hover:text-foreground {data.page >= data.pageCount ? 'pointer-events-none opacity-50' : ''}"
-				>
-					Suivant <ChevronRight size={16} />
-				</a>
-			</div>
-		{/if}
+		<Pages page={data.page} pageCount={data.pageCount} href={(page) => hrefWith({ page })} />
 	{/if}
 </div>

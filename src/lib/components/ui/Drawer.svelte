@@ -6,10 +6,12 @@
 
 	interface Props {
 		isOpen?: boolean;
+		/** What a screen reader calls the window. */
+		label?: string;
 		children?: import('svelte').Snippet;
 	}
 
-	let { children, isOpen = $bindable(false) }: Props = $props();
+	let { children, label, isOpen = $bindable(false) }: Props = $props();
 
 	// Layouts that use a scroll-jail (overflow on a container, not body) should set
 	// this context to false so we don't apply scroll locking at all.
@@ -117,6 +119,7 @@
 	class:visible={isOpen}
 	use:closeSwipeAction.action
 	role="dialog"
+	aria-label={label}
 	aria-modal={isOpen}
 	aria-hidden={!isOpen}
 	tabindex="-1"

@@ -14,7 +14,7 @@
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { formatGiftCardCode } from '#lib/utils/gift-card.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
+	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 
 	let { data }: { data: PageData; form: ActionData } = $props();
@@ -87,60 +87,63 @@
 	<title>Cartes cadeaux — Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-8">
-	<div class="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+	<div class="mb-4 lg:mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-semibold text-foreground">Cartes cadeaux</h1>
 			<p class="text-sm text-muted-foreground mt-1">
-				Chaque mouvement (réservation, porte, remboursement, ajustement) est inscrit dans le
-				relevé de la carte : le solde vaut toujours le montant initial plus le relevé.
+				<span class="lg:hidden">Cartes vendues ou émises à la main.</span>
+				<span class="hidden lg:inline">
+					Chaque mouvement (réservation, porte, remboursement, ajustement) est inscrit dans le
+					relevé de la carte : le solde vaut toujours le montant initial plus le relevé.
+				</span>
 			</p>
 		</div>
 		<button
 			type="button"
 			onclick={openIssue}
-			class="self-start inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium whitespace-nowrap"
+			class="self-start inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium whitespace-nowrap"
 		>
 			<Plus size={16} />
 			Émettre une carte
 		</button>
 	</div>
 
-	<!-- Search and status filter -->
-	<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-		<div class="flex flex-col sm:flex-row gap-4">
-			<div class="flex-1">
-				<label for="{uid}-search" class="block text-sm font-medium text-foreground-alt mb-1">Rechercher</label>
+	<ListFilters active={data.status ? 1 : 0} results={data.cards.length} {filtered} onreset={showAll}>
+		{#snippet search(id)}
+			<div class="min-w-0 flex-1">
+				<label for="{id}-search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Rechercher</label>
 				<div class="relative">
 					<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
-						id="{uid}-search"
+						id="{id}-search"
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Code, nom ou email…"
-						class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+						class="w-full min-h-11 lg:min-h-0 pl-10 pr-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 					/>
 				</div>
 			</div>
-			<div class="flex-1">
-				<label for="{uid}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
+		{/snippet}
+		{#snippet fields(id)}
+			<div class="min-w-0 lg:flex-1">
+				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Statut</label>
 				<select
-					id="{uid}-status"
+					id="{id}-status"
 					value={data.status}
 					onchange={(event) => list.choose({ status: event.currentTarget.value })}
-					class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+					class="w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 				>
 					{#each statusOptions as option (option.value)}
 						<option value={option.value}>{option.label}</option>
 					{/each}
 				</select>
 			</div>
-		</div>
-		<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+		{/snippet}
+		{#snippet summary()}
 			<p>{data.cards.length} carte{data.cards.length > 1 ? 's' : ''}</p>
-			<ResetFilters shown={filtered} onreset={showAll} />
-		</div>
-	</div>
+		{/snippet}
+	</ListFilters>
 
 	{#if data.cards.length === 0 && filtered}
 		<NoResult onreset={showAll} />
