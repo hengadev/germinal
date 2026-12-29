@@ -7,6 +7,7 @@
 	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import Pages from '#lib/components/admin/Pages.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { balanceToCollect } from '#lib/utils/balance-due.ts';
@@ -186,8 +187,8 @@
 			<p class="text-muted-foreground">Aucune réservation n'a encore été faite</p>
 		</div>
 	{:else}
-		<!-- Table view for desktop: one line per fact, two lines per row. -->
-		<div class="bg-background rounded-lg border border-border-card overflow-x-auto hidden lg:block">
+		<!-- Table view for desktop: one line per fact, two lines per row. From 1280 px: beside the menu, a narrower window keeps the cards. -->
+		<SlidingBox label="Réservations" class="bg-background rounded-lg border border-border-card hidden xl:block">
 			<table class="w-full">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
@@ -272,10 +273,10 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
 
 		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
+		<div class="xl:hidden space-y-4">
 			{#each data.reservations as reservation (reservation.id)}
 				{@const statusBadge = getStatusBadge(reservation.status)}
 				{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
