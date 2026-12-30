@@ -117,7 +117,7 @@
 						<th class="px-3 py-3 xl:px-4">Paiement</th>
 						<th class="px-3 py-3 xl:px-4">Réservation</th>
 						<th class="px-3 py-3 xl:px-4">Statut</th>
-						<th class="px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
+						<th class="w-px px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">

@@ -44,8 +44,8 @@
 <svelte:window onblur={keepKeyboard} />
 
 <Modal bind:isOpen title={email?.subject} description={email?.under} wide>
-	<!-- As high before the email as with it. -->
-	<div class="h-[55dvh] overflow-hidden rounded-lg border border-border-card {body?.html ? 'bg-white' : 'bg-muted'}">
+	<!-- As high before the email as with it, and « Fermer » in sight on a small phone. -->
+	<div class="h-[min(55dvh,calc(100dvh-22rem))] overflow-hidden rounded-lg border border-border-card {body?.html ? 'bg-white' : 'bg-muted'}">
 		{#if body?.html}
 			<iframe
 				bind:this={frame}
@@ -66,14 +66,14 @@
 	</div>
 	<div class="mt-3 flex flex-wrap items-start justify-between gap-3">
 		<!-- For whoever reads with the keyboard alone: the frame above does not take it. -->
-		<details class="min-w-0 flex-1 basis-60 text-sm {body?.html && body.text ? '' : 'invisible'}">
+		<details class="min-w-0 flex-1 basis-36 text-sm max-sm:open:basis-full {body?.html && body.text ? '' : 'invisible'}">
 			<summary class="flex min-h-11 cursor-pointer items-center font-medium text-foreground-alt">Version texte</summary>
 			{@render written(body?.text ?? '', 'rounded-lg border border-border-card bg-muted')}
 		</details>
 		<button
 			type="button"
 			onclick={() => (isOpen = false)}
-			class="min-h-11 rounded-lg border border-border-input px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+			class="ml-auto min-h-11 rounded-lg border border-border-input px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
 		>
 			Fermer
 		</button>

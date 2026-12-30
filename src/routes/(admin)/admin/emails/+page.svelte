@@ -49,11 +49,11 @@
 		const tries = email.tries > 0 ? `${email.tries} essai${email.tries > 1 ? 's' : ''}` : '';
 		const day =
 			email.state === 'sent' ? email.sentAt && `Le ${at(email.sentAt)}` : email.lastAttemptAt && `Dernier essai le ${at(email.lastAttemptAt)}`;
-		return [day, tries].filter(Boolean).join(' · ');
+		return [day, tries].filter(Boolean).join('\u00a0· ');
 	}
 
 	const see = (email: Email, from: HTMLElement) =>
-		viewer?.see({ id: email.id, subject: email.subject, under: `${email.name} · à ${email.recipient} · ${stateOf(email)}` }, from);
+		viewer?.see({ id: email.id, subject: email.subject, under: `${email.name} · à\u00a0${email.recipient} · ${stateOf(email)}` }, from);
 
 	function askAgain({ again, name }: Email, from: HTMLElement) {
 		if (!again) return;
@@ -163,7 +163,8 @@
 	>
 		Voir l’email
 	</button>
-	<RowActions name={named(email)} list="emails" actions={actionsOf(email)} {card} />
+	<!-- On a card too: « Voir l’email » is written, and one line of buttons is enough. -->
+	<RowActions name={named(email)} list="emails" actions={actionsOf(email)} />
 {/snippet}
 
 <div class="container mx-auto px-4 py-4 lg:py-12">
@@ -225,7 +226,7 @@
 						<th class="px-3 py-3 xl:px-4">Email</th>
 						<th class="px-3 py-3 xl:px-4">Pour</th>
 						<th class="px-3 py-3 xl:px-4">Statut</th>
-						<th class="px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
+						<th class="w-px px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
