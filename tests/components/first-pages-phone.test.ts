@@ -163,7 +163,7 @@ describe('the offer to install the app', () => {
 		const block = offer()!;
 		expect(block).toHaveAccessibleName("Installer l'app Admin");
 		expect(block).not.toHaveClass('fixed');
-		expect(block.parentElement).toBe(container.querySelector('.container'));
+		expect(block.parentElement).toBe(container.querySelector('.lg\\:px-8'));
 		expect(block.nextElementSibling).toBeNull();
 		expect(within(block).getByRole('button', { name: 'Comment faire' })).toBeInTheDocument();
 	});
