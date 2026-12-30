@@ -14,7 +14,7 @@
 	import InstallCard from '#lib/components/install/InstallCard.svelte';
 	import { formatAmounts } from '#lib/utils/analytics.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { dateTime, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
+	import { dateTime, wholeHours } from '#lib/utils/french-dates.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -98,7 +98,7 @@
 		{#if data.newDemandes > 0}
 			<a
 				href="/admin/demandes?status=new"
-				class="w-full lg:order-last text-sm font-medium text-foreground inline-flex items-center gap-2 hover:underline underline-offset-4"
+				class="w-full lg:order-last text-sm font-medium text-foreground inline-flex min-h-11 items-center gap-2 hover:underline underline-offset-4"
 			>
 				<ArrowRight size={15} />
 				{data.newDemandes} {data.newDemandes > 1 ? 'nouvelles demandes' : 'nouvelle demande'}
@@ -262,7 +262,7 @@
 								{#if session.titled}
 									{wholeHours(session.sessionTitle)}{' '}· {dateTime(session.startTime, session.timeZone)}
 								{:else}
-									{shortDate(session.startTime, session.timeZone)}
+									{dateTime(session.startTime, session.timeZone)}
 								{/if}
 							</div>
 							<div class="flex items-center justify-between text-xs mb-1.5">
