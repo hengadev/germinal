@@ -129,14 +129,14 @@
     {/if}
 
     <!-- Navigation Items -->
-    <nav class="flex-1 overflow-y-auto py-6 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">
+    <nav class="flex-1 overflow-y-auto py-6 [@media(max-height:800px)]:py-2 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">
         {#each ADMIN_NAV_GROUPS as group, groupIndex (group.label)}
             {#if isCollapsed}
                 {#if groupIndex > 0}
-                    <div class="my-3 mx-3 border-t border-border-card" role="separator"></div>
+                    <div class="my-3 [@media(max-height:800px)]:my-1.5 mx-3 border-t border-border-card" role="separator"></div>
                 {/if}
             {:else}
-                <p class="px-3 {groupIndex > 0 ? 'pt-4' : ''} pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-3 {groupIndex > 0 ? 'pt-4 [@media(max-height:800px)]:pt-2' : ''} pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
             {/if}
             <ul class="space-y-0.5" aria-label={group.label}>
                 {#each group.items as item (item.href)}
@@ -146,8 +146,8 @@
                         <a
                             href={item.href}
                             class="relative flex items-center text-sm font-medium transition-all duration-200 rounded-lg {isCollapsed
-                                ? 'justify-center px-3 py-3 [@media(max-height:800px)]:py-2'
-                                : 'gap-3 px-3 py-2 [@media(max-height:800px)]:py-1.5'} {active
+                                ? 'justify-center px-3 py-3 [@media(max-height:800px)]:py-1.5'
+                                : 'gap-3 px-3 py-2 [@media(max-height:800px)]:py-1'} {active
                                 ? 'bg-foreground text-background hover:bg-foreground/85'
                                 : 'text-foreground-alt hover:text-foreground hover:bg-surface-hover'}"
                             aria-current={active ? "page" : undefined}

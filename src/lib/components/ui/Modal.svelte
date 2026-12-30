@@ -139,6 +139,8 @@
 	.overlay {
 		position: fixed;
 		inset: 0;
+		/* The spacing of the page it is written in (`space-y`) would leave a strip uncovered. */
+		margin: 0;
 		background: rgba(0, 0, 0, 0.5);
 		z-index: 9998;
 		display: flex;
@@ -156,6 +158,7 @@
 
 	.modal {
 		position: fixed;
+		margin: 0;
 		top: 50%;
 		left: 50%;
 		transform: translate(-50%, -50%) translateY(30px);

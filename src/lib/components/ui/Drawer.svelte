@@ -148,6 +148,7 @@
 <style>
 	.overlay {
 		position: fixed;
+		margin: 0;
 		top: 0;
 		left: 0;
 		height: 100%;
@@ -166,6 +167,7 @@
 	.drawer {
 		--border-top-radius: 1rem;
 		position: fixed;
+		margin: 0;
 		bottom: 0;
 		left: 0;
 		width: 100%;
