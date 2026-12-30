@@ -120,7 +120,7 @@
 	<section class="mb-8">
 		<div class="mb-3">
 			<h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-				<CircleAlert size={17} class="text-amber-500" />
+				<CircleAlert size={17} class="shrink-0 text-amber-700 dark:text-amber-300" />
 				Emails non partis
 				<span class="text-sm font-normal text-muted-foreground">({emails.length})</span>
 			</h2>

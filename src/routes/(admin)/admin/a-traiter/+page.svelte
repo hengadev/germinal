@@ -121,9 +121,9 @@
 					<div class="mb-3">
 						<h2 class="text-lg font-semibold text-foreground flex items-center gap-2">
 							{#if group.kind === 'refund_failed' || group.kind === 'gift_card_lost' || group.kind === 'dispute_open'}
-								<AlertTriangle size={17} class="text-red-600" />
+								<AlertTriangle size={17} class="shrink-0 text-red-700 dark:text-red-300" />
 							{:else}
-								<CircleAlert size={17} class="text-amber-500" />
+								<CircleAlert size={17} class="shrink-0 text-amber-700 dark:text-amber-300" />
 							{/if}
 							{group.title}
 							<span class="text-sm font-normal text-muted-foreground">({alerts.length})</span>
@@ -144,7 +144,7 @@
 							</thead>
 							<tbody>
 								{#each alerts as alert (alert.reservationId)}
-									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-400' : ''}">
+									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}">
 										<td class="px-4 py-3 font-semibold whitespace-nowrap">
 											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
 										</td>
@@ -200,7 +200,7 @@
 
 		<!-- Safety net for kinds the page doesn't describe yet (later issues). -->
 		{#each data.alerts.filter((alert) => !knownKinds.has(alert.kind)) as alert (alert.reservationId)}
-			<p class="text-sm text-muted-foreground">
+			<p class="text-sm text-foreground-alt">
 				<a href={alert.href} class="underline">{alert.guestName}</a> — {alert.detail}
 			</p>
 		{/each}
