@@ -168,9 +168,9 @@ describe('« Émettre une carte »', () => {
 	};
 	const date = () => field('Expiration');
 	const fill = async () => {
-		await fireEvent.input(field('Montant (€)'), { target: { value: '50' } });
-		await fireEvent.input(field('Prénom du destinataire'), { target: { value: 'Ines' } });
-		await fireEvent.input(field('Email du destinataire'), { target: { value: 'ines@example.com' } });
+		await fireEvent.input(field('Montant (€) *'), { target: { value: '50' } });
+		await fireEvent.input(field('Prénom du destinataire *'), { target: { value: 'Ines' } });
+		await fireEvent.input(field('Email du destinataire *'), { target: { value: 'ines@example.com' } });
 	};
 	const send = () => fireEvent.submit(date().form!);
 
@@ -183,7 +183,7 @@ describe('« Émettre une carte »', () => {
 		await fireEvent.click(button('Émettre la carte'));
 		await waitFor(() => expect(refusalOf(date())).toHaveTextContent('Choisissez une date à venir.'));
 		expect(received).toHaveLength(0);
-		expect(field('Prénom du destinataire')).toHaveValue('Ines');
+		expect(field('Prénom du destinataire *')).toHaveValue('Ines');
 	});
 
 	it('writes the refusal of the server under the date, the window still filled', async () => {
@@ -193,7 +193,7 @@ describe('« Émettre une carte »', () => {
 		await send();
 		await waitFor(() => expect(refusalOf(date())).toHaveTextContent('Choisissez une date à venir.'));
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
-		expect(field('Email du destinataire')).toHaveValue('ines@example.com');
+		expect(field('Email du destinataire *')).toHaveValue('ines@example.com');
 	});
 
 	it('says when the email leaves', async () => {

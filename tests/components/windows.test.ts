@@ -247,10 +247,10 @@ describe('« Émettre une carte »', () => {
 		await press('Émettre une carte');
 	};
 	const dialog = () => screen.getByRole('dialog', { name: 'Émettre une carte' });
-	const values = () => [field('Montant (€)').value, field('Email du destinataire').value, field('Message').value];
+	const values = () => [field('Montant (€) *').value, field('Email du destinataire *').value, field('Message').value];
 	async function fill() {
-		await fireEvent.input(field('Montant (€)'), { target: { value: '85,50' } });
-		await fireEvent.input(field('Email du destinataire'), { target: { value: 'ines@example.com' } });
+		await fireEvent.input(field('Montant (€) *'), { target: { value: '85,50' } });
+		await fireEvent.input(field('Email du destinataire *'), { target: { value: 'ines@example.com' } });
 		await fireEvent.input(field('Message'), { target: { value: 'Joyeux anniversaire' } });
 	}
 	const typed = ['85,50', 'ines@example.com', 'Joyeux anniversaire'];
