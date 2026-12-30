@@ -165,6 +165,7 @@
 							<button
 								type="button"
 								data-asks="next"
+								aria-label="Prévenir les prochains : {line.event}, {line.day}, {line.meal}"
 								aria-disabled={line.off ? 'true' : undefined}
 								aria-describedby={line.off ? `off-${line.id}` : undefined}
 								onclick={(event) => !line.off && askNext(line, event.currentTarget)}

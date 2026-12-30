@@ -256,7 +256,7 @@ describe('the waiting list', () => {
 		off: 'Aucune place libre.', closed: false, next: [], people: [person('Alice Fontaine')], ...more,
 	});
 	const open = (...lines: object[]) => draw(WaitlistPage, { data: { lines, seatings: [], filters: { session: '', notified: '' } } });
-	const next = () => button('Prévenir les prochains');
+	const next = () => screen.getByRole('button', { name: /^Prévenir les prochains : Table d’hiver, ven\. 22 janv\./ });
 
 	it('names a Seating with its places and its line, and says why nobody can be told', async () => {
 		open(line());

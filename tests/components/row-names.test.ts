@@ -113,7 +113,7 @@ const PAGES: [string, () => unknown, string][] = [
 		'Liste d’attente',
 		() =>
 			draw(Waitlist, {
-				data: { lines: [line('s1', 'Table d’hiver', 'Alice', 'Bruno')], seatings: [], filters: { session: '', notified: '' } }
+				data: { lines: [line('s1', 'Table d’hiver', 'Alice', 'Bruno'), line('s2', 'Printemps', 'Chloé')], seatings: [], filters: { session: '', notified: '' } }
 			}),
 		'Alice'
 	],
