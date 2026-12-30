@@ -63,7 +63,7 @@
     const menuLink = (open: boolean) =>
         `flex items-center px-4 py-2 rounded-lg transition-colors ${
             open
-                ? "bg-foreground font-serif text-xl leading-6 text-background hover:bg-foreground/85"
+                ? "bg-foreground text-base leading-6 font-medium text-background hover:bg-foreground/85"
                 : "text-foreground-alt hover:bg-surface-hover hover:text-foreground"
         }`;
 
@@ -266,7 +266,7 @@
 
         <!-- Au-dessus de la page sur un téléphone ou une tablette. Les boutons de l'en-tête et
              l'état du réseau sont aussi dans la barre latérale : l'une des deux est masquée. -->
-        <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
+        <header class="ink-panel lg:hidden flex-shrink-0 bg-background z-40">
             <div class="flex items-center justify-between gap-3 px-4 py-1.5">
                 <div class="min-w-0">
                     <AppName app="staff" class="h-6 pt-0.5" />

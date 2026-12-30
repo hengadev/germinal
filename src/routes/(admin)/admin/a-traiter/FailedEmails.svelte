@@ -129,9 +129,10 @@
 		</div>
 		<!-- One line an email, the same at every width: which one and to whom, why it did not
 		     leave, then what can be done. -->
-		<ul aria-label="Emails non partis" class="border-t border-foreground/10">
+		<div class="table-frame">
+		<ul aria-label="Emails non partis">
 			{#each emails as email (email.id)}
-				<li class="grid items-start gap-x-5 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_13rem] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_22rem] lg:px-3">
+				<li class="grid items-start gap-x-5 gap-y-1 py-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_13rem] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_22rem]">
 					<div class="min-w-0">
 						<h3 class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{email.name}</h3>
 						{#if email.about}<p class="text-[0.9rem] leading-snug break-words text-muted-foreground">{email.about}</p>{/if}
@@ -146,6 +147,7 @@
 				</li>
 			{/each}
 		</ul>
+		</div>
 	</section>
 {/if}
 

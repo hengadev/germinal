@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { columnsOf } from '#lib/utils/table-head.ts';
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { Search, Users, Download } from '@lucide/svelte';
 	import type { PageData } from './$types';
@@ -41,7 +42,7 @@
 	// A phone: the name over what is known, then what was paid. A computer: the email under the
 	// name, what is known beside it, and the newsletter from 1280 px.
 	const LINE =
-		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_11rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_13rem_11rem]';
+		'relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-muted/50 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_11rem] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_13rem_11rem]';
 
 	const sortOptions: { value: string; label: string }[] = [
 		{ value: 'last-visit', label: 'Dernière visite' },
@@ -89,7 +90,7 @@
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Nom ou email"
-						class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
+						class="w-full min-h-11 rounded-full border border-border-input bg-background py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
 					/>
 				</div>
 			</div>
@@ -137,7 +138,14 @@
 	{:else}
 		<!-- One line a client, the same at every width: who, what is known of their visits, then what
 		     they paid. The whole line leads to their page. A computer adds the email and the newsletter. -->
-		<ul class="border-t border-foreground/10">
+		<div class="table-frame">
+		<div class="table-head {columnsOf(LINE)}" aria-hidden="true">
+			<span>Client</span>
+			<span>Dernière visite</span>
+			<span class="max-xl:hidden">Newsletter</span>
+			<span class="text-right">Payé</span>
+		</div>
+		<ul>
 			{#each data.guests as guest (guest.email)}
 				<li class={LINE}>
 					<p class="min-w-0 text-[1.0625rem] leading-snug font-medium text-foreground">
@@ -149,7 +157,7 @@
 					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground max-lg:hidden" title={guest.email}>{guest.email}</p>
 					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:text-[0.9375rem] lg:whitespace-normal">
 						{#if guest.lastVisit}
-							<span class="note whitespace-nowrap"><span class="max-lg:sr-only">Dernière visite le</span> {shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
+							<span class="note whitespace-nowrap"><span class="sr-only">Dernière visite le</span> {shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
 						{/if}
 						{#if guest.upcoming > 0}<span class="note font-medium whitespace-nowrap text-foreground">{guest.upcoming} à venir</span>{/if}
 						{#if guest.noShows > 0}<span class="note whitespace-nowrap">{guest.noShows} no-show{guest.noShows > 1 ? 's' : ''}</span>{/if}
@@ -159,13 +167,13 @@
 						{#if guest.newsletter === null}
 							<span class="sr-only">Newsletter : jamais inscrit</span>
 						{:else if guest.newsletter.subscribed}
-							Abonné à la newsletter{#if guest.newsletter.since}<span class="block text-[0.9rem]">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
+							Abonné<span class="sr-only"> à la newsletter</span>{#if guest.newsletter.since}<span class="block text-[0.9rem]">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
 						{:else}
-							Désabonné de la newsletter
+							Désabonné<span class="sr-only"> de la newsletter</span>
 						{/if}
 					</p>
 					<p class="col-start-2 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-3 xl:col-start-4">
-						<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums text-foreground">
+						<span class="block text-base leading-snug tabular-nums text-foreground">
 							{#if guest.amounts.length === 0}
 								<span class="sr-only">Rien payé</span>
 							{:else}
@@ -181,6 +189,7 @@
 				</li>
 			{/each}
 		</ul>
+		</div>
 
 		<Pages page={data.page} pageCount={data.pageCount} href={(page) => hrefWith({ page })} />
 	{/if}

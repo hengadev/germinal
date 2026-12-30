@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { columnsOf } from '#lib/utils/table-head.ts';
 	import { requestBadge } from '#lib/utils/status-looks.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { Inbox } from '@lucide/svelte';
@@ -30,7 +31,7 @@
 	// A phone: the name over what is asked, then where it stands. A computer: the email under the
 	// name, and the day it was last changed from 1280 px.
 	const LINE =
-		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_16rem_9rem]';
+		'relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-muted/50 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_16rem_9rem]';
 
 	const fieldClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
@@ -180,7 +181,14 @@
 	{:else}
 		<!-- One line a request, the same at every width: who, what they ask and when, then where it
 		     stands. The name is the link, and the whole line answers to a click. -->
-		<ul class="border-t border-foreground/10">
+		<div class="table-frame">
+		<div class="table-head {columnsOf(LINE)}" aria-hidden="true">
+			<span>Demande</span>
+			<span>Type</span>
+			<span class="max-xl:hidden">Modifiée le</span>
+			<span class="text-right">État</span>
+		</div>
+		<ul>
 			{#each data.demandes as demande (demande.id)}
 				{@const open = demande.status === 'new' || demande.status === 'discussing' || demande.status === 'quote_sent'}
 				<li class={LINE}>
@@ -196,21 +204,18 @@
 						<span class="note lg:block">Reçue le {formatDate(demande.createdAt)}</span>
 					</p>
 					<p class="col-start-3 row-span-2 row-start-1 text-[0.9375rem] text-muted-foreground max-xl:hidden">
-						Modifiée le {formatDate(demande.updatedAt)}
+						<span class="sr-only">Modifiée le{' '}</span>{formatDate(demande.updatedAt)}
 					</p>
 					<!-- What still waits for an answer is in ink; a new one, in bold. -->
-					<p
-						class="col-start-2 row-span-2 row-start-1 text-right text-[0.9375rem] whitespace-nowrap lg:col-start-3 xl:col-start-4 {demande.status === 'new'
-							? 'font-semibold text-foreground'
-							: open
-								? 'text-foreground'
-								: 'text-muted-foreground'}"
-					>
-						{statusLabels[demande.status] ?? demande.status}
+					<p class="col-start-2 row-span-2 row-start-1 text-right lg:col-start-3 xl:col-start-4">
+						<span class="pill {demande.status === 'new' ? 'pill-ink font-semibold' : open ? 'pill-ink' : 'pill-soft'}">
+							{statusLabels[demande.status] ?? demande.status}
+						</span>
 					</p>
 				</li>
 			{/each}
 		</ul>
+		</div>
 	{/if}
 </div>
 

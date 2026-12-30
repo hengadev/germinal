@@ -134,7 +134,14 @@
             </button>
         </div>
     {:else}
-        <ul aria-label="Staff" class="border-t border-foreground/10">
+        <div class="table-frame">
+        <div class="table-head lg:grid-cols-[2.5rem_minmax(0,1fr)_16rem_2.75rem] lg:gap-x-5" aria-hidden="true">
+            <span></span>
+            <span>Nom</span>
+            <span>Rôle</span>
+            <span></span>
+        </div>
+        <ul aria-label="Staff">
             {#each working as staff (staff.id)}
                 <AccountLine
                     account={staff}
@@ -146,6 +153,7 @@
                 />
             {/each}
         </ul>
+        </div>
     {/if}
     {#if !loading && !unread}
         <DeactivatedAccounts accounts={deactivated} list="staff" onback={cameBack} />

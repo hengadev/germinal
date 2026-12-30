@@ -28,7 +28,7 @@
 	const expected = $derived(account.role === list);
 </script>
 
-<li class="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2.5 lg:grid-cols-[2.5rem_minmax(0,1fr)_16rem_auto] lg:gap-x-5 lg:px-3">
+<li class="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 py-3 lg:grid-cols-[2.5rem_minmax(0,1fr)_16rem_2.75rem] lg:gap-x-5">
 	<div class="flex size-10 items-center justify-center self-start rounded-full bg-muted text-sm font-medium text-foreground uppercase" aria-hidden="true">
 		{account.firstName[0]}{account.lastName[0]}
 	</div>

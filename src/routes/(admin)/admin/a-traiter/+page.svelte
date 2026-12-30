@@ -62,7 +62,7 @@
 	// computer: the amount first, then who over why, and the buttons; from 1280 px why has its
 	// column. The last column has one width, so that the others line up from a line to the next.
 	const LINE =
-		'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[7.5rem_minmax(0,1fr)_13rem] xl:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1fr)_22rem] lg:gap-x-5 lg:px-3';
+		'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 py-3 lg:grid-cols-[7.5rem_minmax(0,1fr)_13rem] xl:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1fr)_22rem] lg:gap-x-5';
 </script>
 
 {#snippet afterDetail(alert: Alert)}
@@ -123,7 +123,7 @@
 			{@const alerts = alertsOf(group.kind)}
 			{#if alerts.length > 0}
 				<section class="mb-9">
-					<div class="mb-3 px-1 lg:px-3">
+					<div class="mb-3 px-1">
 						<h2 class="text-lg font-semibold text-foreground flex items-center gap-2">
 							{#if group.kind === 'refund_failed' || group.kind === 'gift_card_lost' || group.kind === 'dispute_open'}
 								<AlertTriangle size={17} class="shrink-0 text-red-700 dark:text-red-300" />
@@ -137,7 +137,8 @@
 					</div>
 					<!-- One line an alert, the same at every width: who and how much, for which Seating,
 					     why, then what can be done. A refund that failed is in red. -->
-					<ul aria-label={group.title} data-alerts class="border-t border-foreground/10">
+					<div class="table-frame">
+					<ul aria-label={group.title} data-alerts>
 						{#each alerts as alert (alert.href)}
 							{@const red = alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}
 							<li class={LINE}>
@@ -165,6 +166,7 @@
 							</li>
 						{/each}
 					</ul>
+					</div>
 				</section>
 			{/if}
 		{/each}

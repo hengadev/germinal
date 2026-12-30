@@ -174,9 +174,10 @@
 {:else}
 	<!-- One line a category, in the order of the site: its name over its English name, how many
 	     talents and whether it shows, then the two arrows that move it and the ⋮. -->
-	<ul aria-label="Catégories" class="border-t border-foreground/10">
+	<div class="table-frame">
+	<ul aria-label="Catégories">
 		{#each categories as category, index (category.id)}
-			<li class="grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-foreground/10 px-1 py-2 lg:gap-x-5 lg:px-3">
+			<li class="grid min-h-16 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 py-2 lg:gap-x-5">
 				<div class="min-w-0">
 					<!-- A heading, in the letters of the titles: a screen reader lists the categories by it. -->
 					<h2 class="truncate text-[1.1875rem] leading-snug text-foreground">{category.displayNameFr}</h2>
@@ -200,6 +201,7 @@
 			</li>
 		{/each}
 	</ul>
+	</div>
 {/if}
 
 {#snippet fields(send: typeof create, of: string, draft: Draft)}

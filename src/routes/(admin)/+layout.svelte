@@ -165,7 +165,7 @@
 
     <!-- Above the page on a phone or a tablet. The menu is in the sidebar too; the theme, in the menu of its account. In an
          Event, its name takes the place: a phone has no height for both. -->
-    <header class="{inEvent ? 'hidden' : 'lg:hidden'} flex-shrink-0 bg-background border-b border-border-card z-40">
+    <header class="ink-panel {inEvent ? 'hidden' : 'lg:hidden'} flex-shrink-0 bg-background z-40">
         <div class="flex items-center justify-between px-4 py-3">
             <AppName app="admin" />
             <div class="flex items-center gap-2">
@@ -175,7 +175,7 @@
                     bind:this={menuButton}
                     onclick={() => (mobileMenuOpen = true)}
                     class="relative p-3 rounded-lg transition-colors {inMenu
-                        ? 'bg-foreground text-background'
+                        ? 'bg-muted text-foreground'
                         : 'text-foreground-alt hover:text-foreground hover:bg-muted'}"
                     aria-label={menuName}
                     aria-current={inMenu ? "true" : undefined}
@@ -219,7 +219,7 @@
 
     <!-- Below it -->
     <nav
-        class="lg:hidden flex-shrink-0 bg-background border-t border-border-card z-50 pb-[env(safe-area-inset-bottom)]"
+        class="ink-panel lg:hidden flex-shrink-0 bg-background z-50 pb-[env(safe-area-inset-bottom)]"
         aria-label="Menu principal"
     >
         <div class="flex items-stretch">
@@ -230,11 +230,11 @@
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     class="relative flex-auto flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
-                        ? 'text-foreground'
-                        : 'text-foreground-alt hover:text-foreground'}"
+                        ? 'font-medium text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'}"
                 >
-                    <item.icon size={20} strokeWidth={2} />
-                    <span class="text-xs font-medium whitespace-nowrap max-[359px]:tracking-tight">{item.shortLabel ?? item.label}</span>
+                    <item.icon size={20} strokeWidth={active ? 2 : 1.6} />
+                    <span class="text-xs whitespace-nowrap max-[359px]:tracking-tight">{item.shortLabel ?? item.label}</span>
                     <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-xs px-1 min-w-4 leading-4" />
                 </a>
             {/each}

@@ -151,9 +151,15 @@
 	{:else}
 		<!-- One line an action, the same at every width: what was done, by whom and when. A phone
 		     puts who and when under the sentence; a computer, beside it. -->
-		<ul aria-label="Journal" class="border-t border-foreground/10">
+		<div class="table-frame">
+		<div class="table-head lg:grid-cols-[minmax(0,1fr)_13rem_10.5rem] lg:gap-x-6" aria-hidden="true">
+			<span>Action</span>
+			<span>Par</span>
+			<span>Date</span>
+		</div>
+		<ul aria-label="Journal">
 			{#each lines as entry (entry.id)}
-				<li class="grid gap-x-6 border-b border-foreground/10 px-1 py-2.5 lg:grid-cols-[minmax(0,1fr)_13rem_10.5rem] lg:items-baseline lg:px-3">
+				<li class="grid gap-x-6 py-3 lg:grid-cols-[minmax(0,1fr)_13rem_10.5rem] lg:items-baseline">
 					<p class="text-[0.9375rem] leading-6 break-words text-foreground">{@render sentence(entry.sentence)}</p>
 					<p class="text-[0.9rem] leading-snug text-muted-foreground lg:text-[0.9375rem]">
 						<span class="lg:hidden">Par</span> {entry.by}<span class="lg:hidden"><span class="mx-[0.45em]" aria-hidden="true">·</span>{dateTime(entry.at, PARIS)}</span>
@@ -162,6 +168,7 @@
 				</li>
 			{/each}
 		</ul>
+		</div>
 
 		<!-- The new lines come above this: the browser must not hold it in view and scroll to it. -->
 		<div class="mt-4 text-center [overflow-anchor:none]">

@@ -155,7 +155,7 @@
 		'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-base text-foreground-alt transition-colors cursor-pointer',
 		'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground',
 		'data-[state=active]:bg-foreground data-[state=active]:text-background',
-		portfolioOnly && 'max-md:flex-auto max-md:px-2 lg:h-13 lg:px-6 lg:font-serif lg:text-[1.4rem]'
+		portfolioOnly && 'max-md:flex-auto max-md:px-2 lg:h-13 lg:px-6 lg:font-medium lg:text-[1.25rem]'
 	);
 
 	// The open tab lives in the page address (issue 011): the hash names
@@ -772,7 +772,7 @@
 		{#if cover}
 			<img src={cover.url} alt="" class="max-lg:hidden row-span-2 h-52 w-full rounded-[6.5rem] bg-muted object-cover" />
 		{/if}
-			<h1 class="font-serif text-[1.375rem] leading-tight max-lg:truncate lg:self-end lg:break-words {headerTitle.length > 24 ? 'editor-title-long' : 'editor-title'}">{headerTitle}</h1>
+			<h1 class="text-[1.375rem] leading-tight max-lg:truncate lg:self-end lg:break-words {headerTitle.length > 24 ? 'editor-title-long' : 'editor-title'}">{headerTitle}</h1>
 			<p class="text-foreground-alt flex items-center max-lg:col-span-full max-lg:h-8 max-lg:gap-x-3.5 max-lg:overflow-hidden max-lg:whitespace-nowrap max-lg:text-sm gap-x-2 order-1 lg:max-xl:relative lg:mt-3 lg:gap-y-2 lg:self-start lg:flex-wrap {newVersion.ready && !needsSaving ? 'max-lg:invisible' : ''}">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->

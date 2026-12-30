@@ -340,7 +340,7 @@
 	<header class="relative flex items-center gap-3 {open ? '' : 'min-h-[3.75rem]'}">
 		{#if party.quantity !== undefined}
 			<p
-				class="shrink-0 text-center font-serif leading-none tabular-nums text-foreground {open
+				class="shrink-0 text-center font-medium leading-none tabular-nums text-foreground {open
 					? 'text-[2.5rem]'
 					: 'w-7 text-[1.7rem]'}"
 			>
@@ -350,7 +350,7 @@
 		<div class="min-w-0 flex-1 py-1.5">
 			<h3
 				class="text-foreground {open
-					? 'font-serif text-2xl leading-tight break-words'
+					? 'text-2xl leading-tight font-medium break-words'
 					: 'text-[1.0625rem] leading-snug font-medium'}"
 			>
 				<!-- The whole line opens it: the button reaches as far as the line does. -->

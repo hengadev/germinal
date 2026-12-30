@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { columnsOf } from '#lib/utils/table-head.ts';
 	import { giftCardBadge } from '#lib/utils/status-looks.ts';
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
@@ -40,7 +41,7 @@
 	// A phone: the code over for whom and until when, then what is left. A computer: the email and
 	// how it was issued beside, and the day it ends from 1280 px.
 	const LINE =
-		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem_12rem]';
+		'relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-muted/50 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem_12rem]';
 
 	// The search and the status are in the address, and the server answers them.
 	const list = listAddress({ typed: ['search'] });
@@ -127,7 +128,7 @@
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Code, nom ou email…"
-						class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
+						class="w-full min-h-11 rounded-full border border-border-input bg-background py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
 					/>
 				</div>
 			</div>
@@ -164,7 +165,14 @@
 		<!-- One line a card, the same at every width: its code and for whom, then what is left on
 		     it and where it stands. The whole line leads to its page. A computer adds the email, how
 		     it was issued and, from 1280 px, the day it ends. -->
-		<ul class="border-t border-foreground/10">
+		<div class="table-frame">
+		<div class="table-head {columnsOf(LINE)}" aria-hidden="true">
+			<span>Carte</span>
+			<span>Destinataire</span>
+			<span class="max-xl:hidden">Expire le</span>
+			<span class="text-right">Solde</span>
+		</div>
+		<ul>
 			{#each data.cards as card (card.id)}
 				{@const state = giftCardState(card)}
 				<li class={LINE}>
@@ -182,7 +190,7 @@
 						<span class="block truncate text-[0.9rem]">{originOf(card)}</span>
 					</p>
 					<p class="col-start-3 row-span-2 row-start-1 text-[0.9375rem] whitespace-nowrap text-muted-foreground max-xl:hidden">
-						Expire le {formatDate(card.expiresAt)}
+						<span class="sr-only">Expire le{' '}</span>{formatDate(card.expiresAt)}
 					</p>
 					<p class="col-start-2 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-3 xl:col-start-4">
 						<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums {state === 'active' ? 'text-foreground' : 'text-muted-foreground'}">
@@ -196,6 +204,7 @@
 				</li>
 			{/each}
 		</ul>
+		</div>
 	{/if}
 </div>
 

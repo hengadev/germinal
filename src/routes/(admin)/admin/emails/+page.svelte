@@ -35,11 +35,11 @@
 
 	// In words: in red when it did not leave, in ink while it waits, quiet once it is over.
 	const TONES = {
-		sent: 'text-muted-foreground',
-		pending: 'font-medium text-foreground',
-		sending: 'font-medium text-foreground',
-		failed: 'font-medium text-red-700 dark:text-red-300',
-		settled: 'text-muted-foreground'
+		sent: 'pill pill-soft',
+		pending: 'pill pill-ink',
+		sending: 'pill pill-ink',
+		failed: 'pill pill-alert',
+		settled: 'pill pill-soft'
 	};
 	const stateOf = (email: Email) => (email.mayHaveLeft ? 'Peut-être parti' : EMAIL_STATES[email.state]);
 
@@ -215,9 +215,16 @@
 	{:else}
 		<!-- One line an email, the same at every width: which one, to whom, what it became, then
 		     « Voir l’email » and the ⋮. A phone puts them one under the other. -->
-		<ul aria-label="Emails" class="border-t border-foreground/10">
+		<div class="table-frame">
+		<div class="table-head lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_13.5rem] lg:gap-x-5" aria-hidden="true">
+			<span>Email</span>
+			<span>Pour</span>
+			<span>État</span>
+			<span></span>
+		</div>
+		<ul aria-label="Emails">
 			{#each data.emails as email (email.id)}
-				<li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_13.5rem] lg:gap-x-5 lg:px-3">
+				<li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 py-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_13.5rem] lg:gap-x-5">
 					<div class="min-w-0 max-lg:col-span-2">
 						<p class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{email.name}</p>
 						<p class="text-[0.9rem] leading-snug break-words text-muted-foreground">{email.subject}</p>
@@ -228,13 +235,14 @@
 						<span class="text-muted-foreground lg:hidden">Pour</span> {@render address(email)}
 					</p>
 					<div class="col-span-2 min-w-0 space-y-0.5 text-[0.9rem] leading-snug lg:col-span-1 lg:col-start-3 lg:row-start-1">
-						<p class={TONES[email.state]}>{stateOf(email)}</p>
+						<p class="pb-0.5"><span class={TONES[email.state]}>{stateOf(email)}</span></p>
 						{@render more(email)}
 						<p class="text-muted-foreground">Écrit le {at(email.createdAt)}</p>
 					</div>
 				</li>
 			{/each}
 		</ul>
+		</div>
 
 		<div class="mt-6">
 			<button

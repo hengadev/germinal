@@ -149,7 +149,7 @@
 				max={expected}
 				bind:value={stepper}
 				required
-				class="h-11 w-12 [appearance:textfield] rounded-full border-0 bg-transparent p-0 text-center font-serif text-3xl tabular-nums text-foreground focus:ring-2 focus:ring-foreground focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+				class="h-11 w-12 [appearance:textfield] rounded-full border-0 bg-transparent p-0 text-center text-3xl font-medium tabular-nums text-foreground focus:ring-2 focus:ring-foreground focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
 			/>
 			<button
 				type="button"

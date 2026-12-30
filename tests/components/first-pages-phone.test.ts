@@ -128,7 +128,7 @@ describe('☰ of the Admin app', () => {
 	it.each(['/admin/a-traiter', '/admin/bilan'])('is lit on %s, which has no place in the bar', (path) => {
 		admin({}, path);
 		expect(burger()).toHaveAttribute('aria-current', 'true');
-		expect(burger()).toHaveClass('bg-foreground');
+		expect(burger()).toHaveClass('bg-muted');
 	});
 
 	it.each(['/admin', '/admin/demandes', '/admin/events/e1'])('is not lit on %s', (path) => {

@@ -241,10 +241,16 @@
 
     <!-- One line a role, the same at every width: its name over how much it is used, what it
          allows, then the ⋮. Its form opens under its line. -->
-    <ul aria-label="Rôles" class="border-t border-foreground/10">
+    <div class="table-frame">
+    <div class="table-head lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_2.75rem] lg:gap-x-5" aria-hidden="true">
+        <span>Rôle</span>
+        <span>Permissions</span>
+        <span></span>
+    </div>
+    <ul aria-label="Rôles">
         {#each activeRoles as role (role.id)}
-            <li class="border-b border-foreground/10">
-                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2.5 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] lg:gap-x-5 lg:px-3">
+            <li>
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-3 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_2.75rem] lg:gap-x-5">
                     <div class="min-w-0">
                         <p class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{role.name}</p>
                         <p class="text-[0.9rem] leading-snug text-muted-foreground">{usage(role)}</p>
@@ -268,11 +274,12 @@
                 {/if}
             </li>
         {:else}
-            <li class="border-b border-foreground/10 px-1 py-8 text-center text-sm text-muted-foreground">
+            <li class="py-8 text-center text-sm text-muted-foreground">
                 Aucun rôle actif. Créez-en un ou restaurez un rôle archivé.
             </li>
         {/each}
     </ul>
+    </div>
 
     {#if archivedRoles.length > 0}
         <div>

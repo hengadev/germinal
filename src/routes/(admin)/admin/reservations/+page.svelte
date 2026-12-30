@@ -4,7 +4,7 @@
 	// line is the same on a phone and on a computer, which has room for the email and the day
 	// of the booking.
 	import { goto } from '$app/navigation';
-	import { Search, Ticket, Download, Gift, Utensils } from '@lucide/svelte';
+	import { Check, Download, Gift, Search, Ticket, Utensils } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
@@ -54,11 +54,12 @@
 		return runs;
 	});
 
-	const TONE = { ink: 'font-medium text-foreground', act: 'font-medium text-red-700 dark:text-red-300', quiet: 'text-muted-foreground' };
+	const PILL = { ink: 'pill pill-ink', act: 'pill pill-alert', quiet: 'pill pill-soft' };
 	// A phone: the number, the name over the meal, the amount. A computer adds the email under
 	// the name, the Event beside it, and the day of the booking from 1280 px.
-	const LINE =
-		'grid min-h-[3.75rem] cursor-pointer grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1.2fr)_11rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1.2fr)_10rem_11rem]';
+	const COLUMNS =
+		'lg:grid-cols-[2.125rem_minmax(0,1.2fr)_minmax(0,1.1fr)_7rem_10.5rem] lg:gap-x-6 xl:grid-cols-[2.125rem_minmax(0,1.2fr)_minmax(0,1.1fr)_7rem_7rem_10.5rem]';
+	const LINE = `grid min-h-16 cursor-pointer grid-cols-[2.125rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-muted/50 ${COLUMNS}`;
 </script>
 
 <svelte:head>
@@ -108,7 +109,7 @@
 						type="text"
 						bind:value={list.typed.q}
 						placeholder="Nom, email, téléphone, n° de réservation, événement"
-						class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
+						class="w-full min-h-11 rounded-full border border-border-input bg-background py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
 					/>
 				</div>
 			</div>
@@ -170,29 +171,39 @@
 			<p class="text-muted-foreground">Aucune réservation n'a encore été faite</p>
 		</div>
 	{:else}
+		<!-- One table for all the days: its head names the columns on a computer, a band names each day. -->
+		<div class="table-frame">
+		<div class="table-head {COLUMNS}" aria-hidden="true">
+			<span></span>
+			<span>Nom</span>
+			<span>Événement</span>
+			<span class="max-xl:hidden">Réservée le</span>
+			<span class="text-right">Montant</span>
+			<span class="text-right">Paiement</span>
+		</div>
 		{#each days as run, i (run.key ?? '')}
 			{@const day = run.key ? data.groups?.[run.key] : null}
 			<!-- The meals to come are first, the closest first; then those that are over, the latest first. -->
 			{#if run.key?.startsWith('past') && !days[i - 1]?.key?.startsWith('past')}
-				<p class="mt-6 px-1 text-sm text-muted-foreground lg:px-3">Repas passés</p>
+				<p class="table-band">Repas passés</p>
 			{/if}
-			<section aria-label={day?.label ?? 'Réservations'} class="mb-2">
+			<section aria-label={day?.label ?? 'Réservations'}>
 				{#if day}
-					<div class="flex flex-wrap items-baseline gap-x-3 px-1 pt-3 pb-1 lg:px-3">
-						<h2 class="text-[1.3rem] leading-tight whitespace-nowrap text-foreground lg:text-[1.5rem]">{day.label}</h2>
-						<p class="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{day.count} réservation{day.count > 1 ? 's' : ''}</p>
+					<div class="table-band justify-between gap-x-3">
+						<h2 class="text-[1.1875rem] leading-tight whitespace-nowrap text-foreground">{day.label}</h2>
+						<p class="font-normal whitespace-nowrap tabular-nums">{day.count} réservation{day.count > 1 ? 's' : ''}</p>
 					</div>
 				{/if}
-				<ul class="border-t border-foreground/10">
+				<ul>
 					{#each run.rows as reservation (reservation.id)}
 						{@const state = lineState(reservation)}
 						{@const dead = reservation.status === 'cancelled' || reservation.status === 'expired'}
 						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 						<li class={LINE} onclick={(event) => openFromRow(event, reservation.id)}>
-							<p class="row-span-2 text-center font-serif text-[1.7rem] leading-none tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
+							<p class="row-span-2 grid size-[2.125rem] place-items-center rounded-full bg-muted text-[0.9375rem] font-medium tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
 								{reservation.quantity}<span class="sr-only">&nbsp;{reservation.quantity === 1 ? 'personne' : 'personnes'}</span>
 							</p>
-							<p class="flex min-w-0 items-center gap-2 text-[1.0625rem] leading-snug font-medium {dead ? 'text-muted-foreground' : 'text-foreground'}">
+							<p class="flex min-w-0 items-center gap-2 text-base leading-snug font-medium {dead ? 'text-muted-foreground' : 'text-foreground'}">
 								<!-- The keyboard opens it by its name; the mouse and the finger, from anywhere in the line. -->
 								<a href="/admin/reservations/{reservation.id}" class="truncate">{reservation.guestName}</a>
 								{#if reservation.dietaryRequirements}
@@ -217,19 +228,22 @@
 								class="col-start-4 row-span-2 row-start-1 text-[0.9375rem] whitespace-nowrap text-muted-foreground max-xl:hidden"
 								title={dateTime(reservation.createdAt, PARIS)}
 							>
-								Réservée le {reservation.bookedOn}
+								<span class="sr-only">Réservée le{' '}</span>{reservation.bookedOn}
 							</p>
-							<p class="col-start-3 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-4 xl:col-start-5">
-								<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
+							<p class="col-start-3 row-span-2 row-start-1 flex flex-col items-end gap-1 whitespace-nowrap lg:col-span-2 lg:col-start-4 lg:grid lg:grid-cols-subgrid lg:items-center lg:justify-items-end lg:gap-y-0 xl:col-start-5">
+								<span class="text-base leading-snug tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
 									{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 								</span>
-								<span class="block text-[0.9rem] leading-snug tabular-nums {TONE[state.tone]}">{state.text}</span>
+								<span class="tabular-nums {dead ? 'pill pill-plain' : PILL[state.tone]}">
+									{#if !dead && state.tone === 'quiet'}<Check size={13} strokeWidth={2} aria-hidden="true" />{/if}{state.text}
+								</span>
 							</p>
 						</li>
 					{/each}
 				</ul>
 			</section>
 		{/each}
+		</div>
 
 		<Pages page={data.page} pageCount={data.pageCount} href={pageHref} />
 	{/if}

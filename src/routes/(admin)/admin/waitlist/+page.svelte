@@ -30,7 +30,7 @@
 	// A phone: the place in the line, who, then what they asked and the buttons under the name.
 	// From 1280 px all of it is on one line.
 	const PERSON =
-		'grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:px-3 xl:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_21rem] xl:gap-x-5 xl:py-2.5';
+		'grid grid-cols-[2.125rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-3 xl:grid-cols-[2.125rem_minmax(0,1fr)_minmax(0,1fr)_23rem] xl:gap-x-5 xl:py-2.5';
 
 	let question = $state<Question>();
 
@@ -162,7 +162,7 @@
 		<div class="space-y-9">
 			{#each data.lines as line (line.id)}
 				<section aria-labelledby="line-{line.id}">
-					<div class="grid gap-x-6 gap-y-3 px-1 pb-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:px-3">
+					<div class="grid gap-x-6 gap-y-3 px-1 pb-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
 						<h2 id="line-{line.id}" class="min-w-0 break-words text-[1.3rem] leading-tight text-foreground lg:text-[1.5rem]">
 							<span>{line.event} · {line.day} · {line.meal}</span>
 							<span class="mt-1 block text-sm leading-snug text-muted-foreground" style="font-family: var(--font-sans)">
@@ -191,10 +191,11 @@
 						</div>
 					</div>
 
-					<ol class="border-t border-foreground/10">
+					<div class="table-frame">
+					<ol>
 						{#each line.people as person (person.id)}
 							<li class={PERSON}>
-								<span class="font-serif text-[1.375rem] leading-none tabular-nums text-foreground">{person.rank ?? ''}</span>
+								<span class="grid size-[2.125rem] place-items-center rounded-full bg-muted text-[0.9375rem] font-medium tabular-nums text-foreground">{person.rank ?? ''}</span>
 								<div class="min-w-0">
 									<h3 class="truncate text-[1.0625rem] leading-snug font-medium text-foreground">{person.name}</h3>
 									<p class="truncate text-[0.9rem] leading-snug text-muted-foreground" title={person.email}>{person.email}</p>
@@ -211,7 +212,7 @@
 									</p>
 									<p class="text-muted-foreground">{person.asked}</p>
 								</div>
-								<div class="col-start-2 flex flex-wrap items-center gap-2 max-xl:pt-1 xl:col-start-auto xl:justify-end">
+								<div class="col-start-2 flex flex-wrap items-center gap-2 max-xl:pt-1 max-sm:col-span-2 max-sm:col-start-1 xl:col-start-auto xl:justify-end">
 									{#if person.state === 'waits' && !line.closed}
 										{#if person.hasRoom}
 											<RowAction
@@ -245,7 +246,7 @@
 											aria-label="Marquer comme prévenue : {person.name}"
 											class={rowButtonClass}
 										>
-											<span>Marquer <span class="max-sm:hidden">comme </span>prévenue</span>
+											<span>Marquer <span class="max-sm:hidden">comme{' '}</span>prévenue</span>
 										</RowAction>
 									{/if}
 									<button
@@ -261,6 +262,7 @@
 							</li>
 						{/each}
 					</ol>
+					</div>
 				</section>
 			{/each}
 		</div>

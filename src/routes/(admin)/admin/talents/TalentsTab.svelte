@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { columnsOf } from '#lib/utils/table-head.ts';
     import { goto } from "$app/navigation";
     import {
         Plus,
@@ -53,7 +54,7 @@
 
     // A phone: the portrait, the name over the role, the ⋮. A computer: the bio beside the name.
     const LINE =
-        "grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.4fr)_auto] lg:gap-x-5 lg:px-3";
+        "grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2 transition-colors hover:bg-muted/50 lg:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.4fr)_2.75rem] lg:gap-x-5";
 
     const nameOf = (talent: Talent) => `${talent.firstName} ${talent.lastName}`;
     const actionsOf = (talent: Talent): RowActionItem[] => [
@@ -103,7 +104,14 @@
     {:else}
     <!-- One line a talent, the same at every width: the portrait, the name over the role and
          whether it is online, then the ⋮. A computer adds the start of the bio. -->
-    <ul aria-label="Talents" class="border-t border-foreground/10">
+    <div class="table-frame">
+    <div class="table-head {columnsOf(LINE)}" aria-hidden="true">
+    	<span></span>
+    	<span>Talent</span>
+    	<span>Présentation</span>
+    	<span></span>
+    </div>
+    <ul aria-label="Talents">
         {#each shown as talent (talent.id)}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <li class={LINE} onclick={(e) => openFromRow(e, talent)}>
@@ -138,6 +146,7 @@
             </li>
         {/each}
     </ul>
+    </div>
     {/if}
 {/if}
 

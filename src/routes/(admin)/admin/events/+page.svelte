@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { columnsOf } from '#lib/utils/table-head.ts';
     import { enhance } from "$app/forms";
     import { goto, refreshAll } from "$app/navigation";
     import {
@@ -165,7 +166,7 @@
  // A phone: the photo, the name over its dates and place, then where it stands, and the ⋮.
  // A computer: where it stands is a column beside the name.
  const LINE =
-     "grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2.5 transition-colors hover:bg-muted/60 lg:grid-cols-[3rem_minmax(0,1fr)_19rem_auto] lg:gap-x-5 lg:px-3";
+     "grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 py-2.5 transition-colors hover:bg-muted/50 lg:grid-cols-[3rem_minmax(0,1fr)_19rem_2.75rem] lg:gap-x-5";
 
  // Draft completeness (issue 013, ADR 0010): each Draft row carries
  // « 3/5 » (checked tabs complete), the tabs still missing something on hover.
@@ -275,9 +276,16 @@
  {#each groups as group (group.key)}
  <section>
  {#if group.title}
- <h2 class="px-1 pb-1.5 text-[1.3rem] leading-tight text-foreground lg:px-3 lg:text-[1.5rem]">{group.title}</h2>
+ <h2 class="px-1 pb-2.5 text-[1.3rem] leading-tight text-foreground lg:text-[1.5rem]">{group.title}</h2>
  {/if}
- <ul class="border-t border-foreground/10">
+ <div class="table-frame">
+ <div class="table-head {columnsOf(LINE)}" aria-hidden="true">
+ 	<span></span>
+ 	<span>Événement</span>
+ 	<span>Où il en est</span>
+ 	<span></span>
+ </div>
+ <ul>
  {#each group.events as event (event.id)}
  {@const stands = data.standings?.[event.id]}
  {@const completeness = event.visibility === 'draft' ? data.completeness[event.id] : null}
@@ -292,7 +300,7 @@
  </div>
  {/if}
  <div class="min-w-0">
- <svelte:element this={group.title ? "h3" : "h2"} class="font-serif text-[1.1875rem] leading-snug font-normal text-foreground">
+ <svelte:element this={group.title ? "h3" : "h2"} class="text-[1.0625rem] leading-snug font-medium text-foreground">
  <a href="/admin/events/{event.id}" class="line-clamp-2 break-words hover:underline lg:line-clamp-1">{adminEventTitle(event)}</a>
  </svelte:element>
  <p class="truncate text-[0.9rem] leading-snug text-muted-foreground">
@@ -332,6 +340,7 @@
  </li>
  {/each}
  </ul>
+ </div>
  </section>
  {/each}
  </div>

@@ -228,7 +228,7 @@
 			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="grid size-11 place-items-center rounded-full sm:bg-background hover:bg-accent cursor-pointer">
 				<ChevronLeft size={18} />
 			</button>
-			<h3 class="min-w-36 text-center font-serif text-[1.3rem] leading-tight whitespace-nowrap sm:min-w-44 sm:text-[1.45rem] lg:text-[1.75rem]" aria-live="polite">{capital(frMonth(year, month))}</h3>
+			<h3 class="min-w-36 text-center text-[1.2rem] leading-tight font-medium whitespace-nowrap sm:min-w-44 sm:text-[1.45rem] lg:text-[1.75rem]" aria-live="polite">{capital(frMonth(year, month))}</h3>
 			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="grid size-11 place-items-center rounded-full sm:bg-background hover:bg-accent cursor-pointer">
 				<ChevronRight size={18} />
 			</button>
@@ -321,7 +321,7 @@
 					}}
 					class="group relative h-11 {label ? 'sm:h-16 xl:h-[4.6rem]' : 'sm:h-13'} rounded-[0.95rem] sm:rounded-[1.15rem] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-1 {cellClass(date)}"
 				>
-					<span class="absolute inset-0 flex items-center justify-center {reserved[date] ? 'pb-3' : ''} {label ? 'sm:items-start sm:justify-start sm:px-2.5 sm:pt-2' : ''} font-serif text-xl leading-none tabular-nums {date === today ? 'underline underline-offset-4' : ''}">
+					<span class="absolute inset-0 flex items-center justify-center {reserved[date] ? 'pb-3' : ''} {label ? 'sm:items-start sm:justify-start sm:px-2.5 sm:pt-2' : ''} text-lg leading-none tabular-nums {date === today ? 'underline underline-offset-4' : ''}">
 						{Number(date.slice(8))}
 					</span>
 					{#if words}

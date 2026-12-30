@@ -118,11 +118,17 @@
    own greys. */
 .back-office {
 	--foreground: hsl(0 0% 7%);
-	--muted: hsl(60 2% 95%);
+	/* Ink on white, warmed by a beige: the blocks, the head of a table, the lines. Bright
+	   colour is left to what has gone wrong or needs an answer. */
+	--muted: hsl(45 20% 95%);
 	--muted-foreground: hsla(0 0% 9% / 0.65);
-	/* Black, white and greys only: colour is left to what has gone wrong or needs an answer. */
-	--accent: hsl(60 2% 92%);
+	--accent: hsl(45 16% 91%);
 	--accent-foreground: hsl(0 0% 7%);
+	/* The frame of a table or of a field, and the line between two rows. */
+	--rule: hsl(45 9% 85%);
+	--hair: hsl(45 10% 91%);
+	--border-input: var(--rule);
+	--border-card: var(--hair);
 	/* Round, where the public site is square: a button or a field of up to 44 px is a pill. */
 	--radius-md: 0.875rem;
 	--radius-lg: 1.375rem;
@@ -137,10 +143,12 @@
 
 .dark .back-office {
 	--foreground: hsl(0 0% 95%);
-	--muted: hsl(0 0% 15%);
+	--muted: hsl(40 5% 15%);
 	--muted-foreground: hsla(0 0% 100% / 0.62);
-	--accent: hsl(0 0% 18%);
+	--accent: hsl(40 5% 19%);
 	--accent-foreground: hsl(0 0% 95%);
+	--rule: hsl(40 5% 26%);
+	--hair: hsl(40 5% 19%);
 }
 
 /* The menu beside a page: ink, whatever the theme. All that is in it follows. */
@@ -161,18 +169,104 @@
 
 /* The titles of the two apps are in the letters of the logo. It has one weight: a heavier one
    would be made up by the browser. Out of any layer, to come before the classes of each title. */
-.back-office :is(h1, h2):not(.font-mono, .font-sans) {
-	font-family: "Gilda Display", serif;
-	font-weight: 400;
-	letter-spacing: 0;
+.back-office :is(h1, h2):not(.font-mono) {
+	font-family: var(--font-sans);
+	letter-spacing: -0.012em;
+}
+.back-office h1:not(.font-mono) {
+	font-weight: 600;
+}
+.back-office h2:not(.font-mono) {
+	font-weight: 500;
 }
 .back-office h1:is(.text-2xl, .text-3xl) {
 	font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
 	line-height: 1.12;
 }
 .back-office h2:is(.text-lg, .text-xl) {
-	font-size: 1.5rem;
+	font-size: 1.3125rem;
 	line-height: 1.2;
+}
+/* A list is a table in a frame: a beige head that names the columns on a computer, a fine line
+   between two rows. The rows keep their own grid; the frame gives them their sides. Out of
+   any layer, to come before the classes of each row. */
+.back-office .table-frame {
+	overflow: hidden;
+	border: 1px solid var(--rule);
+	border-radius: 1.375rem;
+	background: var(--background);
+}
+.back-office .table-frame :is(ul, ol) {
+	border-top: 0;
+}
+.back-office .table-frame :is(ul, ol) > li {
+	border-bottom: 1px solid var(--hair);
+	padding-inline: 0.875rem;
+}
+/* The last line would double the frame's: it is cut off with it. */
+.back-office .table-frame > :last-child {
+	margin-bottom: -1px;
+}
+.back-office .table-head,
+.back-office .table-band {
+	align-items: center;
+	min-height: 2.875rem;
+	padding-inline: 0.875rem;
+	border-bottom: 1px solid var(--hair);
+	background: var(--muted);
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: color-mix(in srgb, var(--foreground) 68%, transparent);
+}
+/* The head names the columns: a phone has none. A band names a group of rows, at every width. */
+.back-office .table-head {
+	display: none;
+}
+.back-office .table-band {
+	display: flex;
+	min-height: 2.625rem;
+	background: color-mix(in srgb, var(--muted) 60%, var(--background));
+}
+@media (min-width: 64rem) {
+	.back-office .table-head {
+		display: grid;
+	}
+	.back-office .table-frame :is(ul, ol) > li,
+	.back-office .table-head,
+	.back-office .table-band {
+		padding-inline: 1.375rem;
+	}
+}
+/* The state of a row, in a small pill: a line around what is still to do, beige once done. */
+.back-office .pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	height: 1.625rem;
+	padding-inline: 0.7rem;
+	border-radius: 999px;
+	font-size: 0.84rem;
+	line-height: 1;
+	white-space: nowrap;
+}
+.back-office .pill-ink {
+	border: 1px solid var(--foreground);
+	color: var(--foreground);
+}
+.back-office .pill-alert {
+	border: 1px solid currentColor;
+	color: var(--color-red-700);
+}
+.dark .back-office .pill-alert {
+	color: var(--color-red-300);
+}
+.back-office .pill-soft {
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+.back-office .pill-plain {
+	padding-inline: 0;
+	color: var(--muted-foreground);
 }
 /* In a pill, the text starts after the curve. */
 .back-office :is(input, select).px-3 {

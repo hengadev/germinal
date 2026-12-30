@@ -145,7 +145,7 @@
                             <!-- Words alone; reduced, the menu has room for the drawings only. -->
                             {#if isCollapsed}<item.icon size={20} strokeWidth={active ? 2 : 1.5} />{/if}
                             {#if !isCollapsed}
-                                <span class={active ? 'font-serif text-xl leading-6' : 'text-base leading-6'}>{item.label}</span>
+                                <span class={active ? 'text-base leading-6 font-medium' : 'text-base leading-6'}>{item.label}</span>
                                 <NavBadge count={badge} class="ml-auto text-xs px-2 py-0.5 min-w-5" />
                             {:else}
                                 <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 right-1.5 text-xs px-1 min-w-4 leading-4" />

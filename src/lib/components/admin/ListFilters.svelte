@@ -46,14 +46,14 @@
 	);
 </script>
 
-<div class="mb-4 lg:mb-6 {card ? 'lg:rounded-lg lg:border lg:border-border-card lg:bg-background lg:p-4' : ''}">
+<div class="mb-3 lg:mb-4">
 	<div class="flex items-center gap-3 lg:flex-wrap lg:items-end lg:gap-4">
 		{@render search?.(`${uid}-bar`)}
 		<button
 			type="button"
 			onclick={() => (open = true)}
 			aria-haspopup="dialog"
-			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-muted px-4 text-base text-foreground transition-colors hover:bg-accent lg:hidden"
+			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-border-input bg-background px-4 text-base text-foreground transition-colors hover:bg-muted lg:hidden"
 		>
 			<SlidersHorizontal size={16} aria-hidden="true" />
 			{active > 0 ? `Filtres (${active})` : 'Filtres'}
