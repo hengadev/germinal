@@ -21,6 +21,7 @@ describe('normalizeSocialLink', () => {
 
 	it('refuses a javascript: or any other scheme, so the schema refuses it too', () => {
 		expect(normalizeSocialLink('website', 'javascript:alert(1)')).toBe('javascript:alert(1)');
+		expect(normalizeSocialLink('instagram', 'camille')).toBe('camille');
 		expect(normalizeSocialLink('website', 'data:text/html,hi')).toBe('data:text/html,hi');
 		expect(normalizeSocialLink('website', 'HTTPS://ok.example')).toBe('HTTPS://ok.example');
 	});

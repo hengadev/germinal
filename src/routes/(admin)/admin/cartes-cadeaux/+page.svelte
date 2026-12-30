@@ -236,9 +236,10 @@
 
 <Modal bind:isOpen={issueOpen} title="Émettre une carte" description="L'email de la carte part au destinataire dès l'émission." wide>
 	<form action="?/issue" method="post" use:enhance={issue.enhance}>
+		<p class="mb-4 text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 			<div>
-				<label for="{uid}-amount" class="block text-sm font-medium text-foreground-alt mb-1">Montant (€)</label>
+				<label for="{uid}-amount" class="block text-sm font-medium text-foreground-alt mb-1">Montant (€) <span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span></label>
 				<AmountField
 					id="{uid}-amount"
 					name="amount"
@@ -271,16 +272,16 @@
 			</div>
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label for="{uid}-recipientFirstName" class="block text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire</label>
+					<label for="{uid}-recipientFirstName" class="block text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire <span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span></label>
 					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 				<div>
-					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom </label>
+					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom</label>
 					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" bind:value={draft.recipientLastName} maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 			</div>
 			<div>
-				<label for="{uid}-recipientEmail" class="block text-sm font-medium text-foreground-alt mb-1">Email du destinataire</label>
+				<label for="{uid}-recipientEmail" class="block text-sm font-medium text-foreground-alt mb-1">Email du destinataire <span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span></label>
 				<input
 					id="{uid}-recipientEmail"
 					type="email"

@@ -107,7 +107,7 @@
 </script>
 
 <svelte:head>
-	<title>Modifier le talent · Germinal Admin</title>
+	<title>{data.talent.firstName} {data.talent.lastName} · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
@@ -127,8 +127,7 @@
 			<form
 				method="POST"
 				use:enhance={save.enhance}
-				onkeyup={({ key, target }) =>
-				key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
+				onkeyup={({ key, target }) => key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
 				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
 			>
 				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>

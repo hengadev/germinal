@@ -426,7 +426,7 @@
 		<!-- Max redemptions -->
 		<div>
 			<label for="promo-max" class="block text-sm font-medium text-foreground-alt mb-1">
-				Utilisations max 
+				Utilisations max
 			</label>
 			<input
 				id="promo-max"
@@ -443,7 +443,7 @@
 		<!-- Expiry date -->
 		<div>
 			<label for="promo-expires" class="block text-sm font-medium text-foreground-alt mb-1">
-				Date d'expiration 
+				Date d'expiration
 			</label>
 			<input
 				id="promo-expires"

@@ -68,9 +68,9 @@ export function normalizeSocialLink(key: SocialLinkKey, raw: string): string {
 		return host ? `${host}${handle[1]}` : raw;
 	}
 
-	// A path or a space is not an address to complete.
+	// Neither a path nor a word alone is an address to complete.
 	if (!/^[a-z0-9]/i.test(value)) return raw;
 
 	const candidate = `https://${value}`;
-	return isHttpUrl(candidate) ? candidate : raw;
+	return isHttpUrl(candidate) && new URL(candidate).hostname.includes('.') ? candidate : raw;
 }
