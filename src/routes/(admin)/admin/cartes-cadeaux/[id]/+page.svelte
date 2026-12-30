@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { giftCardBadge } from '#lib/utils/status-looks.ts';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { dateTime, PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
@@ -43,9 +44,7 @@
 
 	const signedAmount = (cents: number) => `${cents < 0 ? '−' : '+'}${formatCurrency(Math.abs(cents), 'EUR', 'fr-FR')}`;
 
-	const statusLabel = $derived(
-		{ cancelled: 'Annulée', expired: 'Expirée', used_up: 'Épuisée', active: 'Active' }[giftCardState(card)]
-	);
+	const statusLabel = $derived(giftCardBadge(giftCardState(card)).text);
 
 	// « Prolonger » : one year after the last day, or after today when it has passed, prefilled
 	// and editable.

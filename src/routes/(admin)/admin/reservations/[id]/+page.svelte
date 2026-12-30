@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { paymentLabel, reservationBadge } from '#lib/utils/status-looks.ts';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import { Calendar, Clock, MapPin, CheckCircle2, ExternalLink, XCircle, MailCheck, Gift, BadgeCheck } from '@lucide/svelte';
 	import GuestDetails from '#lib/components/admin/GuestDetails.svelte';
@@ -82,44 +83,16 @@
 		).then((url) => (qrCodeUrl = url));
 	});
 
-	// Get status badge
+	const ICON: Record<string, typeof CheckCircle2> = {
+		confirmed: CheckCircle2,
+		pending: Clock
+	};
+
 	function getStatusBadge(status: string) {
-		switch (status) {
-			case 'confirmed':
-				return { text: 'Confirmée', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300', icon: CheckCircle2 };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300', icon: Clock };
-			case 'cancelled':
-				return { text: 'Annulée', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300', icon: null };
-			case 'expired':
-				return { text: 'Expirée', class: 'bg-muted text-foreground-alt', icon: null };
-			default:
-				return { text: status, class: 'bg-muted text-foreground-alt', icon: null };
-		}
+		return { ...reservationBadge(status), icon: ICON[status] ?? null };
 	}
 
 	let statusBadge = $derived(getStatusBadge(data.reservation.status));
-
-	// Payment status label (payment statuses use snake_case internally,
-	// e.g. "partially_refunded" — map to readable French labels)
-	function getPaymentStatusLabel(status: string) {
-		switch (status) {
-			case 'succeeded':
-				return 'Payé';
-			case 'pending':
-				return 'En attente';
-			case 'processing':
-				return 'En cours';
-			case 'failed':
-				return 'Échoué';
-			case 'refunded':
-				return 'Remboursé';
-			case 'partially_refunded':
-				return 'Partiellement remboursé';
-			default:
-				return status;
-		}
-	}
 
 	// Total / Deposit / Balance of the Reservation (Comp: all zero). The
 	// Balance is null when the booking was cancelled or expired: nothing to
@@ -286,14 +259,14 @@
 	<title>{guestName} — Réservation {reference} | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<!-- Header -->
 	<BackLink href="/admin/reservations" />
 	<div class="mb-8">
 		<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-					<h1 class="min-w-0 text-3xl lg:text-4xl font-bold break-words">
+					<h1 class="text-2xl font-semibold text-foreground min-w-0 break-words">
 						{#if data.guestKey}
 							<a href="/admin/clients/{data.guestKey}" class="inline-block py-1 underline decoration-1 underline-offset-4 hover:decoration-2">{guestName}</a>
 						{:else}
@@ -514,7 +487,7 @@
 						{#if data.reservation.payment}
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Statut</span>
-								<span class="font-medium text-foreground">{getPaymentStatusLabel(data.reservation.payment.status)}</span>
+								<span class="font-medium text-foreground">{paymentLabel(data.reservation.payment.status, data.reservation.status)}</span>
 							</div>
 							<div class="flex items-center justify-between">
 								<span class="text-foreground-alt">Montant payé en ligne{paymentWay === 'online' ? '' : ' (acompte)'}</span>

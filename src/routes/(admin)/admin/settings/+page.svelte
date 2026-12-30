@@ -214,11 +214,11 @@
     <title>Paramètres | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="min-h-screen bg-muted">
-    <div class="container mx-auto px-4 py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+    <div>
         <div class="max-w-2xl mx-auto grid gap-8">
             <div>
-                <h1 class="text-2xl font-bold">Paramètres du site</h1>
+                <h1 class="text-2xl font-semibold text-foreground">Paramètres du site</h1>
                 <p class="text-muted-foreground mt-1 text-sm">Configurez les médias de la page d'accueil, l'adresse expéditeur des emails, les cartes cadeaux et le mode maintenance.</p>
             </div>
 

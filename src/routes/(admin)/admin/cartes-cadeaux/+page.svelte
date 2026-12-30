@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { giftCardBadge } from '#lib/utils/status-looks.ts';
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -39,12 +40,9 @@
 
 	const originOf = (card: PageData['cards'][number]) => (card.origin === 'admin' ? 'Émise à la main' : 'Achat en ligne');
 
-	function cardStatus(card: PageData['cards'][number]): { label: string; classes: string } {
-		const state = giftCardState(card);
-		return {
-			label: { cancelled: 'Annulée', expired: 'Expirée', used_up: 'Épuisée', active: 'Active' }[state],
-			classes: state === 'active' ? 'bg-foreground/10 text-foreground' : 'bg-muted text-muted-foreground'
-		};
+	function cardStatus(card: PageData['cards'][number]) {
+		const badge = giftCardBadge(giftCardState(card));
+		return { label: badge.text, classes: badge.class };
 	}
 
 	// The search and the status are in the address, and the server answers them.

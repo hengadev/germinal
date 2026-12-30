@@ -93,7 +93,7 @@
  <BackLink href="/admin/talents" />
  <div class="flex items-start gap-3 mb-8">
   <div>
-  <h1 class="text-3xl lg:text-4xl font-bold mb-2">Ajouter un talent</h1>
+  <h1 class="text-2xl font-semibold text-foreground mb-2">Ajouter un talent</h1>
   <p class="text-muted-foreground">Remplissez les détails pour ajouter un nouveau talent</p>
   </div>
  </div>

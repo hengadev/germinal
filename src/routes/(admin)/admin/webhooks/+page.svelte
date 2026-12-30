@@ -92,10 +92,10 @@
 	{/if}
 {/snippet}
 
-<div class="container mx-auto px-4 py-4 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<BackLink href="/admin/settings" />
 	<div class="mb-6 lg:mb-8">
-		<h1 class="mb-2 text-3xl font-bold lg:text-4xl">Journal technique des paiements</h1>
+		<h1 class="text-2xl font-semibold text-foreground mb-2">Journal technique des paiements</h1>
 		<p class="max-w-prose text-sm text-foreground-alt lg:text-base">
 			Les paiements pour lesquels Stripe n’a pas encore répondu à l’application. Un client qui n’a pas fini de payer, ou qui a renoncé, y est
 			aussi.

@@ -53,10 +53,10 @@
 	<title>Tableau de bord | Germinal Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<div class="flex flex-wrap items-center justify-between gap-4 mb-8">
 		<div>
-			<h1 class="text-3xl lg:text-4xl font-bold mb-1">Tableau de bord</h1>
+			<h1 class="text-2xl font-semibold text-foreground mb-1">Tableau de bord</h1>
 			<p class="text-muted-foreground">Activité récente et aperçu de vos événements</p>
 		</div>
 

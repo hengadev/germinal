@@ -88,9 +88,9 @@
 			>{:else}{part.text}{/if}{/each}
 {/snippet}
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-2">Journal d’audit</h1>
+		<h1 class="text-2xl font-semibold text-foreground mb-2">Journal d’audit</h1>
 		<p class="text-muted-foreground">
 			Qui a fait quoi dans l’admin et l’app Staff.
 		</p>
