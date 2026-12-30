@@ -316,7 +316,7 @@
             case 'done':
                 return { class: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300', icon: CheckCircle2, label: 'Terminé' };
             case 'in_progress':
-                return { class: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300', icon: Clock, label: 'En cours' };
+                return { class: 'bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300', icon: Clock, label: 'En cours' };
             case 'pending':
                 return { class: 'bg-muted text-foreground-alt', icon: Circle, label: 'À faire' };
             default:

@@ -42,7 +42,7 @@
 	let filtered = $derived(Boolean(statusFilter || seatingFilter || searchQuery));
 	const showAll = () => list.clear('status', 'seating');
 
-const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
+	const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
 		confirmed: CheckCircle2,
 		pending: Clock,
 		cancelled: XCircle,

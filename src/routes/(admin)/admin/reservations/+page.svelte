@@ -41,7 +41,7 @@
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 	const thClass = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
 
-const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
+	const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
 		confirmed: CheckCircle2,
 		pending: Clock,
 		cancelled: XCircle,

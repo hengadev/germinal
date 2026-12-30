@@ -66,7 +66,7 @@
 
 {#snippet star()}<span class="text-red-700 dark:text-red-300">*</span>{/snippet}
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8 max-w-2xl mx-auto">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8 max-w-2xl">
 	<BackLink href="/admin/reservations" />
 	<div class="flex items-start gap-3 mb-8">
 		<div class="flex-1 min-w-0">
