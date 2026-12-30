@@ -23,6 +23,9 @@ export default defineConfig({
 		// causes TRUNCATE races.  Unit tests are fast enough that sequential
 		// execution is not a meaningful slowdown.
 		fileParallelism: false,
+		// Some tests draw the whole event editor and use it: 3 s on a computer, more
+		// than the 5 s given by default on the machines of GitHub.
+		testTimeout: 20_000,
 
 		projects: [
 			{ extends: true, test: { name: 'unit', exclude: ['tests/components/**'] } },
