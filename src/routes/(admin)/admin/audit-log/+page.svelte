@@ -6,7 +6,6 @@
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { JOURNAL_TYPES, type JournalEntry, type Part } from '#lib/utils/journal.ts';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -88,9 +87,9 @@
 			>{:else}{part.text}{/if}{/each}
 {/snippet}
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-	<div class="mb-8">
-		<h1 class="text-2xl font-semibold text-foreground mb-2">Journal d’audit</h1>
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+	<div class="mb-2 lg:mb-8">
+		<h1 class="text-2xl font-semibold text-foreground lg:mb-2">Journal d’audit</h1>
 		<p class="text-muted-foreground">
 			Qui a fait quoi dans l’admin et l’app Staff.
 		</p>
@@ -140,8 +139,8 @@
 	{#if lines.length === 0 && data.filtered}
 		<NoResult onreset={showAll} />
 	{:else if lines.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<ScrollText size={48} class="mx-auto mb-4 text-muted-foreground" />
+		<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+			<ScrollText size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">
 				Aucune entrée d'audit
 			</h2>
@@ -150,40 +149,16 @@
 			</p>
 		</div>
 	{:else}
-		<!-- Table view for desktop -->
-		<SlidingBox label="Journal" class="bg-background rounded-lg border border-border-card hidden lg:block">
-			<table class="w-full">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Action
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Par
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Date
-						</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border-card">
-					{#each lines as entry (entry.id)}
-						<tr class="hover:bg-muted transition-colors">
-							<td class="px-6 py-4 text-sm text-foreground break-words">{@render sentence(entry.sentence)}</td>
-							<td class="px-6 py-4 text-sm text-foreground">{entry.by}</td>
-							<td class="px-6 py-4 text-sm text-foreground-alt whitespace-nowrap">{dateTime(entry.at, PARIS)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</SlidingBox>
-
-		<!-- Card view for mobile -->
-		<ul class="lg:hidden space-y-4">
+		<!-- One line an action, the same at every width: what was done, by whom and when. A phone
+		     puts who and when under the sentence; a computer, beside it. -->
+		<ul aria-label="Journal" class="border-t border-foreground/10">
 			{#each lines as entry (entry.id)}
-				<li class="bg-background rounded-lg border border-border-card p-4">
-					<p class="text-sm leading-6 text-foreground break-words">{@render sentence(entry.sentence)}</p>
-					<p class="mt-3 text-xs text-foreground-alt">Par {entry.by} · {dateTime(entry.at, PARIS)}</p>
+				<li class="grid gap-x-6 border-b border-foreground/10 px-1 py-2.5 lg:grid-cols-[minmax(0,1fr)_13rem_10.5rem] lg:items-baseline lg:px-3">
+					<p class="text-[0.9375rem] leading-6 break-words text-foreground">{@render sentence(entry.sentence)}</p>
+					<p class="text-[0.9rem] leading-snug text-muted-foreground lg:text-[0.9375rem]">
+						<span class="lg:hidden">Par</span> {entry.by}<span class="lg:hidden"><span class="mx-[0.45em]" aria-hidden="true">·</span>{dateTime(entry.at, PARIS)}</span>
+					</p>
+					<p class="text-[0.9rem] leading-snug whitespace-nowrap text-muted-foreground max-lg:hidden">{dateTime(entry.at, PARIS)}</p>
 				</li>
 			{/each}
 		</ul>
@@ -196,7 +171,7 @@
 					busy={more.busy}
 					doing="Chargement…"
 					onclick={showMore}
-					class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-muted"
+					class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-muted px-5 text-sm font-medium text-foreground hover:bg-foreground/10"
 				>
 					Afficher plus
 				</SendButton>

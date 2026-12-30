@@ -1,4 +1,4 @@
-<!-- « Comptes désactivés (2) », folded, under the table of Équipe > Staff and of Équipe > Admin. -->
+<!-- « Comptes désactivés (2) », folded, under the list of Équipe > Staff and of Équipe > Admin. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { ChevronRight } from '@lucide/svelte';
@@ -34,18 +34,18 @@
 </script>
 
 {#if accounts.length > 0}
-	<details class="group rounded-lg border border-border-card bg-background">
-		<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-6 py-3 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+	<details class="group rounded-[1.375rem] bg-muted">
+		<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-foreground lg:px-5 [&::-webkit-details-marker]:hidden">
 			<ChevronRight size={16} class="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
 			Comptes désactivés ({accounts.length})
 		</summary>
-		<ul class="divide-y divide-border-card border-t border-border-card">
+		<ul class="divide-y divide-foreground/10 border-t border-foreground/10">
 			{#each accounts as account (account.id)}
-				<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4">
+				<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 lg:px-5">
 					<div class="min-w-0">
-						<p class="text-sm font-medium text-foreground">{account.firstName} {account.lastName}</p>
-						<p class="text-xs text-foreground-alt break-all">{account.email}</p>
-						<p class="text-xs text-foreground-alt">Désactivé le {dayInWords(account.deactivatedAt!)}</p>
+						<p class="text-[1.0625rem] leading-snug font-medium text-foreground">{account.firstName} {account.lastName}</p>
+						<p class="text-[0.9rem] leading-snug text-muted-foreground break-all">{account.email}</p>
+						<p class="text-[0.9rem] leading-snug text-muted-foreground">Désactivé le {dayInWords(account.deactivatedAt!)}</p>
 					</div>
 					<SendButton
 						type="button"
@@ -55,7 +55,7 @@
 						data-asks="reactivate"
 						onclick={(event) => reactivate(account, event.currentTarget)}
 						aria-label="{reactivateName(account, list)} : {account.firstName} {account.lastName}"
-						class="min-h-11 px-4 py-2 border border-border-input text-sm font-medium text-foreground rounded-lg hover:bg-muted transition-colors"
+						class="min-h-11 rounded-full bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/10"
 					>
 						{reactivateName(account, list)}
 					</SendButton>

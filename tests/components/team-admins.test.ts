@@ -33,9 +33,10 @@ const readings = () => server.mock.calls.filter(([, init]) => !init?.method).len
 let answer: () => Response;
 let accounts: TeamAccount[];
 
-// Each account is drawn twice, in the table and as a card: CSS shows one of them.
-const table = () => within(screen.getByRole('table'));
-const row = (name: string) => table().getByText(new RegExp(`^${name} Lambert`)).closest('tr')!;
+// One line an account, the same on a phone and on a computer.
+const LIST = /^(Administrateurs|Staff)$/;
+const table = () => within(screen.getByRole('list', { name: LIST }));
+const row = (name: string) => table().getByText(new RegExp(`^${name} Lambert`)).closest('li')!;
 const menuOf = (name: string) => within(row(name)).getByRole('button', { name: menuName(`${name} Lambert`) });
 const dialog = () => within(screen.getByRole('dialog'));
 const press = (name: string | RegExp, where: { getByRole: typeof screen.getByRole } = screen) => fireEvent.click(where.getByRole('button', { name }));
@@ -54,12 +55,12 @@ describe('Équipe, Admin', () => {
 		answer = () => Response.json({ success: 'Invitation envoyée à noe@example.com' });
 		accounts = [account('me', 'Demo'), account('noe', 'Noé', { invitation: 'expired' }), account('ines', 'Inès'), account('max', 'Max', { invitation: 'waiting' })];
 		render(WithToasts, { component: AdminTab, currentUserId: 'me' });
-		await screen.findByRole('table');
+		await screen.findByRole('list', { name: LIST });
 	});
 
 	it('says whose invitation waits or is too old, in words and next to the name, and nothing for the others', async () => {
-		expect(row('Noé').cells[0]).toHaveTextContent('Invitation expirée');
-		expect(row('Max').cells[0]).toHaveTextContent('Invitation en attente');
+		expect(row('Noé')).toHaveTextContent('Invitation expirée');
+		expect(row('Max')).toHaveTextContent('Invitation en attente');
 		expect(row('Inès')).not.toHaveTextContent('Invitation');
 		for (const name of ['Noé', 'Max']) expect(within(row(name)).getByRole('button', { name: /^Renvoyer l’invitation : / })).toBeVisible();
 		await openMenu(menuOf('Noé'));
@@ -173,11 +174,11 @@ describe('Équipe, Staff: what an account goes through', () => {
 		);
 	});
 
-	it('the deactivated accounts are folded under the table, with the day, and are not in it', async () => {
+	it('the deactivated accounts are folded under the list, with the day, and are not in it', async () => {
 		await open(staff('nora', 'Nora'), asleep('theo', 'Théo', 'staff'), asleep('omar', 'Omar', null));
 		expect(folded()).not.toHaveAttribute('open');
 		expect(folded()!.querySelector('summary')).toHaveTextContent('Comptes désactivés (2)');
-		expect(screen.getAllByRole('row')).toHaveLength(2);
+		expect(table().getAllByRole('listitem')).toHaveLength(1);
 		const [theo, omar] = folded()!.querySelectorAll('li');
 		expect(theo).toHaveTextContent('Théo Lambert theo@example.com Désactivé le 25 décembre Réactiver');
 		expect(omar.querySelector('button')).toHaveTextContent(/^Réactiver comme staff$/);
@@ -188,7 +189,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 		expect(folded()).toBeUndefined();
 	});
 
-	it('« Réactiver » brings the account back in the table, and offers a link', async () => {
+	it('« Réactiver » brings the account back in the list, and offers a link', async () => {
 		await open(asleep('theo', 'Théo', 'staff'));
 		await fireEvent.click(folded()!.querySelector('summary')!);
 		accounts = [staff('theo', 'Théo')];
@@ -292,33 +293,32 @@ describe.each([
 	});
 });
 
-describe('Équipe, on a phone', () => {
+describe('the line of an account', () => {
 	const longest = account('1', 'Marie-Antoinette-Joséphine', { phone: null, invitation: 'expired' });
-	const cardOf = async () => within(await screen.findByRole('article', { name: /^Marie-Antoinette-Joséphine Lambert/ }));
+	const lineOf = async (name: RegExp) => (await screen.findByText(name)).closest('li')!;
 	beforeEach(() => {
 		server.mockImplementation(async () => Response.json([longest, account('me', 'Demo')]));
 		vi.stubGlobal('fetch', server);
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('says on a card what the row says, with the actions written in full', async () => {
+	it('says who, how to reach them, the role and the day, what the account waits for, and its actions in the ⋮', async () => {
 		render(WithToasts, { component: StaffTab, textMessages: true });
-		const card = await cardOf();
-		expect(card.getAllByRole('term').map((term) => [term.textContent!.trim(), term.nextElementSibling!.textContent!.trim()])).toEqual([
-			['Rôle', 'Administrateur'],
-			['Créé le', expect.stringMatching(/\d{4}$/)]
-		]);
-		expect(card.getByText(longest.email)).toBeInTheDocument();
-		expect(card.getByText('Invitation expirée')).toBeInTheDocument();
-		expect(card.getByRole('button', { name: /^Renvoyer l’invitation : / })).toBeInTheDocument();
-		expect(card.getByRole('button', { name: /^Modifier / })).toHaveTextContent('Modifier');
-		expect(card.getByRole('button', { name: /^Désactiver / })).toHaveTextContent('Désactiver');
+		const line = await lineOf(/^Marie-Antoinette-Joséphine Lambert/);
+		expect(line.textContent!.replace(/\s+/g, ' ')).toMatch(/Administrateur Créé le \d+ \S+ \d{4}/);
+		expect(within(line).getByText(longest.email)).toBeInTheDocument();
+		expect(within(line).getByText('Invitation expirée')).toBeInTheDocument();
+		expect(within(line).getByRole('button', { name: /^Renvoyer l’invitation : / })).toBeInTheDocument();
+		await openMenu(within(line).getByRole('button', { name: menuName('Marie-Antoinette-Joséphine Lambert') }));
+		expect(menuItems().map((item) => item.textContent!.trim())).toEqual(['Modifier', 'Désactiver']);
 	});
 
-	it('writes « Réinitialiser le mot de passe », and does not offer to deactivate oneself', async () => {
+	it('says « (vous) » on one’s own, offers « Réinitialiser le mot de passe », and refuses to deactivate it', async () => {
 		render(WithToasts, { component: AdminTab, currentUserId: 'me' });
-		const mine = within(await screen.findByRole('article', { name: 'Demo Lambert (vous)' }));
-		expect(mine.getByRole('button', { name: /^Réinitialiser le mot de passe/ })).toHaveTextContent('Réinitialiser le mot de passe');
-		expect(mine.queryByRole('button', { name: /^Désactiver/ })).toBeNull();
+		const mine = await lineOf(/^Demo Lambert/);
+		expect(mine).toHaveTextContent('Demo Lambert (vous)');
+		await openMenu(within(mine).getByRole('button', { name: menuName('Demo Lambert') }));
+		expect(menuItem('Réinitialiser le mot de passe')).not.toHaveAttribute('aria-disabled');
+		expect(menuItem('Désactiver')).toHaveAttribute('aria-disabled', 'true');
 	});
 });

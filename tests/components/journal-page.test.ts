@@ -19,10 +19,10 @@ const links = (name: string) => screen.queryAllByRole('link', { name: `Réservat
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the page of the Journal', () => {
-	it('says the same sentence in the table and in the cards of a phone, with « Par »', () => {
+	it('says the sentence once on a line, with « Par » and the day', () => {
 		render(JournalPage, { data: data() });
-		expect(links('Alice')).toHaveLength(2);
-		expect(screen.getByRole('columnheader', { name: 'Par' })).toBeTruthy();
+		expect(links('Alice')).toHaveLength(1);
+		expect(screen.queryByRole('table')).toBeNull();
 		expect(screen.getByRole('listitem').textContent).toContain('Réservation d’Alice annulée');
 		expect(screen.getByRole('listitem').textContent).toContain('Par Camille Roy');
 	});
@@ -35,9 +35,9 @@ describe('the page of the Journal', () => {
 		expect(snapshots.get('admin-journal-lines')!.capture()).toBeNull();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Afficher plus' }));
-		await waitFor(() => expect(links('Élise')).toHaveLength(2));
+		await waitFor(() => expect(links('Élise')).toHaveLength(1));
 		expect(fetched.mock.calls[0][0]).toBe('/api/admin/audit-log?par=&type=argent&apres=cursor-a');
-		expect(links('Alice')).toHaveLength(2);
+		expect(links('Alice')).toHaveLength(1);
 		expect(screen.queryByRole('button', { name: 'Afficher plus' })).toBeNull();
 		await waitFor(() => expect(document.activeElement?.textContent).toBe('Tout est affiché.'));
 
@@ -56,7 +56,7 @@ describe('the page of the Journal', () => {
 			window: 400,
 		});
 		await tick();
-		expect(links('Élise')).toHaveLength(2);
+		expect(links('Élise')).toHaveLength(1);
 		await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 400));
 	});
 });

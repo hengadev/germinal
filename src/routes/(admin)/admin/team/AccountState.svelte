@@ -1,6 +1,6 @@
 <!--
-	Under a name: what the account is waiting for, in words, and the button for it. On a phone the
-	other actions are out of sight, at the end of the table.
+	Under a name: what the account is waiting for, in words, and the button for it. The other actions
+	are in the ⋮ of the line.
 -->
 <script lang="ts">
 	import type { TeamAccount } from '#lib/utils/team-account.ts';
@@ -18,7 +18,7 @@
 </script>
 
 {#if account.invitation || isBack}
-	<p class="mt-1 text-xs {expired ? 'text-amber-700 dark:text-amber-400' : 'text-foreground-alt'}">
+	<p class="mt-0.5 text-[0.9rem] leading-snug {expired ? 'font-medium text-foreground' : 'text-muted-foreground'}">
 		{account.invitation ? (expired ? 'Invitation expirée' : 'Invitation en attente') : 'Compte réactivé'}
 	</p>
 	<button
@@ -26,7 +26,7 @@
 		data-asks="account-invitation"
 		aria-label="{account.invitation ? 'Renvoyer l’invitation' : 'Renvoyer un lien'} : {account.firstName} {account.lastName}"
 		onclick={onlink}
-		class="min-h-11 text-xs font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-fine:min-h-6"
+		class="min-h-11 text-[0.9rem] font-medium text-foreground underline underline-offset-4 hover:no-underline pointer-fine:min-h-6"
 	>
 		{account.invitation ? 'Renvoyer l’invitation' : 'Renvoyer un lien'}
 	</button>

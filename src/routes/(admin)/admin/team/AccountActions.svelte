@@ -1,4 +1,4 @@
-<!-- What can be done with an account of Équipe > Staff and Équipe > Admin, on its row or its card. -->
+<!-- What can be done with an account of Équipe > Staff and Équipe > Admin, on its line. -->
 <script lang="ts">
 	import { Key, Pencil, UserX } from '@lucide/svelte';
 	import type { RowActionItem } from '#lib/components/admin/row-actions.ts';
@@ -14,10 +14,9 @@
 		onlink: Press;
 		/** Without it, « Désactiver » cannot be done: it is one's own account. */
 		ondeactivate?: Press;
-		card?: boolean;
 	}
 
-	let { account, list, onedit, onlink, ondeactivate, card = false }: Props = $props();
+	let { account, list, onedit, onlink, ondeactivate }: Props = $props();
 
 	const name = $derived(`${account.firstName} ${account.lastName}`);
 	const actions = $derived<RowActionItem[]>([
@@ -30,4 +29,4 @@
 	]);
 </script>
 
-<RowActions {name} list="team-{list}" {actions} {card} />
+<RowActions {name} list="team-{list}" {actions} />

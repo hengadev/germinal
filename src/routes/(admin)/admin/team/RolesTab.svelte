@@ -10,9 +10,6 @@
     import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import SendButton from "#lib/components/admin/SendButton.svelte";
     import SendProblem from "#lib/components/admin/SendProblem.svelte";
-    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
-    import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
-    import { wideScreen } from "#lib/utils/wide-screen.svelte.ts";
     import { isAdrift, takeInRow } from "#lib/actions/focus-back.ts";
     import { sending } from "#lib/utils/sending.svelte.ts";
     import PermissionList from "#lib/components/admin/PermissionList.svelte";
@@ -35,8 +32,6 @@
     let { form, roles }: Props = $props();
 
     const toast = getToastContext();
-    // The form of a role is under its row, or under its card: one of the two is drawn.
-    const wide = wideScreen();
 
     const activeRoles = $derived(roles.filter((r) => !r.archivedAt));
     const archivedRoles = $derived(roles.filter((r) => r.archivedAt));
@@ -149,22 +144,8 @@
     ];
 </script>
 
-{#snippet permissionBadges(role: StaffRoleRow)}
-    <div class="flex flex-wrap gap-1">
-        {#if role.permissions.length === 0}
-            <span class="text-sm text-muted-foreground">Aucune permission</span>
-        {:else}
-            {#each role.permissions as perm (perm)}
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-primary/10 text-primary">
-                    {STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}
-                </span>
-            {/each}
-        {/if}
-    </div>
-{/snippet}
-
-{#snippet editForm(role: StaffRoleRow, place: string)}
-    <form method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="space-y-4 p-4 sm:p-6 {place}">
+{#snippet editForm(role: StaffRoleRow)}
+    <form method="POST" action="?/updateStaffRole" use:enhance={edit.enhance} class="space-y-4 p-4 sm:p-6">
         <input type="hidden" name="id" value={role.id} />
         <div>
             <label for="edit-role-name-{role.id}" class="block text-sm font-medium text-foreground mb-2">Nom du rôle</label>
@@ -200,8 +181,8 @@
 {/snippet}
 
 <div class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
             <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du Staff</h2>
             <p class="text-sm text-muted-foreground">
                 Un rôle dit ce qu’une personne peut faire. On le choisit en l’ajoutant à un événement.
@@ -209,10 +190,10 @@
         </div>
         <button
             onclick={(event) => { opener = event.currentTarget; showCreateForm = !showCreateForm; editingId = null; create.clear(); }}
-            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
+            class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-foreground/85 max-sm:w-11 max-sm:px-0"
         >
-            <Plus size={18} />
-            <span>Nouveau rôle</span>
+            <Plus size={18} aria-hidden="true" />
+            <span class="whitespace-nowrap max-sm:sr-only">Nouveau rôle</span>
         </button>
     </div>
 
@@ -221,7 +202,7 @@
             method="POST"
             action="?/createStaffRole"
             use:enhance={create.enhance}
-            class="bg-background border border-border-card rounded-lg p-6 space-y-4"
+            class="space-y-4 rounded-[1.625rem] bg-muted p-5 sm:p-6"
         >
             <h3 class="text-md font-semibold">Créer un rôle</h3>
             <div>
@@ -258,93 +239,52 @@
         </form>
     {/if}
 
-    {#if wide.current !== false}
-    <!-- `@container`: the width of what is seen, for the form under a row. -->
-    <SlidingBox label="Rôles" class="hidden lg:block bg-background border border-border-card rounded-lg" scrollerClass="@container">
-        <table class="w-full">
-            <thead class="bg-muted border-b border-border-card">
-                <tr>
-                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Rôle</th>
-                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Permissions</th>
-                    <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">Utilisation</th>
-                    <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-border-card">
-                {#each activeRoles as role (role.id)}
-                    <tr class="hover:bg-muted/50 transition-colors">
-                        <td class="px-4 xl:px-6 py-4 text-sm font-medium text-foreground align-top">{role.name}</td>
-                        <td class="px-4 xl:px-6 py-4 align-top">
-                            {@render permissionBadges(role)}
-                        </td>
-                        <td class="px-4 xl:px-6 py-4 text-sm text-foreground-alt whitespace-nowrap align-top">{usage(role)}</td>
-                        <td class="px-4 xl:px-6 py-4 align-top">
-                            <RowActions name={role.name} list="roles" actions={actionsOf(role)} />
-                        </td>
-                    </tr>
-                    {#if editingId === role.id && wide.current}
-                        <tr class="bg-muted/30">
-                            <td colspan="4" class="p-0">
-                                {@render editForm(role, "sticky left-0 w-[100cqw]")}
-                            </td>
-                        </tr>
-                    {/if}
-                {:else}
-                    <tr>
-                        <td colspan="4" class="px-6 py-8 text-center text-sm text-muted-foreground">
-                            Aucun rôle actif. Créez-en un ou restaurez un rôle archivé.
-                        </td>
-                    </tr>
-                {/each}
-            </tbody>
-        </table>
-    </SlidingBox>
-    {/if}
-    {#if wide.current !== true}
-        <div class="space-y-3 lg:hidden">
-            {#each activeRoles as role (role.id)}
-                <div>
-                    {#snippet permissions()}
-                        {@render permissionBadges(role)}
-                    {/snippet}
-                    <ValuesCard
-                        title={role.name}
-                        level={3}
-                        values={[
-                            { name: "Permissions", value: permissions, wide: true },
-                            { name: "Utilisation", value: usage(role), wide: true },
-                        ]}
-                    >
-                        {#snippet actions()}
-                            <RowActions card name={role.name} list="roles" actions={actionsOf(role)} />
-                        {/snippet}
-                    </ValuesCard>
-                    {#if editingId === role.id && wide.current === false}
-                        <div class="mt-1 rounded-lg border border-border-card bg-muted/30">
-                            {@render editForm(role, "")}
-                        </div>
-                    {/if}
+    <!-- One line a role, the same at every width: its name over how much it is used, what it
+         allows, then the ⋮. Its form opens under its line. -->
+    <ul aria-label="Rôles" class="border-t border-foreground/10">
+        {#each activeRoles as role (role.id)}
+            <li class="border-b border-foreground/10">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2.5 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] lg:gap-x-5 lg:px-3">
+                    <div class="min-w-0">
+                        <p class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{role.name}</p>
+                        <p class="text-[0.9rem] leading-snug text-muted-foreground">{usage(role)}</p>
+                    </div>
+                    <p class="col-start-1 text-[0.9rem] leading-snug text-muted-foreground max-lg:pt-1 lg:col-start-2 lg:row-start-1 lg:text-[0.9375rem]">
+                        {#each role.permissions as perm (perm)}
+                            <!-- A space after each: a line breaks between two permissions, never inside one. -->
+                            <span class="note whitespace-nowrap">{STAFF_PERMISSION_LABELS_FR[perm as StaffPermission] ?? perm}</span>{' '}
+                        {:else}
+                            Aucune permission
+                        {/each}
+                    </p>
+                    <div class="col-start-2 row-start-1 -mr-2 self-start lg:col-start-3">
+                        <RowActions name={role.name} list="roles" actions={actionsOf(role)} />
+                    </div>
                 </div>
-            {:else}
-                <p class="rounded-lg border border-border-card bg-background p-4 text-center text-sm text-muted-foreground">
-                    Aucun rôle actif. Créez-en un ou restaurez un rôle archivé.
-                </p>
-            {/each}
-        </div>
-    {/if}
+                {#if editingId === role.id}
+                    <div class="mb-3 rounded-[1.375rem] bg-muted">
+                        {@render editForm(role)}
+                    </div>
+                {/if}
+            </li>
+        {:else}
+            <li class="border-b border-foreground/10 px-1 py-8 text-center text-sm text-muted-foreground">
+                Aucun rôle actif. Créez-en un ou restaurez un rôle archivé.
+            </li>
+        {/each}
+    </ul>
 
     {#if archivedRoles.length > 0}
         <div>
             <h3 class="text-md font-semibold mb-3">Rôles archivés</h3>
-            <div class="bg-background border border-border-card rounded-lg divide-y divide-border-card">
+            <div class="divide-y divide-foreground/10 rounded-[1.375rem] bg-muted">
                 {#each archivedRoles as role (role.id)}
-                    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 xl:px-6">
-                        <div>
-                            <p class="text-sm font-medium text-muted-foreground">{role.name}</p>
-                            <p class="text-xs text-foreground-alt">{usage(role)}</p>
+                    <div class="flex items-center justify-between gap-3 px-4 py-2.5 lg:px-5">
+                        <div class="min-w-0">
+                            <p class="text-[1.0625rem] leading-snug font-medium break-words text-muted-foreground">{role.name}</p>
+                            <p class="text-[0.9rem] leading-snug text-muted-foreground">{usage(role)}</p>
                         </div>
                         <RowActions
-                            card={wide.current === false}
                             name={role.name}
                             list="roles-archived"
                             actions={archivedActionsOf(role)}
@@ -357,3 +297,12 @@
 </div>
 
 <Question bind:this={question} />
+
+<style>
+    /* A dot between two things a role allows. */
+    .note:not(:last-child)::after {
+        content: '·';
+        margin-inline: 0.45em 0.2em;
+        color: var(--muted-foreground);
+    }
+</style>

@@ -16,7 +16,7 @@ const role = (id: string, name: string, more: object = {}) => ({
 });
 const roles = [role('a', 'Accueil'), role('b', 'Bar'), role('c', 'Cuisine', { assignmentCount: 2, peopleCount: 1 })];
 
-const menu = (name: string) => within(screen.getByRole('table')).getByRole('button', { name: menuName(name) });
+const menu = (name: string) => within(screen.getByRole('list', { name: 'Rôles' })).getByRole('button', { name: menuName(name) });
 const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 const item = menuItem;
 

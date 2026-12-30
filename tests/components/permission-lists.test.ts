@@ -134,7 +134,7 @@ describe('Rôles, who uses a role', () => {
 		role({ id: 'c', name: 'Salle' }),
 		role({ id: 'd', name: 'Ancien', assignmentCount: 3, peopleCount: 1, archivedAt: new Date() }),
 	];
-	const line = (name: string) => screen.getByText(name).closest('tr')!;
+	const line = (name: string) => screen.getByText(name).closest('li')!;
 
 	beforeEach(() => {
 		render(WithToasts, { component: RolesTab, roles });

@@ -1,16 +1,12 @@
 <script lang="ts">
-	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
     import { onMount } from 'svelte';
     import { Loader2, Plus, UserX } from "@lucide/svelte";
     import type { ActionData } from "./$types";
     import ListNotLoaded from "#lib/components/admin/ListNotLoaded.svelte";
     import Question from "#lib/components/admin/Question.svelte";
-    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
-    import ValuesCard from "#lib/components/admin/ValuesCard.svelte";
     import { readList, STAFF_NOT_LOADED } from "#lib/utils/read-list.ts";
     import type { SleepingAccount, TeamAccount } from "#lib/utils/team-account.ts";
-    import AccountActions from "./AccountActions.svelte";
-    import AccountState from "./AccountState.svelte";
+    import AccountLine from "./AccountLine.svelte";
     import DeactivatedAccounts from "./DeactivatedAccounts.svelte";
     import EditAccount from "./EditAccount.svelte";
     import NewAccount from "./NewAccount.svelte";
@@ -80,22 +76,21 @@
             from,
         );
 
-    const formatDate = (date: Date | string) => shortDate(new Date(date), PARIS);
 </script>
 
 <div class="space-y-6">
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+    <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
             <h2 class="text-2xl font-semibold">Membres du Staff</h2>
             <p class="text-muted-foreground">Gérer les comptes et accès du Staff</p>
         </div>
         <button
             onclick={() => (showCreateForm = true)}
-            class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
+            class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-foreground/85 max-sm:w-11 max-sm:px-0"
         >
-            <Plus size={18} />
-            <span>Ajouter un membre du Staff</span>
+            <Plus size={18} aria-hidden="true" />
+            <span class="whitespace-nowrap max-sm:sr-only">Ajouter un membre du Staff</span>
         </button>
     </div>
 
@@ -115,129 +110,42 @@
 
     <!-- Staff List -->
     {#if loading}
-        <div class="bg-background border border-border-card rounded-lg p-8 text-center">
+        <div class="rounded-[1.625rem] bg-muted p-8 text-center">
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
             <p class="text-muted-foreground mt-4">Chargement du Staff...</p>
         </div>
     {:else if unread}
-        <div class="bg-background border border-border-card rounded-lg p-8">
+        <div class="rounded-[1.625rem] bg-muted p-8">
             <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadStaff(true)} class="justify-center" />
         </div>
     {:else if working.length === 0}
-        <div class="bg-background border border-border-card rounded-lg p-8 text-center">
-            <UserX size={48} class="mx-auto text-muted-foreground mb-4" />
+        <div class="rounded-[1.625rem] bg-muted p-8 text-center">
+            <UserX size={40} strokeWidth={1.5} class="mx-auto text-muted-foreground mb-4" />
             <h3 class="text-lg font-semibold text-foreground mb-2">Aucun membre du Staff</h3>
             <p class="text-muted-foreground mb-4">
                 Créez des comptes Staff pour donner accès au portail Staff aux membres de l'équipe.
             </p>
             <button
                 onclick={() => (showCreateForm = true)}
-                class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
+                class="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:opacity-90"
             >
                 <Plus size={18} />
                 <span>Ajouter le premier membre du Staff</span>
             </button>
         </div>
     {:else}
-        <SlidingBox label="Staff" class="hidden lg:block bg-background border border-border-card rounded-lg">
-                <table class="w-full">
-                    <thead class="bg-muted border-b border-border-card">
-                        <tr>
-                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
-                                Membre du Staff
-                            </th>
-                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
-                                Rôle
-                            </th>
-                            <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">
-                                Créé le
-                            </th>
-                            <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border-card">
-                        {#each working as staff (staff.id)}
-                            <tr class="hover:bg-muted/50 transition-colors">
-                                <td class="px-4 xl:px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center">
-                                            <span class="text-xs font-semibold text-primary uppercase">
-                                                {staff.firstName[0]}{staff.lastName[0]}
-                                            </span>
-                                        </div>
-                                        <div>
-                                            <p class="text-sm font-medium text-foreground">{staff.firstName} {staff.lastName}</p>
-                                            <p class="text-xs text-muted-foreground">{staff.email}</p>
-                                            {#if staff.phone}
-                                                <p class="text-xs text-muted-foreground">{staff.phone}</p>
-                                            {/if}
-                                            <AccountState
-                                                account={staff}
-                                                isBack={back.includes(staff.id)}
-                                                onlink={(event) => askForLink(staff, event.currentTarget)}
-                                            />
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-4 xl:px-6 py-4">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground-alt">
-                                        {staff.role === 'staff' ? 'Staff' : 'Administrateur'}
-                                    </span>
-                                </td>
-                                <td class="px-4 xl:px-6 py-4 whitespace-nowrap">
-                                    <p class="text-sm text-muted-foreground">{formatDate(staff.createdAt)}</p>
-                                </td>
-                                <td class="px-4 xl:px-6 py-4">
-                                    <AccountActions
-                                        account={staff}
-                                        list="staff"
-                                        onedit={(from) => editor?.open(staff, from)}
-                                        onlink={(from) => askForLink(staff, from)}
-                                        ondeactivate={(from) =>
-                                            question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), from)}
-                                    />
-                                </td>
-                            </tr>
-                        {/each}
-                    </tbody>
-                </table>
-        </SlidingBox>
-        <div class="space-y-3 lg:hidden">
+        <ul aria-label="Staff" class="border-t border-foreground/10">
             {#each working as staff (staff.id)}
-                <ValuesCard
-                    title="{staff.firstName} {staff.lastName}"
-                    level={3}
-                    values={[
-                        { name: "Rôle", value: staff.role === 'staff' ? 'Staff' : 'Administrateur' },
-                        { name: "Créé le", value: formatDate(staff.createdAt) },
-                    ]}
-                >
-                    {#snippet under()}
-                        <p class="text-sm text-foreground-alt break-all">{staff.email}</p>
-                        {#if staff.phone}
-                            <p class="text-sm text-foreground-alt">{staff.phone}</p>
-                        {/if}
-                        <AccountState
-                            account={staff}
-                            isBack={back.includes(staff.id)}
-                            onlink={(event) => askForLink(staff, event.currentTarget)}
-                        />
-                    {/snippet}
-                    {#snippet actions()}
-                        <AccountActions
-                            card
-                            account={staff}
-                            list="staff"
-                            onedit={(from) => editor?.open(staff, from)}
-                            onlink={(from) => askForLink(staff, from)}
-                            ondeactivate={(from) => question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), from)}
-                        />
-                    {/snippet}
-                </ValuesCard>
+                <AccountLine
+                    account={staff}
+                    list="staff"
+                    isBack={back.includes(staff.id)}
+                    onedit={(from) => editor?.open(staff, from)}
+                    onlink={(from) => askForLink(staff, from)}
+                    ondeactivate={(from) => question?.ask(askDeactivate("staff", staff, () => loadStaff(true)), from)}
+                />
             {/each}
-        </div>
+        </ul>
     {/if}
     {#if !loading && !unread}
         <DeactivatedAccounts accounts={deactivated} list="staff" onback={cameBack} />

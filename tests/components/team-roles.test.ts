@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TeamPage from '../../src/routes/(admin)/admin/team/+page.svelte';
 import RolesTab from '../../src/routes/(admin)/admin/team/RolesTab.svelte';
 import WithToasts from './WithToasts.svelte';
-import { choose } from './row-menu.ts';
+import { choose, menuItems, openMenu } from './row-menu.ts';
 import { accept, refuse } from './app-forms.ts';
 import { refreshAll } from './app-navigation.ts';
 import { alertsShown } from './alerts.ts';
@@ -96,33 +96,29 @@ describe('Équipe, when the roles do not come', () => {
 	});
 });
 
-describe('Équipe, Rôles on a phone', () => {
+describe('the line of a role', () => {
 	const long = 'Responsable de l’accueil des invités du soir et du vestiaire';
 	const used = { id: 'long', name: long, permissions: [], archivedAt: null, assignmentCount: 12345, peopleCount: 3 };
-	beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false })));
-	afterEach(() => vi.unstubAllGlobals());
-	const card = (name: string) => within(screen.getByRole('article', { name }));
+	const line = (name: string) => screen.getByText(name).closest('li')!;
 
-	it('says the name, the permissions and the use on a card, with the actions written in full', () => {
+	it('says the name, the use and the permissions, with its actions behind the ⋮', async () => {
 		render(WithToasts, { component: RolesTab, roles: [used, roles[0]] });
 
 		expect(screen.queryByRole('table')).toBeNull();
-		expect(card(long).getAllByRole('term').map((term) => [term.textContent!.trim(), term.nextElementSibling!.textContent!.trim()])).toEqual([
-			['Permissions', 'Aucune permission'],
-			['Utilisation', 'Utilisé 12345 fois']
-		]);
-		expect(card(long).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Modifier', 'Archiver']);
-		// Three: behind the ⋮.
-		expect(card('Porte').getByRole('button')).toHaveAccessibleName('Actions pour Porte');
-		// One form for « Archiver », not one in the table and one on the card.
+		expect(line(long).textContent!.replace(/\s+/g, ' ').trim()).toBe(`${long} Utilisé 12345 fois Aucune permission`);
+		expect(within(line(long)).getByRole('button')).toHaveAccessibleName(`Actions pour ${long}`);
+		await openMenu(within(line(long)).getByRole('button'));
+		expect(menuItems().map((item) => item.textContent!.trim())).toEqual(['Modifier', 'Archiver']);
+		// One form for « Archiver », not one for each width.
 		expect(document.querySelectorAll('form')).toHaveLength(1);
 	});
 
-	it('opens the form of a role once, under its card', async () => {
+	it('opens the form of a role once, under its line', async () => {
 		render(WithToasts, { component: RolesTab, roles: [used] });
-		await fireEvent.click(card(long).getByRole('button', { name: `Modifier le rôle ${long}` }));
+		await choose(within(line(long)).getByRole('button'), 'Modifier');
 
 		expect(screen.getAllByLabelText('Nom du rôle')).toHaveLength(1);
 		expect(screen.getByLabelText('Nom du rôle')).toHaveValue(long);
+		expect(line(long)).toContainElement(screen.getByLabelText('Nom du rôle'));
 	});
 });

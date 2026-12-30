@@ -39,10 +39,10 @@
     <title>Équipe · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-    <div class="mb-8">
-        <h1 class="text-2xl font-semibold text-foreground mb-2">Équipe</h1>
-        <p class="text-muted-foreground">Les personnes qui se connectent : Staff, administrateurs et rôles</p>
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+    <div class="mb-2 lg:mb-8">
+        <h1 class="text-2xl font-semibold text-foreground lg:mb-2">Équipe</h1>
+        <p class="text-muted-foreground max-lg:hidden">Les personnes qui se connectent : Staff, administrateurs et rôles</p>
     </div>
 
     <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "staff" ? "" : onglet })} class="space-y-4">
@@ -59,17 +59,17 @@
             {/each}
         </TabsList>
 
-        <TabsContent value="staff" class="py-6 lg:px-6">
+        <TabsContent value="staff" class="py-3 lg:px-6 lg:py-6">
             <StaffTab bind:this={staffTab} {form} textMessages={data.textMessages} onelsewhere={(id) => adminTab?.welcomeBack(id)} />
         </TabsContent>
-        <TabsContent value="admin" class="py-6 lg:px-6">
+        <TabsContent value="admin" class="py-3 lg:px-6 lg:py-6">
             <AdminTab bind:this={adminTab} {form} currentUserId={data.currentUserId} onelsewhere={(id) => staffTab?.welcomeBack(id)} />
         </TabsContent>
-        <TabsContent value="roles" class="py-6 lg:px-6">
+        <TabsContent value="roles" class="py-3 lg:px-6 lg:py-6">
             {#if data.staffRoles}
                 <RolesTab {form} roles={data.staffRoles} />
             {:else}
-                <div class="bg-background border border-border-card rounded-lg p-8">
+                <div class="rounded-[1.625rem] bg-muted p-8">
                     <ListNotLoaded text={ROLES_NOT_LOADED} retry={() => refreshAll()} class="justify-center" />
                 </div>
             {/if}
