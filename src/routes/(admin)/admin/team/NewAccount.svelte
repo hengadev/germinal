@@ -65,7 +65,7 @@
 </script>
 
 <div class="bg-background border border-border-card rounded-lg p-6">
-	<h3 class="text-lg font-semibold mb-4">{list === 'staff' ? 'Créer un nouveau compte staff' : 'Créer un nouveau compte admin'}</h3>
+	<h3 class="text-lg font-semibold mb-4">{list === 'staff' ? 'Créer un nouveau compte Staff' : 'Créer un nouveau compte admin'}</h3>
 
 	<form onsubmit={submit} novalidate>
 		<AccountFields bind:this={fields} bind:typed send={create} askPhone={list === 'staff'} forTexts={inviteMethod === 'sms'} />

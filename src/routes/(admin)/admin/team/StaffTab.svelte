@@ -88,14 +88,14 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h2 class="text-2xl font-semibold">Membres du Staff</h2>
-            <p class="text-muted-foreground">Gérer les comptes et accès du staff</p>
+            <p class="text-muted-foreground">Gérer les comptes et accès du Staff</p>
         </div>
         <button
             onclick={() => (showCreateForm = true)}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
-            <span>Ajouter un membre du staff</span>
+            <span>Ajouter un membre du Staff</span>
         </button>
     </div>
 
@@ -117,7 +117,7 @@
     {#if loading}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
-            <p class="text-muted-foreground mt-4">Chargement du staff...</p>
+            <p class="text-muted-foreground mt-4">Chargement du Staff...</p>
         </div>
     {:else if unread}
         <div class="bg-background border border-border-card rounded-lg p-8">
@@ -126,16 +126,16 @@
     {:else if working.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <UserX size={48} class="mx-auto text-muted-foreground mb-4" />
-            <h3 class="text-lg font-semibold text-foreground mb-2">Aucun membre du staff</h3>
+            <h3 class="text-lg font-semibold text-foreground mb-2">Aucun membre du Staff</h3>
             <p class="text-muted-foreground mb-4">
-                Créez des comptes staff pour donner accès au portail staff aux membres de l'équipe.
+                Créez des comptes Staff pour donner accès au portail Staff aux membres de l'équipe.
             </p>
             <button
                 onclick={() => (showCreateForm = true)}
                 class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
             >
                 <Plus size={18} />
-                <span>Ajouter le premier membre du staff</span>
+                <span>Ajouter le premier membre du Staff</span>
             </button>
         </div>
     {:else}
@@ -144,7 +144,7 @@
                     <thead class="bg-muted border-b border-border-card">
                         <tr>
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
-                                Membre du staff
+                                Membre du Staff
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle

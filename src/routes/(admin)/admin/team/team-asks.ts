@@ -6,7 +6,7 @@ import type { Asked } from '#lib/components/admin/Question.svelte';
 import { LINK_LASTS } from '#lib/utils/password-links.ts';
 import { eventsSentence, type SleepingAccount, type TeamAccount, type TeamList, type TypedAccount } from '#lib/utils/team-account.ts';
 
-const APP = { staff: 'au portail staff', admin: 'au back-office admin' } as const satisfies Record<TeamList, string>;
+const APP = { staff: 'au portail Staff', admin: 'au back-office admin' } as const satisfies Record<TeamList, string>;
 
 export const routeOf = (list: TeamList, what = '') => `/api/admin/team/${list}${what}`;
 
