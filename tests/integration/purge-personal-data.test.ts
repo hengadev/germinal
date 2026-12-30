@@ -298,6 +298,7 @@ describe('purgePersonalData', () => {
 			auditLogDeleted: 0,
 			guestNotesDeleted: 0,
 			subscribersDeleted: 0,
+			giftCardsEmptied: 0,
 		});
 	});
 

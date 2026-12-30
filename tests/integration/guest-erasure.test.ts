@@ -169,7 +169,9 @@ describe('eraseGuest (issue 055)', () => {
 			reservationsAnonymised: 2,
 			notesDeleted: 1,
 			subscribersDeleted: 1,
-			waitlistDeleted: 1
+			waitlistDeleted: 1,
+			giftCardsEmptied: 0,
+			emailsDeleted: 0
 		});
 
 		const [erased] = await testDb

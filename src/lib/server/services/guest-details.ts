@@ -4,10 +4,10 @@
  * back old values. The Dietary Requirements are health data: they never reach the Journal, a log
  * or an error.
  */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db';
-import { reservations } from '../db/schema';
+import { guestNotes, reservations } from '../db/schema';
 import { logger } from '#lib/server/logger.ts';
 import { ANONYMISED_EMAIL } from '../jobs/purge-personal-data';
 import { recordAuditLog } from './audit-log';
@@ -83,6 +83,38 @@ export async function correctGuestDetails(input: {
 		});
 	}
 	return result;
+}
+
+/**
+ * Moves the note and the tags from one address to another. Where the new address has a note
+ * already, both texts are kept, the old one after; the tags are joined without doubles.
+ */
+async function moveGuestNotes(tx: typeof db, oldKey: string, newKey: string, now: Date) {
+	const [stillKept] = await tx
+		.select({ id: reservations.id })
+		.from(reservations)
+		.where(sql`lower(btrim(${reservations.guestEmail})) = ${oldKey}`)
+		.limit(1);
+	if (stillKept) return;
+
+	const [oldNote] = await tx.select().from(guestNotes).where(eq(guestNotes.email, oldKey));
+	if (!oldNote) return;
+	await tx.delete(guestNotes).where(eq(guestNotes.email, oldKey));
+
+	const [newNote] = await tx.select().from(guestNotes).where(eq(guestNotes.email, newKey));
+	const texts = [newNote?.note, oldNote.note].filter((text): text is string => !!text && text.trim().length > 0);
+	const tags = [...new Set([...(newNote?.tags ?? []), ...oldNote.tags])];
+	const values = {
+		note: texts.length > 0 ? texts.join('\n\n') : null,
+		tags,
+		updatedBy: oldNote.updatedBy,
+		updatedAt: now,
+	};
+	if (newNote) {
+		await tx.update(guestNotes).set(values).where(eq(guestNotes.email, newKey));
+	} else {
+		await tx.insert(guestNotes).values({ email: newKey, ...values });
+	}
 }
 
 function write(
@@ -171,6 +203,12 @@ function write(
 				.update(reservations)
 				.set({ ...values, updatedAt: new Date() })
 				.where(eq(reservations.id, reservationId));
+		}
+		// The note and the tags are the Guest's: they follow the address, unless another Reservation still keeps it.
+		const oldKey = normaliseEmail(current.email);
+		const newKey = normaliseEmail(next.email);
+		if (emailChanged && oldKey && newKey && oldKey !== newKey) {
+			await moveGuestNotes(tx, oldKey, newKey, new Date());
 		}
 		return { ok: true, changed, email: emailChanged ? next.email || null : null };
 	});
