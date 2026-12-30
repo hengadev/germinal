@@ -278,7 +278,10 @@ describe('the Day snapshot endpoint', () => {
 	});
 
 	it('refuses outside a Day and without an assignment', async () => {
-		const now = new Date(new Date().setHours(12, 0, 0, 0));
+		// Noon of today on the Event's clock, not on the machine's: between
+		// midnight in Paris and midnight on a machine in UTC, « tomorrow » counted
+		// from the machine's day is already today at the door.
+		const now = new Date(`${dayOf(new Date(), ZONE)}T12:00:00Z`);
 		// An Event whose only Day is tomorrow: no Day is under way.
 		const [event] = await testDb
 			.insert(events)
