@@ -36,7 +36,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 	// The Seating must belong to the Event.
 	if (!session || session.eventId !== event.id) {
-		throw error(404, 'Cette séance n’existe plus. Rechargez la page.');
+		throw error(404, 'Session not found');
 	}
 
 	const icsContent = generateICS(event, session);

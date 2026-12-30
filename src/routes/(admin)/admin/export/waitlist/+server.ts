@@ -14,6 +14,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return await csvResponse(waitlistFile(), 'waitlist');
 	} catch (error) {
 		logger.error({ err: error }, 'Export waitlist error');
-		return new Response('Failed to export waitlist', { status: 500 });
+		return new Response('L’opération n’a pas abouti. Réessayez.', { status: 500 });
 	}
 };

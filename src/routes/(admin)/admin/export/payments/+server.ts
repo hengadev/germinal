@@ -15,6 +15,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		return await csvResponse(paymentsFile({ status: status || undefined }), 'payments');
 	} catch (error) {
 		logger.error({ err: error }, 'Export payments error');
-		return new Response('Failed to export payments', { status: 500 });
+		return new Response('L’opération n’a pas abouti. Réessayez.', { status: 500 });
 	}
 };

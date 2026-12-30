@@ -39,7 +39,7 @@ describe('PATCH /api/staff/tasks/[id]/status', () => {
 			const response = await patch('task-own', body);
 
 			expect(response.status).toBe(400);
-			expect((await response.json()).error).toMatch(/pending, in_progress, done/);
+			expect((await response.json()).error).toBe('Choisissez un statut dans la liste.');
 			expect(getTasksForUser).not.toHaveBeenCalled();
 			expect(updateTaskStatus).not.toHaveBeenCalled();
 		}

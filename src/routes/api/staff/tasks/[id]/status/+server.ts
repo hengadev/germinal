@@ -23,7 +23,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	const parsed = updateTaskStatusSchema.safeParse(body);
 	if (!parsed.success) {
 		return Response.json(
-			{ error: `Le statut doit être l’un de : ${taskStatusEnum.enumValues.join(', ')}` },
+			{ error: 'Choisissez un statut dans la liste.' },
 			{ status: 400 }
 		);
 	}
@@ -36,7 +36,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		const task = userTasks.find(t => t.id === params.id);
 
 		if (!task) {
-			return Response.json({ error: 'Cette tâche n’existe plus, ou elle ne vous est pas assignée. Rechargez la page.' }, { status: 404 });
+			return Response.json({ error: 'Cette tâche n’existe plus, ou elle ne vous est plus confiée. Rechargez la page.' }, { status: 404 });
 		}
 
 		// Same rule as the portal's Tâches tab: the Tasks permission at the Event.

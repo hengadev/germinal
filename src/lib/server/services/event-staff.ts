@@ -95,7 +95,7 @@ export async function assignStaff(
 		const alreadyAssigned = await isUserAssignedToEvent(userId, eventId);
 		if (alreadyAssigned) {
 			throw new StaffAssignmentError(
-				'Ce compte est déjà affecté à cet événement.',
+				'Cette personne est déjà dans l’équipe de cet événement.',
 				'ALREADY_ASSIGNED'
 			);
 		}
@@ -198,7 +198,7 @@ export async function changeAssignmentRole(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
 		.limit(1);
 	if (!assignment) {
-		throw new StaffAssignmentError('Cette affectation n’existe plus. Rechargez la page.', 'NOT_FOUND');
+		throw new StaffAssignmentError('Cette personne n’est plus dans l’équipe de cet événement. Rechargez la page.', 'NOT_FOUND');
 	}
 	if (assignment.staffRoleId === staffRoleId) return;
 	if (staffRole.archivedAt) {
@@ -256,7 +256,7 @@ export async function adjustAssignmentPermissions(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
 		.limit(1);
 	if (!assignment) {
-		throw new StaffAssignmentError('Cette affectation n’existe plus. Rechargez la page.', 'NOT_FOUND');
+		throw new StaffAssignmentError('Cette personne n’est plus dans l’équipe de cet événement. Rechargez la page.', 'NOT_FOUND');
 	}
 	const [role] = await db
 		.select({ permissions: staffRoles.permissions })

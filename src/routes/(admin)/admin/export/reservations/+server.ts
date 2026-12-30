@@ -21,6 +21,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		return await csvResponse(reservationsFile({ status: status || undefined, search, seatingId, sort }), 'reservations');
 	} catch (error) {
 		logger.error({ err: error }, 'Export reservations error');
-		return new Response('Failed to export reservations', { status: 500 });
+		return new Response('L’opération n’a pas abouti. Réessayez.', { status: 500 });
 	}
 };
