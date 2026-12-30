@@ -3,7 +3,7 @@
 	let { onreload }: { onreload: () => void } = $props();
 </script>
 
-<span class="flex h-5 items-center gap-1 text-[11px] whitespace-nowrap text-foreground-alt">
+<span class="flex h-5 items-center gap-1 text-xs whitespace-nowrap text-foreground-alt">
 	<!-- On the smallest phones, one word less: the line never takes a second row. -->
 	<span>Nouvelle version<span class="max-[359px]:sr-only">&nbsp;disponible.</span></span>
 	<!-- Its target covers what is above, for a thumb. -->

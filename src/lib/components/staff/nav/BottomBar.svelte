@@ -19,7 +19,7 @@
 	function tabClass(active: boolean): string {
 		return active
 			? "flex-1 flex flex-col items-center justify-center gap-1 min-h-14 text-xs text-background dark:text-foreground"
-			: "flex-1 flex flex-col items-center justify-center gap-1 min-h-14 text-xs text-zinc-500 hover:text-zinc-300";
+			: "flex-1 flex flex-col items-center justify-center gap-1 min-h-14 text-xs text-zinc-400 hover:text-zinc-200";
 	}
 </script>
 

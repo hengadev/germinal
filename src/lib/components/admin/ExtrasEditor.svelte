@@ -210,7 +210,7 @@
 								disabled={extra.booked}
 								aria-label="Supprimer cet extra"
 								title={extra.booked ? 'Déjà réservé : désactivez-le plutôt.' : 'Supprimer'}
-								class="inline-flex items-center justify-center size-8 rounded-md text-red-600 hover:bg-red-50 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
+								class="inline-flex items-center justify-center size-8 rounded-md text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
 							>
 								<Trash2 size={16} />
 							</button>
@@ -285,7 +285,7 @@
 					</div>
 
 					{#if extra.booked && !extra.active}
-						<p class="flex items-center gap-1.5 text-xs text-amber-700">
+						<p class="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
 							<AlertTriangle size={14} class="shrink-0" />
 							Cet extra a déjà été réservé : il reste sur les réservations passées, mais n’est plus proposé.
 						</p>

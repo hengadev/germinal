@@ -314,9 +314,9 @@
     function getStatusBadge(status: string) {
         switch (status) {
             case 'done':
-                return { class: 'bg-green-100 text-green-800', icon: CheckCircle2, label: 'Terminé' };
+                return { class: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300', icon: CheckCircle2, label: 'Terminé' };
             case 'in_progress':
-                return { class: 'bg-blue-100 text-blue-800', icon: Clock, label: 'En cours' };
+                return { class: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300', icon: Clock, label: 'En cours' };
             case 'pending':
                 return { class: 'bg-muted text-foreground-alt', icon: Circle, label: 'En attente' };
             default:
@@ -327,11 +327,11 @@
     function getPriorityBadge(priority: string) {
         switch (priority) {
             case 'high':
-                return 'bg-red-100 text-red-800';
+                return 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300';
             case 'medium':
-                return 'bg-yellow-100 text-yellow-800';
+                return 'bg-yellow-100 dark:bg-yellow-950 text-yellow-800 dark:text-yellow-300';
             case 'low':
-                return 'bg-green-100 text-green-800';
+                return 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300';
             default:
                 return 'bg-muted text-foreground-alt';
         }
@@ -356,11 +356,11 @@
             <p class="text-sm text-muted-foreground">En attente</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-blue-600">{unread ? '—' : taskSummary.inProgress}</p>
+            <p class="text-2xl font-bold text-blue-600 dark:text-blue-300">{unread ? '—' : taskSummary.inProgress}</p>
             <p class="text-sm text-muted-foreground">En cours</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-green-600">{unread ? '—' : taskSummary.done}</p>
+            <p class="text-2xl font-bold text-green-700 dark:text-green-300">{unread ? '—' : taskSummary.done}</p>
             <p class="text-sm text-muted-foreground">Terminées</p>
         </div>
     </div>

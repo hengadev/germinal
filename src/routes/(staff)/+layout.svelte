@@ -260,7 +260,7 @@
                 >
                     <button
                         type="submit"
-                        class="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                        class="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-700 dark:text-red-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
                     >
                         <LogOut size={18} />
                         <span>Se déconnecter</span>

@@ -454,9 +454,9 @@
 <div aria-live="polite">
 	{#if shownBlocking}
 		{@const field = shownBlocking}
-		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
 			<p><span class="font-medium">Non enregistré :</span> {field.message}</p>
-			<button type="button" onclick={() => focusField(field)} class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer">
+			<button type="button" onclick={() => focusField(field)} class="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200 transition-colors cursor-pointer">
 				Corriger
 			</button>
 		</div>
@@ -470,7 +470,7 @@
 	<input type="hidden" name="venueCapacity" value={venueCapacity ?? ''} />
 
 	{#if kept}
-		<p class="flex flex-wrap items-baseline gap-x-3 bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-lg text-sm" role="status">
+		<p class="flex flex-wrap items-baseline gap-x-3 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-lg text-sm" role="status">
 			<span>Gardée{kept.includes(',') ? 's' : ''}, car déjà réservée{kept.includes(',') ? 's' : ''} : séance de {kept}. Annulez d’abord ses réservations.</span>
 			<button type="button" onclick={() => (kept = null)} class="underline underline-offset-2 cursor-pointer">OK</button>
 		</p>

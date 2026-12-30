@@ -7,7 +7,7 @@
 
 <button
     onclick={() => adminDarkMode.toggle()}
-    class="p-3 rounded-lg transition-colors text-muted-foreground hover:text-foreground hover:bg-surface-hover"
+    class="p-3 rounded-lg transition-colors text-foreground-alt hover:text-foreground hover:bg-surface-hover"
     aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
     type="button"
 >

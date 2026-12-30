@@ -312,7 +312,7 @@
 		<!-- Internal name -->
 		<div>
 			<label for="promo-name" class="block text-sm font-medium text-foreground-alt mb-1">
-				Nom interne <span class="text-red-500">*</span>
+				Nom interne <span class="text-red-700 dark:text-red-300">*</span>
 			</label>
 			<input
 				id="promo-name"
@@ -332,7 +332,7 @@
 		<!-- Code -->
 		<div>
 			<label for="promo-code" class="block text-sm font-medium text-foreground-alt mb-1">
-				Code <span class="text-red-500">*</span>
+				Code <span class="text-red-700 dark:text-red-300">*</span>
 			</label>
 			<input
 				id="promo-code"
@@ -353,7 +353,7 @@
 		<!-- Discount type -->
 		<div>
 			<label class="block text-sm font-medium text-foreground-alt mb-1">
-				Type de réduction <span class="text-red-500">*</span>
+				Type de réduction <span class="text-red-700 dark:text-red-300">*</span>
 			</label>
 			<div class="grid grid-cols-2 gap-2">
 				<button
@@ -380,7 +380,7 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="promo-value" class="block text-sm font-medium text-foreground-alt mb-1">
-					{draft.discountType === 'percent' ? 'Pourcentage (%)' : `Montant (${eventCurrency})`} <span class="text-red-500">*</span>
+					{draft.discountType === 'percent' ? 'Pourcentage (%)' : `Montant (${eventCurrency})`} <span class="text-red-700 dark:text-red-300">*</span>
 				</label>
 				{#if draft.discountType === 'amount'}
 					<AmountField

@@ -291,7 +291,7 @@
 									class="size-20 object-cover rounded-md border-2 border-transparent opacity-70 peer-checked:opacity-100 peer-checked:border-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-foreground peer-focus-visible:ring-offset-2"
 								/>
 								{#if coverId === photo.id}
-									<span class="absolute bottom-1 left-1 rounded bg-foreground px-1.5 py-0.5 text-[10px] font-medium text-background">Couverture</span>
+									<span class="absolute bottom-1 left-1 rounded bg-foreground px-1.5 py-0.5 text-xs font-medium text-background">Couverture</span>
 								{/if}
 							</label>
 						{/each}

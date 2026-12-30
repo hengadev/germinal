@@ -86,11 +86,11 @@
 	function getStatusBadge(status: string) {
 		switch (status) {
 			case 'confirmed':
-				return { text: 'Confirmée', class: 'bg-green-50 text-green-700', icon: CheckCircle2 };
+				return { text: 'Confirmée', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300', icon: CheckCircle2 };
 			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700', icon: Clock };
+				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300', icon: Clock };
 			case 'cancelled':
-				return { text: 'Annulée', class: 'bg-red-50 text-red-700', icon: null };
+				return { text: 'Annulée', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300', icon: null };
 			case 'expired':
 				return { text: 'Expirée', class: 'bg-muted text-foreground-alt', icon: null };
 			default:
@@ -314,7 +314,7 @@
 					{statusBadge.text}
 				</span>
 				{#if data.reservation.isComp}
-					<span class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-purple-50 text-purple-700 rounded-full">
+					<span class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
 						<Gift size={16} />
 						Invitation
 					</span>
@@ -375,11 +375,11 @@
 			<div class="bg-background rounded-lg border border-border-card p-6">
 				<h2 class="text-lg font-semibold text-foreground mb-4">Informations de Paiement</h2>
 				{#if data.reservation.isComp}
-					<div class="mb-4 flex items-center gap-3 text-purple-700 bg-purple-50 rounded-lg px-4 py-3">
+					<div class="mb-4 flex items-center gap-3 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 rounded-lg px-4 py-3">
 						<Gift size={20} />
 						<div>
 							<div class="font-medium">Invitation — aucun paiement collecté</div>
-							<div class="text-sm text-purple-700/80">Cette réservation a été créée directement par un Admin, sans passer par le paiement.</div>
+							<div class="text-sm text-purple-700/80 dark:text-purple-300/80">Cette réservation a été créée directement par un Admin, sans passer par le paiement.</div>
 						</div>
 					</div>
 				{/if}
@@ -525,7 +525,7 @@
 							{#if data.reservation.payment.refundedAmount}
 								<div class="flex items-center justify-between">
 									<span class="text-foreground-alt">Montant Remboursé</span>
-									<span class="font-medium text-red-600">
+									<span class="font-medium text-red-700 dark:text-red-300">
 										−{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency, 'fr-FR')}
 									</span>
 								</div>
@@ -558,10 +558,10 @@
 				{:else}
 					<div class="space-y-3">
 						{#each data.reservation.checkIns as checkIn (checkIn.id)}
-							<div class="flex items-start gap-3 {checkIn.undoneAt ? 'opacity-60' : ''}">
+							<div class="flex items-start gap-3">
 								<div class="w-2 h-2 {checkIn.undoneAt ? 'bg-muted-foreground' : 'bg-green-600'} rounded-full mt-2"></div>
 								<div>
-									<div class="font-medium text-foreground">
+									<div class="font-medium {checkIn.undoneAt ? 'text-muted-foreground' : 'text-foreground'}">
 										{checkIn.guests} {checkIn.guests === 1 ? 'personne' : 'personnes'}
 										<span class="text-muted-foreground font-normal">· {checkIn.method === 'scan' ? 'Scan' : 'À la main'}</span>
 									</div>
@@ -569,7 +569,7 @@
 										{checkIn.checkedInByName ?? 'Compte supprimé'} · {formatDateTime(checkIn.checkedInAt)}
 									</div>
 									{#if checkIn.undoneAt}
-										<div class="text-sm text-red-600">
+										<div class="text-sm text-red-700 dark:text-red-300">
 											Annulée{#if checkIn.undoneByName}{' '}par {checkIn.undoneByName}{/if} le {formatDateTime(checkIn.undoneAt)}
 										</div>
 									{/if}
@@ -700,7 +700,7 @@
 								type="button"
 								onclick={openCancelPanel}
 								disabled={working}
-								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								<XCircle size={18} />
 								Annuler la Réservation
@@ -709,7 +709,7 @@
 							<form
 								method="POST"
 								action="?/cancel"
-								class="border border-red-200 rounded-lg p-4 space-y-3"
+								class="border border-red-200 dark:border-red-800 rounded-lg p-4 space-y-3"
 								use:enhance={cancelBooking.enhance}
 							>
 								<h3 class="text-sm font-semibold text-foreground">Annuler la réservation</h3>

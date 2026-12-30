@@ -1,5 +1,5 @@
 /**
- * The keyboard and a window. Attachments, to put on the window while it is open:
+ * The keyboard and a window: Tab stays in it, and it hears Escape. Attachments, to put on the window while it is open:
  * `{@attach holdTab}` on a sheet drawn only when open keeps Tab inside it, and gives the
  * keyboard back to the button that opened it once it closes. A window that gives it back by
  * itself takes `trapTab` alone: `{@attach isOpen && trapTab}`.
@@ -49,7 +49,21 @@ function stopsOf(node: HTMLElement): HTMLElement[][] {
 const entry = (stop: HTMLElement[], backwards: boolean) =>
 	stop.find((element) => (element as HTMLInputElement).checked) ?? stop[backwards ? stop.length - 1 : 0];
 
+/**
+ * A window hears Escape while the keyboard is in it. A tap on an empty part of it, or a button
+ * that is greyed while it sends, leaves the keyboard on nothing: the top window is told all the same.
+ */
+function escapeFromNowhere(event: KeyboardEvent) {
+	if (event.target !== document.body && event.target !== document.documentElement) return;
+	const node = windows.findLast(inSight);
+	if (!node) return;
+	event.preventDefault();
+	event.stopPropagation();
+	node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
 function holdKey(event: KeyboardEvent) {
+	if (event.key === 'Escape') return escapeFromNowhere(event);
 	if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
 	const node = windows.findLast(inSight);
 	if (!node) return;

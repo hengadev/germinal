@@ -256,7 +256,7 @@ import {
 			<a
 				href="/staff?liste"
 				aria-label="Retour aux événements"
-				class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+				class="-ml-3 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground-alt hover:bg-muted hover:text-foreground"
 			>
 				<ArrowLeft size={22} aria-hidden="true" />
 			</a>
@@ -310,7 +310,7 @@ import {
 	     (issue 032) pour tout membre du staff assigné -->
 	<div class="border-b border-border-card mb-6">
 			<nav
-				class="flex gap-6 -mb-px overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				class="flex gap-6 -mx-1 -mt-1 -mb-[5px] p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 				aria-label="Sections de l'événement"
 				bind:this={tabBar}
 			>
@@ -321,7 +321,7 @@ import {
 						aria-current={activeTab === 'arrivees' ? 'page' : undefined}
 						class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'arrivees'
 							? 'border-foreground text-foreground'
-							: 'border-transparent text-muted-foreground hover:text-foreground'}"
+							: 'border-transparent text-foreground-alt hover:text-foreground'}"
 					>
 						Arrivées
 					</button>
@@ -333,7 +333,7 @@ import {
 						aria-current={activeTab === 'aujourdhui' ? 'page' : undefined}
 						class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'aujourdhui'
 							? 'border-foreground text-foreground'
-							: 'border-transparent text-muted-foreground hover:text-foreground'}"
+							: 'border-transparent text-foreground-alt hover:text-foreground'}"
 					>
 						Aujourd'hui
 					</button>
@@ -345,7 +345,7 @@ import {
 						aria-current={activeTab === 'cuisine' ? 'page' : undefined}
 						class="inline-flex items-center gap-1.5 px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'cuisine'
 							? 'border-foreground text-foreground'
-							: 'border-transparent text-muted-foreground hover:text-foreground'}"
+							: 'border-transparent text-foreground-alt hover:text-foreground'}"
 					>
 						Cuisine
 						<span class="rounded bg-muted px-1.5 text-xs leading-5 text-foreground tabular-nums">{notes}</span>
@@ -357,7 +357,7 @@ import {
 					aria-current={activeTab === 'brief' ? 'page' : undefined}
 					class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'brief'
 						? 'border-foreground text-foreground'
-						: 'border-transparent text-muted-foreground hover:text-foreground'}"
+						: 'border-transparent text-foreground-alt hover:text-foreground'}"
 				>
 					Brief
 				</button>

@@ -58,7 +58,7 @@
 </script>
 
 <div class="flex items-center gap-2 text-sm text-foreground">
-	<BadgeCheck size={16} class="shrink-0 text-green-600" aria-hidden="true" />
+	<BadgeCheck size={16} class="shrink-0 text-green-700 dark:text-green-300" aria-hidden="true" />
 	<p>
 		Solde réglé le {when}{settledByName ? ` par ${settledByName}` : ''}
 		{#if undoes}

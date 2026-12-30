@@ -168,7 +168,7 @@
 
 {#snippet status(published: boolean)}
 	{#if published}
-		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">
+		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
 			<Eye size={14} aria-hidden="true" /> Publié
 		</span>
 	{:else}

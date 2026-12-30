@@ -15,7 +15,7 @@
     import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
     import AppName from "#lib/components/AppName.svelte";
     import type { LayoutData } from "./$types";
-    import { Download, ExternalLink, KeyRound, LogOut } from "@lucide/svelte";
+    import { Download, ExternalLink, KeyRound, LogOut, X } from "@lucide/svelte";
     import { ADMIN_MOBILE_BAR, ADMIN_NAV_GROUPS, isAdminNavActive, type AdminNavItem } from "./admin-nav";
     import IOSInstallSheet from "#lib/components/install/IOSInstallSheet.svelte";
     import { canOfferInstall, initInstall, openInstall } from "#lib/components/install/install-prompt.svelte.ts";
@@ -193,7 +193,7 @@
                     </svg>
                     <!-- In the corner, above the three lines. The name of the button says it. -->
                     <span aria-hidden="true">
-                        <NavBadge count={menuCount} class="absolute top-0 right-0 text-[10px] px-1 min-w-4 leading-4" />
+                        <NavBadge count={menuCount} class="absolute top-0 right-0 text-xs px-1 min-w-4 leading-4" />
                     </span>
                 </button>
             </div>
@@ -225,13 +225,13 @@
                 <a
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    class="relative flex-1 flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
+                    class="relative flex-auto flex flex-col items-center justify-center gap-1 pt-3 pb-6 {active
                         ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground-alt'}"
+                        : 'text-foreground-alt hover:text-foreground'}"
                 >
                     <item.icon size={20} strokeWidth={2} />
-                    <span class="text-[10px] font-medium">{item.shortLabel ?? item.label}</span>
-                    <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-[10px] px-1 min-w-4 leading-4" />
+                    <span class="text-xs font-medium whitespace-nowrap max-[359px]:tracking-tight">{item.shortLabel ?? item.label}</span>
+                    <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 left-1/2 ml-2 text-xs px-1 min-w-4 leading-4" />
                 </a>
             {/each}
         </div>
@@ -243,8 +243,8 @@
 <!-- Mobile Menu Drawer (outside container for proper z-index) -->
 <Drawer bind:isOpen={mobileMenuOpen} label="Menu">
     <div class="flex flex-col gap-4 pt-2">
-        <!-- User Info -->
-        <div class="flex items-center gap-3 pb-4 border-b border-border-card">
+        <!-- User Info, and the way out: in sight however far down the menu is. -->
+        <div class="sticky top-0 z-10 -mx-4 -mt-6 flex items-center gap-3 border-b border-border-card bg-background px-4 pt-6 pb-4">
             <div
                 class="w-12 h-12 rounded-full flex items-center justify-center bg-muted border border-border-card"
             >
@@ -260,12 +260,20 @@
                     {data.user.role}
                 </p>
             </div>
+            <button
+                type="button"
+                onclick={() => (mobileMenuOpen = false)}
+                aria-label="Fermer"
+                class="-mr-1 shrink-0 p-3 rounded-md text-foreground hover:bg-muted transition-colors"
+            >
+                <X class="size-5" aria-hidden="true" />
+            </button>
         </div>
 
         <!-- Menu Items: the rest of the navigation, under the sidebar's headings -->
         {#each menuGroups as group (group.label)}
             <div>
-                <p class="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
                 {#each group.items as item (item.href)}
                     {@const active = isAdminNavActive(item.href, page.url.pathname)}
                     {@const badge = badgeOf(item)}
@@ -328,7 +336,7 @@
             <form method="POST" action="/logout">
                 <button
                     type="submit"
-                    class="w-full flex items-center gap-3 px-4 py-3 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-lg transition-colors"
+                    class="w-full flex items-center gap-3 px-4 py-3 text-red-700 dark:text-red-300 hover:text-red-900 dark:hover:text-red-200 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition-colors"
                 >
                     <LogOut size={20} strokeWidth={1.5} />
                     <span class="text-sm font-medium">Déconnexion</span>

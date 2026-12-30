@@ -164,13 +164,13 @@
 		if (preview?.dates.includes(date)) {
 			return preview.adding
 				? 'border-2 border-dashed border-foreground bg-muted text-foreground'
-				: 'border-2 border-dashed border-red-400 bg-red-50 text-red-700';
+				: 'border-2 border-dashed border-red-400 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300';
 		}
 		if (!isDay) {
 			if (!editable) return 'border border-transparent text-muted-foreground/60 cursor-default';
 			return period?.first === date
 				? 'border-2 border-foreground text-foreground'
-				: 'border border-transparent text-muted-foreground hover:border-border-input hover:border-dashed';
+				: 'border border-transparent text-foreground-alt hover:border-border-input hover:border-dashed';
 		}
 		const ring = selected.includes(date) ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-background' : '';
 		return `border border-foreground bg-foreground text-background hover:bg-foreground/85 ${ring}`;
@@ -222,7 +222,7 @@
 							onclick={() => togglePeriodWeekday(weekday.day)}
 							class="size-8 max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 rounded-md text-xs font-medium border transition-colors cursor-pointer {period.weekdays.includes(weekday.day)
 								? 'bg-foreground text-background border-foreground'
-								: 'border-border-input bg-background text-muted-foreground'}"
+								: 'border-border-input bg-background text-foreground-alt'}"
 						>
 							{weekday.short}
 						</button>
@@ -241,7 +241,7 @@
 				type="button"
 				onclick={() => selectWeekday(weekday.day)}
 				title="Sélectionner tous les {weekday.long}s"
-				class="py-1.5 text-[11px] sm:text-xs font-medium text-foreground-alt rounded-md hover:bg-muted hover:text-foreground capitalize cursor-pointer"
+				class="py-1.5 text-xs font-medium text-foreground-alt rounded-md hover:bg-muted hover:text-foreground capitalize cursor-pointer"
 			>
 				<span class="sm:hidden">{weekday.long.slice(0, 2)}</span><span class="hidden sm:inline">{weekday.long.slice(0, 3)}.</span>
 			</button>
@@ -277,8 +277,8 @@
 						{Number(date.slice(8))}
 					</span>
 					{#if reserved[date]}
-						<!-- Said in full in the cell's name. -->
-						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-[9px] min-[360px]:text-[10px] sm:text-[11px] leading-none tabular-nums">{reserved[date]} rés.</span>
+						<!-- Said in full in the cell's name. On a phone the word does not fit: it is under the calendar. -->
+						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-xs leading-none tabular-nums">{reserved[date]}<span class="max-sm:hidden">&nbsp;rés.</span></span>
 					{/if}
 					{#if isDay && programme.isCustom(date)}
 						<span class="absolute {reserved[date] ? 'top-1 left-1.5' : 'bottom-1.5 left-1/2 -translate-x-1/2'} size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
@@ -293,7 +293,7 @@
 							}}
 							aria-label="Retirer le {plain(frDay(date, 'long'))}"
 							title="Retirer ce jour"
-							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-muted-foreground hover:text-red-600 hover:border-red-400 cursor-pointer"
+							class="absolute -right-1.5 -top-1.5 z-10 hidden [@media(hover:hover)]:group-hover:inline-flex items-center justify-center size-5 rounded-full bg-background border border-border-input text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:border-red-400 cursor-pointer"
 						>
 							<X size={11} />
 						</button>

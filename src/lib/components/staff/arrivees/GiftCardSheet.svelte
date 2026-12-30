@@ -207,7 +207,7 @@
 						{#if paying}<LoaderCircle size={16} class="animate-spin" aria-hidden="true" />{/if}
 						Encaisser{balance < target.balance ? ` ${eur(balance)}` : ''}
 					</button>
-					<button type="button" onclick={() => (balance = null)} class="{BTN} border-border-card bg-background text-muted-foreground hover:bg-muted hover:text-foreground">
+					<button type="button" onclick={() => (balance = null)} class="{BTN} border-border-card bg-background text-foreground-alt hover:bg-muted hover:text-foreground">
 						Changer de carte
 					</button>
 				{/if}

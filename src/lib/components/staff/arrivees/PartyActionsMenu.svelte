@@ -38,7 +38,7 @@
 		data-party-menu
 		aria-label="Actions pour {guestName}"
 		aria-busy={busy}
-		class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
+		class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-alt transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
 	>
 		{#if busy}<LoaderCircle class="size-5 animate-spin" aria-hidden="true" />
 		{:else}<EllipsisVertical class="size-5" aria-hidden="true" />{/if}

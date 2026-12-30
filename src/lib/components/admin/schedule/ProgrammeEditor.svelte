@@ -88,6 +88,9 @@
 		</header>
 		<div class="px-3 sm:px-5 pb-4">
 			<ProgrammeCalendar bind:this={calendar} {programme} bind:selected {editable} {reserved} />
+			{#if Object.values(reserved ?? {}).some((count) => count > 0)}
+				<p aria-hidden="true" class="sm:hidden mt-3 text-xs text-muted-foreground">Sous une date : le nombre de réservations.</p>
+			{/if}
 			<p class="mt-3 text-xs text-muted-foreground">
 				{#if editable}
 					Touchez une date pour l’ajouter (elle se remplit), ou « Ajouter une période ».
@@ -101,8 +104,8 @@
 
 		<!-- Stacked layout: from the selected Days to their settings -->
 		{#if selected.length > 0}
-			<div class="xl:hidden mx-3 sm:mx-5 mb-4 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
-				<p class="min-w-0 flex-1 truncate text-sm text-amber-950">
+			<div class="xl:hidden mx-3 sm:mx-5 mb-4 flex items-center gap-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-3 py-2">
+				<p class="min-w-0 flex-1 truncate text-sm text-amber-950 dark:text-amber-200">
 					<span class="font-semibold">Exception</span> —
 					{selected.length === 1 ? frDay(selected[0]) : `${selected.length} jours`}
 				</p>
@@ -113,7 +116,7 @@
 				>
 					<ArrowDown size={15} aria-hidden="true" /> Régler
 				</button>
-				<button type="button" onclick={() => (selected = [])} aria-label="Désélectionner" class="p-2 rounded-lg text-amber-900 hover:bg-amber-100 cursor-pointer">
+				<button type="button" onclick={() => (selected = [])} aria-label="Désélectionner" class="p-2 rounded-lg text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950 cursor-pointer">
 					<X size={18} />
 				</button>
 			</div>
@@ -139,7 +142,7 @@
 									if (window.matchMedia('(max-width: 1279px)').matches) showPanel();
 								}}
 								class="w-full flex flex-col sm:flex-row sm:items-baseline gap-x-3 px-2 py-2 rounded-md text-left text-sm transition-colors cursor-pointer {isSelected
-									? 'bg-amber-50'
+									? 'bg-amber-50 dark:bg-amber-950'
 									: 'hover:bg-muted'}"
 							>
 								<span class="shrink-0 sm:w-28 font-medium text-foreground first-letter:uppercase">{frDay(date)}</span>
@@ -155,7 +158,7 @@
 	<!-- Right: lunch and dinner -->
 	<aside
 		bind:this={aside}
-		class="scroll-mt-16 xl:sticky xl:top-4 bg-background rounded-lg border {selected.length ? 'border-amber-300' : 'border-border-card'}"
+		class="scroll-mt-16 xl:sticky xl:top-4 bg-background rounded-lg border {selected.length ? 'border-amber-300 dark:border-amber-800' : 'border-border-card'}"
 		aria-label="Déjeuner et dîner"
 	>
 		<ProgrammePanel bind:this={panel} {programme} bind:selected {words} {menus} {drinkCards} {currency} {menusOnly} {idPrefix} {programmeExtra} {onnewmenu} {onnewdrinkscard} />

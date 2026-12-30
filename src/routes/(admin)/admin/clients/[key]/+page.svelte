@@ -276,7 +276,7 @@
 
 	<!-- RGPD erasure (issue 055) -->
 	<div class="bg-background rounded-lg border border-red-600/30 p-4 mt-6">
-		<h2 class="text-sm font-semibold text-red-600 uppercase tracking-wider mb-1">Données personnelles</h2>
+		<h2 class="text-sm font-semibold text-red-700 dark:text-red-300 uppercase tracking-wider mb-1">Données personnelles</h2>
 		<p class="text-sm text-muted-foreground mb-4">
 			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa lettre d'information et ses inscriptions en liste d'attente. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
 		</p>

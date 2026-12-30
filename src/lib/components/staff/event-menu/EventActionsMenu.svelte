@@ -30,7 +30,7 @@
 		<DropdownMenu.Trigger
 			bind:ref={button}
 			aria-label="Plus d'actions"
-			class="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
+			class="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-alt transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none data-[state=open]:bg-muted data-[state=open]:text-foreground"
 		>
 			<EllipsisVertical class="size-5" aria-hidden="true" />
 		</DropdownMenu.Trigger>

@@ -9,7 +9,7 @@
 
 {#if dietaryRequirements}
 	<span
-		class="inline-flex items-center gap-1 text-xs font-medium bg-orange-50 text-orange-700 rounded-full {compact ? 'px-2 py-0.5' : 'px-2.5 py-1'}"
+		class="inline-flex items-center gap-1 text-xs font-medium bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300 rounded-full {compact ? 'px-2 py-0.5' : 'px-2.5 py-1'}"
 		title="Allergies ou régime : {dietaryRequirements}"
 	>
 		<Utensils size={compact ? 10 : 12} />
