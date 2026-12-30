@@ -39,7 +39,6 @@
     let logoutForm = $state<HTMLFormElement | null>(null);
 
     const ITEM =
-        
         "flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm outline-none -outline-offset-2 select-none transition-colors focus-visible:ring-inset";
     const PLAIN = `${ITEM} text-foreground-alt data-highlighted:text-foreground data-highlighted:bg-muted`;
 
