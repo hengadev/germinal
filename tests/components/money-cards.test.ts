@@ -109,7 +109,7 @@ describe('the card of an Event of Analytiques', () => {
 	it('says what was paid online, the places, the orders, the share and the rank', () => {
 		render(Analytics, { data: data as never });
 		const card = screen.getByRole('article', { name: LONG });
-		expect(pairs(card)).toEqual([['Payé en ligne', '12 500,00 €'], ['Part', '100 %'], ['Places', '120'], ['Commandes', '60'], ['Rang', '1']]);
+		expect(pairs(card)).toEqual([['Payé en ligne', '12 500,00 €'], ['Part', '100 %'], ['Places', '120'], ['Réservations', '60'], ['Rang', '1']]);
 	});
 });
 

@@ -72,7 +72,15 @@ export interface AnalyticsMetrics {
 	compReservations: number;
 }
 
-export type AnalyticsFigure = { key: string; label: string; sub: string; href?: string } & (
+export type AnalyticsFigure = {
+	key: string;
+	/** As the file writes it: a spreadsheet may look for it. */
+	label: string;
+	/** As the page says it, where that differs. */
+	name?: string;
+	sub: string;
+	href?: string;
+} & (
 	| { money: CurrencyAmount[] }
 	/** As the file writes it, and as the page does where French differs: « 2,7 % ». */
 	| { text: string; shown?: string }
@@ -94,11 +102,12 @@ export function analyticsFigures(metrics: AnalyticsMetrics): AnalyticsFigure[] {
 		},
 		{ key: 'average', label: 'Réservation moyenne', sub: 'prix complet, réservations confirmées', money: metrics.averageReservation },
 		{ key: 'places', label: 'Places vendues', sub: 'réservations confirmées', text: String(metrics.placesSold) },
-		{ key: 'successful', label: 'Paiements Réussis', sub: `sur ${metrics.totalPayments} total`, text: String(successfulPayments) },
-		{ key: 'failed', label: 'Paiements Échoués', sub: 'à relancer si nécessaire', text: String(metrics.failedPayments) },
+		{ key: 'successful', label: 'Paiements Réussis', name: 'Paiements réussis', sub: `sur ${metrics.totalPayments} total`, text: String(successfulPayments) },
+		{ key: 'failed', label: 'Paiements Échoués', name: 'Paiements échoués', sub: 'à relancer si nécessaire', text: String(metrics.failedPayments) },
 		{
 			key: 'refund-rate',
 			label: 'Taux de Remboursement',
+			name: 'Taux de remboursement',
 			sub: `${refundedPayments} remboursement(s)`,
 			text: `${(ratio(refundedPayments, successfulPayments + refundedPayments) * 100).toFixed(1)}%`,
 			shown: ratio(refundedPayments, successfulPayments + refundedPayments).toLocaleString('fr-FR', {
@@ -109,10 +118,11 @@ export function analyticsFigures(metrics: AnalyticsMetrics): AnalyticsFigure[] {
 		{
 			key: 'tickets-per-order',
 			label: 'Billets / Commande',
+			name: 'Personnes par réservation',
 			sub: 'en moyenne',
 			text: ratio(metrics.ticketsInOrders, successfulPayments).toFixed(1),
 			shown: ratio(metrics.ticketsInOrders, successfulPayments).toLocaleString('fr-FR', oneDecimal),
 		},
-		{ key: 'comps', label: 'Invitations', sub: 'billets offerts, hors paiement', text: String(metrics.compReservations) },
+		{ key: 'comps', label: 'Invitations', sub: 'offertes, hors paiement', text: String(metrics.compReservations) },
 	];
 }

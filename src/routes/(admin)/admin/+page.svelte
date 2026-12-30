@@ -219,7 +219,7 @@
 										{formatCurrency(booking.totalAmount, booking.currency, 'fr-FR')}
 									</div>
 									<div class="text-xs text-muted-foreground mt-0.5">
-										{booking.quantity} billet{booking.quantity > 1 ? 's' : ''} · {timeAgo(booking.confirmedAt)}
+										{booking.quantity} personne{booking.quantity > 1 ? 's' : ''} · {timeAgo(booking.confirmedAt)}
 									</div>
 								</div>
 							</div>
@@ -233,7 +233,7 @@
 		<div class="lg:col-span-2 bg-background rounded-lg border border-border-card">
 			<div class="flex items-center justify-between px-6 py-4 border-b border-border-card">
 				<div>
-					<h2 class="text-base font-semibold text-foreground">Prochaines sessions</h2>
+					<h2 class="text-base font-semibold text-foreground">Prochaines séances</h2>
 					<p class="text-xs text-muted-foreground mt-0.5">Capacité et remplissage</p>
 				</div>
 				<a
@@ -249,7 +249,7 @@
 				<div class="flex items-center justify-center h-48 text-muted-foreground">
 					<div class="text-center">
 						<Calendar size={36} class="mx-auto mb-3 opacity-25" />
-						<p class="text-sm">Aucune session à venir</p>
+						<p class="text-sm">Aucune séance à venir</p>
 					</div>
 				</div>
 			{:else}

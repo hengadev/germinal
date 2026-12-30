@@ -600,7 +600,7 @@
 			<!-- A Ticket lets in for a confirmed Reservation only. -->
 			{#if data.reservation.status === 'confirmed'}
 				<div class="bg-background rounded-lg border border-border-card p-6">
-					<h2 class="text-lg font-semibold text-foreground mb-4">QR Code du Billet</h2>
+					<h2 class="text-lg font-semibold text-foreground mb-4">QR code du billet</h2>
 					{#if qrCodeUrl}
 						<div class="bg-muted rounded-lg p-4 mb-4">
 							<img

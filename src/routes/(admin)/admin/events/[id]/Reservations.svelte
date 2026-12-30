@@ -99,7 +99,7 @@
 	<div class="flex flex-col sm:flex-row gap-4">
 		<!-- Seating Filter -->
 		<div class="flex-1">
-			<label for="seatingFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Séance</label>
+			<label for="seatingFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par séance</label>
 			<select
 				id="seatingFilter"
 				value={seatingFilter}
@@ -115,7 +115,7 @@
 
 		<!-- Statut Filter -->
 		<div class="flex-1">
-			<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
+			<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par statut</label>
 			<select
 				id="statusFilter"
 				value={statusFilter}

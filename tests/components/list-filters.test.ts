@@ -64,7 +64,7 @@ describe('Réservations', () => {
 
 	it('writes a filter in the address, at once, and asks the server', async () => {
 		draw('/admin/reservations');
-		await change('Filtrer par Statut', 'cancelled');
+		await change('Filtrer par statut', 'cancelled');
 		expect(shown()).toBe('/admin/reservations?status=cancelled');
 		expect(goto).toHaveBeenCalledOnce();
 		expect(goto.mock.calls[0][1]).toEqual({ replace: true, reset: false });
@@ -80,8 +80,8 @@ describe('Réservations', () => {
 	it('shows in the fields what was asked, and offers the whole list when nothing is found', async () => {
 		draw('/admin/reservations?q=rault&status=confirmed&seating=s1', { search: 'rault', status: 'confirmed', seating: 's1' });
 		expect(value('Rechercher')).toBe('rault');
-		expect(value('Filtrer par Statut')).toBe('confirmed');
-		expect(value('Filtrer par Séance')).toBe('s1');
+		expect(value('Filtrer par statut')).toBe('confirmed');
+		expect(value('Filtrer par séance')).toBe('s1');
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
 		await after(300);
 		expect(shown()).toBe('/admin/reservations');
@@ -296,7 +296,7 @@ describe('the bookings of an Event', () => {
 		goTo('/admin/events/e1?status=cancelled#reservations');
 		const reservations = [booking('606aa1b0-1', 'Clémence Rault', 'confirmed'), booking('9fe12c44-1', 'Étienne Vasseur', 'cancelled')];
 		render(EventBookings, { data: { event: { id: 'e1', depositType: 'percent', depositValue: 100 }, reservations } });
-		expect(value('Filtrer par Statut')).toBe('cancelled');
+		expect(value('Filtrer par statut')).toBe('cancelled');
 		expect(screen.queryAllByText('Clémence Rault')).toHaveLength(0);
 		await type('Rechercher', 'vaseur');
 		await after();
