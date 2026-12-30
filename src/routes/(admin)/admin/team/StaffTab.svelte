@@ -183,7 +183,7 @@
                                 </td>
                                 <td class="px-4 xl:px-6 py-4">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
-                                        {staff.role}
+                                        {staff.role === 'staff' ? 'Staff' : 'Administrateur'}
                                     </span>
                                 </td>
                                 <td class="px-4 xl:px-6 py-4 whitespace-nowrap">
@@ -210,7 +210,7 @@
                     title="{staff.firstName} {staff.lastName}"
                     level={3}
                     values={[
-                        { name: "Rôle", value: staff.role },
+                        { name: "Rôle", value: staff.role === 'staff' ? 'Staff' : 'Administrateur' },
                         { name: "Créé le", value: formatDate(staff.createdAt) },
                     ]}
                 >

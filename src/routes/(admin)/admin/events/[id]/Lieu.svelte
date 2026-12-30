@@ -134,7 +134,7 @@
 
         <EnglishVersion>
             <div>
-                <label for="locationEn" class="block text-sm font-medium text-foreground-alt mb-2">Lieu (Anglais)</label>
+                <label for="locationEn" class="block text-sm font-medium text-foreground-alt mb-2">Lieu (anglais)</label>
                 <div class="relative">
                     <MapPin size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input id="locationEn" name="locationEn" type="text" bind:value={locationEn} placeholder="ex: Palais-Royal Garden, Paris" class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
@@ -142,25 +142,25 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label for="venueNameEn" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu (Anglais)</label>
+                    <label for="venueNameEn" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu (anglais)</label>
                     <input id="venueNameEn" name="venueNameEn" type="text" bind:value={venueNameEn} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
-                    <label for="streetAddressEn" class="block text-sm font-medium text-foreground-alt mb-2">Adresse (Anglais)</label>
+                    <label for="streetAddressEn" class="block text-sm font-medium text-foreground-alt mb-2">Adresse (anglais)</label>
                     <input id="streetAddressEn" name="streetAddressEn" type="text" bind:value={streetAddressEn} placeholder="ex: 12 rue de Rivoli" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label for="districtEn" class="block text-sm font-medium text-foreground-alt mb-2">Quartier (Anglais)</label>
+                    <label for="districtEn" class="block text-sm font-medium text-foreground-alt mb-2">Quartier (anglais)</label>
                     <input id="districtEn" name="districtEn" type="text" bind:value={districtEn} placeholder="ex: Le Marais" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
-                    <label for="cityEn" class="block text-sm font-medium text-foreground-alt mb-2">Ville (Anglais)</label>
+                    <label for="cityEn" class="block text-sm font-medium text-foreground-alt mb-2">Ville (anglais)</label>
                     <input id="cityEn" name="cityEn" type="text" bind:value={cityEn} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
-                    <label for="countryEn" class="block text-sm font-medium text-foreground-alt mb-2">Pays (Anglais)</label>
+                    <label for="countryEn" class="block text-sm font-medium text-foreground-alt mb-2">Pays (anglais)</label>
                     <input id="countryEn" name="countryEn" type="text" bind:value={countryEn} placeholder="ex: France" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
             </div>

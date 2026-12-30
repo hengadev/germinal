@@ -104,7 +104,7 @@
 				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
 			>
 				<Download size={16} />
-				Exporter CSV
+				Télécharger le tableau (pour Excel)
 			</a>
 		</div>
 	</div>

@@ -71,7 +71,7 @@
 		<EnglishVersion>
 			<div>
 				<label for="practicalInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">
-					Infos pratiques (Anglais)
+					Infos pratiques (anglais)
 				</label>
 				<textarea
 					id="practicalInfoEn"
@@ -82,7 +82,7 @@
 					class="w-full px-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-y"
 				></textarea>
 				<p class="text-xs text-muted-foreground mt-2">
-					Chaque langue manquante retombe sur l'autre ; laissées vides, aucune section ne s'affiche.
+					Si une langue est vide, l’autre est affichée. Si les deux sont vides, rien ne s’affiche.
 				</p>
 			</div>
 		</EnglishVersion>

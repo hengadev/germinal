@@ -13,7 +13,7 @@
 	let { media, onSaved }: { media: Media; onSaved: (alt: Alt) => void } = $props();
 
 	const FIELDS = [
-		{ key: 'altFr', label: 'Texte alternatif (FR)', placeholder: 'Décrire l’image' },
+		{ key: 'altFr', label: 'Description de la photo, lue aux personnes aveugles', placeholder: 'Décrire l’image' },
 		{ key: 'altEn', label: 'Texte alternatif (EN)', placeholder: 'Describe the image' }
 	] as const;
 

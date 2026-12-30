@@ -214,7 +214,7 @@
 
         <!-- Event Details -->
         <div class="space-y-4">
-            <h2 class="text-sm font-medium text-foreground-alt">Détails Supplémentaires (Optionnel)</h2>
+            <h2 class="text-sm font-medium text-foreground-alt">Détails supplémentaires (optionnel)</h2>
             <div>
                 <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par</label>
                 <input id="curatorFr" name="curatorFr" type="text" bind:value={curatorFr} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
@@ -227,24 +227,24 @@
 
             <EnglishVersion>
                 <div>
-                    <label for="curatorEn" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par (Anglais)</label>
+                    <label for="curatorEn" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par (anglais)</label>
                     <input id="curatorEn" name="curatorEn" type="text" bind:value={curatorEn} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
 
                 <div>
-                    <label for="admissionInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">Informations d'admission (Anglais)</label>
+                    <label for="admissionInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">Informations d'admission (anglais)</label>
                     <input id="admissionInfoEn" name="admissionInfoEn" type="text" bind:value={admissionInfoEn} placeholder="ex: Free, €25, members only" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
 
                 {#each collaborators.filter((line) => line.role.trim()) as collab (collab.key)}
                     <div>
-                        <label for="{uid}-collaborator-{collab.key}-roleEn" class="block text-sm font-medium text-foreground-alt mb-2">Rôle « {collab.role.trim()} » (Anglais)</label>
+                        <label for="{uid}-collaborator-{collab.key}-roleEn" class="block text-sm font-medium text-foreground-alt mb-2">Rôle « {collab.role.trim()} » (anglais)</label>
                         <input id="{uid}-collaborator-{collab.key}-roleEn" type="text" bind:value={collab.roleEn} class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                     </div>
                 {/each}
                 {#each timings.filter((line) => line.label.trim()) as timing (timing.key)}
                     <div>
-                        <label for="{uid}-timing-{timing.key}-labelEn" class="block text-sm font-medium text-foreground-alt mb-2">Intitulé « {timing.label.trim()} » (Anglais)</label>
+                        <label for="{uid}-timing-{timing.key}-labelEn" class="block text-sm font-medium text-foreground-alt mb-2">Intitulé « {timing.label.trim()} » (anglais)</label>
                         <input id="{uid}-timing-{timing.key}-labelEn" type="text" bind:value={timing.labelEn} class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                     </div>
                 {/each}

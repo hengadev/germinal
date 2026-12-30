@@ -106,7 +106,7 @@
 				<span class="lg:hidden">Cartes vendues ou émises à la main.</span>
 				<span class="hidden lg:inline">
 					Chaque mouvement (réservation, porte, remboursement, ajustement) est inscrit dans le
-					relevé de la carte : le solde vaut toujours le montant initial plus le relevé.
+					relevé de la carte. Le solde se met à jour à chaque utilisation de la carte.
 				</span>
 			</p>
 		</div>

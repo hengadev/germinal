@@ -357,7 +357,7 @@
 	 for="roleEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Rôle (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+	 Rôle (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 	 </label>
 	 <div class="relative">
 	 <Briefcase
@@ -383,7 +383,7 @@
 	 for="bioEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Bio (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+	 Bio (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 	 </label>
 	 <div class="relative">
 	 <FileText
@@ -409,7 +409,7 @@
 	 for="quoteEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Citation Personnelle (Anglais) (Optionnel)
+	 Citation Personnelle (anglais) (Optionnel)
 	 </label>
 	 <textarea
 	 id="quoteEn"
@@ -424,7 +424,7 @@
 	 <!-- Specializations (English) -->
 	 <div>
 	 <label class="block text-sm font-medium text-foreground-alt mb-2">
-	 Spécialisations (Anglais) (Optionnel)
+	 Spécialisations (anglais) (Optionnel)
 	 </label>
 	 <p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 

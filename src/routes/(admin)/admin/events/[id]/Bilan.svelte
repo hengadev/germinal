@@ -188,7 +188,7 @@
 		</div>
 	</div>
 {:else}
-	<p class="text-sm text-muted-foreground mb-6">Aucune Séance : pas de fréquentation à compter.</p>
+	<p class="text-sm text-muted-foreground mb-6">Aucune séance : pas de fréquentation à compter.</p>
 {/if}
 
 <!-- Argent (issue 057) : par devise -->

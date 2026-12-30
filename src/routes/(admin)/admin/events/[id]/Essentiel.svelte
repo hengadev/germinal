@@ -95,7 +95,7 @@
 
 			<EnglishVersion>
 				<div>
-					<label for="titleEn" class="block text-sm font-medium text-foreground-alt mb-2">Titre (Anglais)</label>
+					<label for="titleEn" class="block text-sm font-medium text-foreground-alt mb-2">Titre (anglais)</label>
 					<div class="relative">
 						<Type size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 						<input id="titleEn" name="titleEn" type="text" bind:value={titleEn} placeholder="Summer Music Festival 2026" class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
@@ -103,14 +103,14 @@
 				</div>
 				{#if !portfolioOnly}
 					<div>
-						<label for="subtitleEn" class="block text-sm font-medium text-foreground-alt mb-2">Sous-titre (Anglais)</label>
+						<label for="subtitleEn" class="block text-sm font-medium text-foreground-alt mb-2">Sous-titre (anglais)</label>
 						<div class="relative">
 							<FileText size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 							<input id="subtitleEn" name="subtitleEn" type="text" bind:value={subtitleEn} placeholder="A short tagline for the event..." class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
 						</div>
 					</div>
 					<div>
-						<label for="descriptionEn" class="block text-sm font-medium text-foreground-alt mb-2">Description (Anglais)</label>
+						<label for="descriptionEn" class="block text-sm font-medium text-foreground-alt mb-2">Description (anglais)</label>
 						<div class="relative">
 							<FileText size={18} class="absolute left-3 top-3 text-muted-foreground" />
 							<textarea id="descriptionEn" name="descriptionEn" bind:value={descriptionEn} rows="5" placeholder="Describe your event..." class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-none"></textarea>

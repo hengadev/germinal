@@ -524,14 +524,14 @@
 							</div>
 							{#if data.reservation.payment.refundedAmount}
 								<div class="flex items-center justify-between">
-									<span class="text-foreground-alt">Montant Remboursé</span>
+									<span class="text-foreground-alt">Montant remboursé</span>
 									<span class="font-medium text-red-700 dark:text-red-300">
 										−{formatCurrency(data.reservation.payment.refundedAmount, data.reservation.currency, 'fr-FR')}
 									</span>
 								</div>
 							{/if}
 							<div class="flex items-center justify-between">
-								<span class="text-foreground-alt">Stripe Payment Intent</span>
+								<span class="text-foreground-alt">Référence du paiement (Stripe)</span>
 								<span class="text-sm text-muted-foreground font-mono">{data.reservation.payment.stripePaymentIntentId}</span>
 							</div>
 							{#if data.reservation.payment.receiptUrl}

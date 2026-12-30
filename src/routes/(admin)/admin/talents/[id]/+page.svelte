@@ -365,7 +365,7 @@
 					<!-- Role (English) -->
 					<div>
 						<label for="roleEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Rôle (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+							Rôle (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 						</label>
 						<div class="relative">
 							<Briefcase
@@ -388,7 +388,7 @@
 					<!-- Bio (English) -->
 					<div>
 						<label for="bioEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Bio (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+							Bio (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 						</label>
 						<div class="relative">
 							<FileText
@@ -411,7 +411,7 @@
 					<!-- Quote (English) -->
 					<div>
 						<label for="quoteEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Citation Personnelle (Anglais) (Optionnel)
+							Citation Personnelle (anglais) (Optionnel)
 						</label>
 						<textarea
 							id="quoteEn"
@@ -426,7 +426,7 @@
 					<!-- Specializations (English) -->
 					<div>
 						<label class="block text-sm font-medium text-foreground-alt mb-2">
-							Spécialisations (Anglais) (Optionnel)
+							Spécialisations (anglais) (Optionnel)
 						</label>
 						<p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -466,7 +466,7 @@
 
 				<!-- Social Links -->
 				<div class="space-y-4">
-					<h2 class="text-sm font-medium text-foreground-alt">Liens Sociaux (Optionnel)</h2>
+					<h2 class="text-sm font-medium text-foreground-alt">Liens sociaux (optionnel)</h2>
 
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div>

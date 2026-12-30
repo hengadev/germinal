@@ -187,7 +187,7 @@
                                 </td>
                                 <td class="px-4 xl:px-6 py-4">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300">
-                                        {admin.role}
+                                        {admin.role === 'admin' ? 'Administrateur' : 'Staff'}
                                     </span>
                                 </td>
                                 <td class="px-4 xl:px-6 py-4 whitespace-nowrap">
@@ -216,7 +216,7 @@
                     title="{admin.firstName} {admin.lastName}{isSelf ? ' (vous)' : ''}"
                     level={3}
                     values={[
-                        { name: "Rôle", value: admin.role },
+                        { name: "Rôle", value: admin.role === 'admin' ? 'Administrateur' : 'Staff' },
                         { name: "Créé le", value: formatDate(admin.createdAt) },
                     ]}
                 >

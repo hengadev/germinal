@@ -80,7 +80,7 @@
 			href="/admin/export/bilan?periode={data.periode}"
 			class="inline-flex items-center gap-1 text-sm text-foreground-alt hover:text-foreground"
 		>
-			<Download size={14} /> Exporter (CSV)
+			<Download size={14} /> Télécharger le tableau (pour Excel)
 		</a>
 	</div>
 

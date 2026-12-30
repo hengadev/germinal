@@ -206,7 +206,7 @@
 
 			<EnglishVersion>
 				<div>
-					<label for="recapEn" class="block text-sm font-medium text-foreground-alt mb-2">Récap (Anglais)</label>
+					<label for="recapEn" class="block text-sm font-medium text-foreground-alt mb-2">Récap (anglais)</label>
 					<textarea
 						id="recapEn"
 						name="recapEn"

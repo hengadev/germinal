@@ -202,10 +202,9 @@
 <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du Staff</h2>
+            <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h2>
             <p class="text-sm text-muted-foreground">
-                Chaque rôle est un ensemble de permissions. Il est utilisé une fois par personne et par
-                événement, passé ou à venir.
+                Un rôle dit ce qu’une personne peut faire. On le choisit en l’ajoutant à un événement.
             </p>
         </div>
         <button

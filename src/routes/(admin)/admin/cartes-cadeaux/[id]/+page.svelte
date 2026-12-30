@@ -240,7 +240,7 @@
 		<div class="lg:col-span-2 min-w-0 bg-background rounded-lg border border-border-card overflow-hidden">
 			<div class="px-6 py-4 border-b border-border-card">
 				<h2 class="text-lg font-semibold text-foreground">Relevé</h2>
-				<p class="text-sm text-muted-foreground">Le solde vaut toujours le montant initial plus le relevé.</p>
+				<p class="text-sm text-muted-foreground">Le solde se met à jour à chaque utilisation de la carte.</p>
 			</div>
 			{#if data.ledger.length === 0}
 				<p class="px-6 py-12 text-center text-muted-foreground">Aucun mouvement. Solde intact.</p>
