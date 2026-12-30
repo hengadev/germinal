@@ -191,17 +191,15 @@ describe('the menu of a row', () => {
 describe('Demandes', () => {
 	const data = { demandes: [demande('d1', 'Zoé Martin')], inquiryType: '', status: '', search: '', period: '', from: '', to: '', linked: '', sort: '', filtered: false };
 
-	it('has the sender’s name as a link, in the table and on the card', async () => {
-		goto.mockClear();
+	it('has the sender’s name as a link, which the whole line answers for', () => {
 		render(Demandes, { data: data as never });
-		const links = screen.getAllByRole('link', { name: 'Zoé Martin' });
-		expect(links.map((link) => link.getAttribute('href'))).toEqual(['/admin/demandes/d1', '/admin/demandes/d1']);
-		// The router reads the click on the link; the row does not go there a second time.
-		links[0].addEventListener('click', (click) => click.preventDefault(), { once: true });
-		await fireEvent.click(links[0]);
-		expect(goto).not.toHaveBeenCalled();
-		await fireEvent.click(within(screen.getByRole('table')).getByText('d1@example.com'));
-		expect(goto).toHaveBeenCalledWith('/admin/demandes/d1');
+		const link = screen.getByRole('link', { name: 'Zoé Martin' });
+		expect(link).toHaveAttribute('href', '/admin/demandes/d1');
+		// The link reaches as far as its line: no script opens the request, so Ctrl opens a tab from anywhere.
+		expect(link).toHaveClass('after:absolute', 'after:inset-0');
+		expect(link.closest('li')).toHaveClass('relative');
+		expect(screen.getByRole('listitem')).toHaveTextContent(/Zoé Martin d1@example\.com .+ Reçue le .+ Modifiée le .+/);
+		expect(screen.queryByRole('table')).toBeNull();
 	});
 });
 

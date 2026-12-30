@@ -5,7 +5,6 @@
 	import { guestKeyFromEmail } from '#lib/utils/guest-email.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
 	import Pages from '#lib/components/admin/Pages.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -39,6 +38,11 @@
 	const selectClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 
+	// A phone: the name over what is known, then what was paid. A computer: the email under the
+	// name, what is known beside it, and the newsletter from 1280 px.
+	const LINE =
+		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_11rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_13rem_11rem]';
+
 	const sortOptions: { value: string; label: string }[] = [
 		{ value: 'last-visit', label: 'Dernière visite' },
 		{ value: 'visits', label: 'Visites' },
@@ -50,8 +54,8 @@
 	<title>Clients · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-	<div class="mb-4 lg:mb-6">
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+	<div class="mb-2 lg:mb-6">
 		<h1 class="text-2xl font-semibold text-foreground">Clients</h1>
 		{#if data.erased}
 			<p class="mt-3 rounded-lg border border-border-card bg-muted/50 px-4 py-3 text-sm text-foreground">
@@ -79,13 +83,13 @@
 			<div class="min-w-0 flex-1">
 				<label for="{id}-search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Rechercher</label>
 				<div class="relative">
-					<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+					<Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
 						id="{id}-search"
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Nom ou email"
-						class="w-full min-h-11 lg:min-h-0 pl-10 pr-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+						class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
 					/>
 				</div>
 			</div>
@@ -125,108 +129,69 @@
 	{#if data.guests.length === 0 && filtered}
 		<NoResult onreset={showAll} />
 	{:else if data.guests.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<Users size={48} class="mx-auto mb-4 text-muted-foreground" />
+		<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+			<Users size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucun client trouvé</h2>
 			<p class="text-muted-foreground">Aucun client n'a encore de réservation avec email</p>
 		</div>
 	{:else}
-		<!-- Table view for desktop -->
-		<SlidingBox label="Clients" class="bg-background rounded-lg border border-border-card hidden lg:block">
-			<table class="w-full">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Client</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Visites</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Personnes arrivées</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">No-shows</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Dernière visite</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">À venir</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Newsletter</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border-card">
-					{#each data.guests as guest (guest.email)}
-						<tr class="hover:bg-muted/50">
-							<td class="px-6 py-4">
-								<a href="/admin/clients/{guestKeyFromEmail(guest.email)}" class="font-medium text-foreground hover:underline">{guest.name}</a>
-								<p class="text-sm text-muted-foreground">{guest.email}</p>
-								{#if guest.tags.length > 0}
-									<div class="mt-1 flex flex-wrap gap-1">
-										{#each guest.tags as tag (tag)}
-											<span class="inline-block px-2 py-0.5 rounded-full bg-muted text-xs text-foreground-alt">{tag}</span>
-										{/each}
-									</div>
-								{/if}
-							</td>
-							<td class="px-6 py-4 text-foreground">{guest.visits}</td>
-							<td class="px-6 py-4 text-foreground">{guest.guestsArrived}</td>
-							<td class="px-6 py-4 text-foreground">{guest.noShows}</td>
-							<td class="px-6 py-4 text-foreground">
-								{#if guest.amounts.length === 0}
-									—
-								{:else}
-									{#each guest.amounts as amount (amount.currency)}
-										<div>{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</div>
-									{/each}
-								{/if}
-							</td>
-							<td class="px-6 py-4 text-foreground">{guest.lastVisit ? shortDate(guest.lastVisit, guest.lastVisitTimeZone) : '—'}</td>
-							<td class="px-6 py-4 text-foreground">{guest.upcoming}</td>
-							<td class="px-6 py-4 text-foreground">
-								{#if guest.newsletter === null}
-									—
-								{:else if guest.newsletter.subscribed}
-									Abonné{#if guest.newsletter.since}<span class="block text-xs text-muted-foreground">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
-								{:else}
-									Désabonné
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</SlidingBox>
-
-		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
+		<!-- One line a client, the same at every width: who, what is known of their visits, then what
+		     they paid. The whole line leads to their page. A computer adds the email and the newsletter. -->
+		<ul class="border-t border-foreground/10">
 			{#each data.guests as guest (guest.email)}
-				<a
-					href="/admin/clients/{guestKeyFromEmail(guest.email)}"
-					class="block bg-background rounded-lg border border-border-card p-4"
-				>
-					<span class="block font-medium text-foreground break-words">{guest.name}</span>
-					{#if guest.lastVisit}
-						<span class="block text-xs text-muted-foreground">{shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
-					{/if}
-					<p class="text-sm text-muted-foreground truncate">{guest.email}</p>
-				{#if guest.tags.length > 0}
-					<div class="mt-1 flex flex-wrap gap-1">
-						{#each guest.tags as tag (tag)}
-							<span class="inline-block px-2 py-0.5 rounded-full bg-muted text-xs text-foreground-alt">{tag}</span>
-						{/each}
-					</div>
-				{/if}
-					<div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-foreground-alt">
-						<span>Visites : {guest.visits}</span>
-						<span>À venir : {guest.upcoming}</span>
-						<span>Arrivés : {guest.guestsArrived}</span>
-						<span>Newsletter : {guest.newsletter === null ? '—' : guest.newsletter.subscribed ? 'abonné' : 'désabonné'}</span>
-						<span>No-shows : {guest.noShows}</span>
-					</div>
-					{#if guest.amounts.length > 0}
-						<p class="mt-1 text-sm text-foreground">
-							Payé :
-							{#each guest.amounts as amount (amount.currency)}
-								<span class="mr-3">{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</span>
-							{/each}
-						</p>
-					{/if}
-				</a>
+				<li class={LINE}>
+					<p class="min-w-0 text-[1.0625rem] leading-snug font-medium text-foreground">
+						<a
+							href="/admin/clients/{guestKeyFromEmail(guest.email)}"
+							class="block truncate after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground"
+						>{guest.name}</a>
+					</p>
+					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground max-lg:hidden" title={guest.email}>{guest.email}</p>
+					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:text-[0.9375rem] lg:whitespace-normal">
+						{#if guest.lastVisit}
+							<span class="note whitespace-nowrap"><span class="max-lg:sr-only">Dernière visite le</span> {shortDate(guest.lastVisit, guest.lastVisitTimeZone)}</span>
+						{/if}
+						{#if guest.upcoming > 0}<span class="note font-medium whitespace-nowrap text-foreground">{guest.upcoming} à venir</span>{/if}
+						{#if guest.noShows > 0}<span class="note whitespace-nowrap">{guest.noShows} no-show{guest.noShows > 1 ? 's' : ''}</span>{/if}
+						{#each guest.tags as tag (tag)}<span class="note whitespace-nowrap">{tag}</span>{/each}
+					</p>
+					<p class="col-start-3 row-span-2 row-start-1 text-[0.9375rem] text-muted-foreground max-xl:hidden">
+						{#if guest.newsletter === null}
+							<span class="sr-only">Newsletter : jamais inscrit</span>
+						{:else if guest.newsletter.subscribed}
+							Abonné à la newsletter{#if guest.newsletter.since}<span class="block text-[0.9rem]">depuis le {formatDate(guest.newsletter.since)}</span>{/if}
+						{:else}
+							Désabonné de la newsletter
+						{/if}
+					</p>
+					<p class="col-start-2 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-3 xl:col-start-4">
+						<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums text-foreground">
+							{#if guest.amounts.length === 0}
+								<span class="sr-only">Rien payé</span>
+							{:else}
+								{#each guest.amounts as amount (amount.currency)}
+									<span class="block">{formatCurrency(amount.amount, amount.currency, 'fr-FR')}</span>
+								{/each}
+							{/if}
+						</span>
+						<span class="block text-[0.9rem] leading-snug tabular-nums text-muted-foreground">
+							{guest.visits} visite{guest.visits > 1 ? 's' : ''}<span class="max-lg:hidden">, {guest.guestsArrived} arrivé{guest.guestsArrived > 1 ? 's' : ''}</span>
+						</span>
+					</p>
+				</li>
 			{/each}
-		</div>
+		</ul>
 
 		<Pages page={data.page} pageCount={data.pageCount} href={(page) => hrefWith({ page })} />
 	{/if}
 </div>
+
+<style>
+	/* A dot between two things known of a client. */
+	.note:not(:last-child)::after {
+		content: '·';
+		margin-inline: 0.45em;
+		font-weight: 400;
+		color: var(--muted-foreground);
+	}
+</style>

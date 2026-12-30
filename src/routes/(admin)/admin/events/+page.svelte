@@ -4,7 +4,6 @@
     import {
         Plus,
         Calendar,
-        MapPin,
         Eye,
         EyeOff,
         Edit,
@@ -22,7 +21,6 @@
     import { cannotDeleteEvent } from "#lib/utils/event-deletion.ts";
     import SearchInput from "#lib/components/admin/SearchInput.svelte";
     import NoResult from "#lib/components/admin/NoResult.svelte";
-    import SlidingBox from "#lib/components/admin/SlidingBox.svelte";
     import RowActions from "#lib/components/admin/RowActions.svelte";
     import type { RowActionItem } from "#lib/components/admin/row-actions.ts";
     import ListFilters from "#lib/components/admin/ListFilters.svelte";
@@ -164,6 +162,11 @@
  return search ? `/admin/events?${search}` : "/admin/events";
  }
 
+ // A phone: the photo, the name over its dates and place, then where it stands, and the ⋮.
+ // A computer: where it stands is a column beside the name.
+ const LINE =
+     "grid cursor-pointer grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2.5 transition-colors hover:bg-muted/60 lg:grid-cols-[3rem_minmax(0,1fr)_19rem_auto] lg:gap-x-5 lg:px-3";
+
  // Draft completeness (issue 013, ADR 0010): each Draft row carries
  // « 3/5 » (checked tabs complete), the tabs still missing something on hover.
  function completenessTitle(completeness: EventCompleteness): string {
@@ -178,52 +181,21 @@
  <title>Événements · Germinal Admin</title>
 </svelte:head>
 
-{#snippet standing(event: Event)}
-    {@const stands = data.standings?.[event.id]}
-    {#if stands?.when || stands?.places}
-        <p class="mt-1 flex flex-wrap gap-x-3 text-sm text-foreground-alt">
-            {#if stands.when}<span class="whitespace-nowrap font-medium">{stands.when}</span>{/if}
-            {#if stands.places}<span class="whitespace-nowrap">{stands.places}</span>{/if}
-        </p>
-    {/if}
-{/snippet}
-
-{#snippet spotlight(event: Event)}
-    {#if event.isSpotlight}
-        {@const over = data.standings?.[event.id]?.over}
-        <span
-            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
-        >
-            <Tag size={12} class="flex-shrink-0" />
-            {over ? "À la une, mais terminé" : "À la une"}
-        </span>
-        {#if over}
-            <!-- The public ones: those to come are at the top. -->
-            <a
-                href="/admin/events?filter=public"
-                class="inline-flex min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center text-sm font-medium text-foreground underline"
-            >
-                Changer
-            </a>
-        {/if}
-    {/if}
-{/snippet}
-
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
  <div
- class="flex flex-wrap items-center justify-between gap-3 mb-4 lg:mb-8"
+ class="flex items-center justify-between gap-3 mb-3 lg:mb-8"
  >
- <div>
- <h1 class="text-2xl font-semibold text-foreground mb-1">Événements</h1>
- <p class="text-muted-foreground text-sm lg:text-base">Gérez vos événements</p>
+ <div class="min-w-0">
+ <h1 class="text-2xl font-semibold text-foreground lg:mb-1">Événements</h1>
+ <p class="text-muted-foreground max-lg:hidden">Gérez vos événements</p>
  </div>
  <button
  type="button"
  onclick={() => (creating = true)}
- class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors cursor-pointer"
+ class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-base text-background transition-colors hover:bg-foreground/85 cursor-pointer max-sm:w-11 max-sm:px-0"
  >
- <Plus size={18} />
- <span class="whitespace-nowrap">Nouvel événement</span>
+ <Plus size={18} aria-hidden="true" />
+ <span class="whitespace-nowrap max-sm:sr-only">Nouvel événement</span>
  </button>
  </div>
 
@@ -297,218 +269,69 @@
  </button>
  </div>
  {:else}
- <!-- Table view for desktop -->
- <SlidingBox label="Événements" class="bg-background rounded-lg border border-border-card hidden lg:block">
-            <table class="w-full">
- <thead class="bg-muted border-b border-border-card">
- <tr>
- <th
- class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
- >
- Événement
- </th>
- <th
- class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
- >
- Dates
- </th>
- <th
- class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
- >
- Lieu
- </th>
- <th
- class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider"
- >
- Visibilité
- </th>
- <th
- class="px-3 xl:px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider"
- >
- Actions
- </th>
- </tr>
- </thead>
+ <!-- One line an Event, the same at every width: its photo, its name over its dates and its
+      place, then where it stands. On a computer, where it stands has its own column. -->
+ <div data-events class="space-y-6">
  {#each groups as group (group.key)}
- <tbody class="divide-y divide-border-card border-t border-border-card">
+ <section>
  {#if group.title}
- <tr>
- <th colspan="5" scope="colgroup" class="px-3 xl:px-4 pt-5 pb-2 text-left">
- <h2 class="text-base font-semibold text-foreground">{group.title}</h2>
- </th>
- </tr>
+ <h2 class="px-1 pb-1.5 text-[1.3rem] leading-tight text-foreground lg:px-3 lg:text-[1.5rem]">{group.title}</h2>
  {/if}
+ <ul class="border-t border-foreground/10">
  {#each group.events as event (event.id)}
- <tr
- class="hover:bg-muted transition-colors cursor-pointer"
- onclick={(click) => openRow(click, event.id)}
- >
- <td class="px-3 xl:px-4 py-4">
- <div class="flex items-start gap-3">
+ {@const stands = data.standings?.[event.id]}
+ {@const completeness = event.visibility === 'draft' ? data.completeness[event.id] : null}
+ {@const Mark = event.visibility === 'public' ? Eye : event.visibility === 'private' ? Lock : EyeOff}
+ <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+ <li class={LINE} onclick={(click) => openRow(click, event.id)}>
  {#if event.coverMedia?.url}
- <img
- src={event.coverMedia.url}
- alt=""
- class="w-12 h-12 object-cover rounded-lg flex-shrink-0"
- />
+ <img src={event.coverMedia.url} alt="" class="row-span-2 size-12 rounded-2xl object-cover" />
  {:else}
- <div class="w-12 h-12 bg-muted rounded-lg flex items-center justify-center flex-shrink-0">
- <Calendar size={20} class="text-muted-foreground" />
+ <div class="row-span-2 flex size-12 items-center justify-center rounded-2xl bg-muted">
+ <Calendar size={18} strokeWidth={1.5} class="text-muted-foreground" />
  </div>
  {/if}
  <div class="min-w-0">
- <p class="font-medium text-foreground break-words">
- <a href="/admin/events/{event.id}" class="hover:underline">{adminEventTitle(event)}</a>
- </p>
- {@render standing(event)}
- </div>
- </div>
- </td>
- <td class="px-3 xl:px-4 py-4">
- <p class="text-sm font-medium whitespace-nowrap text-foreground">{datesOf(event)}</p>
- </td>
- <td class="px-3 xl:px-4 py-4">
- <div class="flex items-center gap-1 text-sm text-foreground-alt">
- <MapPin size={16} class="flex-shrink-0" />
- <span class="min-w-0 break-words">{event.locationFr ?? event.locationEn ?? "—"}</span>
- </div>
- </td>
- <td class="px-3 xl:px-4 py-4">
- <div class="flex flex-wrap items-center gap-2">
- {#if event.visibility === 'public'}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300"
- >
- <Eye size={12} />
- {VISIBILITY_LABELS.public}
- </span>
- {:else if event.visibility === 'private'}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
- >
- <Lock size={12} />
- {VISIBILITY_LABELS.private}
- </span>
- {:else}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
- >
- <EyeOff size={12} />
- {VISIBILITY_LABELS.draft}
- </span>
- {/if}
- {@render spotlight(event)}
- {#if event.visibility === 'draft' && data.completeness[event.id]}
- {@const completeness = data.completeness[event.id]}
- <span
- class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
- title={completenessTitle(completeness)}
- aria-label={completenessTitle(completeness)}
- >
- {completeness.complete}/{completeness.total}
- </span>
- {/if}
- </div>
- </td>
- <td class="px-3 xl:px-4 py-4">
- <RowActions name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
- </td>
- </tr>
- {/each}
- </tbody>
- {/each}
- </table>
- </SlidingBox>
-
- <!-- Card view for mobile -->
- <div class="lg:hidden space-y-8">
- {#each groups as group (group.key)}
- <section class="space-y-4">
- {#if group.title}
- <h2 class="text-lg font-semibold text-foreground">{group.title}</h2>
- {/if}
- {#each group.events as event (event.id)}
- <div
- class="bg-background rounded-lg border border-border-card overflow-hidden cursor-pointer hover:border-foreground/30 transition-colors"
- onclick={(click) => openRow(click, event.id)}
- >
- <div class="p-4">
- <div class="flex gap-3 mb-3">
- {#if event.coverMedia?.url}
- <img
- src={event.coverMedia.url}
- alt=""
- class="w-16 h-16 object-cover rounded-lg flex-shrink-0"
- />
- {:else}
- <div class="w-16 h-16 bg-muted rounded-lg flex items-center justify-center flex-shrink-0">
- <Calendar size={24} class="text-muted-foreground" />
- </div>
- {/if}
- <div class="min-w-0 flex-1">
- <!-- The ⋮ takes its room from the title only, which may have two lines. -->
- <div class="flex items-start">
- <svelte:element this={group.title ? "h3" : "h2"} class="min-w-0 flex-1 font-semibold text-foreground">
- <a href="/admin/events/{event.id}" class="flex min-h-11 items-center hover:underline">
- <span class="line-clamp-2 break-words">{adminEventTitle(event)}</span>
- </a>
+ <svelte:element this={group.title ? "h3" : "h2"} class="font-serif text-[1.1875rem] leading-snug font-normal text-foreground">
+ <a href="/admin/events/{event.id}" class="line-clamp-2 break-words hover:underline lg:line-clamp-1">{adminEventTitle(event)}</a>
  </svelte:element>
- <div class="-mr-3 shrink-0">
- <RowActions card name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
+ <p class="truncate text-[0.9rem] leading-snug text-muted-foreground">
+ <span class="note">{datesOf(event)}</span>
+ {#if event.locationFr ?? event.locationEn}<span class="note">{event.locationFr ?? event.locationEn}</span>{/if}
+ </p>
  </div>
- </div>
- <div class="flex items-center gap-1 text-sm text-foreground-alt mt-1">
- <MapPin size={14} class="flex-shrink-0" />
- <span class="truncate">{event.locationFr ?? event.locationEn ?? "—"}</span>
- </div>
- {@render standing(event)}
- </div>
- </div>
-
- <div class="flex flex-wrap items-center gap-2">
- {#if event.visibility === 'public'}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300"
- >
- <Eye size={12} />
- {VISIBILITY_LABELS.public}
- </span>
- {:else if event.visibility === 'private'}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300"
- >
- <Lock size={12} />
- {VISIBILITY_LABELS.private}
- </span>
- {:else}
- <span
- class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
- >
- <EyeOff size={12} />
- {VISIBILITY_LABELS.draft}
- </span>
+ <!-- Where it stands: when and how full first, since a phone cuts the end of the line. A
+      Draft is said in ink: it is not online yet. -->
+ <p class="col-start-2 text-[0.9rem] leading-snug text-muted-foreground max-lg:truncate lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:text-[0.9375rem]">
+ {#if stands?.when}<span class="note font-medium whitespace-nowrap text-foreground">{stands.when}</span>{/if}
+ {#if stands?.places}<span class="note whitespace-nowrap">{stands.places}</span>{/if}
+ <span class="note whitespace-nowrap {event.visibility === 'draft' ? 'font-medium text-foreground' : ''}">
+ <Mark size={13} class="mr-0.5 inline align-[-0.1em]" aria-hidden="true" />{VISIBILITY_LABELS[event.visibility as keyof typeof VISIBILITY_LABELS] ?? VISIBILITY_LABELS.draft}
+ {#if completeness}
+ <span title={completenessTitle(completeness)} aria-label={completenessTitle(completeness)}>{completeness.complete}/{completeness.total}</span>
  {/if}
- {@render spotlight(event)}
- <span
- class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
- >
- <Calendar size={12} />
- {datesOf(event)}
  </span>
- {#if event.visibility === 'draft' && data.completeness[event.id]}
- {@const completeness = data.completeness[event.id]}
- <span
- class="inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-muted text-foreground-alt"
- title={completenessTitle(completeness)}
- aria-label={completenessTitle(completeness)}
- >
- {completeness.complete}/{completeness.total}
+ {#if event.isSpotlight}
+ <span class="note whitespace-nowrap text-foreground">
+ <Tag size={13} class="mr-0.5 inline align-[-0.1em]" aria-hidden="true" />{stands?.over ? "À la une, mais terminé" : "À la une"}
  </span>
+ {#if stands?.over}
+ <!-- The public ones: those to come are at the top. -->
+ <a
+ href="/admin/events?filter=public"
+ class="inline-flex min-h-11 min-w-11 items-center font-medium text-foreground underline lg:min-h-0 lg:min-w-0"
+ >
+ Changer
+ </a>
  {/if}
+ {/if}
+ </p>
+ <div class="col-start-3 row-span-2 row-start-1 -mr-2 lg:col-start-4">
+ <RowActions name={adminEventTitle(event)} list="events" actions={actionsOf(event)} />
  </div>
- </div>
- </div>
+ </li>
  {/each}
+ </ul>
  </section>
  {/each}
  </div>
@@ -548,3 +371,13 @@
 />
 
 <NewEventDialog bind:isOpen={creating} />
+
+<style>
+    /* A dot after each thing said of an Event but the last: a line that wraps never starts with one. */
+    .note:not(:last-child)::after {
+        content: "·";
+        margin-inline: 0.45em;
+        font-weight: 400;
+        color: var(--muted-foreground);
+    }
+</style>

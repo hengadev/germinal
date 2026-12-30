@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { requestBadge } from '#lib/utils/status-looks.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
@@ -27,7 +26,11 @@
 	const statusLabels: Record<string, string> = Object.fromEntries(
 		['new', 'discussing', 'quote_sent', 'confirmed', 'lost'].map((status) => [status, requestBadge(status).text])
 	);
-	const statusClass = (status: string) => requestBadge(status).class;
+
+	// A phone: the name over what is asked, then where it stands. A computer: the email under the
+	// name, and the day it was last changed from 1280 px.
+	const LINE =
+		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_16rem_9rem]';
 
 	const fieldClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
@@ -39,8 +42,8 @@
 	<title>Demandes · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-	<div class="mb-4 lg:mb-6">
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+	<div class="mb-2 lg:mb-6">
 		<h1 class="text-2xl font-semibold text-foreground">Demandes</h1>
 		<p class="text-sm text-muted-foreground mt-1">
 			<span class="lg:hidden">Messages du formulaire de contact.</span>
@@ -169,75 +172,54 @@
 	{#if data.demandes.length === 0 && data.filtered}
 		<NoResult onreset={showAll} />
 	{:else if data.demandes.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<Inbox size={48} class="mx-auto mb-4 text-muted-foreground" />
+		<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+			<Inbox size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune demande</h2>
 			<p class="text-muted-foreground">Aucun message n’a encore été reçu.</p>
 		</div>
 	{:else}
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
-			<div class="overflow-x-auto">
-				<table class="w-full">
-					<thead class="bg-muted border-b border-border-card">
-						<tr>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Reçu le</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Expéditeur</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Type</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Modifiée le</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-border-card">
-						{#each data.demandes as demande (demande.id)}
-							<tr
-								class="hover:bg-muted transition-colors cursor-pointer"
-								onclick={(event) => {
-									// The link of the name does its own thing.
-									if (!(event.target as Element).closest('a')) goto(`/admin/demandes/${demande.id}`);
-								}}
-							>
-								<td class="px-6 py-4 text-sm text-foreground">{formatDate(demande.createdAt)}</td>
-								<td class="px-6 py-4">
-									<a href="/admin/demandes/{demande.id}" class="text-sm font-medium text-foreground hover:underline">{demande.name}</a>
-									<p class="text-xs text-muted-foreground">{demande.email}</p>
-								</td>
-								<td class="px-6 py-4 text-sm text-foreground-alt">{typeLabels[demande.inquiryType] ?? demande.inquiryType}</td>
-								<td class="px-6 py-4">
-									<span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {statusClass(demande.status)}">
-										{statusLabels[demande.status] ?? demande.status}
-									</span>
-								</td>
-								<td class="px-6 py-4 text-sm text-foreground-alt">{formatDate(demande.updatedAt)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</div>
-
-		<!-- Card list for mobile -->
-		<div class="lg:hidden grid gap-4">
+		<!-- One line a request, the same at every width: who, what they ask and when, then where it
+		     stands. The name is the link, and the whole line answers to a click. -->
+		<ul class="border-t border-foreground/10">
 			{#each data.demandes as demande (demande.id)}
-				<!-- The name is the link, and the whole card answers to a tap. -->
-				<div class="relative bg-background rounded-lg border border-border-card p-4 hover:bg-muted/50">
-					<div class="flex items-start justify-between gap-2">
-						<div>
-							<a href="/admin/demandes/{demande.id}" class="text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-lg">{demande.name}</a>
-							<p class="text-xs text-muted-foreground">{demande.email}</p>
-						</div>
-						<span class="inline-flex shrink-0 px-2 py-1 text-xs font-semibold rounded-full {statusClass(demande.status)}">
-							{statusLabels[demande.status] ?? demande.status}
-						</span>
-					</div>
-					<div class="mt-2 flex items-center justify-between gap-2">
-						<span class="text-xs text-foreground-alt">{typeLabels[demande.inquiryType] ?? demande.inquiryType}</span>
-						<span class="text-xs text-muted-foreground">Reçue le {formatDate(demande.createdAt)}</span>
-					</div>
-					<div class="mt-1 flex items-center justify-end">
-						<span class="text-xs text-muted-foreground">Modifiée le {formatDate(demande.updatedAt)}</span>
-					</div>
-				</div>
+				{@const open = demande.status === 'new' || demande.status === 'discussing' || demande.status === 'quote_sent'}
+				<li class={LINE}>
+					<p class="min-w-0 text-[1.0625rem] leading-snug font-medium text-foreground">
+						<a
+							href="/admin/demandes/{demande.id}"
+							class="block truncate after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground"
+						>{demande.name}</a>
+					</p>
+					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground max-lg:hidden" title={demande.email}>{demande.email}</p>
+					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:text-[0.9375rem] lg:whitespace-normal">
+						<span class="note lg:block lg:text-foreground">{typeLabels[demande.inquiryType] ?? demande.inquiryType}</span>
+						<span class="note lg:block">Reçue le {formatDate(demande.createdAt)}</span>
+					</p>
+					<p class="col-start-3 row-span-2 row-start-1 text-[0.9375rem] text-muted-foreground max-xl:hidden">
+						Modifiée le {formatDate(demande.updatedAt)}
+					</p>
+					<!-- What still waits for an answer is in ink; a new one, in bold. -->
+					<p
+						class="col-start-2 row-span-2 row-start-1 text-right text-[0.9375rem] whitespace-nowrap lg:col-start-3 xl:col-start-4 {demande.status === 'new'
+							? 'font-semibold text-foreground'
+							: open
+								? 'text-foreground'
+								: 'text-muted-foreground'}"
+					>
+						{statusLabels[demande.status] ?? demande.status}
+					</p>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	{/if}
 </div>
+
+<style>
+	/* On a phone, a dot between what is asked and when; on a computer each has its line. */
+	@media (max-width: 63.999rem) {
+		.note:not(:last-child)::after {
+			content: '·';
+			margin-inline: 0.45em;
+		}
+	}
+</style>

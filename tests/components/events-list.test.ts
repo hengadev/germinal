@@ -1,6 +1,5 @@
 /**
- * The list of Events: its groups, what each row says, and the two windows of « Supprimer »,
- * from the table of a computer and from the cards of a phone.
+ * The list of Events: its groups, what each line says, and the two windows of « Supprimer ».
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,11 +41,8 @@ const draw = (more: object = {}) =>
 beforeEach(() => goto.mockReset());
 afterEach(cleanup);
 
-/** jsdom draws both: the table of a computer, then the cards of a phone. */
-const SIZES = [
-	['a computer', () => within(screen.getByRole('table'))],
-	['a phone', () => within(screen.getByRole('table').parentElement!.parentElement!.nextElementSibling as HTMLElement)],
-] as const;
+/** One list of lines, the same on a computer and on a phone. */
+const SIZES = [['every screen', () => within(document.querySelector<HTMLElement>('[data-events]')!)]] as const;
 
 const deleteOf = (list: ReturnType<typeof within>, title: string) =>
 	choose(list.getByRole('button', { name: menuName(title) }), 'Supprimer');
@@ -100,6 +96,26 @@ describe.each(SIZES)('the list of Events on %s', (_size, list) => {
 		expect(dialog).toHaveAccessibleDescription('Ses menus, photos, tâches et codes promo seront supprimés. C’est définitif.');
 		expect(within(dialog).getByRole('button', { name: 'Supprimer l’événement' })).toBeInTheDocument();
 		expect(within(dialog).getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+	});
+});
+
+describe('a line of the list of Events', () => {
+	const lines = () => [...document.querySelectorAll('[data-events] li')].map((line) => line.textContent!.replace(/\s+/g, ' ').trim());
+
+	it('says the name, the dates and the place, then where the Event stands', () => {
+		draw({ completeness: { e2: { complete: 3, total: 5, tabs: [{ title: 'Menu', warnings: ['x'] }, { title: 'Photos', warnings: [] }] } } });
+		expect(lines()).toEqual([
+			'Table d’hiver 11 févr. 2099 Lyon Dans 4 semaines 31 / 72 places Public',
+			'Printemps — Lyon Brouillon 3/5',
+			'Braises 11 févr. 2099 Lyon Terminé 12 personnes Public À la une, mais terminé Changer',
+		]);
+		expect(screen.getByText('3/5')).toHaveAccessibleName('À compléter : Menu');
+		expect(screen.queryByRole('table')).toBeNull();
+	});
+
+	it('shows the photo of the Event when it has one', () => {
+		draw({ events: [event('e1', 'Table d’hiver', { coverMedia: { url: '/media/table.jpg' } })] });
+		expect(document.querySelector('[data-events] li img')).toHaveAttribute('src', '/media/table.jpg');
 	});
 });
 
