@@ -4,6 +4,7 @@ import {
 	contactSubmissions,
 	emailQueue,
 	eventSessions,
+	giftCards,
 	guestNotes,
 	reservations,
 	sessions,
@@ -49,6 +50,8 @@ export const RETENTION = {
 	/** A form signup that was never confirmed (double opt-in, issue 053),
 	 * from the last confirmation email sent. */
 	unconfirmedFormSubscriberDays: 30,
+	/** A gift card's buyer and recipient names, emails and message (issue 072), from its expiry. */
+	giftCardAfterExpiryDays: 365,
 } as const;
 
 /** Replaces the guest's email; the column is NOT NULL. */
@@ -70,6 +73,8 @@ export interface PurgePersonalDataResult {
 	guestNotesDeleted: number;
 	/** Unsubscribed newsletter addresses (issue 052). */
 	subscribersDeleted: number;
+	/** Gift cards whose buyer or recipient details were emptied (issue 072). */
+	giftCardsEmptied: number;
 }
 
 function daysAgo(days: number, now: Date): Date {
@@ -286,6 +291,41 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		)
 		.returning({ email: guestNotes.email });
 
+	// Gift cards (issue 072): a year after expiry the people's names, emails and message go;
+	// the code, amounts, dates and Stripe reference stay, as the card is kept for accounting.
+	const giftCardPersonal = [
+		giftCards.buyerFirstName,
+		giftCards.buyerLastName,
+		giftCards.buyerName,
+		giftCards.buyerEmail,
+		giftCards.recipientFirstName,
+		giftCards.recipientLastName,
+		giftCards.recipientName,
+		giftCards.recipientEmail,
+		giftCards.message,
+	];
+	const cards = await db
+		.update(giftCards)
+		.set({
+			buyerFirstName: null,
+			buyerLastName: null,
+			buyerName: null,
+			buyerEmail: null,
+			recipientFirstName: null,
+			recipientLastName: null,
+			recipientName: null,
+			recipientEmail: null,
+			message: null,
+			updatedAt: now,
+		})
+		.where(
+			and(
+				lt(giftCards.expiresAt, daysAgo(RETENTION.giftCardAfterExpiryDays, now)),
+				or(...giftCardPersonal.map((column) => isNotNull(column)))
+			)
+		)
+		.returning({ id: giftCards.id });
+
 	const result = {
 		reservationsAnonymised: anonymised.length + removed.length,
 		technicalDataCleared: technical.length,
@@ -297,6 +337,7 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		auditLogDeleted: audit.length,
 		guestNotesDeleted: notes.length,
 		subscribersDeleted: unsubscribed.length + unconfirmed.length,
+		giftCardsEmptied: cards.length,
 	};
 	jobLogger.info(result, '[Purge Job] Personal data retention applied');
 	return result;

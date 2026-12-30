@@ -7,9 +7,18 @@
  * tags row, the subscriber row and the waitlist entries are deleted.
  * Amounts, dates, statuses and Stripe ids stay for accounting.
  */
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { auditLog, eventSessions, guestNotes, reservations, subscribers, waitlist } from '../db/schema';
+import {
+	auditLog,
+	emailQueue,
+	eventSessions,
+	giftCards,
+	guestNotes,
+	reservations,
+	subscribers,
+	waitlist
+} from '../db/schema';
 import { ANONYMISED_EMAIL, ANONYMISED_NAME } from '../jobs/purge-personal-data';
 
 export interface EraseGuestResult {
@@ -21,6 +30,8 @@ export interface EraseGuestResult {
 		notesDeleted: number;
 		subscribersDeleted: number;
 		waitlistDeleted: number;
+		giftCardsEmptied: number;
+		emailsDeleted: number;
 	};
 }
 
@@ -127,13 +138,41 @@ export async function eraseGuest(rawEmail: string, now: Date = new Date()): Prom
 			.where(sql`lower(btrim(${waitlist.email})) = ${email}`)
 			.returning({ id: waitlist.id });
 
+		// A card keeps its code, amounts, dates and Stripe reference, so it still works; the
+		// names, the email and the message of the person who gave or received it go.
+		const bought = await tx
+			.update(giftCards)
+			.set({ buyerFirstName: null, buyerLastName: null, buyerName: null, buyerEmail: null, message: null, updatedAt: now })
+			.where(sql`lower(btrim(${giftCards.buyerEmail})) = ${email}`)
+			.returning({ id: giftCards.id });
+		const received = await tx
+			.update(giftCards)
+			.set({
+				recipientFirstName: null,
+				recipientLastName: null,
+				recipientName: null,
+				recipientEmail: null,
+				message: null,
+				updatedAt: now
+			})
+			.where(sql`lower(btrim(${giftCards.recipientEmail})) = ${email}`)
+			.returning({ id: giftCards.id });
+
+		// Whatever is still to leave stays: the Ticket or the notice on its way to this address.
+		const mails = await tx
+			.delete(emailQueue)
+			.where(and(sql`lower(btrim(${emailQueue.recipient})) = ${email}`, ne(emailQueue.status, 'pending')))
+			.returning({ id: emailQueue.id });
+
 		return {
 			ok: true,
 			counts: {
 				reservationsAnonymised: anonymised.length,
 				notesDeleted: notes.length,
 				subscribersDeleted: subs.length,
-				waitlistDeleted: entries.length
+				waitlistDeleted: entries.length,
+				giftCardsEmptied: new Set([...bought, ...received].map((card) => card.id)).size,
+				emailsDeleted: mails.length
 			}
 		};
 	});
