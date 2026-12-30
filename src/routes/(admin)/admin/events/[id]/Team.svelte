@@ -124,7 +124,7 @@
     async function assignStaff() {
         const person = selectedStaff;
         if (!person) {
-            toast.error('Erreur', 'Veuillez sélectionner un membre du staff');
+            toast.error('Erreur', 'Veuillez sélectionner un membre du Staff');
             return;
         }
         if (!selectedRoleId) {
@@ -218,10 +218,10 @@
             {
                 title: `Retirer ${user.firstName} ${user.lastName} de cet événement ?`,
                 text: 'Les permissions ajustées pour cet événement sont perdues : cela ne s’annule pas.',
-                confirm: 'Retirer du staff',
+                confirm: 'Retirer du Staff',
                 doing: 'Suppression…',
                 request: [`${staffUrl}/${userId}`, { method: 'DELETE' }],
-                saved: 'Staff retiré avec succès',
+                saved: 'Staff retiré',
                 done: () => loadData(true),
             },
             from,
@@ -347,7 +347,7 @@
                 {#if unread.team}
                     &nbsp;
                 {:else}
-                    {eventStaff.length} membre{eventStaff.length !== 1 ? 's' : ''} du staff assigné{eventStaff.length !== 1 ? 's' : ''}
+                    {eventStaff.length} membre{eventStaff.length !== 1 ? 's' : ''} du Staff ajouté{eventStaff.length !== 1 ? 's' : ''}
                 {/if}
             </p>
         </div>
@@ -357,19 +357,19 @@
             disabled={processing}
         >
             <Plus size={18} />
-            <span>Assigner du staff</span>
+            <span>Ajouter du Staff</span>
         </button>
     </div>
 
     <!-- Add Staff Form -->
     {#if showAddForm}
         <div class="bg-background border border-border-card rounded-lg p-6">
-            <h3 class="text-md font-semibold mb-4">Assigner un membre du staff</h3>
+            <h3 class="text-md font-semibold mb-4">Ajouter un membre du Staff</h3>
 
             <div class="space-y-4">
                 <div>
                     <label for="staff-select" class="block text-sm font-medium text-foreground mb-2">
-                        Membre du staff
+                        Membre du Staff
                     </label>
                     {#if unread.staff}
                         <ListNotLoaded text={STAFF_NOT_LOADED} retry={() => loadData(true)} />
@@ -380,7 +380,7 @@
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={processing}
                         >
-                            <option value="">Sélectionner un membre du staff...</option>
+                            <option value="">Sélectionner un membre du Staff...</option>
                             {#each allStaff.filter(s => !assignedStaffIds.has(s.id)) as staff}
                                 <option value={staff.id}>{staff.firstName} {staff.lastName} ({staff.email})</option>
                             {/each}
@@ -408,7 +408,7 @@
                         </select>
                     {/if}
                     <p class="text-xs text-muted-foreground mt-1">
-                        Le rôle détermine les permissions du membre du staff pour cet événement
+                        Le rôle détermine les permissions du membre du Staff pour cet événement
                     </p>
                 </div>
 
@@ -418,7 +418,7 @@
                     <SendButton type="button" busy={assign.busy} disabled={processing} doing="Enregistrement…"
                         onclick={assignStaff} class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors">
                         <CheckCircle2 size={16} />
-                        <span>Assigner</span>
+                        <span>Ajouter</span>
                     </SendButton>
                     <button
                         onclick={closeAddForm}
@@ -438,7 +438,7 @@
     {#if loading}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <Loader2 size={32} class="animate-spin mx-auto text-muted-foreground" />
-            <p class="text-muted-foreground mt-4">Chargement des assignations du staff...</p>
+            <p class="text-muted-foreground mt-4">Chargement des membres du Staff...</p>
         </div>
     {:else if unread.team}
         <div class="bg-background border border-border-card rounded-lg p-8">
@@ -447,7 +447,7 @@
     {:else if eventStaff.length === 0}
         <div class="bg-background border border-border-card rounded-lg p-8 text-center">
             <p class="text-muted-foreground">
-                Aucun membre du staff assigné à cet événement pour le moment.
+                Aucun membre du Staff ajouté à cet événement pour le moment.
             </p>
         </div>
     {:else if wide.current !== false}
@@ -457,13 +457,13 @@
                     <thead class="bg-muted border-b border-border-card">
                         <tr>
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
-                                Membre du staff
+                                Membre du Staff
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Rôle
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-left text-xs font-semibold text-foreground uppercase tracking-wider xl:whitespace-nowrap">
-                                Assigné le
+                                Ajouté le
                             </th>
                             <th class="px-4 xl:px-6 py-3 text-right text-xs font-semibold text-foreground uppercase tracking-wider">
                                 Actions
@@ -526,7 +526,7 @@
                         level={3}
                         values={[
                             { name: "Rôle", value: role, wide: true },
-                            { name: "Assigné le", value: shortDate(new Date(staff.createdAt), PARIS), wide: true },
+                            { name: "Ajouté le", value: shortDate(new Date(staff.createdAt), PARIS), wide: true },
                         ]}
                     >
                         {#snippet under()}

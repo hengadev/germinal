@@ -110,7 +110,7 @@ export const actions: Actions = {
 				entityId: id,
 			});
 
-			return { success: 'Talent supprimé avec succès' };
+			return { success: 'Talent supprimé' };
 		} catch (error) {
 			logger.error({ err: error }, 'Error deleting talent');
 			return fail(500, { error: 'Impossible de supprimer le talent' });
@@ -233,7 +233,7 @@ export const actions: Actions = {
 		const { deleteTalentCategory } = await import('#lib/server/services/talent-categories.ts');
 		try {
 			await deleteTalentCategory(id);
-			return { success: 'Catégorie supprimée avec succès' };
+			return { success: 'Catégorie supprimée' };
 		} catch (error) {
 			logger.error({ err: error }, 'Error deleting talent category');
 			if (error instanceof Error && error.message.includes('Cannot delete category with associated talents')) {

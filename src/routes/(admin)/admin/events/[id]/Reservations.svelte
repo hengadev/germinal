@@ -174,7 +174,7 @@
 			<span>{filteredReservations.length} sur {data.reservations.length} réservations</span>
 			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations.length > 0}
 				<span>
-					Reste à encaisser sur place (réservations confirmées) :
+					Reste à régler (réservations confirmées) :
 					<span class="font-semibold text-foreground">
 						{formatCurrency(seatingBalanceTotal, filteredReservations[0].currency, 'fr-FR')}
 					</span>
@@ -201,9 +201,9 @@
 		<table class="w-full">
 			<thead class="bg-muted border-b border-border-card">
 				<tr>
-					<th class={th}>Invité</th>
-					<th class={th}>Session</th>
-					<th class={th}>Quantité & Total</th>
+					<th class={th}>Client</th>
+					<th class={th}>Séance</th>
+					<th class={th}>Personnes et total</th>
 					{#if showsBalance}
 						<th class={th}>Reste à régler</th>
 					{/if}
@@ -294,7 +294,7 @@
 				{actions}
 				values={[
 					{
-						name: 'Session',
+						name: 'Séance',
 						value: reservation.titled
 							? `${wholeHours(reservation.sessionTitle)} · ${shortDate(reservation.sessionStartTime, data.event.timeZone)}`
 							: wholeHours(reservation.sessionTitle),
@@ -304,7 +304,7 @@
 					...(showsBalance
 						? [{ name: 'Reste à régler', value: balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR'), large: true }]
 						: []),
-					{ name: 'Tickets', value: `${reservation.quantity} · ${reservation.arrived} arrivés` },
+					{ name: 'Personnes', value: `${reservation.quantity} · ${reservation.arrived} arrivés` },
 					{ name: 'Paiement', value: payment },
 					{ name: 'Date', value: dateTime(reservation.createdAt, PARIS), wide: true }
 				]}

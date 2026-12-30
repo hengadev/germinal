@@ -134,7 +134,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Choisissez une séance.', field: 'sessionId' });
 		}
 		if (!name) {
-			return fail(400, { error: 'Il faut le prénom ou le nom de l’invité.', field: 'firstName' });
+			return fail(400, { error: 'Il faut le prénom ou le nom du client.', field: 'firstName' });
 		}
 		if (firstName.length > NAME_PART_MAX_LENGTH || lastName.length > NAME_PART_MAX_LENGTH) {
 			const field = firstName.length > NAME_PART_MAX_LENGTH ? 'firstName' : 'lastName';

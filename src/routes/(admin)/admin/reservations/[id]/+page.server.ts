@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const session = MOCK_SESSIONS.find(s => s.id === reservation.eventSessionId);
 
 		if (!session) {
-			throw error(404, 'Session not found');
+			throw error(404, 'Séance introuvable');
 		}
 
 		// Find the event from MOCK_EVENTS

@@ -169,7 +169,7 @@
 			<span>{data.found} sur {data.total} réservation{data.total > 1 ? 's' : ''}</span>
 			{#if data.balance}
 				<span>
-					Reste à encaisser sur place (réservations confirmées) :
+					Reste à régler (réservations confirmées) :
 					<span class="font-semibold text-foreground">{formatCurrency(data.balance.amount, data.balance.currency, 'fr-FR')}</span>
 				</span>
 			{/if}
@@ -192,9 +192,9 @@
 			<table class="w-full">
 				<thead class="bg-muted border-b border-border-card">
 					<tr>
-						<th class={thClass}>Invité</th>
+						<th class={thClass}>Client</th>
 						<th class={thClass}>Événement</th>
-						<th class={thClass}>Quantité & Total</th>
+						<th class={thClass}>Personnes et total</th>
 						<th class={thClass}>Reste à régler</th>
 						<th class={thClass}>Statut</th>
 						<th class={thClass}>Paiement</th>
@@ -325,7 +325,7 @@
 
 					<div class="mt-3 grid grid-cols-2 gap-3 mb-3">
 						<div>
-							<div class="text-xs text-muted-foreground">Billets</div>
+							<div class="text-xs text-muted-foreground">Personnes</div>
 							<div class="text-sm font-medium text-foreground">
 								{reservation.quantity}
 								<span class="font-normal text-muted-foreground">· {reservation.arrived} arrivés</span>

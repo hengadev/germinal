@@ -48,7 +48,7 @@
 			<h2 class="text-lg font-semibold text-foreground mb-1">Infos pratiques</h2>
 			<p class="text-xs text-muted-foreground">
 				Consignes d'arrivée, code d'entrée, dress code, contact le jour J — communiquées
-				uniquement aux détenteurs d'un billet (sur leur billet et dans leurs e-mails),
+				uniquement aux détenteurs d'un billet (sur leur billet et dans leurs emails),
 				jamais sur la page publique de l'événement.
 			</p>
 		</div>
@@ -106,7 +106,7 @@
 				</label>
 				<p class="text-xs text-muted-foreground">
 					Le formulaire de réservation propose un champ facultatif « Allergies ou régime alimentaire »
-					pour toute la réservation, rempli uniquement avec le consentement explicite de l'invité.
+					pour toute la réservation, rempli uniquement avec le consentement explicite du client.
 					{dietaryAudience(dietaryRoles)}
 				</p>
 			</div>

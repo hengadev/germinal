@@ -75,7 +75,7 @@
 				Nouvelle invitation
 			</h1>
 			<p class="text-muted-foreground">
-				L’invité reçoit son billet, sans payer. Ses places sont retirées de la vente.
+				Le client reçoit son billet, sans payer. Ses places sont retirées de la vente.
 			</p>
 		</div>
 	</div>
@@ -154,7 +154,7 @@
 			<div>
 				<label for="email" class={LABEL}>
 					<Mail size={14} class="inline mr-1" />
-					Email de l'invité {#if !byText}{@render star()}{/if}
+					Email du client {#if !byText}{@render star()}{/if}
 				</label>
 				<input
 					id="email"
@@ -204,7 +204,7 @@
 			<div>
 				<label for="quantity" class={LABEL}>
 					<Ticket size={14} class="inline mr-1" />
-					Quantité {@render star()}
+					Personnes {@render star()}
 				</label>
 				<input id="quantity" name="quantity" type="number" min="1" bind:value={quantity} required class={FIELD} />
 				<FieldRefusal send={invite} name="quantity" of="quantity" class="min-h-9 -mb-3 pt-1 text-xs leading-4" />

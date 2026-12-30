@@ -268,7 +268,7 @@
                     <Mail size={20} class="shrink-0 text-muted-foreground" />
                     <div class="min-w-0">
                         <h2 class="font-semibold">Adresse expéditeur</h2>
-                        <p class="text-xs text-muted-foreground">Utilisée comme adresse d'envoi pour les emails aux invités (confirmations, rappels, liste d'attente)</p>
+                        <p class="text-xs text-muted-foreground">Utilisée comme adresse d'envoi pour les emails aux clients (confirmations, rappels, liste d'attente)</p>
                         <p class="mt-1 text-xs text-foreground-alt break-words">Les réponses arrivent à {data.contactEmail}</p>
                     </div>
                 </div>

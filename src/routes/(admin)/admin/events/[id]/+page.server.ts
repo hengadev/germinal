@@ -689,7 +689,7 @@ const editorActions: Actions = {
 	testThankYou: async ({ request, params, locals }) => {
 		requireAdmin(locals);
 		const admin = locals.user!;
-		if (!admin.email) return fail(400, { error: 'Votre compte n’a pas d’adresse e-mail.' });
+		if (!admin.email) return fail(400, { error: 'Votre compte n’a pas d’adresse email.' });
 		const formData = await request.formData();
 		const thankYou = readThankYouFields(formData);
 		if (!thankYou) return fail(400, { error: 'Champs du remerciement manquants.' });
@@ -714,7 +714,7 @@ const editorActions: Actions = {
 			reservationId: 'test',
 			locale: 'fr',
 		});
-		return { success: 'E-mail de test mis en file d’attente pour votre adresse.' };
+		return { success: 'Email de test mis en file d’attente pour votre adresse.' };
 	},
 
 	// Publication (ADR 0010): Visibility, Spotlight and Portfolio are saved
