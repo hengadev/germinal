@@ -30,7 +30,7 @@ export const GET = async ({ locals, params, url }) => {
 	if (access.day === null) throw error(403, 'Aucun jour en cours.');
 
 	const list = await getDayGuestList(access, params.id);
-	if (!list) throw error(403, 'Liste des invités indisponible.');
+	if (!list) throw error(403, 'Liste des clients indisponible.');
 
 	// The tokens of the Day's parties, read by Reservation id in one query;
 	// only their hash leaves the server.

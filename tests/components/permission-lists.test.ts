@@ -23,7 +23,7 @@ const role = (over: object = {}) => ({
 
 const button = (name: string) => screen.getByRole('button', { name });
 const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
-const guestList = () => box('Liste des invités');
+const guestList = () => box('Liste des clients');
 const reason = () =>
 	document.getElementById(guestList().getAttribute('aria-describedby')!.split(' ')[1] ?? '')?.textContent ?? null;
 
@@ -242,7 +242,7 @@ describe('Team tab, the access of a person', () => {
 		granted = ['move'];
 		withdrawn = ['guest_list'];
 		await open();
-		expect(screen.getByText('+ Liste des invités')).toBeVisible();
+		expect(screen.getByText('+ Liste des clients')).toBeVisible();
 		expect(guestList().checked).toBe(true);
 		expect(guestList().disabled).toBe(true);
 	});

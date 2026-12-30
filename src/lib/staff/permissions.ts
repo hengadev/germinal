@@ -26,7 +26,7 @@ export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
 
 export const STAFF_PERMISSION_LABELS_FR: Record<StaffPermission, string> = {
 	tasks: 'Tâches',
-	guest_list: 'Liste des invités',
+	guest_list: 'Liste des clients',
 	scan_check_in: 'Arrivée par scan',
 	manual_check_in: 'Arrivée à la main',
 	dietary: 'Régimes alimentaires',
@@ -39,7 +39,7 @@ export const STAFF_PERMISSION_LABELS_FR: Record<StaffPermission, string> = {
 	cancel_refund: 'Annuler et rembourser',
 	change_party: 'Modifier le nombre de personnes',
 	close_bookings: 'Fermer aux réservations',
-	invite: 'Créer une invitation',
+	invite: 'Nouvelle invitation (offerte)',
 };
 
 /**
