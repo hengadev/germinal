@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount } from "svelte";
     import { page } from "$app/state";
     import { DropdownMenu } from "bits-ui";
 
@@ -26,12 +27,22 @@
 
     let { data, siteClosed = null }: SidebarProps = $props();
 
-    // Sidebar collapse state
+    // Sidebar collapse state, kept on this device. Read after mount so the server and the first paint agree.
+    const COLLAPSED_KEY = "admin-sidebar-collapsed";
     let isCollapsed = $state(false);
+
+    onMount(() => {
+        isCollapsed = localStorage.getItem(COLLAPSED_KEY) === "true";
+    });
 
     function toggleSidebar() {
         isCollapsed = !isCollapsed;
+        localStorage.setItem(COLLAPSED_KEY, String(isCollapsed));
     }
+
+    // Collapsed, the badge is the only text left: the name carries it for a screen reader.
+    const linkName = (label: string, badge: number | null) =>
+        badge === null ? `${label}, nombre inconnu` : badge > 0 ? `${label}, ${badge} à voir` : label;
 
     // The account and its button: the menu is placed against them.
     let account = $state<HTMLElement | null>(null);
@@ -141,6 +152,7 @@
                                 : 'text-foreground-alt hover:text-foreground hover:bg-surface-hover'}"
                             aria-current={active ? "page" : undefined}
                             title={isCollapsed ? item.label : undefined}
+                            aria-label={isCollapsed ? linkName(item.label, badge) : undefined}
                         >
                             <item.icon size={20} strokeWidth={active ? 2 : 1.5} />
                             {#if !isCollapsed}

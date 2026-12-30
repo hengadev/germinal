@@ -495,6 +495,7 @@
 		<div
 			bind:this={opener}
 			class="upload-zone"
+			aria-label={mode === "single" ? `Choisir une ${noun}` : undefined}
 			class:drag-over={isDragOver}
 			ondrop={handleDrop}
 			ondragover={handleDragOver}

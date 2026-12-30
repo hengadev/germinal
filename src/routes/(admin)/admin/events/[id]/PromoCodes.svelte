@@ -309,6 +309,7 @@
 		use:enhance={create.enhance}
 		class="space-y-4"
 	>
+				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 		<!-- Internal name -->
 		<div>
 			<label for="promo-name" class="block text-sm font-medium text-foreground-alt mb-1">
@@ -425,7 +426,7 @@
 		<!-- Max redemptions -->
 		<div>
 			<label for="promo-max" class="block text-sm font-medium text-foreground-alt mb-1">
-				Utilisations max <span class="text-muted-foreground font-normal">(optionnel)</span>
+				Utilisations max
 			</label>
 			<input
 				id="promo-max"
@@ -442,7 +443,7 @@
 		<!-- Expiry date -->
 		<div>
 			<label for="promo-expires" class="block text-sm font-medium text-foreground-alt mb-1">
-				Date d'expiration <span class="text-muted-foreground font-normal">(optionnel)</span>
+				Date d'expiration
 			</label>
 			<input
 				id="promo-expires"

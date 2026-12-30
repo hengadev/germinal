@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>Changer le mot de passe | Portail Staff</title>
+	<title>Changer le mot de passe · Germinal Staff</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">

@@ -77,7 +77,7 @@
 </script>
 
 <svelte:head>
-	<title>Journal d’audit | Tableau de bord Admin</title>
+	<title>Journal d’audit · Germinal Admin</title>
 </svelte:head>
 
 <!-- On a phone a link of a sentence is tapped: its padding makes it 44 px high and moves no line. -->

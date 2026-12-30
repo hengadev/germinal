@@ -194,7 +194,7 @@ describe('the field of photos and videos', () => {
 	it.each([' ', 'Enter'])('opens the choice of a file with « %s »', async (key) => {
 		openField();
 		const opened = vi.spyOn(input() as HTMLInputElement, 'click');
-		const zone = screen.getByRole('button', { name: /Cliquer ou glisser/ });
+		const zone = screen.getByRole('button', { name: /Choisir une|Cliquer ou glisser/ });
 		// False: the page does not scroll under the space bar.
 		expect(await fireEvent.keyDown(zone, { key })).toBe(false);
 		expect(opened).toHaveBeenCalledOnce();

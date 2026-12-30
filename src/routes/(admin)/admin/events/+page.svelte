@@ -175,7 +175,7 @@
 </script>
 
 <svelte:head>
- <title>Événements | Tableau de bord Admin</title>
+ <title>Événements · Germinal Admin</title>
 </svelte:head>
 
 {#snippet standing(event: Event)}

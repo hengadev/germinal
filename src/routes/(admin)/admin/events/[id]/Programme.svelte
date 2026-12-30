@@ -123,7 +123,7 @@
     <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
         <!-- Collaborators -->
         <div>
-            <p class="block text-sm font-medium text-foreground-alt mb-2">Collaborateurs (optionnel)</p>
+            <p class="block text-sm font-medium text-foreground-alt mb-2">Collaborateurs</p>
             <p class="text-xs text-muted-foreground mb-3">Ajouter des talents ou partenaires collaborants</p>
 
             <div class="space-y-2">
@@ -178,7 +178,7 @@
 
         <!-- Timings -->
         <div>
-            <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'événement (optionnel)</p>
+            <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'événement</p>
             <p class="text-xs text-muted-foreground mb-3">Les heures à annoncer : accueil, repas, musique…</p>
 
             <div class="space-y-2">
@@ -214,7 +214,7 @@
 
         <!-- Event Details -->
         <div class="space-y-4">
-            <h2 class="text-sm font-medium text-foreground-alt">Détails supplémentaires (optionnel)</h2>
+            <h2 class="text-sm font-medium text-foreground-alt">Détails supplémentaires</h2>
             <div>
                 <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par</label>
                 <input id="curatorFr" name="curatorFr" type="text" bind:value={curatorFr} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />

@@ -61,7 +61,7 @@
 </script>
 
 <svelte:head>
-	<title>Nouvelle invitation | Tableau de bord Admin</title>
+	<title>Nouvelle invitation · Germinal Admin</title>
 </svelte:head>
 
 {#snippet star()}<span class="text-red-700 dark:text-red-300">*</span>{/snippet}
@@ -86,6 +86,7 @@
 		use:enhance={invite.enhance}
 		class="bg-background rounded-lg border border-border-card p-6 space-y-6"
 	>
+				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 		<div>
 			<label for="sessionId" class={LABEL}>
 				Séance {@render star()}

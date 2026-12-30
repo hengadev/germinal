@@ -129,7 +129,7 @@
 </script>
 
 <svelte:head>
-	<title>Emails envoyés | Tableau de bord Admin</title>
+	<title>Emails envoyés · Germinal Admin</title>
 </svelte:head>
 
 {#snippet state(email: Email)}

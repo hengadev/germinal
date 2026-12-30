@@ -700,7 +700,7 @@
 </script>
 
 <svelte:head>
-	<title>{headerTitle} | Admin</title>
+	<title>{headerTitle} · Germinal Admin</title>
 </svelte:head>
 
 <div

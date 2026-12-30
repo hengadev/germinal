@@ -38,7 +38,7 @@
 </script>
 
 <svelte:head>
-	<title>Mes événements | Portail Staff</title>
+	<title>Mes événements · Germinal Staff</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">

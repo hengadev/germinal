@@ -107,7 +107,7 @@
 </script>
 
 <svelte:head>
-	<title>Modifier le talent | Tableau de bord Admin</title>
+	<title>{data.talent.firstName} {data.talent.lastName} · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
@@ -130,6 +130,7 @@
 				onkeyup={({ key, target }) => key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
 				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
 			>
+				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 				<!-- Photo de profil Section -->
 				<div class="form-section">
 					<label class="block text-sm font-medium text-foreground-alt mb-2">
@@ -246,7 +247,7 @@
 				<!-- Category Selection -->
 				<div>
 					<label for="categoryId" class="block text-sm font-medium text-foreground-alt mb-2">
-						Catégorie (optionnel)
+						Catégorie
 					</label>
 					<div class="relative">
 						<Tag
@@ -273,7 +274,7 @@
 
 				<!-- Location -->
 				<div class="space-y-4">
-					<h2 class="text-sm font-medium text-foreground-alt">Emplacement (optionnel)</h2>
+					<h2 class="text-sm font-medium text-foreground-alt">Emplacement</h2>
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div>
 							<label for="city" class="block text-sm font-medium text-foreground-alt mb-2">
@@ -309,7 +310,7 @@
 				<!-- Quote (French) -->
 				<div>
 					<label for="quoteFr" class="block text-sm font-medium text-foreground-alt mb-2">
-						Citation personnelle (optionnel)
+						Citation personnelle
 					</label>
 					<textarea
 						id="quoteFr"
@@ -324,7 +325,7 @@
 				<!-- Specializations (French) -->
 				<div>
 					<label class="block text-sm font-medium text-foreground-alt mb-2">
-						Spécialisations (optionnel)
+						Spécialisations
 					</label>
 					<p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -411,7 +412,7 @@
 					<!-- Quote (English) -->
 					<div>
 						<label for="quoteEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Citation personnelle (anglais) (optionnel)
+							Citation personnelle (anglais)
 						</label>
 						<textarea
 							id="quoteEn"
@@ -426,7 +427,7 @@
 					<!-- Specializations (English) -->
 					<div>
 						<label class="block text-sm font-medium text-foreground-alt mb-2">
-							Spécialisations (anglais) (optionnel)
+							Spécialisations (anglais)
 						</label>
 						<p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -466,7 +467,7 @@
 
 				<!-- Social Links -->
 				<div class="space-y-4">
-					<h2 class="text-sm font-medium text-foreground-alt">Liens sociaux (optionnel)</h2>
+					<h2 class="text-sm font-medium text-foreground-alt">Liens sociaux</h2>
 
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div>
@@ -481,7 +482,7 @@
 								<input
 									id="instagram"
 									name="instagram"
-									type="url"
+									type="text" inputmode="url"
 									bind:value={instagram}
 									placeholder="https://instagram.com/username"
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
@@ -502,7 +503,7 @@
 								<input
 									id="linkedin"
 									name="linkedin"
-									type="url"
+									type="text" inputmode="url"
 									bind:value={linkedin}
 									placeholder="https://linkedin.com/in/username"
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
@@ -523,7 +524,7 @@
 								<input
 									id="twitter"
 									name="twitter"
-									type="url"
+									type="text" inputmode="url"
 									bind:value={twitter}
 									placeholder="https://twitter.com/username"
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
@@ -544,7 +545,7 @@
 								<input
 									id="website"
 									name="website"
-									type="url"
+									type="text" inputmode="url"
 									bind:value={website}
 									placeholder="https://example.com"
 									class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"

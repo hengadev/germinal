@@ -101,7 +101,7 @@
 {/snippet}
 
 <svelte:head>
-	<title>À traiter : argent et emails | Germinal Admin</title>
+	<title>À traiter · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
@@ -140,7 +140,7 @@
 									<th class="px-4 py-3">Événement</th>
 									<th class="px-4 py-3">Séance</th>
 									<th class="px-4 py-3">Détail</th>
-									<th class="px-4 py-3"></th>
+									<th class="px-4 py-3"><span class="sr-only">Action</span></th>
 								</tr>
 							</thead>
 							<tbody>

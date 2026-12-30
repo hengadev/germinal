@@ -136,7 +136,7 @@
 						<th class="px-4 py-3">Email</th>
 						<th class="px-4 py-3">Pour</th>
 						<th class="px-4 py-3">Pourquoi</th>
-						<th class="px-4 py-3"></th>
+						<th class="px-4 py-3"><span class="sr-only">Action</span></th>
 					</tr>
 				</thead>
 				<tbody>

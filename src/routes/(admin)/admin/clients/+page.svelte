@@ -47,7 +47,7 @@
 </script>
 
 <svelte:head>
-	<title>Clients — Admin</title>
+	<title>Clients · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">

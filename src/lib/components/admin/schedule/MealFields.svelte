@@ -439,7 +439,7 @@
 						<EnglishVersion>
 							{#if base || titled}
 							<div>
-								<label for="{idPrefix}-info-titleEn" class={LABEL}>Titre (anglais, facultatif)</label>
+								<label for="{idPrefix}-info-titleEn" class={LABEL}>Titre (anglais)</label>
 								<input
 									id="{idPrefix}-info-titleEn"
 									type="text"

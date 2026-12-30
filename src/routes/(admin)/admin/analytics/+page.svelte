@@ -80,7 +80,7 @@
 </script>
 
 <svelte:head>
-	<title>Analytiques des paiements | Tableau de bord Admin</title>
+	<title>Analytiques · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
@@ -95,6 +95,7 @@
 					{#each ['7d', '30d', '90d', 'all'] as const as range}
 						<button
 							onclick={() => updateRange(range)}
+							aria-pressed={selectedRange === range}
 							class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors {selectedRange === range
 								? 'bg-foreground text-background'
 								: 'text-foreground-alt hover:opacity-90'}"

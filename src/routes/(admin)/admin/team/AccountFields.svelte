@@ -30,6 +30,7 @@
 		'w-full min-h-11 px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary aria-invalid:border-red-600 dark:aria-invalid:border-red-400';
 </script>
 
+<p class="text-sm text-muted-foreground mb-4"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 <div class="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-4">
 	<div>
 		<label for="{uid}-firstName" class={label}>Prénom <span class="text-red-700 dark:text-red-300">*</span></label>
@@ -54,7 +55,7 @@
 			{#if forTexts}
 				<span class="text-red-700 dark:text-red-300">*</span>
 			{:else}
-				<span class="text-xs text-foreground-alt">(optionnel)</span>
+				
 			{/if}
 		</label>
 		<PhoneField

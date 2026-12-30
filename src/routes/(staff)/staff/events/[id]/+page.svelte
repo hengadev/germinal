@@ -240,7 +240,7 @@ import {
 </script>
 
 <svelte:head>
-	<title>{title} | Portail Staff</title>
+	<title>{title} · Germinal Staff</title>
 </svelte:head>
 
 <svelte:window onpagehide={keepPlace} />

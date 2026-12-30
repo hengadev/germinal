@@ -75,7 +75,7 @@
 </script>
 
 <svelte:head>
-	<title>{guest.name} — Clients — Admin</title>
+	<title>{guest.name} · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-8">
