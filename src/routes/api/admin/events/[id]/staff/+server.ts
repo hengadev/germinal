@@ -20,7 +20,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		return Response.json(staff);
 	} catch (error) {
 		console.error('Failed to get staff for event:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to get staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };
 
@@ -33,10 +33,10 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		const { userId, staffRoleId, notify } = body;
 
 		if (!userId) {
-			return Response.json({ error: 'User ID is required' }, { status: 400 });
+			return Response.json({ error: 'Choisissez un membre de l’équipe.' }, { status: 400 });
 		}
 		if (!staffRoleId) {
-			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
+			return Response.json({ error: 'Choisissez un rôle.' }, { status: 400 });
 		}
 
 		const staff = await assignStaff(params.id, userId, staffRoleId, {
@@ -53,7 +53,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 			return Response.json({ error: error.message }, { status });
 		}
 		console.error('Failed to assign staff:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to assign staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };
 
@@ -69,19 +69,19 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		const { userId, staffRoleId, permissions } = body;
 
 		if (!userId) {
-			return Response.json({ error: 'User ID is required' }, { status: 400 });
+			return Response.json({ error: 'Choisissez un membre de l’équipe.' }, { status: 400 });
 		}
 
 		if (Array.isArray(permissions)) {
 			if (!permissions.every(isStaffPermission)) {
-				return Response.json({ error: 'Unknown staff permission' }, { status: 400 });
+				return Response.json({ error: 'Ce droit n’existe pas.' }, { status: 400 });
 			}
 			await adjustAssignmentPermissions(params.id, userId, permissions, { actorId: locals.user!.id });
 			return Response.json({ success: true });
 		}
 
 		if (!staffRoleId) {
-			return Response.json({ error: 'Staff role ID is required' }, { status: 400 });
+			return Response.json({ error: 'Choisissez un rôle.' }, { status: 400 });
 		}
 
 		await changeAssignmentRole(params.id, userId, staffRoleId, { actorId: locals.user!.id });
@@ -95,6 +95,6 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 			return Response.json({ error: error.message }, { status });
 		}
 		console.error('Failed to change staff role:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to change staff role' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

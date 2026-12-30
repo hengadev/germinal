@@ -96,7 +96,8 @@
 			const result = await response.json();
 
 			if (!response.ok) {
-				throw new Error(result.error || $t('tickets.cancellation.errorGeneric'));
+				// The server's own words are for the Admin and Staff apps: a guest reads theirs in the language of the page.
+				throw new Error($t('tickets.cancellation.errorGeneric'));
 			}
 
 			// What was actually refunded (none: nothing paid, or the policy

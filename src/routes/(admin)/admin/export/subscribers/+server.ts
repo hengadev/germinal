@@ -15,6 +15,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return await csvResponse(subscribersFile(), 'subscribers');
 	} catch (error) {
 		logger.error({ err: error }, 'Export subscribers error');
-		return new Response('Failed to export subscribers', { status: 500 });
+		return new Response('L’opération n’a pas abouti. Réessayez.', { status: 500 });
 	}
 };

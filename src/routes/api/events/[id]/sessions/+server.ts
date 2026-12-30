@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		const event = await getEventById(params.id);
 		// Event access (issue 030): an Event the viewer may not see is not found.
 		if (!eventAccess(toAccessEvent(event), viewerOf(locals.user)).visible) {
-			return Response.json({ error: 'Event not found' }, { status: 404 });
+			return Response.json({ error: 'Cet événement n’existe plus. Rechargez la page.' }, { status: 404 });
 		}
 		const sessions = await getPublishedSessionsByEventId(event.id);
 
@@ -33,8 +33,8 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			})),
 		});
 	} catch (error) {
-		if (error instanceof Error && error.message === 'Event not found') {
-			return Response.json({ error: 'Event not found' }, { status: 404 });
+		if (error instanceof Error && error.message === 'Cet événement n’existe plus. Rechargez la page.') {
+			return Response.json({ error: 'Cet événement n’existe plus. Rechargez la page.' }, { status: 404 });
 		}
 		throw error;
 	}

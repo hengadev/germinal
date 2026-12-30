@@ -13,11 +13,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   try {
     media = await getMediaById(params.id);
   } catch {
-    throw error(404, 'Media not found');
+    throw error(404, 'Ce fichier n’existe plus. Rechargez la page.');
   }
   // Hidden media answers 404, like media that doesn't exist.
   if (!(await canViewMedia(media, viewerOf(locals.user)))) {
-    throw error(404, 'Media not found');
+    throw error(404, 'Ce fichier n’existe plus. Rechargez la page.');
   }
   return Response.json(media);
 };
@@ -29,7 +29,7 @@ export const DELETE: RequestHandler = async (event) => {
     await deleteMedia(event.params.id);
     return Response.json({ success: true });
   } catch {
-    throw error(404, 'Media not found');
+    throw error(404, 'Ce fichier n’existe plus. Rechargez la page.');
   }
 };
 
@@ -57,7 +57,7 @@ export const PATCH: RequestHandler = async (event) => {
   try {
     stored = await getMediaById(event.params.id);
   } catch {
-    throw error(404, 'Media not found');
+    throw error(404, 'Ce fichier n’existe plus. Rechargez la page.');
   }
   if (Object.keys(parsed.value).length === 0) {
     return Response.json(stored);
@@ -86,6 +86,6 @@ export const PATCH: RequestHandler = async (event) => {
   try {
     return Response.json(await updateMediaAlt(event.params.id, alt));
   } catch {
-    throw error(404, 'Media not found');
+    throw error(404, 'Ce fichier n’existe plus. Rechargez la page.');
   }
 };

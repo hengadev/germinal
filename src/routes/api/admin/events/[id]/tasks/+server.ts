@@ -13,6 +13,6 @@ export const GET: RequestHandler = async ({ locals, params }) => {
 		return Response.json({ tasks, summary });
 	} catch (error) {
 		console.error('Failed to get tasks for event:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to get tasks' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

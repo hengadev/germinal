@@ -3,4 +3,4 @@ import type { PageServerLoad } from './$types';
 
 // Every address under /staff that no page answers. Without this one, SvelteKit shows the
 // error page of the root, which has no menu.
-export const load: PageServerLoad = () => error(404, 'Not Found');
+export const load: PageServerLoad = () => error(404, 'Cette page n’existe pas. Vérifiez l’adresse.');

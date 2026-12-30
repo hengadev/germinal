@@ -83,7 +83,7 @@ export const actions: Actions = {
     } catch (error) {
       logger.error({ err: error }, 'Contact form submission error');
 
-      if (error instanceof Error && error.message === 'Invalid submission') {
+      if (error instanceof Error && ['Invalid submission', 'Vérifiez les champs du formulaire et réessayez.'].includes(error.message)) {
         return fail(400, {
           error: 'There was a problem with your submission. Please try again.',
         });

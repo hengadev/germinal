@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		return { demande, linkedEvent };
 	} catch (err) {
 		// Any other failure is one: the page must not say that the Demande does not exist.
-		if (err instanceof Error && err.message === 'Contact submission not found') throw error(404, 'Demande introuvable');
+		if (err instanceof Error && err.message === 'Ce message n’existe plus. Rechargez la page.') throw error(404, 'Demande introuvable');
 		throw err;
 	}
 };

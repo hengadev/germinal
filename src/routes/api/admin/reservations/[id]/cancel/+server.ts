@@ -26,8 +26,8 @@ export const POST: RequestHandler = async (event) => {
 		return Response.json({
 			success: true,
 			message: missing
-				? 'Reservation cancelled, but Stripe did not refund everything: see À traiter'
-				: 'Reservation cancelled and refunded successfully',
+				? 'Réservation annulée, mais Stripe n’a pas tout remboursé : voir À traiter.'
+				: 'Réservation annulée et remboursée.',
 			refund: result.refund,
 		});
 	} catch (error) {
@@ -35,14 +35,14 @@ export const POST: RequestHandler = async (event) => {
 
 		if (error instanceof Error) {
 			if (error.message === 'Reservation not found') {
-				return Response.json({ error: 'Reservation not found' }, { status: 404 });
+				return Response.json({ error: 'Cette réservation n’existe plus. Rechargez la page.' }, { status: 404 });
 			}
 
 			if (error.message === 'Only confirmed reservations can be cancelled') {
-				return Response.json({ error: 'This reservation cannot be cancelled' }, { status: 400 });
+				return Response.json({ error: 'Cette réservation ne peut pas être annulée.' }, { status: 400 });
 			}
 		}
 
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to cancel reservation' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

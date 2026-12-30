@@ -13,11 +13,11 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
 		if (!eventId || !title?.trim()) {
 			const field = title?.trim() ? undefined : 'title';
-			return Response.json({ error: 'Event ID and title are required', field }, { status: 400 });
+			return Response.json({ error: 'Indiquez l’événement et le titre de la tâche.', field }, { status: 400 });
 		}
 
 		if (!locals.user) {
-			return Response.json({ error: 'User not authenticated' }, { status: 401 });
+			return Response.json({ error: 'Reconnectez-vous pour continuer.' }, { status: 401 });
 		}
 
 		const task = await createTask(
@@ -36,6 +36,6 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		return Response.json(task, { status: 201 });
 	} catch (error) {
 		console.error('Failed to create task:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to create task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

@@ -10,11 +10,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   try {
     talent = await getTalentById(params.id);
   } catch {
-    throw error(404, 'Talent not found');
+    throw error(404, 'Ce talent n’existe plus. Rechargez la page.');
   }
   // Only the Admin reads an unpublished Talent; anyone else gets 404.
   if (!talent.published && viewerOf(locals.user).role !== 'admin') {
-    throw error(404, 'Talent not found');
+    throw error(404, 'Ce talent n’existe plus. Rechargez la page.');
   }
   return Response.json(talent);
 };
@@ -33,7 +33,7 @@ export const PUT: RequestHandler = async (event) => {
     const talent = await updateTalent(event.params.id, parsed.data);
     return Response.json(talent);
   } catch {
-    throw error(404, 'Talent not found');
+    throw error(404, 'Ce talent n’existe plus. Rechargez la page.');
   }
 };
 
@@ -44,6 +44,6 @@ export const DELETE: RequestHandler = async (event) => {
     await deleteTalent(event.params.id);
     return Response.json({ success: true });
   } catch {
-    throw error(404, 'Talent not found');
+    throw error(404, 'Ce talent n’existe plus. Rechargez la page.');
   }
 };

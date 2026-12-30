@@ -66,7 +66,7 @@ async function eventTimeZone(tx: typeof db, eventId: string): Promise<string> {
 		.where(eq(events.id, eventId))
 		.limit(1);
 	if (!event) {
-		throw new Error('Event not found');
+		throw new Error('Cet événement n’existe plus. Rechargez la page.');
 	}
 	return event.timeZone;
 }
@@ -409,7 +409,7 @@ function dayKeyOf(date: string | Date): string {
 export async function saveEventSchedule(eventId: string, picked: PickedServiceDay[]): Promise<void> {
 	for (const day of picked) {
 		if (!isValidDayKey(day.date)) {
-			throw new Error(`Invalid day key: ${day.date}`);
+			throw new Error(`Jour invalide : ${day.date}.`);
 		}
 		if (
 			day.kinds.length === 0 ||
@@ -425,7 +425,7 @@ export async function saveEventSchedule(eventId: string, picked: PickedServiceDa
 			.where(eq(events.id, eventId))
 			.limit(1);
 		if (!event) {
-			throw new Error('Event not found');
+			throw new Error('Cet événement n’existe plus. Rechargez la page.');
 		}
 
 		const dayRows: { id: string; date: string | Date }[] = await tx.select({ id: eventDays.id, date: eventDays.date })
@@ -1019,7 +1019,7 @@ export async function saveServiceSeatings(
 	{ actorId }: { actorId?: string } = {}
 ): Promise<SavedSeatings> {
 	if (venueCapacity != null && !isValidCapacity(venueCapacity)) {
-		throw new Error(`Invalid venue capacity: ${venueCapacity}`);
+		throw new Error(`Capacité du lieu invalide : ${venueCapacity}.`);
 	}
 
 	const seatingIds: Record<string, string[]> = {};
@@ -1035,7 +1035,7 @@ export async function saveServiceSeatings(
 			.limit(1)
 			.for('update');
 		if (!event) {
-			throw new Error('Event not found');
+			throw new Error('Cet événement n’existe plus. Rechargez la page.');
 		}
 		// The Venue Capacity every inheriting Seating ends up with; null for
 		// no limit (ADR 0009).
@@ -1541,7 +1541,7 @@ export class TimeZoneChangeRefusedError extends ScheduleSaveRefusedError {
  */
 export async function changeEventTimeZone(eventId: string, timeZone: string): Promise<void> {
 	if (!isValidTimeZone(timeZone)) {
-		throw new Error(`Invalid time zone: ${timeZone}`);
+		throw new Error(`Fuseau horaire invalide : ${timeZone}.`);
 	}
 
 	await db.transaction(async (tx: typeof db) => {
@@ -1551,7 +1551,7 @@ export async function changeEventTimeZone(eventId: string, timeZone: string): Pr
 			.limit(1)
 			.for('update');
 		if (!event) {
-			throw new Error('Event not found');
+			throw new Error('Cet événement n’existe plus. Rechargez la page.');
 		}
 		if (event.timeZone === timeZone) {
 			return;

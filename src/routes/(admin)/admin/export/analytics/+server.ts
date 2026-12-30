@@ -21,6 +21,6 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		});
 	} catch (error) {
 		logger.error({ err: error }, 'Export analytics error');
-		return new Response('Failed to export analytics', { status: 500 });
+		return new Response('L’opération n’a pas abouti. Réessayez.', { status: 500 });
 	}
 };

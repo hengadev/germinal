@@ -15,6 +15,6 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		return Response.json(roles);
 	} catch (error) {
 		console.error('Failed to list staff roles:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to list staff roles' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

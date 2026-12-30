@@ -34,7 +34,7 @@ export async function getMediaById(id: string) {
   });
 
   if (!mediaItem) {
-    throw new Error('Media not found');
+    throw new Error('Ce fichier n’existe plus. Rechargez la page.');
   }
 
   return mediaItem;
@@ -71,7 +71,7 @@ export async function deleteMedia(id: string) {
   const [mediaItem] = await db.select().from(media).where(eq(media.id, id)).limit(1);
 
   if (!mediaItem) {
-    throw new Error('Media not found');
+    throw new Error('Ce fichier n’existe plus. Rechargez la page.');
   }
 
   await deleteFromS3(mediaItem.s3Key);
@@ -86,7 +86,7 @@ export async function setCoverMedia(
   const [mediaItem] = await db.select().from(media).where(eq(media.id, mediaId)).limit(1);
 
   if (!mediaItem) {
-    throw new Error('Media not found');
+    throw new Error('Ce fichier n’existe plus. Rechargez la page.');
   }
 
   await db.update(media)
@@ -113,7 +113,7 @@ export async function updateMediaAlt(
   const [updated] = await db.update(media).set(alt).where(eq(media.id, id)).returning();
 
   if (!updated) {
-    throw new Error('Media not found');
+    throw new Error('Ce fichier n’existe plus. Rechargez la page.');
   }
 
   return updated;
