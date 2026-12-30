@@ -178,7 +178,9 @@
 		/* A field reached with the keyboard, or refused, is not left under the title or the last
 		   buttons: its label above and its reason under it are seen too. */
 		scroll-padding-block: 8rem 7rem;
-		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+		/* None while closed: the panel waits right under the screen, and its shadow would show all along
+		   the bottom edge of every page that has one. */
+		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0);
 		border-top-left-radius: var(--border-top-radius);
 		border-top-right-radius: var(--border-top-radius);
 		z-index: 9999;
@@ -186,10 +188,11 @@
 		outline: none;
 		pointer-events: none;
 		transform: translateY(100%);
-		transition: transform 300ms;
+		transition: transform 300ms, box-shadow 300ms;
 	}
 	.drawer.visible {
 		pointer-events: auto;
+		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
 		transform: translateY(0);
 	}
 	/* The space at both ends, and not a padding: what is `sticky` would be held that much away
