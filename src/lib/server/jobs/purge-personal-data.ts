@@ -50,7 +50,7 @@ export const RETENTION = {
 	/** A form signup that was never confirmed (double opt-in, issue 053),
 	 * from the last confirmation email sent. */
 	unconfirmedFormSubscriberDays: 30,
-	/** A gift card's buyer and recipient names, emails and message (issue 072), from its expiry. */
+	/** A gift card's buyer and recipient names, emails and message, from its expiry. */
 	giftCardAfterExpiryDays: 365,
 } as const;
 
@@ -73,7 +73,7 @@ export interface PurgePersonalDataResult {
 	guestNotesDeleted: number;
 	/** Unsubscribed newsletter addresses (issue 052). */
 	subscribersDeleted: number;
-	/** Gift cards whose buyer or recipient details were emptied (issue 072). */
+	/** Gift cards whose buyer or recipient details were emptied. */
 	giftCardsEmptied: number;
 }
 
@@ -291,7 +291,7 @@ export async function purgePersonalData(now: Date = new Date()): Promise<PurgePe
 		)
 		.returning({ email: guestNotes.email });
 
-	// Gift cards (issue 072): a year after expiry the people's names, emails and message go;
+	// Gift cards: a year after expiry the people's names, emails and message go;
 	// the code, amounts, dates and Stripe reference stay, as the card is kept for accounting.
 	const giftCardPersonal = [
 		giftCards.buyerFirstName,
