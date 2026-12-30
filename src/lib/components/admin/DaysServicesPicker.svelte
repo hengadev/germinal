@@ -10,6 +10,7 @@
 	// individually on a month calendar — non-consecutive Days are allowed —
 	// and picks lunch and/or dinner per Day, or once for all Days. The
 	// Event's start/end dates are derived from the first and last Day.
+	import { tick } from 'svelte';
 	import { Popover } from 'bits-ui';
 	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { DEFAULT_EVENT_TIME_ZONE, dayOf } from '#lib/utils/event-time.ts';
@@ -53,6 +54,70 @@
 	function monthOf(key: string): { year: number; month: number } {
 		return { year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)) - 1 };
 	}
+
+	// The calendar is one Tab stop: the arrows move through it, and the day
+	// it stops on is the last one the keys reached, else the picked Day of
+	// the month shown, else today, else its first day.
+	let calendarOpen = $state(false);
+	let cursor = $state<string | null>(null);
+	let gridEl: HTMLDivElement | undefined = $state();
+	const CALENDAR_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+	function inView(key: string): boolean {
+		return key.slice(0, 7) === toKey(view.year, view.month, 1).slice(0, 7);
+	}
+
+	function shiftKey(key: string, step: number): string {
+		const next = new Date(`${key}T12:00:00Z`);
+		next.setUTCDate(next.getUTCDate() + step);
+		return next.toISOString().slice(0, 10);
+	}
+
+	const focusKey = $derived.by(() => {
+		if (cursor && inView(cursor)) return cursor;
+		const picked = sortedDays.find((day) => inView(day.date));
+		if (picked) return picked.date;
+		const today = todayKey();
+		return inView(today) ? today : toKey(view.year, view.month, 1);
+	});
+
+	function onDayKeydown(event: KeyboardEvent, key: string) {
+		const step = CALENDAR_STEPS[event.key];
+		let target: string | null = null;
+		if (step !== undefined) target = shiftKey(key, step);
+		else if (event.key === 'Home') target = toKey(view.year, view.month, 1);
+		else if (event.key === 'End') {
+			const last = new Date(Date.UTC(view.year, view.month + 1, 0)).getUTCDate();
+			target = toKey(view.year, view.month, last);
+		}
+		if (!target) return;
+		// Shift keeps the Days picked: moving the focus never toggles one.
+		event.preventDefault();
+		cursor = target;
+		if (!inView(target)) view = monthOf(target);
+		void tick().then(() => gridEl?.querySelector<HTMLElement>(`[data-day="${target}"]`)?.focus());
+	}
+
+	// A click beside the open calendar closes the calendar only: the click
+	// stops before the modal hosting the picker sees it as a click outside.
+	$effect(() => {
+		let beside = false;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target;
+			beside = calendarOpen && target instanceof Element && !target.closest('[data-days-calendar], [data-days-trigger]');
+		};
+		const onClick = (event: MouseEvent) => {
+			if (!beside) return;
+			beside = false;
+			event.stopPropagation();
+		};
+		document.addEventListener('pointerdown', onPointerDown, true);
+		document.addEventListener('click', onClick, true);
+		return () => {
+			document.removeEventListener('pointerdown', onPointerDown, true);
+			document.removeEventListener('click', onClick, true);
+		};
+	});
 
 	function shiftMonth(delta: number) {
 		const index = view.year * 12 + view.month + delta;
@@ -188,7 +253,7 @@
 	<!-- Month calendar, in a popover so it only takes room while picking.
 	     It holds no form fields (the hidden `days` input is outside), so
 	     the popover unmounting it when closed is safe. -->
-	<Popover.Root>
+	<Popover.Root bind:open={calendarOpen}>
 		<Popover.Trigger
 			data-days-trigger
 			class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border border-border-input rounded-lg text-foreground hover:bg-muted transition-colors cursor-pointer"
@@ -202,6 +267,7 @@
 			side="bottom"
 			align="start"
 			sideOffset={8}
+			data-days-calendar
 			class="back-office z-[10000] w-[min(28rem,calc(100vw-2rem))] border border-border-input rounded-lg p-4 bg-background shadow-lg"
 		>
 			<div class="flex items-center justify-between mb-3">
@@ -224,7 +290,7 @@
 				</button>
 			</div>
 
-			<div class="grid grid-cols-7 gap-1 text-center" role="group" aria-label="Calendrier — jours de l'événement">
+			<div bind:this={gridEl} class="grid grid-cols-7 gap-1 text-center" role="group" aria-label="Calendrier — jours de l'événement">
 				{#each WEEKDAY_LABELS as weekday}
 					<span class="text-xs text-muted-foreground py-1">{weekday}</span>
 				{/each}
@@ -233,9 +299,12 @@
 						{@const picked = dayByKey(cell.key)}
 						<button
 							type="button"
+							data-day={cell.key}
+							tabindex={cell.key === focusKey ? 0 : -1}
 							aria-pressed={Boolean(picked)}
 							aria-label={plain(longDay(cell.key))}
 							onclick={() => toggleDay(cell.key)}
+							onkeydown={(event) => onDayKeydown(event, cell.key)}
 							class="h-9 w-full text-sm rounded-md transition-colors cursor-pointer {picked
 								? 'bg-foreground text-background font-semibold'
 								: 'text-foreground hover:bg-muted'}"
@@ -299,7 +368,7 @@
 		{#if sortedDays.length === 0}
 			<p class="text-sm text-muted-foreground">Aucun jour sélectionné pour le moment.</p>
 		{:else}
-			<ul class="divide-y divide-border-card border border-border-input rounded-lg">
+			<ul class="max-h-52 overflow-y-auto divide-y divide-border-card border border-border-input rounded-lg">
 				{#each sortedDays as day (day.date)}
 					<li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5">
 						<span class="text-sm">{capital(longDay(day.date))}</span>
