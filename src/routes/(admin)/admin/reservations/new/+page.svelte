@@ -66,11 +66,11 @@
 
 {#snippet star()}<span class="text-red-700 dark:text-red-300">*</span>{/snippet}
 
-<div class="container mx-auto px-4 py-8 lg:py-12 max-w-2xl">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8 max-w-2xl">
 	<BackLink href="/admin/reservations" />
 	<div class="flex items-start gap-3 mb-8">
 		<div class="flex-1 min-w-0">
-			<h1 class="text-3xl lg:text-4xl font-bold mb-2 flex items-center gap-3">
+			<h1 class="text-2xl font-semibold text-foreground mb-2 flex items-center gap-3">
 				<Gift size={32} />
 				Nouvelle invitation
 			</h1>

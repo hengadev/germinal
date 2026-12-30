@@ -81,7 +81,7 @@ describe('the line of the state of saving, on a phone', () => {
 
 	it('leaves two lines to the title', () => {
 		open('public');
-		expect(screen.getByRole('heading', { level: 1, name: LONGEST })).toHaveClass('text-xl', 'max-lg:line-clamp-2', 'lg:text-4xl');
+		expect(screen.getByRole('heading', { level: 1, name: LONGEST })).toHaveClass('text-xl', 'max-lg:line-clamp-2', 'lg:text-2xl');
 	});
 });
 

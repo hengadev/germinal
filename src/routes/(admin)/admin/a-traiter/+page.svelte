@@ -104,9 +104,9 @@
 	<title>À traiter : argent et emails | Germinal Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-1">À traiter : argent et emails</h1>
+		<h1 class="text-2xl font-semibold text-foreground mb-1">À traiter : argent et emails</h1>
 		<p class="text-muted-foreground">Les réservations dont l’argent attend une décision, et les emails qui ne sont pas partis</p>
 	</div>
 

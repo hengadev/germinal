@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { paymentBadge, reservationBadge } from '#lib/utils/status-looks.ts';
 	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Ticket, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 	import { dateTime, hourOf, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
@@ -41,42 +42,19 @@
 	let filtered = $derived(Boolean(statusFilter || seatingFilter || searchQuery));
 	const showAll = () => list.clear('status', 'seating');
 
-	// Get status badge
+	const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
+		confirmed: CheckCircle2,
+		pending: Clock,
+		cancelled: XCircle,
+		expired: AlertCircle
+	};
+
 	function getStatusBadge(status: string) {
-		switch (status) {
-			case 'confirmed':
-				return { text: 'Confirmée', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300', icon: CheckCircle2 };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300', icon: Clock };
-			case 'cancelled':
-				return { text: 'Annulée', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300', icon: XCircle };
-			case 'expired':
-				return { text: 'Expirée', class: 'bg-muted text-foreground-alt', icon: AlertCircle };
-			default:
-				return { text: status, class: 'bg-muted text-foreground-alt', icon: null };
-		}
+		return { ...reservationBadge(status), icon: RESERVATION_ICON[status] ?? null };
 	}
 
-	// Get payment status badge
-	function getPaymentStatusBadge(status: string) {
-		switch (status) {
-			case 'succeeded':
-				return { text: 'Payé', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
-			case 'processing':
-				return { text: 'En cours', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
-			case 'failed':
-				return { text: 'Échoué', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300' };
-			case 'refunded':
-				return { text: 'Remboursé', class: 'bg-muted text-foreground-alt' };
-			case 'partially_refunded':
-				return { text: 'Partiellement remboursé', class: 'bg-muted text-foreground-alt' };
-			case 'gift_card':
-				return { text: 'Carte cadeau', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
-			default:
-				return { text: 'Aucun', class: 'bg-muted text-foreground-alt' };
-		}
+	function getPaymentStatusBadge(status: string, reservationStatus?: string) {
+		return paymentBadge(status, reservationStatus);
 	}
 
 	// Filtered once for each letter typed, not once for each place that shows the result:
@@ -214,7 +192,7 @@
 			</thead>
 			<tbody class="divide-y divide-border-card">
 				{#each filteredReservations as reservation (reservation.id)}
-					{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
+					{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
 					{@const balance = balanceToCollect(reservation)}
 					<tr class="hover:bg-muted transition-colors text-sm">
 						<td class={td}>
@@ -265,7 +243,7 @@
 	<!-- Card view for mobile -->
 	<div class="lg:hidden space-y-4">
 		{#each filteredReservations as reservation (reservation.id)}
-			{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
+			{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
 			{@const balance = balanceToCollect(reservation)}
 			{#snippet under()}
 				<div class="flex flex-wrap items-center gap-1">

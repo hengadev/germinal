@@ -719,14 +719,14 @@
 	ondropcapture={changeForm}
 	onfocusoutcapture={blurForm}
 	onsubmitcapture={submitForm}
-	class="container mx-auto px-4 pt-1 pb-8 lg:py-12"
+	class="px-4 sm:px-6 lg:px-8 pt-1 pb-8 lg:py-8"
 >
 	<BackLink href="/admin/events" />
 	<!-- Below `lg`, as low as it can be, for the first field of a tab to be in the upper half of a
 	     phone: « Publication » is beside « Retour », the title has two lines and is whole in « Titre ». -->
 	<div class="relative flex flex-wrap items-start gap-3 max-lg:-mt-2 mb-1 lg:mb-8">
 		<div class="min-w-0 flex-1">
-			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-4xl font-bold mb-1 lg:mb-2">{headerTitle}</h1>
+			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-2xl font-semibold text-foreground mb-1 lg:mb-2">{headerTitle}</h1>
 			<p class="text-foreground-alt flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->

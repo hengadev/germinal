@@ -39,9 +39,9 @@
     <title>Équipe | Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
     <div class="mb-8">
-        <h1 class="text-3xl lg:text-4xl font-bold mb-2">Équipe</h1>
+        <h1 class="text-2xl font-semibold text-foreground mb-2">Équipe</h1>
         <p class="text-muted-foreground">Les personnes qui se connectent : Staff, administrateurs et rôles</p>
     </div>
 

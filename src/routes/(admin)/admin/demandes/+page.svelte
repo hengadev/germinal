@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { requestBadge } from '#lib/utils/status-looks.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import { goto } from '$app/navigation';
 	import { Inbox } from '@lucide/svelte';
@@ -23,21 +24,10 @@
 		other: 'Autre'
 	};
 
-	const statusLabels: Record<string, string> = {
-		new: 'Nouvelle',
-		discussing: 'En discussion',
-		quote_sent: 'Devis envoyé',
-		confirmed: 'Confirmée',
-		lost: 'Perdue'
-	};
-
-	const statusClasses: Record<string, string> = {
-		new: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300',
-		discussing: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300',
-		quote_sent: 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300',
-		confirmed: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300',
-		lost: 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300'
-	};
+	const statusLabels: Record<string, string> = Object.fromEntries(
+		['new', 'discussing', 'quote_sent', 'confirmed', 'lost'].map((status) => [status, requestBadge(status).text])
+	);
+	const statusClass = (status: string) => requestBadge(status).class;
 
 	const fieldClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
@@ -213,7 +203,7 @@
 								</td>
 								<td class="px-6 py-4 text-sm text-foreground-alt">{typeLabels[demande.inquiryType] ?? demande.inquiryType}</td>
 								<td class="px-6 py-4">
-									<span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {statusClasses[demande.status] ?? ''}">
+									<span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full {statusClass(demande.status)}">
 										{statusLabels[demande.status] ?? demande.status}
 									</span>
 								</td>
@@ -235,7 +225,7 @@
 							<a href="/admin/demandes/{demande.id}" class="text-sm font-medium text-foreground after:absolute after:inset-0 after:rounded-lg">{demande.name}</a>
 							<p class="text-xs text-muted-foreground">{demande.email}</p>
 						</div>
-						<span class="inline-flex shrink-0 px-2 py-1 text-xs font-semibold rounded-full {statusClasses[demande.status] ?? ''}">
+						<span class="inline-flex shrink-0 px-2 py-1 text-xs font-semibold rounded-full {statusClass(demande.status)}">
 							{statusLabels[demande.status] ?? demande.status}
 						</span>
 					</div>

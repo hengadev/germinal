@@ -14,11 +14,11 @@
 </svelte:head>
 
 <div class="min-h-screen bg-muted">
-	<div class="container mx-auto px-4 py-12">
+	<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 		<div class="max-w-md mx-auto">
 			<BackLink href="/admin" />
 			<div class="bg-background rounded-lg border border-border-card p-8">
-				<h1 class="text-2xl font-bold mb-6">Changer le mot de passe</h1>
+				<h1 class="text-2xl font-semibold text-foreground mb-6">Changer le mot de passe</h1>
 
 				<div class="mb-6 p-4 bg-muted rounded-lg">
 					<p class="text-sm text-foreground-alt">

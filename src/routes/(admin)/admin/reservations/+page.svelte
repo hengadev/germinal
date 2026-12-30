@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { paymentBadge, reservationBadge } from '#lib/utils/status-looks.ts';
 	import { goto } from '$app/navigation';
 	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Ticket, Download, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
 	import type { PageData } from './$types';
@@ -40,42 +41,19 @@
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 	const thClass = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
 
-	// Get status badge
+	const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
+		confirmed: CheckCircle2,
+		pending: Clock,
+		cancelled: XCircle,
+		expired: AlertCircle
+	};
+
 	function getStatusBadge(status: string) {
-		switch (status) {
-			case 'confirmed':
-				return { text: 'Confirmée', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300', icon: CheckCircle2 };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300', icon: Clock };
-			case 'cancelled':
-				return { text: 'Annulée', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300', icon: XCircle };
-			case 'expired':
-				return { text: 'Expirée', class: 'bg-muted text-foreground-alt', icon: AlertCircle };
-			default:
-				return { text: status, class: 'bg-muted text-foreground-alt', icon: null };
-		}
+		return { ...reservationBadge(status), icon: RESERVATION_ICON[status] ?? null };
 	}
 
-	// Get payment status badge
-	function getPaymentStatusBadge(status: string) {
-		switch (status) {
-			case 'succeeded':
-				return { text: 'Payé', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
-			case 'processing':
-				return { text: 'En cours', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
-			case 'failed':
-				return { text: 'Échoué', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300' };
-			case 'refunded':
-				return { text: 'Remboursé', class: 'bg-muted text-foreground-alt' };
-			case 'partially_refunded':
-				return { text: 'Partiellement remboursé', class: 'bg-muted text-foreground-alt' };
-			case 'gift_card':
-				return { text: 'Carte cadeau', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
-			default:
-				return { text: 'Aucun', class: 'bg-muted text-foreground-alt' };
-		}
+	function getPaymentStatusBadge(status: string, reservationStatus?: string) {
+		return paymentBadge(status, reservationStatus);
 	}
 </script>
 
@@ -83,16 +61,16 @@
 	<title>Réservations | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-4 lg:py-8">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 	<div class="mb-4 lg:mb-6 flex flex-wrap items-center justify-between gap-3">
 		<div class="min-w-0">
-			<h1 class="text-3xl lg:text-4xl font-bold mb-1">Réservations</h1>
+			<h1 class="text-2xl font-semibold text-foreground mb-1">Réservations</h1>
 			<p class="text-muted-foreground text-sm lg:text-base">Toutes les réservations</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-3">
 			<a
 				href="/admin/reservations/new"
-				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors font-medium text-sm"
+				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
 			>
 				<Gift size={16} />
 				Invitation
@@ -101,7 +79,7 @@
 				href={exportUrl}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors font-medium text-sm"
+				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 border border-border-input text-foreground rounded-lg hover:bg-muted transition-colors font-medium text-sm"
 			>
 				<Download size={16} />
 				Télécharger le tableau (pour Excel)
@@ -204,7 +182,7 @@
 				<tbody class="divide-y divide-border-card">
 					{#each data.reservations as reservation (reservation.id)}
 						{@const statusBadge = getStatusBadge(reservation.status)}
-						{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
+						{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
 						{@const balance = balanceToCollect(reservation)}
 						<tr
 							class="hover:bg-muted transition-colors cursor-pointer text-sm"
@@ -279,7 +257,7 @@
 		<div class="xl:hidden space-y-4">
 			{#each data.reservations as reservation (reservation.id)}
 				{@const statusBadge = getStatusBadge(reservation.status)}
-				{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus)}
+				{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
 				{@const balance = balanceToCollect(reservation)}
 				<div
 					class="bg-background rounded-lg border border-border-card p-4 cursor-pointer hover:border-foreground/30 transition-colors"
