@@ -166,7 +166,7 @@ describe('« Émettre une carte »', () => {
 		render(WithToasts, { component: ListPage as never, data: { cards: [], search: '', status: '' }, form: null });
 		await fireEvent.click(button('Émettre une carte'));
 	};
-	const date = () => field('Expiration (facultatif)');
+	const date = () => field('Expiration');
 	const fill = async () => {
 		await fireEvent.input(field('Montant (€)'), { target: { value: '50' } });
 		await fireEvent.input(field('Prénom du destinataire'), { target: { value: 'Ines' } });

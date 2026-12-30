@@ -211,7 +211,7 @@
 {/snippet}
 
 <svelte:head>
-    <title>Paramètres | Tableau de bord Admin</title>
+    <title>Paramètres · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">

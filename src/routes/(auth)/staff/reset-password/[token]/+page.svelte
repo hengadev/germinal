@@ -7,6 +7,10 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>
 
+<svelte:head>
+	<title>Nouveau mot de passe · Germinal</title>
+</svelte:head>
+
 <div class="min-h-screen flex items-center justify-center bg-muted/30 py-12 px-4">
 	<div class="max-w-md w-full">
 		<div class="bg-background border border-border-card rounded-lg shadow-mini p-8">

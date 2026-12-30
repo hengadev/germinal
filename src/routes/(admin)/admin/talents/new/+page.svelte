@@ -86,7 +86,7 @@
 </script>
 
 <svelte:head>
- <title>Nouveau talent | Tableau de bord Admin</title>
+ <title>Nouveau talent · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">

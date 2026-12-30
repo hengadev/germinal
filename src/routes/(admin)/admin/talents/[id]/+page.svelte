@@ -107,7 +107,7 @@
 </script>
 
 <svelte:head>
-	<title>Modifier le talent | Tableau de bord Admin</title>
+	<title>Modifier le talent · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
@@ -128,9 +128,10 @@
 				method="POST"
 				use:enhance={save.enhance}
 				onkeyup={({ key, target }) =>
-				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p> key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
+				key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
 				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
 			>
+				<p class="text-sm text-muted-foreground"><span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span> obligatoire</p>
 				<!-- Photo de profil Section -->
 				<div class="form-section">
 					<label class="block text-sm font-medium text-foreground-alt mb-2">

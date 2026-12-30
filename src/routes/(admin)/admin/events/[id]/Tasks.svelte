@@ -379,7 +379,7 @@
     </div>
 
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-foreground">Tâches de l'événement</h2>
         <button
             onclick={() => showCreateForm = !showCreateForm}

@@ -256,7 +256,7 @@
 </script>
 
 <svelte:head>
-	<title>{guestName} — Réservation {reference} | Tableau de bord Admin</title>
+	<title>{guestName} · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
@@ -605,7 +605,7 @@
 						<div class="bg-muted rounded-lg p-4 mb-4">
 							<img
 								src={qrCodeUrl}
-								alt="Ticket QR Code"
+								alt="QR code du billet"
 								class="w-full h-auto rounded-lg"
 							/>
 						</div>

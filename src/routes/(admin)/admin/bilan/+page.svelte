@@ -65,7 +65,7 @@
 </script>
 
 <svelte:head>
-	<title>Bilan — Admin</title>
+	<title>Bilan · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-8">
@@ -89,6 +89,7 @@
 		{#each periods as p (p.value)}
 			<a
 				href="/admin/bilan?periode={p.value}"
+				aria-pressed={data.periode === p.value}
 				class="px-3 py-1.5 rounded-lg border text-sm transition-colors {data.periode === p.value
 					? 'bg-foreground text-background border-foreground font-medium'
 					: 'bg-background text-foreground-alt border-border-card hover:bg-muted'}"

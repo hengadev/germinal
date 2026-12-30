@@ -61,7 +61,7 @@
 </script>
 
 <svelte:head>
-	<title>Nouvelle invitation | Tableau de bord Admin</title>
+	<title>Nouvelle invitation · Germinal Admin</title>
 </svelte:head>
 
 {#snippet star()}<span class="text-red-700 dark:text-red-300">*</span>{/snippet}

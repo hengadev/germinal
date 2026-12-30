@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>Changer le mot de passe | Tableau de bord Admin</title>
+	<title>Changer le mot de passe · Germinal Admin</title>
 </svelte:head>
 
 <div class="min-h-screen bg-muted">

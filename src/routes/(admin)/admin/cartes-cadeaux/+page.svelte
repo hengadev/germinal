@@ -93,7 +93,7 @@
 </script>
 
 <svelte:head>
-	<title>Cartes cadeaux — Admin</title>
+	<title>Cartes cadeaux · Germinal Admin</title>
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">

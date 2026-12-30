@@ -96,7 +96,7 @@
 </script>
 
 <svelte:head>
-	<title>Mes tâches | Portail Staff</title>
+	<title>Mes tâches · Germinal Staff</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">

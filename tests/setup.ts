@@ -4,6 +4,8 @@ import { vi, beforeEach, afterEach } from 'vitest';
 
 beforeEach(() => {
 	cleanup();
+	// What a test saved on the device (the side menu, the cookie choice) is not the next test's.
+	if (typeof localStorage !== 'undefined') localStorage.clear();
 });
 
 afterEach(() => {

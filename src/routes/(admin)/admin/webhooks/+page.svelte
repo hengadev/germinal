@@ -61,7 +61,7 @@
 </script>
 
 <svelte:head>
-	<title>Journal technique des paiements | Tableau de bord Admin</title>
+	<title>Journal technique des paiements · Germinal Admin</title>
 </svelte:head>
 
 {#snippet state(payment: Payment)}
