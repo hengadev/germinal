@@ -270,9 +270,9 @@
 					Un an par défaut.
 				</FieldRefusal>
 			</div>
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-[3fr_2fr] gap-3">
 				<div>
-					<label for="{uid}-recipientFirstName" class="block text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire <span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span></label>
+					<label for="{uid}-recipientFirstName" class="block whitespace-nowrap text-sm font-medium text-foreground-alt mb-1">Prénom du destinataire <span class="text-red-700 dark:text-red-300" aria-hidden="true">*</span></label>
 					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 				<div>
