@@ -74,7 +74,7 @@
 	// Toasts for the operational tabs, whose forms update `form`.
 	$effect(() => {
 		if (form?.success) {
-			toast.success('Succès', form.success || 'Modifications enregistrées');
+			toast.success(form.success || 'Modifications enregistrées');
 		}
 	});
 	$effect(() => {

@@ -204,7 +204,7 @@
         await create.request('/api/admin/tasks', { method: 'POST', headers: JSON_HEADERS, body }, async () => {
             toast.success(
                 'Tâche créée',
-                taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est ajoutée à personne.',
+                taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est confiée à personne.',
             );
             closeCreateForm();
             await loadData();
@@ -213,7 +213,7 @@
 
     const deleteTask = (task: Task) =>
         remove.request(`/api/admin/tasks/${task.id}`, { method: 'DELETE' }, async () => {
-            toast.success('Succès', 'Tâche supprimée');
+            toast.success('Tâche supprimée');
             deleteDialogOpen = false;
             selectedTask = null;
             // Without the spinner, which would take every row away.
@@ -432,7 +432,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label for="task-assignee" class="block text-sm font-medium text-foreground mb-2">
-                            Assigner à
+                            Confier à
                         </label>
                         <select
                             id="task-assignee"
@@ -440,7 +440,7 @@
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={processing}
                         >
-                            <option value="">Non ajouté</option>
+                            <option value="">Personne pour l’instant</option>
                             {#each team as person (person.id)}
                                 <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                             {/each}
@@ -539,7 +539,7 @@
                                 {#if task.assignedToUser}
                                     <span>• {task.assignedToUser.firstName} {task.assignedToUser.lastName}</span>
                                 {:else}
-                                    <span>• Non ajouté</span>
+                                    <span>• Confiée à personne</span>
                                 {/if}
                                 <span>• {formatDate(task.dueDate)}</span>
                             </div>
@@ -647,7 +647,7 @@
 
             <div>
                 <label for="edit-task-assignee" class="block text-sm font-medium text-foreground mb-2">
-                    Assigner à
+                    Confier à
                 </label>
                 <select
                     id="edit-task-assignee"
@@ -655,7 +655,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="">Non ajouté</option>
+                    <option value="">Personne pour l’instant</option>
                     {#each team as person (person.id)}
                         <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}
@@ -770,7 +770,7 @@
 
             <div>
                 <label for="edit-task-assignee-d" class="block text-sm font-medium text-foreground mb-2">
-                    Assigner à
+                    Confier à
                 </label>
                 <select
                     id="edit-task-assignee-d"
@@ -778,7 +778,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="">Non ajouté</option>
+                    <option value="">Personne pour l’instant</option>
                     {#each team as person (person.id)}
                         <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}

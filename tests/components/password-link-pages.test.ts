@@ -20,7 +20,7 @@ describe.each([
 		// Without JavaScript, the page is read again after the form, and by then its link is used up.
 		render(Page, { data: usedUp, form: { success: true } });
 
-		expect(screen.getByRole('heading', { name: 'Mot de passe défini avec succès' })).toBeVisible();
+		expect(screen.getByRole('heading', { name: 'Mot de passe défini' })).toBeVisible();
 		expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', loginUrl);
 		expect(screen.queryByLabelText('Nouveau mot de passe')).toBeNull();
 	});

@@ -78,7 +78,7 @@
 	);
 
 	const said = ({ message }: Record<string, any>) => {
-		toast.success('Succès', message);
+		toast.success(message);
 	};
 	const extend = sending({ says: 'button', reason: (answer) => answer.extendError, done: said, reset: false });
 	const resend = sending({ says: 'once', reason: (answer) => answer.resendError, done: said, reset: false });

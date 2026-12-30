@@ -60,7 +60,7 @@ export class ToastState {
 		);
 	}
 
-	success(title: string, message: string, durationMs?: number, action?: ToastAction) {
+	success(title: string, message = "", durationMs?: number, action?: ToastAction) {
 		this.add("success", title, message, durationMs, action);
 	}
 
@@ -129,7 +129,7 @@ export function setQuietableToastContext(quiet: () => boolean): ToastState {
 		},
 		toastToTimeoutMap: parent.toastToTimeoutMap,
 		add,
-		success: (title, message, durationMs, action) => add("success", title, message, durationMs, action),
+		success: (title, message = "", durationMs, action) => add("success", title, message, durationMs, action),
 		error: (title, message, action) => add("error", title, message, undefined, action),
 		warning: (title, message, durationMs) => add("warning", title, message, durationMs),
 		info: (title, message, durationMs) => add("info", title, message, durationMs),

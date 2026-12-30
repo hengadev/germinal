@@ -173,7 +173,7 @@
 			<div class="flex items-center justify-between px-6 py-4 border-b border-border-card">
 				<div>
 					<h2 class="text-base font-semibold text-foreground">Dernières réservations</h2>
-					<p class="text-xs text-muted-foreground mt-0.5">Personnes confirmées récemment</p>
+					<p class="text-xs text-muted-foreground mt-0.5">Confirmées récemment</p>
 				</div>
 				<a
 					href="/admin/reservations"

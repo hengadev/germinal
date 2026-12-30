@@ -83,7 +83,7 @@
 		},
 		after: ({ message }) => {
 			forgetExtras();
-			toast.success('Succès', message ?? '');
+			toast.success(message ?? 'Enregistré');
 		},
 		failed: async (problem, answer) => {
 			// The figures are read again: they may be why. What was typed stays.

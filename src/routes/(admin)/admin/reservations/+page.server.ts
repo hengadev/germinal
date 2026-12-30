@@ -1,3 +1,4 @@
+import { shownGuestName } from '#lib/utils/erased-guest.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import type { PageServerLoad } from './$types';
@@ -118,7 +119,7 @@ interface Listed {
 function listed(r: Listed, now: Date) {
 	return {
 		id: r.id,
-		guestName: r.guestName,
+		guestName: shownGuestName(r.guestName),
 		guestEmail: r.guestEmail,
 		quantity: r.quantity,
 		totalAmount: r.totalAmount,

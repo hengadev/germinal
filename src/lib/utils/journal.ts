@@ -6,6 +6,7 @@
  * go with the data they come from. A line may be years old: whatever its `metadata` lacks
  * is left out of the sentence, never shown as « undefined ».
  */
+import { ANONYMISED_NAME, ERASED } from './erased-guest.ts';
 import { emailKindFr } from './email-kinds.ts';
 import { formatCurrency } from './currency.ts';
 import { VISIBILITY_LABELS, type Visibility } from './event-access.ts';
@@ -81,9 +82,6 @@ export interface JournalEntry {
 export const sentenceText = (parts: Part[]) => parts.map((part) => part.text).join('');
 
 export const UNKNOWN_ACTION = 'Autre action';
-/** What the erasure of a guest leaves where their name was. */
-const ANONYMISED_NAME = 'Anonymised';
-const ERASED = 'Client effacé';
 
 export const JOURNAL_TYPES = [
 	{ value: 'reservations', label: 'Réservations' },

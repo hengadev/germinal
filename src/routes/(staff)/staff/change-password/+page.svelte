@@ -28,7 +28,7 @@
 				{form}
 				askCurrent
 				action="Mettre à jour le mot de passe"
-				onsaved={(message) => toast.success('Succès', message)}
+				onsaved={(message) => toast.success(message)}
 			/>
 		</div>
 

@@ -3,6 +3,7 @@
 // disappears once its cause is fixed. Later issues add other kinds; keep
 // one query per kind in moneyAlerts, and moneyAlertCounts just counts.
 
+import { shownGuestName } from '#lib/utils/erased-guest.ts';
 import { and, asc, eq, gt, gte, inArray, isNull, like, lt, notExists, notLike, or, sql } from 'drizzle-orm';
 import { db } from '../db';
 import {
@@ -131,7 +132,7 @@ async function refundFailedAlerts(only?: string): Promise<MoneyAlert[]> {
 		.map(({ row, failure, said }) => ({
 			kind: 'refund_failed' as const,
 			reservationId: row.reservationId,
-			guestName: row.guestName,
+			guestName: shownGuestName(row.guestName),
 			// The back office is French (CONTEXT.md); fall back to English.
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
@@ -201,7 +202,7 @@ async function giftCardLostAlerts(): Promise<MoneyAlert[]> {
 			return {
 				kind: 'gift_card_lost' as const,
 				reservationId: row.reservationId,
-				guestName: row.guestName,
+				guestName: shownGuestName(row.guestName),
 				eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 				seatingStart: row.seatingStart,
 				timeZone: row.timeZone,
@@ -295,7 +296,7 @@ async function paidWithoutSeatAlerts(only?: string): Promise<MoneyAlert[]> {
 		.map((row) => ({
 			kind: 'paid_without_seat' as const,
 			reservationId: row.reservationId,
-			guestName: row.guestName,
+			guestName: shownGuestName(row.guestName),
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			timeZone: row.timeZone,
@@ -401,7 +402,7 @@ async function refundedButActiveAlerts(): Promise<MoneyAlert[]> {
 		.map((row) => ({
 			kind: 'refunded_but_active' as const,
 			reservationId: row.reservationId,
-			guestName: row.guestName,
+			guestName: shownGuestName(row.guestName),
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			timeZone: row.timeZone,
@@ -479,7 +480,7 @@ async function disputeOpenAlerts(): Promise<MoneyAlert[]> {
 		return {
 			kind: 'dispute_open' as const,
 			reservationId: row.reservationId,
-			guestName: row.guestName,
+			guestName: shownGuestName(row.guestName),
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			timeZone: row.timeZone,
@@ -585,7 +586,7 @@ async function balanceUnsettledAlerts(now: Date): Promise<MoneyAlert[]> {
 		.map((row) => ({
 			kind: 'balance_unsettled' as const,
 			reservationId: row.reservationId,
-			guestName: row.guestName,
+			guestName: shownGuestName(row.guestName),
 			eventTitle: row.eventTitle || row.eventTitleEn || 'Sans titre',
 			seatingStart: row.seatingStart,
 			timeZone: row.timeZone,

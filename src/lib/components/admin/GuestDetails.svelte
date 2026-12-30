@@ -76,7 +76,7 @@
 	const save = fields.sends({
 		inPage: false,
 		done: ({ message }) => {
-			toast.success('Succès', message);
+			toast.success(message);
 		},
 		after: async ({ emailChanged, email }) => {
 			offer = emailChanged && email ? { id: reservation.id, email, sentBefore: ticket.lastSent?.at ?? null } : null;

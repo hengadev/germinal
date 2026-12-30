@@ -222,7 +222,7 @@
 								<div class="text-foreground">
 									<span class="font-medium">{reservation.quantity}</span> · {formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 								</div>
-								<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivés</div>
+								<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivées</div>
 							</td>
 							<td class="px-2 first:pl-4 last:pr-4 py-1.5 whitespace-nowrap">
 								{#if balance === null}
@@ -328,7 +328,7 @@
 							<div class="text-xs text-muted-foreground">Personnes</div>
 							<div class="text-sm font-medium text-foreground">
 								{reservation.quantity}
-								<span class="font-normal text-muted-foreground">· {reservation.arrived} arrivés</span>
+								<span class="font-normal text-muted-foreground">· {reservation.arrived} arrivées</span>
 							</div>
 						</div>
 						<div>

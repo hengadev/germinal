@@ -15,7 +15,7 @@
 		fields = {},
 		says = 'button',
 		doing,
-		told = 'Succès',
+		told,
 		saved = '',
 		refusal,
 		ondone,
@@ -28,7 +28,7 @@
 		fields?: Record<string, string | string[]>;
 		says?: Says;
 		doing: string;
-		/** The title of the toast, and its text when the server gives none. */
+		/** The title of the toast, if it needs one, and its text when the server gives none. */
 		told?: string;
 		saved?: string;
 		refusal?: string;
@@ -53,7 +53,9 @@
 		refusal,
 		done: ({ message, success }) => {
 			// Some actions answer with a sentence, others only that it is done.
-			toast.success(told, message ?? (typeof success === 'string' ? success : saved));
+			const text = message ?? (typeof success === 'string' ? success : saved);
+			if (told) toast.success(told, text);
+			else toast.success(text);
 			ondone?.();
 			return !onlyRead;
 		},

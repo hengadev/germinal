@@ -71,15 +71,15 @@ describe('newMealLines', () => {
 	const lines = (...meals: ReturnType<typeof meal>[]) => newMealLines(meals, 'EUR').map((line) => line.replace(/\s/g, ' '));
 
 	it('names the day of a meal added alone, and its price', () => {
-		expect(lines(meal(29, 72))).toEqual(['Dîner du vendredi 29 janvier : 72,00 € par convive']);
-		expect(lines(meal(30, 45.5, 'lunch'))).toEqual(['Déjeuner du samedi 30 janvier : 45,50 € par convive']);
+		expect(lines(meal(29, 72))).toEqual(['Dîner du vendredi 29 janvier : 72,00 € par personne']);
+		expect(lines(meal(30, 45.5, 'lunch'))).toEqual(['Déjeuner du samedi 30 janvier : 45,50 € par personne']);
 	});
 
 	it('counts the meals added at the same price, apart from the others', () => {
 		expect(lines(meal(28, 72), meal(28, 45, 'lunch'), meal(29, 72), meal(30, 95))).toEqual([
-			'2 dîners ajoutés : 72,00 € par convive',
-			'Déjeuner du jeudi 28 janvier : 45,00 € par convive',
-			'Dîner du samedi 30 janvier : 95,00 € par convive',
+			'2 dîners ajoutés : 72,00 € par personne',
+			'Déjeuner du jeudi 28 janvier : 45,00 € par personne',
+			'Dîner du samedi 30 janvier : 95,00 € par personne',
 		]);
 	});
 
@@ -188,20 +188,20 @@ describe('the Brief, which only the team reads', () => {
 		const said = [
 			saveConsequence([brief]),
 			heldNotice([brief]),
-			saveAllToast({ saved: [brief], unsaved: [] }).message,
-			saveAllToast({ saved: [essentiel, brief], unsaved: [] }).message,
+			saveAllToast({ saved: [brief], unsaved: [] }).title,
+			saveAllToast({ saved: [essentiel, brief], unsaved: [] }).title,
 		];
 		expect(said).toEqual([
-			'Le brief est destiné au staff : les visiteurs ne le voient pas.',
-			'Le staff ne voit rien avant l’enregistrement.',
-			'Modifications enregistrées.',
-			'Modifications enregistrées.',
+			'Le brief est destiné au Staff : les visiteurs ne le voient pas.',
+			'Le Staff ne voit rien avant l’enregistrement.',
+			'Modifications enregistrées',
+			'Modifications enregistrées',
 		]);
 	});
 
 	it('is set apart when it is saved with a tab that visitors read', () => {
 		expect(saveConsequence([essentiel, brief])).toBe(
-			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné au staff.'
+			'Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet, sauf le brief, destiné au Staff.'
 		);
 		expect(saveConsequence([essentiel])).toBe('Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet.');
 		expect(heldNotice([essentiel, brief])).toBe('Rien n’est visible en ligne avant l’enregistrement.');

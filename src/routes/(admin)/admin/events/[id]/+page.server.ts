@@ -1,3 +1,4 @@
+import { shownGuestName } from '#lib/utils/erased-guest.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { fail, error, isActionFailure } from '@sveltejs/kit';
 import { logger } from '#lib/server/logger.ts';
@@ -215,7 +216,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 				const evt = MOCK_EVENTS.find(e => e.id === session?.eventId);
 				return {
 					id: r.id,
-					guestName: r.guestName,
+					guestName: shownGuestName(r.guestName),
 					guestEmail: r.guestEmail,
 					guestPhone: r.guestPhone,
 					quantity: r.quantity,
@@ -459,7 +460,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			})),
 			reservations: reservationsData.map((r: typeof reservationsData[number]) => ({
 				id: r.id,
-				guestName: r.guestName,
+				guestName: shownGuestName(r.guestName),
 				guestEmail: r.guestEmail,
 				guestPhone: r.guestPhone,
 				quantity: r.quantity,
@@ -548,7 +549,7 @@ const editorActions: Actions = {
 		} catch (err) {
 			if (err instanceof UnassignedRoleError) {
 				return fail(400, {
-					error: 'Un rôle du brief n’est plus assigné sur cet événement. Rechargez la page.',
+					error: 'Un rôle du brief n’est plus dans l’équipe de cet événement. Rechargez la page.',
 				});
 			}
 			logger.error({ err }, 'Error saving the event brief');

@@ -62,7 +62,7 @@
             before: ({ formData }) => {
                 sent = String(formData.get('mediaId'));
             },
-            done: () => toast.success('Succès', `${one.noun === 'photo' ? 'Photo' : 'Vidéo'} d’accueil mise à jour`),
+            done: () => toast.success(`${one.noun === 'photo' ? 'Photo' : 'Vidéo'} d’accueil mise à jour`),
             after: () => (arrived = arrived === sent ? '' : arrived),
             // One that arrived while the former was being kept.
             settled: () => {
@@ -132,7 +132,7 @@
         // It sends an email: without an answer, one may have left.
         says: 'once',
         reset: false,
-        done: ({ success }) => toast.success('Succès', success)
+        done: ({ success }) => toast.success(success)
     });
 
     /** The switch whose last change was not saved: said beside it. */
@@ -149,7 +149,7 @@
                 // The hidden field may not have been drawn again yet.
                 if (name === 'giftCards') formData.set('giftCardsEnabled', String(giftCardsEnabled));
             },
-            done: () => toast.success('Succès', told()),
+            done: () => toast.success(told()),
             // Back with the sentence that says why, and after a success with what was read again.
             failed: () => {
                 notSaved = name;

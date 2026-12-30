@@ -1069,7 +1069,7 @@
 		{#if depositExamples.length > 0}
 			<div class="mt-4 border-t border-border-card pt-3 {depositRule ? '' : 'invisible'}" aria-live="polite">
 				<p class="text-sm text-foreground mb-2">{depositSummary}</p>
-				<p class="text-xs font-medium text-foreground-alt mb-1">Pour un client</p>
+				<p class="text-xs font-medium text-foreground-alt mb-1">Pour une personne</p>
 				{#each depositExamples as example (example.kind)}
 					<p class="text-sm text-foreground tabular-nums">{example.text}</p>
 				{/each}

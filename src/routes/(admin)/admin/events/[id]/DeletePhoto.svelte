@@ -39,7 +39,7 @@
 		refusal: 'Échec de la suppression',
 		done: (data) => {
 			reportOwnChange(form, { type: 'success', status: 200, location: '', data });
-			toast.success('Succès', 'Photo supprimée');
+			toast.success('Photo supprimée');
 			close(true);
 			// The tab takes the photo away itself, and keeps what is not saved.
 			return false;

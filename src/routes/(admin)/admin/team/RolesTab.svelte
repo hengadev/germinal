@@ -62,7 +62,7 @@
 
     // Closes the open form once the server has accepted it.
     const accepted = ({ success }: { success?: string }) => {
-        toast.success('Succès', success ?? 'Rôle enregistré');
+        toast.success(success ?? 'Rôle enregistré');
         return close();
     };
     const create = sending({ says: 'once', reset: false, after: accepted });

@@ -38,7 +38,7 @@
 		},
 		done: async ({ success }) => {
 			saved = sent;
-			toast.success('Succès', success ?? 'Talent mis à jour');
+			toast.success(success ?? 'Talent mis à jour');
 			// In place of the form: a way back must not find it sent.
 			await goto('/admin/talents', { replace: true });
 			return false;

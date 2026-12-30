@@ -145,7 +145,7 @@
         let done = false;
         await row.request(staffUrl, init, async () => {
             done = true;
-            toast.success('Succès', 'Rôle mis à jour');
+            toast.success('Rôle mis à jour');
             await loadData();
         });
         // Not done: the list shows the role that they still have.
@@ -203,7 +203,7 @@
         let done = false;
         await adjust.request(staffUrl, init, async () => {
             done = true;
-            toast.success('Succès', 'Permissions ajustées');
+            toast.success('Permissions ajustées');
             // Quietly: the list stays on screen while it is read again.
             await loadData(true);
         });

@@ -65,7 +65,7 @@
 		done: ({ success }) => {
 			createDialogOpen = false;
 			emptyKeptText(NEW);
-			toast.success('Succès', success ?? 'Catégorie créée');
+			toast.success(success ?? 'Catégorie créée');
 		}
 	});
 	const edit = sending({
@@ -74,7 +74,7 @@
 		done: ({ success }) => {
 			editDialogOpen = false;
 			emptyKeptText(keyOf(editingId));
-			toast.success('Succès', success ?? 'Catégorie mise à jour');
+			toast.success(success ?? 'Catégorie mise à jour');
 		}
 	});
 	// What went wrong stays in its window until the next try, or the next opening.
@@ -91,7 +91,7 @@
 		reset: false,
 		// An arrow that is switched off keeps the keyboard, so it is not `disabled`.
 		before: ({ submitter }) => submitter?.getAttribute('aria-disabled') !== 'true',
-		done: ({ success }) => toast.success('Succès', success ?? 'Ordre des catégories enregistré')
+		done: ({ success }) => toast.success(success ?? 'Ordre des catégories enregistré')
 	});
 
 	function openEditDialog(category: Category, from: EventTarget | null) {

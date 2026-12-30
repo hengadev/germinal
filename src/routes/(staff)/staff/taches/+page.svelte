@@ -87,7 +87,7 @@
 							run: () => takeBack(title, undo)
 						});
 					} else {
-						toast.success('Succès', 'Statut de la tâche mis à jour');
+						toast.success('Statut de la tâche mis à jour');
 					}
 				}
 				await refreshPage(toast);

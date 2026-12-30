@@ -109,7 +109,7 @@
     <div class="bg-background border border-border-card rounded-lg p-4 lg:p-6">
         <h2 class="text-md font-semibold mb-1">Brief</h2>
         <p class="text-sm text-muted-foreground mb-4">
-            Ce que le Staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle ajouté à l'événement.
+            Ce que le Staff lit dans le portail&nbsp;: une partie générale pour tous, puis une partie par rôle présent dans l’équipe de l'événement.
         </p>
         <form method="POST" action="?/saveBrief" use:enhance={save.enhance} class="space-y-4">
             <div>

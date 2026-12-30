@@ -231,7 +231,7 @@
 							<div class="text-foreground">
 								<span class="font-medium">{reservation.quantity}</span> · {formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
 							</div>
-							<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivés</div>
+							<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivées</div>
 						</td>
 						{#if showsBalance}
 							<td class="{td} whitespace-nowrap">
@@ -304,7 +304,7 @@
 					...(showsBalance
 						? [{ name: 'Reste à régler', value: balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR'), large: true }]
 						: []),
-					{ name: 'Personnes', value: `${reservation.quantity} · ${reservation.arrived} arrivés` },
+					{ name: 'Personnes', value: `${reservation.quantity} · ${reservation.arrived} arrivées` },
 					{ name: 'Paiement', value: payment },
 					{ name: 'Date', value: dateTime(reservation.createdAt, PARIS), wide: true }
 				]}
