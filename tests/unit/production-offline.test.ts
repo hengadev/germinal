@@ -122,7 +122,7 @@ describe.skipIf(noBuild)('without a network, once the app is built', () => {
 		asked.delete('/staff-offline.html');
 
 		// The parts of the page were found: scripts, style, fonts.
-		for (const kind of [/\.js$/, /\.css$/, /inter.*\.woff2$/]) expect([...asked].some((file) => kind.test(file))).toBe(true);
+		for (const kind of [/\.js$/, /\.css$/, /jost.*\.woff2$/]) expect([...asked].some((file) => kind.test(file))).toBe(true);
 		const missing = [...asked].filter((file) => !kept.has(file));
 		// Kept apart by the page, on the phones that need it (src/lib/staff/ticket-reader.ts).
 		expect(missing).toEqual([expect.stringMatching(/zxing_reader.*\.wasm$/)]);

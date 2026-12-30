@@ -64,15 +64,15 @@
 
 <!-- Desktop Sidebar Navigation -->
 <aside
-    class="hidden lg:flex lg:flex-col lg:border-r lg:border-border-card bg-background sticky top-0 h-screen transition-all duration-300 {isCollapsed
+    class="ink-panel z-30 hidden lg:flex lg:flex-col shrink-0 rounded-[2rem] bg-background sticky top-4 m-4 mr-0 h-[calc(100vh-2rem)] transition-all duration-300 {isCollapsed
  ? 'lg:w-20'
  : 'lg:w-64'}"
  aria-label="Menu principal"
 >
- <!-- Collapse Toggle Button -->
+ <!-- Collapse Toggle Button: half on the page, in its colours. The panel is above the page for it. -->
  <button
  onclick={toggleSidebar}
- class="absolute -right-4 bottom-24 z-10 w-8 h-8 rounded-full bg-background flex items-center justify-center text-foreground-alt hover:text-foreground hover:bg-muted transition-all duration-200 border border-border-card shadow-mini"
+ class="absolute -right-4 bottom-24 z-10 w-8 h-8 rounded-full bg-white text-neutral-900 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700 flex items-center justify-center transition-all duration-200 border border-black/15 dark:border-white/20 shadow-mini"
  aria-label={isCollapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
  title={isCollapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
  >
@@ -109,7 +109,7 @@
 
  <!-- Sidebar Header -->
  <div
- class="flex items-center justify-between border-b border-border-card py-6 {isCollapsed
+ class="flex items-center justify-between pt-6 pb-3 {isCollapsed
  ? 'px-3'
  : 'px-6'}"
  >
@@ -129,14 +129,14 @@
     {/if}
 
     <!-- Navigation Items -->
-    <nav class="flex-1 overflow-y-auto py-6 [@media(max-height:800px)]:py-2 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">
+    <nav class="flex-1 overflow-y-auto py-6 [@media(max-height:860px)]:py-2 {isCollapsed ? 'px-3' : 'px-4'}" aria-label="Menu principal">
         {#each ADMIN_NAV_GROUPS as group, groupIndex (group.label)}
             {#if isCollapsed}
                 {#if groupIndex > 0}
-                    <div class="my-3 [@media(max-height:800px)]:my-1.5 mx-3 border-t border-border-card" role="separator"></div>
+                    <div class="my-3 [@media(max-height:860px)]:my-1.5 mx-3 border-t border-border-card" role="separator"></div>
                 {/if}
             {:else}
-                <p class="px-3 {groupIndex > 0 ? 'pt-4 [@media(max-height:800px)]:pt-2' : ''} pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-3 {groupIndex > 0 ? 'pt-4 [@media(max-height:860px)]:pt-2' : ''} pb-1 text-xs text-muted-foreground">{group.label}</p>
             {/if}
             <ul class="space-y-0.5" aria-label={group.label}>
                 {#each group.items as item (item.href)}
@@ -145,18 +145,19 @@
                     <li>
                         <a
                             href={item.href}
-                            class="relative flex items-center text-sm font-medium transition-all duration-200 rounded-lg {isCollapsed
-                                ? 'justify-center px-3 py-3 [@media(max-height:800px)]:py-1.5'
-                                : 'gap-3 px-3 py-2 [@media(max-height:800px)]:py-1'} {active
+                            class="relative flex items-center text-sm font-normal transition-all duration-200 rounded-lg {isCollapsed
+                                ? 'justify-center px-3 py-3 [@media(max-height:860px)]:py-1.5'
+                                : 'gap-3 px-3 py-1.5 [@media(max-height:860px)]:py-0.5'} {active
                                 ? 'bg-foreground text-background hover:bg-foreground/85'
                                 : 'text-foreground-alt hover:text-foreground hover:bg-surface-hover'}"
                             aria-current={active ? "page" : undefined}
                             title={isCollapsed ? item.label : undefined}
                             aria-label={isCollapsed ? linkName(item.label, badge) : undefined}
                         >
-                            <item.icon size={20} strokeWidth={active ? 2 : 1.5} />
+                            <!-- Words alone; reduced, the menu has room for the drawings only. -->
+                            {#if isCollapsed}<item.icon size={20} strokeWidth={active ? 2 : 1.5} />{/if}
                             {#if !isCollapsed}
-                                <span class="tracking-tight">{item.label}</span>
+                                <span class={active ? 'font-serif text-xl leading-6' : 'text-base leading-6'}>{item.label}</span>
                                 <NavBadge count={badge} class="ml-auto text-xs px-2 py-0.5 min-w-5" />
                             {:else}
                                 <NavBadge count={badge} label="{badge} à voir" class="absolute top-1.5 right-1.5 text-xs px-1 min-w-4 leading-4" />
@@ -170,7 +171,7 @@
 
     <!-- Sidebar Footer: the same account menu, expanded or collapsed -->
     <div
-        class="py-5 border-t border-border-card {isCollapsed ? 'px-3' : 'px-6'}"
+        class="py-4 border-t border-border-card {isCollapsed ? 'px-3' : 'px-6'}"
     >
         <div bind:this={account}>
             <DropdownMenu.Root>

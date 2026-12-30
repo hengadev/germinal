@@ -11,7 +11,7 @@
     import { releaseNumberField } from "#lib/utils/number-wheel.ts";
     import { setToastContext } from "#lib/components/toast/state.svelte.ts";
     import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
-    import { CalendarDays, KeyRound, LayoutDashboard, ListChecks, LogOut, ScanLine } from "@lucide/svelte";
+    import { LogOut } from "@lucide/svelte";
     import BottomBar from "#lib/components/staff/nav/BottomBar.svelte";
     import HeaderActions from "#lib/components/staff/nav/HeaderActions.svelte";
     import EventPicker from "#lib/components/staff/nav/EventPicker.svelte";
@@ -61,9 +61,9 @@
     const onTasks = $derived(page.url.pathname === "/staff/taches");
     const onAccount = $derived(page.url.pathname === "/staff/change-password");
     const menuLink = (open: boolean) =>
-        `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
+        `flex items-center px-4 py-2 rounded-lg transition-colors ${
             open
-                ? "bg-foreground text-background hover:bg-foreground/85"
+                ? "bg-foreground font-serif text-xl leading-6 text-background hover:bg-foreground/85"
                 : "text-foreground-alt hover:bg-surface-hover hover:text-foreground"
         }`;
 
@@ -170,13 +170,13 @@
          rien autour de la page ne doit avoir d'overflow, sinon ce qui est `sticky` ne colle plus
          à la fenêtre. <main> est `relative` pour garder ce qui est hors du flux, comme un texte
          pour lecteur d'écran : sinon le document dépasse le téléphone, et tout l'écran peut glisser. -->
-    <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
+    <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:bg-background lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
         <!-- À côté de la page sur un ordinateur : elle reste à l'écran, quelle que soit la longueur de la liste -->
         <aside
-            class="hidden lg:flex flex-col sticky top-0 h-screen h-[100dvh] w-64 bg-background border-r border-border-card"
+            class="ink-panel hidden lg:flex flex-col shrink-0 sticky top-4 m-4 mr-0 h-[calc(100vh-2rem)] h-[calc(100dvh-2rem)] w-64 rounded-[2rem] bg-background"
             aria-label="Menu principal"
         >
-            <div class="pt-4.5 pb-1 pr-4 pl-5 border-b border-border-card">
+            <div class="pt-5 pb-1 pr-4 pl-6">
                 <!-- A logo a little smaller than on a phone: it has to leave room for the two buttons. -->
                 <div class="flex items-center justify-between gap-1">
                     <AppName app="staff" logo="h-[18px] w-[5.75rem]" />
@@ -191,29 +191,25 @@
             <!-- Sur une fenêtre basse, les entrées défilent entre l'en-tête et la déconnexion. -->
             <nav class="min-h-0 flex-1 overflow-y-auto p-4 space-y-1" aria-label="Menu principal">
                 <a href="/staff?liste" class={menuLink(onEvents)} aria-current={onEvents ? "page" : undefined}>
-                    <CalendarDays size={20} />
-                    <span class="font-medium">Événements</span>
+                    <span>Événements</span>
                 </a>
 
                 {#if data.scanTargets.length > 0}
                     <button
                         type="button"
                         onclick={() => openScanOverlay(data.scanTargets)}
-                        class="w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-foreground-alt hover:bg-surface-hover hover:text-foreground"
+                        class="w-full flex items-center px-4 py-2 rounded-lg transition-colors text-foreground-alt hover:bg-surface-hover hover:text-foreground"
                     >
-                        <ScanLine size={20} />
-                        <span class="font-medium">Scanner</span>
+                        <span>Scanner</span>
                     </button>
                 {/if}
 
                 <a href="/staff/taches" class={menuLink(onTasks)} aria-current={onTasks ? "page" : undefined}>
-                    <ListChecks size={20} />
-                    <span class="font-medium">Tâches</span>
+                    <span>Tâches</span>
                 </a>
 
                 <a href="/staff/change-password" class={menuLink(onAccount)} aria-current={onAccount ? "page" : undefined}>
-                    <KeyRound size={20} />
-                    <span class="font-medium">Compte</span>
+                    <span>Compte</span>
                 </a>
 
                 {#if adminHref}
@@ -223,8 +219,7 @@
                         onclick={(event) => leaveApp(event, toast)}
                         class={menuLink(false)}
                     >
-                        <LayoutDashboard size={20} />
-                        <span class="font-medium">Espace Admin</span>
+                        <span>Espace Admin</span>
                     </a>
                 {/if}
             </nav>
@@ -260,7 +255,7 @@
                 >
                     <button
                         type="submit"
-                        class="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-700 dark:text-red-300 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                        class="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-300 hover:bg-red-950/40 rounded-lg transition-colors"
                     >
                         <LogOut size={18} />
                         <span>Se déconnecter</span>

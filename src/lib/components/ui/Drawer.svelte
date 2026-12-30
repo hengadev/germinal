@@ -165,7 +165,7 @@
 	}
 
 	.drawer {
-		--border-top-radius: 1rem;
+		--border-top-radius: 1.875rem;
 		position: fixed;
 		margin: 0;
 		bottom: 0;

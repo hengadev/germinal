@@ -5,7 +5,7 @@
 @import "@fontsource-variable/newsreader/opsz-italic.css";
 @import "@fontsource-variable/source-code-pro/wght.css";
 @import "@fontsource-variable/source-code-pro/wght-italic.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jost";
 
 @import "tailwindcss";
 @plugin "tailwindcss-animate";
@@ -117,13 +117,66 @@
    to what is not available. Every rule here is held by `.back-office`: the public site has its
    own greys. */
 .back-office {
-	--muted-foreground: hsla(0 0% 9% / 0.62);
+	--foreground: hsl(0 0% 7%);
+	--muted: hsl(60 2% 95%);
+	--muted-foreground: hsla(0 0% 9% / 0.65);
+	/* Black, white and greys only: colour is left to what has gone wrong or needs an answer. */
+	--accent: hsl(60 2% 92%);
+	--accent-foreground: hsl(0 0% 7%);
+	/* Round, where the public site is square: a button or a field of up to 44 px is a pill. */
+	--radius-md: 0.875rem;
+	--radius-lg: 1.375rem;
+	--radius-xl: 1.5rem;
+	--radius-2xl: 1.875rem;
+	/* Jost draws its letters smaller than most: each size is a little larger. */
+	--text-xs: 0.8125rem;
+	--text-sm: 0.9375rem;
+	--text-base: 1.0625rem;
+	--text-lg: 1.1875rem;
 }
 
 .dark .back-office {
-	--muted-foreground: hsla(0 0% 100% / 0.6);
-	/* Under the pale `--accent-foreground` of the dark theme, a hovered tab needs a dark ground. */
-	--accent: hsl(204 40% 18%);
+	--foreground: hsl(0 0% 95%);
+	--muted: hsl(0 0% 15%);
+	--muted-foreground: hsla(0 0% 100% / 0.62);
+	--accent: hsl(0 0% 18%);
+	--accent-foreground: hsl(0 0% 95%);
+}
+
+/* The menu beside a page: ink, whatever the theme. All that is in it follows. */
+.back-office .ink-panel {
+	color-scheme: dark;
+	--background: hsl(0 0% 7%);
+	--foreground: hsl(0 0% 100%);
+	--foreground-alt: hsl(0 0% 90%);
+	--muted: hsl(0 0% 17%);
+	--muted-foreground: hsl(0 0% 68%);
+	--surface-hover: hsl(0 0% 17%);
+	--border-card: hsla(0 0% 100% / 0.16);
+	color: var(--foreground);
+}
+.dark .back-office .ink-panel {
+	--background: hsl(0 0% 11%);
+}
+
+/* The titles of the two apps are in the letters of the logo. It has one weight: a heavier one
+   would be made up by the browser. Out of any layer, to come before the classes of each title. */
+.back-office :is(h1, h2):not(.font-mono, .font-sans) {
+	font-family: "Gilda Display", serif;
+	font-weight: 400;
+	letter-spacing: 0;
+}
+.back-office h1:is(.text-2xl, .text-3xl) {
+	font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+	line-height: 1.12;
+}
+.back-office h2:is(.text-lg, .text-xl) {
+	font-size: 1.5rem;
+	line-height: 1.2;
+}
+/* In a pill, the text starts after the curve. */
+.back-office :is(input, select).px-3 {
+	padding-left: 1rem;
 }
 
 @theme inline {
@@ -352,9 +405,9 @@
 
 	/* iOS Safari: prevent 300ms tap delay and ensure reliable tap registration
 	   after DOM changes (e.g. filter buttons, nav items inside drawers). */
-	/* The back-office reads in a plain sans; the serif pairing belongs to the public site. */
+	/* The back-office reads in a plain sans; the serif text of the public site stays there. */
 	.back-office {
-		--font-sans: "Inter Variable", sans-serif;
+		--font-sans: "Jost Variable", Futura, sans-serif;
 		font-family: var(--font-sans);
 	}
 
