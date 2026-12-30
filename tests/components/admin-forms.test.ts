@@ -234,7 +234,7 @@ describe('the number of guests of a reservation', () => {
 			onsuccess,
 		});
 		await press('Modifier le nombre');
-		await press('+');
+		await press('Une personne de plus');
 		await press('Confirmer');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(SESSION));
 		expect(screen.getByRole('spinbutton')).toHaveValue(3);

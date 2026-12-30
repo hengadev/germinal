@@ -118,7 +118,7 @@ describe('« Modifier le nombre », once something was paid on site', () => {
 			onsuccess: () => {},
 		});
 		await press('Modifier le nombre');
-		await press('+');
+		await press('Une personne de plus');
 		expect(lines()).toEqual(['Nouveau total 340,00 €', 'Déjà réglé sur place 255,00 €', 'À encaisser en plus 85,00 €']);
 	});
 });
@@ -159,7 +159,7 @@ describe('« Modifier le nombre », once a gift card paid the Deposit', () => {
 			} as never);
 			await press('Modifier le nombre');
 		}
-		for (let i = 0; i < 5; i++) await press(app === 'staff' ? 'Une personne de moins' : '−');
+		for (let i = 0; i < 5; i++) await press('Une personne de moins');
 	}
 	const amount = () => screen.getByLabelText<HTMLInputElement>(/^Remboursement/);
 
@@ -264,9 +264,9 @@ describe('« Modifier le nombre » says that the Extras do not follow', () => {
 		admin(extras);
 		await press('Modifier le nombre');
 		expect(screen.queryByText(LINE)).toBeNull();
-		await press('+');
+		await press('Une personne de plus');
 		expect(screen.getByText(LINE)).toBeVisible();
-		await press('−');
+		await press('Une personne de moins');
 		expect(screen.queryByText(LINE)).toBeNull();
 	});
 

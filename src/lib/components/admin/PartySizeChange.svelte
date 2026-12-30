@@ -143,6 +143,7 @@
 			<button
 				type="button"
 				onclick={() => step(-1)}
+				aria-label="Une personne de moins"
 				class="w-10 h-10 shrink-0 border border-border-input rounded-lg text-lg font-semibold text-foreground hover:bg-muted"
 				>−</button
 			>
@@ -158,6 +159,7 @@
 			<button
 				type="button"
 				onclick={() => step(1)}
+				aria-label="Une personne de plus"
 				class="w-10 h-10 shrink-0 border border-border-input rounded-lg text-lg font-semibold text-foreground hover:bg-muted"
 				>+</button
 			>
