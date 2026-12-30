@@ -47,8 +47,8 @@ describe('siteIcons', () => {
 		}
 	});
 
-	it.each(['', '-staging'])('leaves the plain G to the public site and Staff, and marks the tab of Admin%s', (env) => {
-		const favicon = (site: Site) => siteIcons(site, `${site}${env}.germinalstudio.co`).favicon;
+	it.each(['/', '/staging/'])('leaves the plain G to the public site and Staff, and marks the tab of Admin, in %s', (dir) => {
+		const favicon = (site: Site) => siteIcons(site, HOSTS.find((h) => h.site === site && h.dir === dir)!.host).favicon;
 		expect(favicon('staff')).toBe(favicon('public'));
 		expect(favicon('admin')).not.toBe(favicon('public'));
 	});
