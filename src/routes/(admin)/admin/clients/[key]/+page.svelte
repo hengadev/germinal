@@ -278,7 +278,7 @@
 	<div class="bg-background rounded-lg border border-red-600/30 p-4 mt-6">
 		<h2 class="text-sm font-semibold text-red-700 dark:text-red-300 uppercase tracking-wider mb-1">Données personnelles</h2>
 		<p class="text-sm text-muted-foreground mb-4">
-			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa newsletter et ses inscriptions en liste d'attente. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
+			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa newsletter, ses inscriptions en liste d'attente, ses noms sur les cartes cadeaux et les emails déjà envoyés. Les cartes cadeaux restent utilisables. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
 		</p>
 		<button
 			type="button"
@@ -296,7 +296,7 @@
 <Modal
 	bind:isOpen={eraseModalOpen}
 	title="Supprimer les données du client"
-	description="Anonymiser toutes les réservations de {guest.email} et supprimer sa note, ses tags, sa newsletter et ses listes d'attente ? Cette action est irréversible."
+	description="Anonymiser toutes les réservations de {guest.email} et supprimer sa note, ses tags, sa newsletter, ses listes d'attente, ses noms sur les cartes cadeaux et les emails déjà envoyés ? Cette action est irréversible."
 >
 	<form
 		method="POST"
