@@ -230,7 +230,8 @@ function unnamed(file: string): string[] {
 		if (Array.isArray(node)) return node.forEach(walk);
 		const control =
 			(node.type === 'RegularElement' && (node.name === 'button' || node.name === 'a')) ||
-			(node.type === 'Component' && /(Trigger|Close|SendButton)$/.test(node.name));
+			// A picture named « …Close » (the panel that folds) is not a control.
+			(node.type === 'Component' && !pictures.has(node.name) && /(Trigger|Close|SendButton)$/.test(node.name));
 		if (control) {
 			// Attributes that are spread bring the name of whoever draws the control.
 			const named = node.attributes.some(
