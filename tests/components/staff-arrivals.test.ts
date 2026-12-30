@@ -254,12 +254,11 @@ describe('the account of an arrival', () => {
 	});
 });
 
-describe('« Faire entrer » from the card', () => {
+describe('« Confirmer », in the open line of a party', () => {
 	const party = { id: 'r1', guestName: 'Greta Olsen', quantity: 4, arrived: 0 };
 	const admit = async () => {
 		page.params = { id: 'e1' };
 		render(WithToasts, { component: PartyAdmit as never, party, expected: 4, onadmitted: () => {} });
-		await fireEvent.click(screen.getByRole('button', { name: /^Faire entrer/ }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
 		await seconds(0);
 	};
@@ -313,7 +312,6 @@ describe('« Faire entrer » from the card', () => {
 		await getSnapshot('london');
 		page.params = { id: 'london' };
 		render(WithToasts, { component: PartyAdmit as never, party, expected: 4, onadmitted: () => {} });
-		await fireEvent.click(screen.getByRole('button', { name: /^Faire entrer/ }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
 		await seconds(0);
 		expect(stored('arrival-queue')).toMatchObject([{ eventId: 'london', timeZone: 'Europe/London' }]);

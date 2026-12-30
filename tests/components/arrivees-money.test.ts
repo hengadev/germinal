@@ -94,9 +94,11 @@ describe('« À régler »', () => {
 		expect(filter()).toBeVisible();
 		const walkIn = screen.getByRole('article', { name: 'Walter Noir' });
 		expect(plain(walkIn)).toContain('Reste à régler 90,00 €');
+		await fireEvent.click(within(walkIn).getByRole('button', { name: 'Walter Noir' }));
 		expect(within(walkIn).getByRole('button', { name: 'Marquer réglé' })).toBeVisible();
 		const paidOnline = screen.getByRole('article', { name: 'Chloé Martin' });
 		expect(plain(paidOnline)).not.toContain('€');
+		await fireEvent.click(within(paidOnline).getByRole('button', { name: 'Chloé Martin' }));
 		expect(within(paidOnline).queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
 	});
 

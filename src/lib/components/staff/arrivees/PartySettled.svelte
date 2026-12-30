@@ -40,7 +40,7 @@
 
 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 	<span
-		class="inline-flex min-h-7 items-center gap-1.5 rounded-md border border-foreground bg-foreground px-2.5 text-sm font-semibold text-background"
+		class="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-foreground bg-foreground px-2.5 text-sm font-semibold text-background"
 	>
 		<Check size={14} aria-hidden="true" /> Solde réglé
 	</span>
@@ -54,7 +54,7 @@
 			disabled={busy}
 			aria-busy={busy}
 			aria-label="Annuler le règlement de {party.guestName}"
-			class="relative inline-flex min-h-7 items-center gap-1.5 rounded-md border border-foreground bg-background px-2.5 text-sm font-medium text-foreground transition-colors before:absolute before:-inset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60 {canUndo ||
+			class="relative inline-flex min-h-7 items-center gap-1.5 rounded-full border border-foreground bg-background px-2.5 text-sm font-medium text-foreground transition-colors before:absolute before:-inset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60 {canUndo ||
 			canUndoOwn(party)
 				? ''
 				: 'invisible'}"

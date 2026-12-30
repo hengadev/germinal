@@ -266,13 +266,24 @@ function thenReads(read: () => Promise<void>) {
 }
 
 describe('an arrival', () => {
-	it('puts the keyboard on « Confirmer », never on the number, and back on « Fermer »', async () => {
+	it('puts the keyboard on « Confirmer », never on the number, and back on « Entrer » with Escape', async () => {
 		drawList([jeanne]);
 		await press(admit('Jeanne Faure'));
 		await onElement(() => button('Confirmer'));
 
-		await press(button('Fermer'));
+		await fireEvent.keyDown(focused(), { key: 'Escape' });
 		await onElement(() => admit('Jeanne Faure'));
+		expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+	});
+
+	it('leaves the keyboard on the name of a line that is opened or closed there', async () => {
+		drawList([jeanne]);
+		await press(button('Jeanne Faure'));
+		expect(button('Confirmer')).toBeVisible();
+		await onElement(() => button('Jeanne Faure'));
+		await press(button('Jeanne Faure'));
+		await onElement(() => button('Jeanne Faure'));
+		expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
 	});
 
 	it('is said aloud, and the keyboard is on the « Faire entrer » of the next guest', async () => {
@@ -385,6 +396,7 @@ describe('the keyboard on a card', () => {
 		const settled = { ...owing, balanceSettledAt: '2099-01-22T19:00:00Z', balanceSettledAmount: 13000, ownUndoLeft: 1500 };
 		const read = drawList([owing], { canSettle: true, canCancelRefund: true });
 		thenReads(() => read(settled));
+		await press(button('Jeanne Faure'));
 		await press(button('Marquer réglé'));
 		await onElement(() => button('Annuler le règlement de Jeanne Faure'));
 
@@ -396,6 +408,7 @@ describe('the keyboard on a card', () => {
 		const read = drawList([{ ...owing, balanceSettledAt: '2099-01-22T19:00:00Z', balanceSettledAmount: 13000, ownUndoLeft: 60_000 } as unknown as Party], { canSettle: true });
 		server.mockImplementation(async () => Response.json({ type: 'success', status: 200, data: {} }));
 		refreshAll.mockImplementation(() => read(owing));
+		await press(button('Jeanne Faure'));
 		await press(button('Annuler le règlement de Jeanne Faure'));
 		await onElement(() => button('Marquer réglé'));
 	});

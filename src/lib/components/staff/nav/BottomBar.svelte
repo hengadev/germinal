@@ -3,12 +3,13 @@
 	 * The Staff portal's bottom bar (issue 031, dark after bancpublic's admin
 	 * in issue 037): Événements | Tâches | Compte over an ink bar, and a round
 	 * black Scan button floating above the bar's right side during a Day
-	 * (hidden when there is no Event to scan). It opens the scan overlay over
-	 * the current page (issue 034).
+	 * (hidden when there is no Event to scan, and while the list of the
+	 * arrivals shows its own beside the search). It opens the scan overlay
+	 * over the current page (issue 034).
 	 */
 	import { page } from "$app/state";
 	import { CalendarDays, KeyRound, ListChecks, ScanLine } from "@lucide/svelte";
-	import { openScanOverlay } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
+	import { openScanOverlay, scanButton } from "#lib/components/staff/scanner/scan-overlay.svelte.ts";
 
 	let { scanTargets }: { scanTargets: { eventId: string; title: string }[] } = $props();
 
@@ -24,7 +25,7 @@
 </script>
 
 <div class="lg:hidden flex-shrink-0 relative z-50">
-	{#if scanTargets.length > 0}
+	{#if scanTargets.length > 0 && !scanButton.inPage}
 		<button
 			type="button"
 			onclick={() => openScanOverlay(scanTargets)}

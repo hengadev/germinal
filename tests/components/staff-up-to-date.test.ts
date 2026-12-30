@@ -134,6 +134,7 @@ describe('during a Day', () => {
 			timeZone: 'Europe/Paris',
 			canSettle: true,
 		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Greta Olsen' }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Marquer réglé' }));
 		await seconds(60);
 		expect(server).not.toHaveBeenCalled();

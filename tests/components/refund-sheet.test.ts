@@ -59,9 +59,11 @@ describe('the menu of a guest', () => {
 		expect(await openMenu({ party: { ...party, refundable: 0 } })).toEqual(['Annuler la réservation']);
 	});
 
-	it('does not offer it to someone who may only change the number of guests', () => {
+	it('does not offer it to someone who may only change the number of guests', async () => {
 		drawCard({ canChangeParty: true, seating: { startTime: '2099-01-22T18:30:00Z' } });
-		expect(screen.getAllByRole('button').map(plain)).toEqual(['Modifier le nombre']);
+		// The line, opened on its name.
+		await fireEvent.click(screen.getByRole('button', { name: 'Greta Olsen' }));
+		expect(screen.getAllByRole('button').map(plain)).toEqual(['Greta Olsen', 'Modifier le nombre']);
 	});
 });
 

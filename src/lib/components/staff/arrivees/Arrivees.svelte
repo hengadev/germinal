@@ -24,7 +24,8 @@
 	import { motion, cubicOut } from '#lib/components/staff/motion.ts';
 	import { holdPlace, showCard } from './hold-place.ts';
 	import { holdKeyboard } from '#lib/actions/focus-back.ts';
-	import { Check, ChevronDown, Search, Users } from '@lucide/svelte';
+	import { Check, ChevronDown, ScanLine, Search } from '@lucide/svelte';
+	import { openScanOverlay, scanButton } from '#lib/components/staff/scanner/scan-overlay.svelte.ts';
 	import type { DayGuestList, DayGuestParty, DayGuestSeating } from '#lib/server/services/day-guest-list.ts';
 	import type { StaffColleague } from '#lib/server/services/staff-portal.ts';
 	import PartyCard from './PartyCard.svelte';
@@ -153,6 +154,15 @@
 
 	$effect(() => onshown?.({ serviceId: service?.id, seatingId: shownId }));
 
+	// On a phone, the round scan button of the bar would lie over « Entrer »: it is beside the
+	// search for as long as the list is on screen.
+	const scanTargets = $derived((page.data.scanTargets ?? []) as { eventId: string; title: string }[]);
+	$effect(() => {
+		if (scanTargets.length === 0) return;
+		scanButton.inPage = true;
+		return () => (scanButton.inPage = false);
+	});
+
 	let root = $state<HTMLElement | null>(null);
 	let bar = $state<HTMLElement | null>(null);
 	$effect.pre(() => {
@@ -231,11 +241,12 @@
 	}
 
 	const CHIP =
-		'inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none pointer-fine:h-9';
-	const SELECTED = 'border-foreground bg-foreground text-background';
-	const IDLE = 'border-border-card bg-background text-foreground hover:bg-muted';
-	// Two columns from left to right, like the keyboard. A card that opens leaves its neighbour as it is.
-	const CARDS = 'grid grid-cols-1 items-start gap-2 lg:grid-cols-2';
+		'inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-base tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:h-10';
+	const SELECTED = 'bg-foreground text-background';
+	const IDLE = 'bg-muted text-foreground hover:bg-accent';
+	// Two columns from left to right, like the keyboard. A line that opens leaves its neighbour as it is.
+	const CARDS = 'grid grid-cols-1 items-start lg:grid-cols-2 lg:gap-x-10';
+	const EMPTY = 'rounded-[1.625rem] bg-muted p-8 text-center';
 </script>
 
 {#snippet card(party: DayGuestParty, seating: DayGuestSeating, time: string)}
@@ -257,8 +268,7 @@
 	/>
 {/snippet}
 
-<!-- On a phone, the scan button floats over the end of the page: the last card can be scrolled above it. -->
-<div class="space-y-4 pb-16 lg:pb-0" bind:this={root} data-arrivals>
+<div class="space-y-3 pb-6 lg:pb-0" bind:this={root} data-arrivals>
 	{#if services.length > 1}
 		<nav class="flex gap-1.5" aria-label="Service">
 			{#each services as s (s.id)}
@@ -266,10 +276,10 @@
 					type="button"
 					onclick={() => showService(s.id)}
 					aria-pressed={s.id === service?.id}
-					class="min-h-11 flex-1 rounded-lg border px-4 text-base font-semibold transition-colors sm:flex-none pointer-fine:min-h-9 {s.id ===
+					class="min-h-11 flex-1 rounded-full px-5 text-base transition-colors sm:flex-none pointer-fine:min-h-10 {s.id ===
 					service?.id
-						? 'border-foreground bg-foreground text-background'
-						: 'border-border-card bg-background text-foreground hover:bg-muted'}"
+						? SELECTED
+						: IDLE}"
 				>
 					{serviceLabel(s.kind)}
 				</button>
@@ -288,10 +298,10 @@
 		</p>
 	{/if}
 	<!-- On a line of its own: next to the counts, it would wrap or not as they change. -->
-	<div class="-mt-3">{@render upToDate?.()}</div>
+	<div class="-mt-2">{@render upToDate?.()}</div>
 
 	<!-- The search box and the Seating times stay on screen while the list scrolls. -->
-	<div class="sticky top-0 z-10 -mx-4 space-y-2 bg-background px-4 py-2" bind:this={bar} data-bar>
+	<div class="sticky top-0 z-20 -mx-4 space-y-1 bg-background px-4 py-2" bind:this={bar} data-bar>
 		<div class="flex gap-1.5">
 			<div class="relative min-w-0 flex-1" role="search">
 				<label for="arrivees-search" class="sr-only">
@@ -299,7 +309,7 @@
 				</label>
 				<Search
 					size={20}
-					class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+					class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground"
 					aria-hidden="true"
 				/>
 				<input
@@ -309,7 +319,7 @@
 					placeholder={fields.contact ? 'Nom, email ou téléphone' : 'Nom'}
 					autocomplete="off"
 					enterkeyhint="search"
-					class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
+					class="h-12 w-full rounded-full border-0 bg-muted pr-4 pl-12 text-base text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
 				/>
 			</div>
 			{#if offersDue}
@@ -317,11 +327,21 @@
 					type="button"
 					onclick={() => (eventView.due = !eventView.due)}
 					aria-pressed={dueOnly}
-					class="h-12 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none {dueOnly
+					class="h-12 shrink-0 rounded-full px-4 text-base transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:outline-none {dueOnly
 						? SELECTED
 						: IDLE}"
 				>
 					À régler
+				</button>
+			{/if}
+			{#if scanTargets.length > 0}
+				<button
+					type="button"
+					onclick={() => openScanOverlay(scanTargets)}
+					class="flex size-12 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-200 ease-out active:scale-95 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden"
+					aria-label="Scanner un billet"
+				>
+					<ScanLine size={22} aria-hidden="true" />
 				</button>
 			{/if}
 		</div>
@@ -342,9 +362,7 @@
 						>
 							Tous
 							<span
-								class="min-w-5 rounded-md px-1.5 text-center text-xs leading-5 {shownId === null
-									? 'bg-background/20'
-									: 'bg-muted'}">{serviceSeatings.reduce((n, s) => n + chipCount(s), 0)}</span
+								class="text-sm {shownId === null ? 'opacity-75' : 'text-muted-foreground'}">{serviceSeatings.reduce((n, s) => n + chipCount(s), 0)}</span
 							>
 						</button>
 					</li>
@@ -370,11 +388,7 @@
 								{/if}
 								{time}
 								{#if seating.parties.length > 0}
-									<span
-										class="min-w-5 rounded-md px-1.5 text-center text-xs leading-5 {active
-											? 'bg-background/20'
-											: 'bg-muted'}">{count}</span
-									>
+									<span class="text-sm {active ? 'opacity-75' : 'text-muted-foreground'}">{count}</span>
 								{/if}
 							</button>
 						</li>
@@ -400,11 +414,11 @@
 	{/if}
 
 	{#if list.seatings.length === 0}
-		<div class="rounded-lg border border-border-card bg-background p-8 text-center">
+		<div class={EMPTY}>
 			<p class="text-muted-foreground">Aucun service ce jour.</p>
 		</div>
 	{:else if dueOnly && found === 0 && !eventView.query.trim()}
-		<div class="rounded-lg border border-border-card bg-background p-8 text-center">
+		<div class={EMPTY}>
 			<p class="text-foreground-alt" aria-live="polite">Aucune réservation à régler{scope}.</p>
 		</div>
 	{/if}
@@ -424,27 +438,22 @@
 						(b.lastCheckInAt ? new Date(b.lastCheckInAt).getTime() : 0) -
 						(a.lastCheckInAt ? new Date(a.lastCheckInAt).getTime() : 0)
 				)}
-		<section class="space-y-2" aria-labelledby="seating-{seating.id}">
-			<!-- The time, then how many are booked: an outlined figure, red over capacity. -->
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-card pb-2">
-				<h2 id="seating-{seating.id}" class="text-lg leading-none font-semibold tabular-nums text-foreground">
+		<section aria-labelledby="seating-{seating.id}">
+			<!-- The time, then how many are booked: red over capacity. -->
+			<div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-foreground/10 pt-2 pb-1.5">
+				<h2 id="seating-{seating.id}" class="text-lg leading-tight tabular-nums text-foreground">
 					{#if eventView.query.trim() && services.length > 1}<span class="font-normal text-muted-foreground"
 							>{serviceLabel(seating.serviceKind)} ·</span
 						>{/if}
 					{time}
 				</h2>
 				{#if seating.bookingsClosed}
-					<span class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Réservations fermées</span>
+					<span class="rounded-full bg-muted px-2.5 py-0.5 text-sm text-foreground">Réservations fermées</span>
 				{/if}
 				{#if seating.titleFr}
 					<span class="text-sm text-muted-foreground">{seating.titleFr}</span>
 				{/if}
-				<p
-					class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums {capacity.over
-						? 'border-red-600 text-red-700 dark:text-red-300'
-						: 'border-border-card text-muted-foreground'}"
-				>
-					<Users size={14} aria-hidden="true" />
+				<p class="text-sm tabular-nums {capacity.over ? 'font-medium text-red-700 dark:text-red-300' : 'text-muted-foreground'}">
 					{capacity.text} personnes
 				</p>
 			</div>
@@ -455,9 +464,9 @@
 				{@const people = guests(folded.reduce((n, p) => n + (p.quantity ?? 0), 0))}
 				<!-- The arrivals fold into one line under the Seating header, last in
 				     first, so the list shrinks as the Day goes. -->
-				<details class="group">
+				<details class="group mt-2">
 					<summary
-						class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border-card bg-muted/40 px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+						class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[1.375rem] bg-muted px-4 py-2 text-sm text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden"
 					>
 						<Check class="size-4 shrink-0" aria-hidden="true" />
 						{#if due}
@@ -479,7 +488,7 @@
 							aria-hidden="true"
 						/>
 					</summary>
-					<ul class="mt-2 {CARDS}">
+					<ul class={CARDS}>
 						{#each folded as party, i (party.id ?? i)}
 							<li animate:flip={{ duration: motion(200) }}>
 								{@render card(party, seating, time)}

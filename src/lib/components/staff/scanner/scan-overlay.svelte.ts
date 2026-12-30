@@ -11,6 +11,12 @@ export const scanOverlay = $state({
 	picking: false
 });
 
+/**
+ * The list of the arrivals has its own scan button beside its search, on a phone: the round
+ * one of the bar would lie over the « Entrer » of a line.
+ */
+export const scanButton = $state({ inPage: false });
+
 /** Open the overlay for `targets`: straight to the scanner, or the picker. */
 export function openScanOverlay(targets: { eventId: string }[]): void {
 	if (targets.length === 0) return;

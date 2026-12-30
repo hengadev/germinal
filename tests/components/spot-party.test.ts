@@ -198,7 +198,8 @@ describe('the form of a walk-in', () => {
 });
 
 describe('« Annuler l’arrivée » on a party added on the spot', () => {
-	const card = (party: object, permissions: object = {}) =>
+	/** The line of the party, opened on its name. */
+	const card = (party: object, permissions: object = {}) => {
 		render(WithToasts, {
 			component: PartyCard,
 			party: { id: 'r1', guestName: 'Ana Rivière', quantity: 3, arrived: 3, origin: 'walk_in', currency: 'EUR', ...party },
@@ -208,6 +209,8 @@ describe('« Annuler l’arrivée » on a party added on the spot', () => {
 			moveTargets: [SEATINGS[2]],
 			...permissions,
 		});
+		flushSync(() => screen.getByRole('button', { name: 'Ana Rivière' }).click());
+	};
 	const porte = { canCheckIn: true, canMove: true };
 	async function inMenu() {
 		await fireEvent.keyDown(screen.getByRole('button', { name: 'Actions pour Ana Rivière' }), { key: 'Enter' });

@@ -15,7 +15,7 @@ export interface PartyAction {
 
 /** The buttons of the card's row share its width, as many as fit. */
 export const ROW_BUTTON =
-	'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-base font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60';
+	'inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full border px-3 text-base font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-60';
 
 /** For someone who only lets in with a Ticket: who to send a Guest without one to. */
 export function noTicketLabel(colleague: StaffColleague | null): string {
