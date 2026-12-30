@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isHttpUrl, SOCIAL_LINK_KEYS } from '#lib/utils/social-links.ts';
+import { isHttpUrl, normalizeSocialLink, SOCIAL_LINK_KEYS } from '#lib/utils/social-links.ts';
 
 const httpUrl = z.string().refine(isHttpUrl, {
   message: 'Les liens doivent être des URL absolues en http(s)',
@@ -88,7 +88,7 @@ export function parseTalentForm(formData: FormData) {
   const socialLinks: Record<string, string> = {};
   for (const key of SOCIAL_LINK_KEYS) {
     const value = text(key);
-    if (value) socialLinks[key] = value.trim();
+    if (value) socialLinks[key] = normalizeSocialLink(key, value);
   }
 
   const parsed = talentFormSchema.safeParse({

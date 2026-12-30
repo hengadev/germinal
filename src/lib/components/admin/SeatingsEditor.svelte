@@ -793,7 +793,7 @@
 											<div id="seating-{seating.key}-details" hidden={!seating.detailsOpen} class="space-y-3 pt-2">
 												<div class="grid gap-3 @xl:grid-cols-2">
 													<div>
-														<label for="seating-{seating.key}-titleFr" class={LABEL_CLASS}>Titre (facultatif)</label>
+														<label for="seating-{seating.key}-titleFr" class={LABEL_CLASS}>Titre</label>
 														<input
 															id="seating-{seating.key}-titleFr"
 															type="text"
@@ -816,7 +816,7 @@
 												<EnglishVersion>
 													<div class="grid gap-3 @xl:grid-cols-2">
 														<div>
-															<label for="seating-{seating.key}-titleEn" class={LABEL_CLASS}>Titre (anglais, facultatif)</label>
+															<label for="seating-{seating.key}-titleEn" class={LABEL_CLASS}>Titre (anglais)</label>
 															<input
 																id="seating-{seating.key}-titleEn"
 																type="text"

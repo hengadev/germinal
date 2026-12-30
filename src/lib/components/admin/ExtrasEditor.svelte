@@ -265,7 +265,7 @@
 							</select>
 						</div>
 						<div>
-							<label for="{uid}-extra-{extra.key}-stock" class={LABEL_CLASS}>Stock total (facultatif)</label>
+							<label for="{uid}-extra-{extra.key}-stock" class={LABEL_CLASS}>Stock total</label>
 							<input
 								id="{uid}-extra-{extra.key}-stock"
 								type="number"

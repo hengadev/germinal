@@ -42,3 +42,32 @@ export function safeSocialLinks(stored: string | null | undefined): SocialLinks 
 	}
 	return links;
 }
+
+const HANDLE_HOSTS: Partial<Record<SocialLinkKey, string>> = {
+	instagram: 'https://instagram.com/',
+	twitter: 'https://twitter.com/'
+};
+
+/**
+ * What a person types for one social link, as the address it stands for: a
+ * handle (`@camille`), a bare address (`instagram.com/camille`) or a full
+ * http(s) address. Any other scheme (`javascript:`, `data:`…) is refused, as
+ * is a handle on a key that has no profile page. Returns the input unchanged
+ * when it cannot be read, so the schema refuses it with its own message.
+ */
+export function normalizeSocialLink(key: SocialLinkKey, raw: string): string {
+	const value = raw.trim();
+	if (value === '') return value;
+
+	if (/^https?:\/\//i.test(value)) return isHttpUrl(value) ? value : raw;
+	if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return raw;
+
+	const handle = /^@([A-Za-z0-9._]+)$/.exec(value);
+	if (handle) {
+		const host = HANDLE_HOSTS[key];
+		return host ? `${host}${handle[1]}` : raw;
+	}
+
+	const candidate = `https://${value}`;
+	return isHttpUrl(candidate) ? candidate : raw;
+}

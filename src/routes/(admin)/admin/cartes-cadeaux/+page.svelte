@@ -250,7 +250,7 @@
 				/>
 			</div>
 			<div>
-				<label for="{uid}-expiresAt" class="block text-sm font-medium text-foreground-alt mb-1">Expiration (facultatif)</label>
+				<label for="{uid}-expiresAt" class="block text-sm font-medium text-foreground-alt mb-1">Expiration</label>
 				<input
 					id="{uid}-expiresAt"
 					type="date"
@@ -275,7 +275,7 @@
 					<input id="{uid}-recipientFirstName" type="text" name="recipientFirstName" bind:value={draft.recipientFirstName} required maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 				<div>
-					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom <span class="text-muted-foreground font-normal">(facultatif)</span></label>
+					<label for="{uid}-recipientLastName" class="block text-sm font-medium text-foreground-alt mb-1">Nom </label>
 					<input id="{uid}-recipientLastName" type="text" name="recipientLastName" bind:value={draft.recipientLastName} maxlength="100" class="w-full min-h-11 px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
 				</div>
 			</div>
@@ -292,7 +292,7 @@
 			</div>
 		</div>
 		<div class="mt-4">
-			<label for="{uid}-message" class="block text-sm font-medium text-foreground-alt mb-1">Message (facultatif)</label>
+			<label for="{uid}-message" class="block text-sm font-medium text-foreground-alt mb-1">Message</label>
 			<textarea
 				id="{uid}-message"
 				name="message"

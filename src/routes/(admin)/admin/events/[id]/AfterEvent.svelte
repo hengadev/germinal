@@ -152,7 +152,7 @@
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
 				<label for="thankYouLinkUrl" class="block text-sm font-medium text-foreground-alt mb-2">
-					Adresse du lien (facultatif)
+					Adresse du lien
 				</label>
 				<input
 					id="thankYouLinkUrl"

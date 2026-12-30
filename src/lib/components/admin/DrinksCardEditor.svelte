@@ -206,7 +206,7 @@
 										id="drink-{c.key}-section-{section.key}-drink-{drink.key}-price"
 										bind:value={drink.price}
 										placeholder="Prix"
-										aria-label="Prix de la boisson {d + 1} de la section {s + 1} (facultatif)"
+										aria-label="Prix de la boisson {d + 1} de la section {s + 1}"
 										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground"
 										style="font-family: var(--font-sans)"
 										messageClass="-ml-44 min-h-4 w-64 text-right text-xs leading-4"

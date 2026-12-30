@@ -78,7 +78,7 @@
 				<p class="-mt-3 text-xs text-muted-foreground">Pour un projet, le texte de la page est le Récap, dans l’onglet « Portfolio ».</p>
 			{:else}
 				<div>
-					<label for="subtitleFr" class="block text-sm font-medium text-foreground-alt mb-2">Sous-titre (optionnel)</label>
+					<label for="subtitleFr" class="block text-sm font-medium text-foreground-alt mb-2">Sous-titre</label>
 					<div class="relative">
 						<FileText size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
 						<input id="subtitleFr" name="subtitleFr" type="text" bind:value={subtitleFr} placeholder="Une courte phrase accrocheuse pour l'événement..." class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
@@ -122,7 +122,7 @@
 			<!-- Notes internes (issue 039): only Admins ever see them -->
 			<div>
 				<label for="internalNotes" class="block text-sm font-medium text-foreground-alt mb-2">
-					Notes internes (optionnel)
+					Notes internes
 				</label>
 				<div class="relative">
 					<Lock
