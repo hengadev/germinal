@@ -376,7 +376,7 @@
     /* A dot after each thing said of an Event but the last: a line that wraps never starts with one. */
     .note:not(:last-child)::after {
         content: "·";
-        margin-inline: 0.45em;
+        margin-inline: 0.45em 0.2em;
         font-weight: 400;
         color: var(--muted-foreground);
     }

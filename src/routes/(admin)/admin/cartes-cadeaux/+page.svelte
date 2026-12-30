@@ -2,7 +2,6 @@
 	import { giftCardBadge } from '#lib/utils/status-looks.ts';
 	import { PARIS, shortDate } from '#lib/utils/french-dates.ts';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { Search, Gift, Plus } from '@lucide/svelte';
 	import AmountField from '#lib/components/AmountField.svelte';
@@ -10,8 +9,6 @@
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { take } from '#lib/actions/focus-back.ts';
 	import SendProblem from '#lib/components/admin/SendProblem.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
-	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { sending } from '#lib/utils/sending.svelte.ts';
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
@@ -40,10 +37,10 @@
 
 	const originOf = (card: PageData['cards'][number]) => (card.origin === 'admin' ? 'Émise à la main' : 'Achat en ligne');
 
-	function cardStatus(card: PageData['cards'][number]) {
-		const badge = giftCardBadge(giftCardState(card));
-		return { label: badge.text, classes: badge.class };
-	}
+	// A phone: the code over for whom and until when, then what is left. A computer: the email and
+	// how it was issued beside, and the day it ends from 1280 px.
+	const LINE =
+		'relative grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_12rem_12rem]';
 
 	// The search and the status are in the address, and the server answers them.
 	const list = listAddress({ typed: ['search'] });
@@ -97,8 +94,8 @@
 </svelte:head>
 
 <div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-	<div class="mb-4 lg:mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-		<div>
+	<div class="mb-2 flex items-start justify-between gap-4 lg:mb-6">
+		<div class="min-w-0">
 			<h1 class="text-2xl font-semibold text-foreground">Cartes cadeaux</h1>
 			<p class="text-sm text-muted-foreground mt-1">
 				<span class="lg:hidden">Cartes vendues ou émises à la main.</span>
@@ -112,10 +109,10 @@
 			bind:this={opener}
 			type="button"
 			onclick={openIssue}
-			class="self-start inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium whitespace-nowrap"
+			class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-base text-background transition-colors hover:bg-foreground/85 max-sm:w-11 max-sm:px-0"
 		>
-			<Plus size={16} />
-			Émettre une carte
+			<Plus size={18} aria-hidden="true" />
+			<span class="whitespace-nowrap max-sm:sr-only">Émettre une carte</span>
 		</button>
 	</div>
 
@@ -124,13 +121,13 @@
 			<div class="min-w-0 flex-1">
 				<label for="{id}-search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Rechercher</label>
 				<div class="relative">
-					<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+					<Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
 						id="{id}-search"
 						type="text"
 						bind:value={list.typed.search}
 						placeholder="Code, nom ou email…"
-						class="w-full min-h-11 lg:min-h-0 pl-10 pr-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
+						class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
 					/>
 				</div>
 			</div>
@@ -158,79 +155,47 @@
 	{#if data.cards.length === 0 && filtered}
 		<NoResult onreset={showAll} />
 	{:else if data.cards.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<Gift size={48} class="mx-auto mb-4 text-muted-foreground" />
+		<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+			<Gift size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 			<h2 class="text-xl font-semibold text-foreground mb-2">Aucune carte trouvée</h2>
 			<p class="text-muted-foreground">Émettez une première carte.</p>
 		</div>
 	{:else}
-		<SlidingBox label="Cartes cadeaux" class="bg-background rounded-lg border border-border-card hidden lg:block">
-			<table class="w-full">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Code</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Destinataire</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Montant initial</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Solde</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Expiration</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border-card">
-					{#each data.cards as card (card.id)}
-						<tr
-							class="hover:bg-muted transition-colors cursor-pointer"
-							onclick={(e) => {
-								// The code is a real link (keyboard, middle-click): let it navigate alone.
-								if ((e.target as HTMLElement).closest('a')) return;
-								goto(`/admin/cartes-cadeaux/${card.id}`);
-							}}
-						>
-							<td class="px-6 py-4">
-								<a href="/admin/cartes-cadeaux/{card.id}" class="font-medium text-foreground hover:underline whitespace-nowrap">{formatGiftCardCode(card.code)}</a>
-								<p class="text-xs text-muted-foreground">{originOf(card)}</p>
-							</td>
-							<td class="px-6 py-4 text-foreground">
-								{card.recipientName ?? '—'}
-								{#if card.recipientEmail}
-									<p class="text-sm text-muted-foreground">{card.recipientEmail}</p>
-								{/if}
-							</td>
-							<td class="px-6 py-4">
-								<span class="inline-block px-2 py-0.5 rounded-full text-xs {cardStatus(card).classes}">{cardStatus(card).label}</span>
-							</td>
-							<td class="px-6 py-4 text-foreground">{formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}</td>
-							<td class="px-6 py-4 text-foreground">{formatCurrency(card.balance, 'EUR', 'fr-FR')}</td>
-							<td class="px-6 py-4 text-foreground">{formatDate(card.expiresAt)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</SlidingBox>
-		<div class="space-y-3 lg:hidden">
+		<!-- One line a card, the same at every width: its code and for whom, then what is left on
+		     it and where it stands. The whole line leads to its page. A computer adds the email, how
+		     it was issued and, from 1280 px, the day it ends. -->
+		<ul class="border-t border-foreground/10">
 			{#each data.cards as card (card.id)}
-				{#snippet under()}
-					<span class="inline-block px-2 py-0.5 rounded-full text-xs {cardStatus(card).classes}">{cardStatus(card).label}</span>
-					<p class="mt-1 text-xs text-muted-foreground">{originOf(card)}</p>
-				{/snippet}
-				{#snippet recipient()}
-					<span class="break-words">{card.recipientName ?? '—'}</span>
-					{#if card.recipientEmail}
-						<span class="block break-all font-normal text-muted-foreground">{card.recipientEmail}</span>
-					{/if}
-				{/snippet}
-				<ValuesCard
-					title={formatGiftCardCode(card.code)}
-					href="/admin/cartes-cadeaux/{card.id}"
-					{under}
-					values={[
-						{ name: 'Solde', value: `${formatCurrency(card.balance, 'EUR', 'fr-FR')} sur ${formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}`, large: true, wide: true },
-						{ name: 'Destinataire', value: recipient, wide: true },
-						{ name: 'Expiration', value: formatDate(card.expiresAt) }
-					]}
-				/>
+				{@const state = giftCardState(card)}
+				<li class={LINE}>
+					<p class="min-w-0 text-[1.0625rem] leading-snug font-medium tabular-nums text-foreground">
+						<a
+							href="/admin/cartes-cadeaux/{card.id}"
+							class="block truncate after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground"
+						>{formatGiftCardCode(card.code)}</a>
+					</p>
+					<p class="col-start-1 truncate text-[0.9rem] leading-snug text-muted-foreground">
+						{card.recipientName}<span class="lg:hidden">{#if card.recipientName}<span class="mx-[0.45em]" aria-hidden="true">·</span>{/if}Expire le {formatDate(card.expiresAt)}</span>
+					</p>
+					<p class="col-start-2 row-span-2 row-start-1 min-w-0 text-[0.9375rem] leading-snug text-muted-foreground max-lg:hidden">
+						{#if card.recipientEmail}<span class="block truncate" title={card.recipientEmail}>{card.recipientEmail}</span>{/if}
+						<span class="block truncate text-[0.9rem]">{originOf(card)}</span>
+					</p>
+					<p class="col-start-3 row-span-2 row-start-1 text-[0.9375rem] whitespace-nowrap text-muted-foreground max-xl:hidden">
+						Expire le {formatDate(card.expiresAt)}
+					</p>
+					<p class="col-start-2 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-3 xl:col-start-4">
+						<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums {state === 'active' ? 'text-foreground' : 'text-muted-foreground'}">
+							<span class="sr-only">Solde :</span> {formatCurrency(card.balance, 'EUR', 'fr-FR')}
+						</span>
+						<span class="block text-[0.9rem] leading-snug tabular-nums text-muted-foreground">
+							<!-- A phone has room for one: what it was worth while it pays, else why it pays no more. -->
+							<span class={state === 'active' ? 'max-lg:hidden' : ''}>{giftCardBadge(state).text}</span><span class="mx-[0.45em] max-lg:hidden" aria-hidden="true">·</span><span class={state === 'active' ? '' : 'max-lg:hidden'}>sur {formatCurrency(card.initialAmount, 'EUR', 'fr-FR')}</span>
+						</span>
+					</p>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	{/if}
 </div>
 

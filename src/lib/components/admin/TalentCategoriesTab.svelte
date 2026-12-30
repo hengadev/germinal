@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import { page } from '$app/state';
 	import { ArrowDown, ArrowUp, Edit, Eye, EyeOff, Tag, Trash2 } from '@lucide/svelte';
 	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
@@ -134,7 +133,7 @@
 	}
 
 	const countOf = ({ talentCount = 0 }: Category) => `${talentCount} ${talentCount > 1 ? 'talents' : 'talent'}`;
-	const rowButton = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer';
+	const rowButton = 'inline-flex size-11 items-center justify-center rounded-full transition-colors cursor-pointer';
 	const actionsOf = (category: Category): RowActionItem[] => [
 		{ label: 'Modifier', icon: Edit, run: (from) => openEditDialog(category, from) },
 		{ label: 'Supprimer', icon: Trash2, danger: true, run: (from) => askDelete(category, from) }
@@ -151,89 +150,56 @@
 			type="submit"
 			aria-disabled={off}
 			aria-label="{name} « {category.displayNameFr} »"
-			class="{rowButton} border border-border-input {off ? 'cursor-not-allowed! opacity-40' : 'text-foreground-alt hover:text-foreground hover:bg-muted'}"
+			title={name}
+			class="{rowButton} {off ? 'cursor-not-allowed! opacity-30' : 'text-foreground-alt hover:text-foreground hover:bg-muted'}"
 		>
-			{#if direction === 'up'}<ArrowUp size={16} aria-hidden="true" />{:else}<ArrowDown size={16} aria-hidden="true" />{/if}
-			{name}
+			{#if direction === 'up'}<ArrowUp size={18} aria-hidden="true" />{:else}<ArrowDown size={18} aria-hidden="true" />{/if}
 		</button>
 	</form>
 {/snippet}
 
 {#snippet arrows(category: Category, index: number)}
-	<div class="flex flex-wrap gap-2">
+	<div class="flex gap-1">
 		{@render arrow(category, 'up', index === 0)}
 		{@render arrow(category, 'down', index === categories.length - 1)}
 	</div>
 {/snippet}
 
-{#snippet status(published: boolean)}
-	{#if published}
-		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
-			<Eye size={14} aria-hidden="true" /> Publié
-		</span>
-	{:else}
-		<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-foreground-alt rounded-full">
-			<EyeOff size={14} aria-hidden="true" /> Masqué
-		</span>
-	{/if}
-{/snippet}
-
 {#if categories.length === 0}
-	<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-		<Tag size={48} class="mx-auto mb-4 text-muted-foreground" />
+	<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+		<Tag size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 		<h2 class="text-xl font-semibold text-foreground mb-2">Aucune catégorie pour le moment</h2>
 		<p class="text-muted-foreground">Créez votre première catégorie pour organiser vos talents</p>
 	</div>
 {:else}
-	<!-- Table view for desktop -->
-	<SlidingBox label="Catégories" class="bg-background rounded-lg border border-border-card hidden lg:block">
-		<table class="w-full">
-			<thead class="bg-muted border-b border-border-card">
-				<tr>
-					{#each ['Catégorie', 'Talents', 'Ordre', 'Statut'] as heading (heading)}
-						<th class="px-3 xl:px-4 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">{heading}</th>
-					{/each}
-					<th class="px-3 xl:px-4 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">Actions</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-border-card">
-				{#each categories as category, index (category.id)}
-					<tr class="hover:bg-muted transition-colors">
-						<td class="px-3 xl:px-4 py-3">
-							<div class="font-medium text-foreground">{category.displayNameFr}</div>
-							<div class="text-sm text-foreground-alt">{category.displayNameEn}</div>
-						</td>
-						<td class="px-3 xl:px-4 py-3 text-sm text-foreground-alt whitespace-nowrap">{countOf(category)}</td>
-						<td class="px-3 xl:px-4 py-3">{@render arrows(category, index)}</td>
-						<td class="px-3 xl:px-4 py-3">{@render status(category.published)}</td>
-						<td class="px-3 xl:px-4 py-3">
-							<RowActions name={category.displayNameFr} list="talent-categories" actions={actionsOf(category)} />
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</SlidingBox>
-
-	<!-- Card view for mobile -->
-	<div class="lg:hidden space-y-4">
+	<!-- One line a category, in the order of the site: its name over its English name, how many
+	     talents and whether it shows, then the two arrows that move it and the ⋮. -->
+	<ul aria-label="Catégories" class="border-t border-foreground/10">
 		{#each categories as category, index (category.id)}
-			<div class="bg-background rounded-lg border border-border-card p-4 space-y-3">
-				<div class="min-w-0 break-words">
-					<h2 class="font-semibold text-foreground">{category.displayNameFr}</h2>
-					<p class="text-sm text-foreground-alt">{category.displayNameEn}</p>
-				</div>
-				<div class="flex flex-wrap items-center gap-2 text-sm text-foreground-alt">
-					{@render status(category.published)}
-					<span>{countOf(category)}</span>
+			<li class="grid min-h-[3.75rem] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 border-b border-foreground/10 px-1 py-2 lg:gap-x-5 lg:px-3">
+				<div class="min-w-0">
+					<!-- A heading, in the letters of the titles: a screen reader lists the categories by it. -->
+					<h2 class="truncate text-[1.1875rem] leading-snug text-foreground">{category.displayNameFr}</h2>
+					<p class="truncate text-[0.9rem] leading-snug text-muted-foreground">
+						<span class="note max-sm:hidden">{category.displayNameEn}</span>
+						<span class="note whitespace-nowrap">{countOf(category)}</span>
+						<!-- Hidden is said in ink: the site does not show it. -->
+						<span class="note whitespace-nowrap {category.published ? '' : 'font-medium text-foreground'}">
+							{#if category.published}
+								<Eye size={13} class="mr-0.5 inline align-[-0.1em]" aria-hidden="true" />Publié
+							{:else}
+								<EyeOff size={13} class="mr-0.5 inline align-[-0.1em]" aria-hidden="true" />Masqué
+							{/if}
+						</span>
+					</p>
 				</div>
 				{@render arrows(category, index)}
-				<div class="pt-3 border-t border-border-card">
-					<RowActions name={category.displayNameFr} list="talent-categories" actions={actionsOf(category)} card />
+				<div class="-mr-2">
+					<RowActions name={category.displayNameFr} list="talent-categories" actions={actionsOf(category)} />
 				</div>
-			</div>
+			</li>
 		{/each}
-	</div>
+	</ul>
 {/if}
 
 {#snippet fields(send: typeof create, of: string, draft: Draft)}
@@ -305,3 +271,13 @@
 </Modal>
 
 <Question bind:this={question} />
+
+<style>
+	/* A dot between two things said of a category. */
+	.note:not(:last-child)::after {
+		content: '·';
+		margin-inline: 0.45em 0.2em;
+		font-weight: 400;
+		color: var(--muted-foreground);
+	}
+</style>

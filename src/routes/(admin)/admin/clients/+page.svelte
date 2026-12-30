@@ -190,7 +190,7 @@
 	/* A dot between two things known of a client. */
 	.note:not(:last-child)::after {
 		content: '·';
-		margin-inline: 0.45em;
+		margin-inline: 0.45em 0.2em;
 		font-weight: 400;
 		color: var(--muted-foreground);
 	}

@@ -23,8 +23,8 @@ const draw = (address: string, data = { talents: [talent('t1', 'Anna'), talent('
 	return render(WithToasts, { component: Talents, data } as never);
 };
 const open = () => screen.getByRole('tab', { selected: true }).textContent?.trim();
-/** The buttons of the table, which the cards of a phone repeat. */
-const table = () => within(screen.getByRole('table'));
+/** The lines of the open tab: one list, the same on a phone and on a computer. */
+const table = () => within(screen.getByRole('list', { name: /^(Talents|Catégories)$/ }));
 
 beforeEach(() => {
 	for (const asked of [goto, update]) asked.mockClear();

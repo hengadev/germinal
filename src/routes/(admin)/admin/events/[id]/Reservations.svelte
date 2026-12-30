@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { paymentBadge, reservationBadge } from '#lib/utils/status-looks.ts';
-	import { CheckCircle2, Clock, XCircle, AlertCircle, Search, Ticket, ArrowRight, Gift, Footprints, BadgeCheck } from '@lucide/svelte';
+	import { Search, Ticket, Utensils } from '@lucide/svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { dateTime, hourOf, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
-	import DietaryRequirementsBadge from '#lib/components/admin/DietaryRequirementsBadge.svelte';
+	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
+	import { lineState } from '#lib/utils/reservation-line.ts';
 	import {
 		balanceToCollect,
 		filterReservations,
@@ -13,8 +12,6 @@
 	import NoResult from '#lib/components/admin/NoResult.svelte';
 	import ResetFilters from '#lib/components/admin/ResetFilters.svelte';
 	import WaitingLink from '#lib/components/admin/WaitingLink.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
-	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
 	import { oneOf } from '#lib/utils/one-of.ts';
 	import type { WaitedSeating } from '#lib/utils/waitlist-line.ts';
@@ -42,21 +39,6 @@
 	let filtered = $derived(Boolean(statusFilter || seatingFilter || searchQuery));
 	const showAll = () => list.clear('status', 'seating');
 
-	const RESERVATION_ICON: Record<string, typeof CheckCircle2> = {
-		confirmed: CheckCircle2,
-		pending: Clock,
-		cancelled: XCircle,
-		expired: AlertCircle
-	};
-
-	function getStatusBadge(status: string) {
-		return { ...reservationBadge(status), icon: RESERVATION_ICON[status] ?? null };
-	}
-
-	function getPaymentStatusBadge(status: string, reservationStatus?: string) {
-		return paymentBadge(status, reservationStatus);
-	}
-
 	// Filtered once for each letter typed, not once for each place that shows the result:
 	// thousands of bookings make that felt.
 	let filteredReservations = $derived(
@@ -79,14 +61,19 @@
 		seatingFilter ? totalBalanceToCollect(filteredReservations) : null
 	);
 
-	const th = 'px-2 first:pl-4 last:pr-4 py-2 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider';
-	const td = 'px-2 first:pl-4 last:pr-4 py-1.5';
+	const TONE = { ink: 'font-medium text-foreground', act: 'font-medium text-red-700 dark:text-red-300', quiet: 'text-muted-foreground' };
+	// A phone: the number, the name over the Seating, the amount. A computer adds the email under
+	// the name, the Seating beside it, and the day of the booking from 1280 px.
+	const LINE =
+		'relative grid min-h-[3.75rem] grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-foreground/10 px-1 py-2 transition-colors hover:bg-muted/60 lg:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1.2fr)_11rem] lg:gap-x-5 lg:px-3 xl:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1.2fr)_10rem_11rem]';
+	const fieldClass =
+		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 </script>
 
 {#if data.waited?.length}
-	<ul aria-label="Liste d’attente" class="bg-background rounded-lg border border-border-card divide-y divide-border-card mb-6 text-sm">
+	<ul aria-label="Liste d’attente" class="mb-5 divide-y divide-foreground/10 rounded-[1.375rem] bg-muted px-4 py-1 text-sm">
 		{#each data.waited as seating (seating.id)}
-			<li class="flex flex-wrap items-center gap-x-3 px-4 py-1 lg:py-2.5">
+			<li class="flex flex-wrap items-center gap-x-3 py-1 lg:py-2">
 				<span class="text-foreground">{seating.day} · {seating.meal} · {seating.seats}</span>
 				<WaitingLink seatingId={seating.id} waiting={seating.waiting} />
 			</li>
@@ -94,34 +81,34 @@
 	</ul>
 {/if}
 
-<!-- Filters and Search -->
-<div class="bg-background rounded-lg border border-border-card p-4 mb-6">
-	<div class="flex flex-col sm:flex-row gap-4">
-		<!-- Seating Filter -->
-		<div class="flex-1">
+<!-- The search, then the two filters side by side: three lines of fields would push the list off a phone. -->
+<div class="mb-3 lg:mb-5">
+	<div class="grid grid-cols-2 items-end gap-x-3 gap-y-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-4">
+		<div class="col-span-2 min-w-0 lg:col-span-1">
+			<label for="search" class="sr-only lg:not-sr-only lg:mb-1 lg:block text-sm font-medium text-foreground-alt">Rechercher</label>
+			<div class="relative">
+				<Search size={18} class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+				<input
+					id="search"
+					type="text"
+					bind:value={list.typed.q}
+					placeholder="Nom, email, téléphone, n° de réservation"
+					class="w-full min-h-11 rounded-full border-0 bg-muted py-2.5 pr-4 pl-11 text-base placeholder:text-muted-foreground focus:ring-2 focus:ring-foreground focus:outline-none lg:text-sm"
+				/>
+			</div>
+		</div>
+		<div class="min-w-0">
 			<label for="seatingFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par séance</label>
-			<select
-				id="seatingFilter"
-				value={seatingFilter}
-				onchange={(event) => list.choose({ seating: event.currentTarget.value })}
-				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-			>
+			<select id="seatingFilter" value={seatingFilter} onchange={(event) => list.choose({ seating: event.currentTarget.value })} class={fieldClass}>
 				<option value="">Toutes les séances</option>
 				{#each seatingOptions as option (option.id)}
 					<option value={option.id}>{option.label}</option>
 				{/each}
 			</select>
 		</div>
-
-		<!-- Statut Filter -->
-		<div class="flex-1">
+		<div class="min-w-0">
 			<label for="statusFilter" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par statut</label>
-			<select
-				id="statusFilter"
-				value={statusFilter}
-				onchange={(event) => list.choose({ status: event.currentTarget.value })}
-				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-			>
+			<select id="statusFilter" value={statusFilter} onchange={(event) => list.choose({ status: event.currentTarget.value })} class={fieldClass}>
 				<option value="">Tous les statuts</option>
 				<option value="confirmed">Confirmée</option>
 				<option value="pending">En attente</option>
@@ -129,26 +116,11 @@
 				<option value="expired">Expirée</option>
 			</select>
 		</div>
-
-		<!-- Search -->
-		<div class="flex-1">
-			<label for="search" class="block text-sm font-medium text-foreground-alt mb-1">Rechercher</label>
-			<div class="relative">
-				<Search size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-				<input
-					id="search"
-					type="text"
-					bind:value={list.typed.q}
-					placeholder="Nom, email, téléphone, n° de réservation"
-					class="w-full pl-10 pr-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
-				/>
-			</div>
-		</div>
 	</div>
 
 	<!-- Results count -->
-	<div class="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-		<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+	<div class="mt-2 flex min-h-11 items-center justify-between gap-3 px-1 text-sm text-muted-foreground lg:px-3">
+		<div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4">
 			<span>{filteredReservations.length} sur {data.reservations.length} réservations</span>
 			{#if showsBalance && seatingBalanceTotal !== null && filteredReservations.length > 0}
 				<span>
@@ -166,156 +138,68 @@
 {#if filteredReservations.length === 0 && filtered}
 	<NoResult onreset={showAll} />
 {:else if filteredReservations.length === 0}
-	<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-		<Ticket size={48} class="mx-auto mb-4 text-muted-foreground" />
+	<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+		<Ticket size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" />
 		<h2 class="text-xl font-semibold text-foreground mb-2">
 			Aucune réservation trouvée
 		</h2>
 		<p class="text-muted-foreground">Aucune réservation n'a encore été faite</p>
 	</div>
 {:else}
-	<!-- Table view for desktop: two lines per fact at most, so that every column fits. -->
-	<SlidingBox label="Réservations" class="bg-background rounded-lg border border-border-card hidden lg:block">
-		<table class="w-full">
-			<thead class="bg-muted border-b border-border-card">
-				<tr>
-					<th class={th}>Client</th>
-					<th class={th}>Séance</th>
-					<th class={th}>Personnes et total</th>
-					{#if showsBalance}
-						<th class={th}>Reste à régler</th>
-					{/if}
-					<th class={th}>Statut</th>
-					<th class={th}>Paiement</th>
-					<th class={th}>Date</th>
-				</tr>
-			</thead>
-			<tbody class="divide-y divide-border-card">
-				{#each filteredReservations as reservation (reservation.id)}
-					{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
-					{@const balance = balanceToCollect(reservation)}
-					<tr class="hover:bg-muted transition-colors text-sm">
-						<td class={td}>
-							<a href="/admin/reservations/{reservation.id}" class="block max-w-44 break-words font-medium text-foreground underline underline-offset-2">{reservation.guestName}</a>
-							<div class="max-w-44 truncate text-muted-foreground" title={reservation.guestEmail}>{reservation.guestEmail}</div>
-						</td>
-						<td class={td}>
-							<div class="max-w-44 line-clamp-2 break-words font-medium text-foreground" title={reservation.sessionTitle}>{wholeHours(reservation.sessionTitle)}</div>
-							{#if reservation.titled}
-								<div class="whitespace-nowrap text-xs text-muted-foreground">{shortDate(reservation.sessionStartTime, data.event.timeZone)}</div>
-							{/if}
-						</td>
-						<td class="{td} whitespace-nowrap">
-							<div class="text-foreground">
-								<span class="font-medium">{reservation.quantity}</span> · {formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
-							</div>
-							<div class="text-muted-foreground">{reservation.arrived} / {reservation.quantity} arrivées</div>
-						</td>
-						{#if showsBalance}
-							<td class="{td} whitespace-nowrap">
-								{#if balance === null}
-									<span class="text-muted-foreground" title="Réservation annulée ou expirée : rien à encaisser">—</span>
-								{:else}
-									<span class="font-medium text-foreground">{formatCurrency(balance, reservation.currency, 'fr-FR')}</span>
-								{/if}
-							</td>
-						{/if}
-						<td class={td}>
-							<div class="flex min-w-32 flex-wrap items-center gap-1">
-								{@render badges(reservation)}
-							</div>
-						</td>
-						<td class={td}>
-							<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
-								{reservation.isComp ? 'Invitation' : paymentBadge.text}
-							</span>
-						</td>
-						<td class="{td} whitespace-nowrap text-foreground-alt">
-							<div>{shortDate(reservation.createdAt, PARIS)}</div>
-							<div class="text-muted-foreground">{hourOf(reservation.createdAt, PARIS)}</div>
-						</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	</SlidingBox>
-
-	<!-- Card view for mobile -->
-	<div class="lg:hidden space-y-4">
+	<!-- One line a Reservation, as in the list of all of them: how many, who, which Seating, then
+	     the amount over the one thing that asks for something. The whole line leads to it. -->
+	<ul aria-label="Réservations" class="border-t border-foreground/10">
 		{#each filteredReservations as reservation (reservation.id)}
-			{@const paymentBadge = getPaymentStatusBadge(reservation.paymentStatus, reservation.status)}
-			{@const balance = balanceToCollect(reservation)}
-			{#snippet under()}
-				<div class="flex flex-wrap items-center gap-1">
-					{@render badges(reservation)}
-				</div>
-				<p class="mt-1 break-all text-sm text-muted-foreground">{reservation.guestEmail}</p>
-			{/snippet}
-			{#snippet payment()}
-				<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {paymentBadge.class} rounded-full">
-					{reservation.isComp ? 'Invitation' : paymentBadge.text}
-				</span>
-			{/snippet}
-			{#snippet actions()}
-				<a
-					href="/admin/reservations/{reservation.id}"
-					class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+			{@const state = lineState(reservation)}
+			{@const dead = reservation.status === 'cancelled' || reservation.status === 'expired'}
+			<li class={LINE}>
+				<p class="row-span-2 text-center font-serif text-[1.7rem] leading-none tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
+					{reservation.quantity}<span class="sr-only">&nbsp;{reservation.quantity === 1 ? 'personne' : 'personnes'}</span>
+				</p>
+				<p class="flex min-w-0 items-center gap-2 text-[1.0625rem] leading-snug font-medium {dead ? 'text-muted-foreground' : 'text-foreground'}">
+					<a
+						href="/admin/reservations/{reservation.id}"
+						class="truncate after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-foreground"
+					>{reservation.guestName}</a>
+					{#if reservation.dietaryRequirements}
+						<span class="relative z-10 inline-flex shrink-0 text-foreground" title="Allergies ou régime : {reservation.dietaryRequirements}">
+							<Utensils size={15} aria-hidden="true" />
+							<span class="sr-only">Régime</span>
+						</span>
+					{/if}
+				</p>
+				<p class="col-start-2 truncate text-[0.9rem] leading-snug text-muted-foreground max-lg:hidden" title={reservation.guestEmail}>
+					{reservation.guestEmail}
+				</p>
+				<p class="col-start-2 min-w-0 truncate text-[0.9rem] leading-snug text-muted-foreground lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:text-[0.9375rem] lg:whitespace-normal">
+					<span class="note lg:text-foreground" title={reservation.sessionTitle}>{wholeHours(reservation.sessionTitle)}</span>
+					{#if reservation.titled}<span class="note whitespace-nowrap">{shortDate(reservation.sessionStartTime, data.event.timeZone)}</span>{/if}
+					{#if reservation.arrived > 0}<span class="note whitespace-nowrap">{reservation.arrived} / {reservation.quantity} arrivées</span>{/if}
+					{#if reservation.origin === 'walk_in'}<span class="note whitespace-nowrap">Walk-in</span>{/if}
+				</p>
+				<p
+					class="col-start-4 row-span-2 row-start-1 text-[0.9375rem] whitespace-nowrap text-muted-foreground max-xl:hidden"
+					title={dateTime(reservation.createdAt, PARIS)}
 				>
-					Voir les détails
-					<ArrowRight size={14} />
-				</a>
-			{/snippet}
-			<ValuesCard
-				title={reservation.guestName}
-				href="/admin/reservations/{reservation.id}"
-				{under}
-				{actions}
-				values={[
-					{
-						name: 'Séance',
-						value: reservation.titled
-							? `${wholeHours(reservation.sessionTitle)} · ${shortDate(reservation.sessionStartTime, data.event.timeZone)}`
-							: wholeHours(reservation.sessionTitle),
-						wide: true
-					},
-					{ name: 'Total', value: formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR'), large: true },
-					...(showsBalance
-						? [{ name: 'Reste à régler', value: balance === null ? '—' : formatCurrency(balance, reservation.currency, 'fr-FR'), large: true }]
-						: []),
-					{ name: 'Personnes', value: `${reservation.quantity} · ${reservation.arrived} arrivées` },
-					{ name: 'Paiement', value: payment },
-					{ name: 'Date', value: dateTime(reservation.createdAt, PARIS), wide: true }
-				]}
-			/>
+					Réservée le {shortDate(reservation.createdAt, PARIS)}
+				</p>
+				<p class="col-start-3 row-span-2 row-start-1 text-right whitespace-nowrap lg:col-start-4 xl:col-start-5">
+					<span class="block text-[1.0625rem] leading-snug font-medium tabular-nums {dead ? 'text-muted-foreground' : 'text-foreground'}">
+						{formatCurrency(reservation.totalAmount, reservation.currency, 'fr-FR')}
+					</span>
+					<span class="block text-[0.9rem] leading-snug tabular-nums {TONE[state.tone]}">{state.text}</span>
+				</p>
+			</li>
 		{/each}
-	</div>
+	</ul>
 {/if}
 
-{#snippet badges(reservation: any)}
-	{@const statusBadge = getStatusBadge(reservation.status)}
-	<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
-		{#if statusBadge.icon}
-			<statusBadge.icon size={12} />
-		{/if}
-		{statusBadge.text}
-	</span>
-	{#if reservation.origin === 'walk_in'}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-full">
-			<Footprints size={12} />
-			Walk-in
-		</span>
-	{/if}
-	{#if reservation.isComp}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
-			<Gift size={12} />
-			Invitation
-		</span>
-	{/if}
-	{#if reservation.balanceSettledAt}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
-			<BadgeCheck size={12} />
-			Solde réglé
-		</span>
-	{/if}
-	<DietaryRequirementsBadge dietaryRequirements={reservation.dietaryRequirements} compact />
-{/snippet}
+<style>
+	/* A dot between two things said of a Reservation. */
+	.note:not(:last-child)::after {
+		content: '·';
+		margin-inline: 0.45em 0.2em;
+		font-weight: 400;
+		color: var(--muted-foreground);
+	}
+</style>

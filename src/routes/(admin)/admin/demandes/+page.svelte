@@ -219,7 +219,7 @@
 	@media (max-width: 63.999rem) {
 		.note:not(:last-child)::after {
 			content: '·';
-			margin-inline: 0.45em;
+			margin-inline: 0.45em 0.2em;
 		}
 	}
 </style>

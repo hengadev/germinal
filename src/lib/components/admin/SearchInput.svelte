@@ -29,7 +29,7 @@
 <svelte:window onkeydown={onWindowKeydown} />
 
 <div class="relative w-full sm:w-72">
-	<Search size={16} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+	<Search size={18} class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
 	<input
 		bind:this={input}
 		bind:value
@@ -44,7 +44,7 @@
 				value = '';
 			}
 		}}
-		class="w-full h-11 lg:h-9 pl-9 pr-16 text-sm rounded-lg border border-border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground [&::-webkit-search-cancel-button]:hidden"
+		class="w-full h-11 rounded-full border-0 bg-muted pl-11 pr-16 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground lg:text-sm [&::-webkit-search-cancel-button]:hidden"
 	/>
 	{#if value}
 		<button
@@ -54,11 +54,11 @@
 				input?.focus();
 			}}
 			aria-label="Effacer la recherche"
-			class="absolute right-1 top-1/2 -translate-y-1/2 size-7 inline-flex items-center justify-center rounded-md text-foreground-alt hover:text-foreground hover:bg-muted cursor-pointer"
+			class="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-foreground hover:bg-foreground/10 cursor-pointer"
 		>
 			<X size={14} />
 		</button>
 	{:else}
-		<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-xs text-muted-foreground" aria-hidden="true">/</kbd>
+		<kbd class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-xs text-muted-foreground" aria-hidden="true">/</kbd>
 	{/if}
 </div>

@@ -1,6 +1,6 @@
 /**
- * The list of Reservations of an Event: what is left to collect has its column
- * and its total only where something can be.
+ * The list of Reservations of an Event: one line each, and the total left to collect of a
+ * Seating only where something can be.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,10 +15,11 @@ const booking = (id: string, guestName: string, balanceAmount: number, changes: 
 const draw = (depositType: string, depositValue: number, reservations: ReturnType<typeof booking>[]) =>
 	render(Reservations, { data: { event: { id: 'e1', depositType, depositValue }, reservations } });
 
-/** Said in the table of a computer and on the cards of a phone. */
-const column = () => screen.queryAllByText('Reste à régler').length;
+/** What a line says is left to collect, under its amount. */
+const left = () => screen.queryAllByText(/^Reste\s/).map((said) => said.textContent!.replace(/\s/g, ' '));
 const total = () => screen.queryByText(/Reste à régler \(réservations confirmées\)/);
 const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par séance'), { target: { value: 's1' } });
+const said = (name: string) => screen.getByRole('link', { name }).closest('li')!.textContent!.replace(/\s+/g, ' ').trim();
 const PAID = [booking('a', 'Alice Fontaine', 0), booking('b', 'Bruno Petit', 0)];
 
 // The filters are in the address: each list starts from a bare one.
@@ -27,53 +28,67 @@ afterEach(() => {
 	history.replaceState(null, '', '/');
 });
 
-describe('the name of a client', () => {
-	it('is the link to their Reservation, in the table and on the card', () => {
+describe('the line of a Reservation', () => {
+	it('has the name of the client as its one link, to their Reservation', () => {
 		draw('percent', 100, PAID);
-		const links = screen.getAllByRole('link', { name: 'Alice Fontaine' });
-		expect(links).toHaveLength(2);
-		for (const link of links) expect(link).toHaveAttribute('href', '/admin/reservations/a');
+		expect(screen.getByRole('link', { name: 'Alice Fontaine' })).toHaveAttribute('href', '/admin/reservations/a');
+		expect(screen.getByRole('list', { name: 'Réservations' }).querySelectorAll('a')).toHaveLength(2);
 	});
 
-	it('leads a card that says every column, with no email and a total of five figures', () => {
-		draw('percent', 30, [booking('a', 'Alice Fontaine', 1000000, { totalAmount: 1250000, guestEmail: '' })]);
-		const card = screen.getByRole('article', { name: 'Alice Fontaine' });
-		expect([...card.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['Séance', 'Total', 'Reste à régler', 'Personnes', 'Paiement', 'Date']);
-		expect(card.textContent!.replace(/\s/g, ' ')).toContain('12 500,00 €');
+	it('says how many, who, which Seating, the amount and how it is paid', () => {
+		draw('percent', 100, [booking('a', 'Alice Fontaine', 0, { arrived: 1 })]);
+		expect(said('Alice Fontaine')).toBe('2 personnes Alice Fontaine a@example.com Dinner 1 / 2 arrivées Réservée le 8 déc. 2026 200,00 € Payé');
+	});
+
+	it('holds with no email and a total of five figures, and marks a diet', () => {
+		draw('percent', 30, [booking('a', 'Alice Fontaine', 1000000, { totalAmount: 1250000, guestEmail: '', dietaryRequirements: 'Sans gluten' })]);
+		expect(said('Alice Fontaine')).toContain('12 500,00 € Reste 10 000,00 €');
+		expect(screen.getByTitle('Allergies ou régime : Sans gluten')).toHaveTextContent('Régime');
+	});
+
+	it('says in words what is closed, an invitation and a guest who came without booking', () => {
+		draw('percent', 100, [
+			booking('a', 'Alice Fontaine', 0, { status: 'cancelled' }),
+			booking('b', 'Bruno Petit', 0, { isComp: true, totalAmount: 0 }),
+			booking('c', 'Chloé Martin', 0, { origin: 'walk_in' }),
+		]);
+		expect(said('Alice Fontaine')).toMatch(/Annulée$/);
+		expect(said('Bruno Petit')).toMatch(/Invitation$/);
+		expect(said('Chloé Martin')).toContain('Walk-in');
 	});
 });
 
 describe('an Event paid online', () => {
-	it('with nothing due: neither the column nor the total, on a computer and on a phone', async () => {
+	it('with nothing due: nothing left on a line, and no total', async () => {
 		draw('percent', 100, PAID);
-		expect(column()).toBe(0);
+		expect(left()).toEqual([]);
 		await oneSeating();
 		expect(total()).toBeNull();
-		expect(screen.getAllByRole('columnheader')).toHaveLength(6);
-		expect(screen.getAllByRole('row')[1].querySelectorAll('td')).toHaveLength(6);
 	});
 
-	it('with a guest who came without a booking: both, as before', async () => {
+	it('with a guest who came without a booking: their line says it, and the total too', async () => {
 		draw('percent', 100, [...PAID, booking('c', 'Chloé Martin', 20000, { origin: 'walk_in', paymentStatus: 'none' })]);
-		// One header, and one card each.
-		expect(column()).toBe(4);
+		expect(left()).toEqual(['Reste 200,00 €']);
 		await oneSeating();
 		expect(total()).toHaveTextContent('200,00 €');
 	});
 
-	it('once that guest has paid, or is cancelled: neither again', () => {
+	it('once that guest has paid, or is cancelled: neither again', async () => {
 		draw('percent', 100, [
 			booking('c', 'Chloé Martin', 20000, { balanceSettledAmount: 20000 }),
 			booking('d', 'David Rivière', 20000, { status: 'cancelled' }),
 		]);
-		expect(column()).toBe(0);
+		expect(left()).toEqual([]);
+		await oneSeating();
+		expect(total()).toBeNull();
 	});
 });
 
 describe('an Event with something to pay on the spot', () => {
-	it.each([['percent', 30], ['fixed', 2000], ['none', 0]])('%s %i: the column is there, even with nothing due', (type, value) => {
+	it.each([['percent', 30], ['fixed', 2000], ['none', 0]])('%s %i: the total of a Seating is there, even with nothing due', async (type, value) => {
 		draw(type, value, PAID);
-		expect(column()).toBe(3);
+		await oneSeating();
+		expect(total()).toHaveTextContent('0,00 €');
 	});
 });
 

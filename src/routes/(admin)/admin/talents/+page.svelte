@@ -22,21 +22,22 @@
         { value: "talents", name: "Talents" },
         { value: "categories", name: "Catégories" },
     ];
-    const add = "inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors self-start cursor-pointer";
+    // A round « + » on a phone, beside the tabs: its words would take a line of the list.
+    const add = "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-foreground/85 cursor-pointer max-sm:w-11 max-sm:px-0";
 </script>
 
 <svelte:head>
     <title>Talents · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-    <div class="mb-8">
-        <h1 class="text-2xl font-semibold text-foreground mb-2">Talents</h1>
-        <p class="text-muted-foreground">Les personnes présentées sur le site</p>
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+    <div class="mb-2 lg:mb-8">
+        <h1 class="text-2xl font-semibold text-foreground lg:mb-2">Talents</h1>
+        <p class="text-muted-foreground max-lg:hidden">Les personnes présentées sur le site</p>
     </div>
 
     <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "talents" ? "" : onglet })} class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center justify-between gap-3">
             <TabsList
                 class="inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1"
             >
@@ -52,13 +53,13 @@
 
             {#if tab === "talents"}
                 <a href="/admin/talents/new" class={add}>
-                    <Plus size={18} />
-                    <span class="whitespace-nowrap">Nouveau talent</span>
+                    <Plus size={18} aria-hidden="true" />
+                    <span class="whitespace-nowrap max-sm:sr-only">Nouveau talent</span>
                 </a>
             {:else}
                 <button type="button" onclick={() => (creating = true)} class={add}>
-                    <Plus size={18} />
-                    <span class="whitespace-nowrap">Nouvelle catégorie</span>
+                    <Plus size={18} aria-hidden="true" />
+                    <span class="whitespace-nowrap max-sm:sr-only">Nouvelle catégorie</span>
                 </button>
             {/if}
         </div>

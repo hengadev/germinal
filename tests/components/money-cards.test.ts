@@ -44,19 +44,30 @@ describe('the card of an alert of À traiter', () => {
 	});
 });
 
-describe('the card of a gift card', () => {
+describe('the line of a gift card', () => {
 	const gift = {
 		id: 'c1', code: 'ABCDEFGHJKLM', origin: 'admin', status: 'active', recipientName: null, recipientEmail: null,
 		initialAmount: 1_000_000, balance: 3500, expiresAt: '2999-12-20T12:00:00Z',
 	};
+	const line = (changes: object = {}) => {
+		render(GiftCards, { data: { cards: [{ ...gift, ...changes }], search: '', status: '' } as never, form: null });
+		return screen.getByRole('listitem');
+	};
+	const said = (item: HTMLElement) => item.textContent!.replace(/\s+/g, ' ').trim();
 
-	it('says the code, the status, what is left of what it was worth, and when it ends', () => {
-		render(GiftCards, { data: { cards: [gift], search: '', status: '' } as never, form: null });
-		const card = screen.getByRole('article');
-		const link = within(card).getByRole('link');
-		expect(link).toHaveAttribute('href', '/admin/cartes-cadeaux/c1');
-		expect(within(card).getByText('Active')).toBeInTheDocument();
-		expect(pairs(card)).toEqual([['Solde', '35,00 € sur 10 000,00 €'], ['Destinataire', '—'], ['Expiration', '20 déc. 2999']]);
+	it('says the code, what is left of what it was worth, where it stands and when it ends', () => {
+		const item = line();
+		expect(within(item).getByRole('link', { name: 'ABCD-EFGH-JKLM' })).toHaveAttribute('href', '/admin/cartes-cadeaux/c1');
+		expect(said(item)).toMatch(/Solde : 35,00\s€ Active\s?·\s?sur 10\s000,00\s€$/);
+		expect(said(item)).toContain('Expire le 20 déc. 2999');
+		expect(said(item)).toContain('Émise à la main');
+	});
+
+	it('names for whom it is, and says in words a card that is over', () => {
+		const item = line({ recipientName: 'Alice Fontaine', recipientEmail: 'alice@example.com', balance: 0 });
+		expect(said(item)).toContain('Alice Fontaine');
+		expect(said(item)).toContain('alice@example.com');
+		expect(within(item).getByText('Épuisée')).toBeInTheDocument();
 	});
 });
 

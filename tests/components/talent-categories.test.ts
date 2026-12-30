@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
 import { forgetKeptText } from '../../src/lib/utils/kept-text.svelte.ts';
+import { menuItem, menuName, openMenu } from './row-menu.ts';
 import WithToasts from './WithToasts.svelte';
 
 const category = { id: 'c1', displayNameFr: 'Danse', displayNameEn: 'Dance', published: false };
@@ -35,7 +36,8 @@ describe('« Nouvelle catégorie »', () => {
 describe('« Modifier »', () => {
 	it('asks for the same three, as they are stored', async () => {
 		draw(false);
-		await fireEvent.click(screen.getByRole('button', { name: 'Modifier Danse' }));
+		await openMenu(screen.getByRole('button', { name: menuName('Danse') }));
+		await fireEvent.click(menuItem('Modifier'));
 		await tick();
 		expect(asked('Modifier la catégorie')).toEqual(['Nom', 'Nom en anglais', 'Afficher sur le site']);
 		const fields = dialog('Modifier la catégorie');
