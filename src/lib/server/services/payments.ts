@@ -43,10 +43,13 @@ async function findPaymentByStripeId(...stripeIds: (string | null)[]) {
 
 type PaymentWithReservation = NonNullable<Awaited<ReturnType<typeof findPaymentByStripeId>>>;
 
+/** What this very delivery did; undefined when there was nothing to do, or another did it. */
+export type PaymentOutcome = 'confirmed' | 'refunded' | undefined;
+
 /**
  * Handle successful payment from Stripe webhook
  */
-export async function handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) {
+export async function handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent): Promise<PaymentOutcome> {
 	const payment = await findPaymentByStripeId(paymentIntent.id);
 
 	if (!payment) {
@@ -76,6 +79,7 @@ export async function handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) 
 
 	// Send the Ticket (email, and SMS if opted in); failures are logged, never thrown.
 	await sendTicketNotifications(payment.reservation);
+	return 'confirmed';
 }
 
 /**
@@ -92,7 +96,7 @@ export async function handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) 
  * in full instead — the seats were already released, so the Reservation
  * and the Seating's capacity stay untouched.
  */
-export async function handleCheckoutSuccess(session: Stripe.Checkout.Session) {
+export async function handleCheckoutSuccess(session: Stripe.Checkout.Session): Promise<PaymentOutcome> {
 	// A gift card session has no Reservation and no payment row: route it
 	// to the gift card service before any payment lookup (issue 064).
 	const { isGiftCardCheckoutSession, handleGiftCardCheckoutSession } = await import('./gift-cards');
@@ -130,15 +134,14 @@ export async function handleCheckoutSuccess(session: Stripe.Checkout.Session) {
 		// Send the Ticket (email, and SMS if opted in) once, after the
 		// confirmation is committed; failures are logged, never thrown.
 		await sendTicketNotifications(payment.reservation);
-		return;
+		return 'confirmed';
 	}
 
 	// Another delivery moved the Reservation first. A duplicate of a
 	// confirmation lands here as 'confirmed' and does nothing; a payment
 	// that arrived after the hold expired is refunded in full.
 	if (outcome.status === 'expired' || outcome.status === 'cancelled') {
-		await refundLatePayment(payment, paymentIntentId);
-		return;
+		return refundLatePayment(payment, paymentIntentId);
 	}
 
 	logger.info(
@@ -156,7 +159,7 @@ export async function handleCheckoutSuccess(session: Stripe.Checkout.Session) {
  * conditional update, so the Guest is notified once. The Reservation's
  * status and the Seating's capacity are deliberately untouched.
  */
-async function refundLatePayment(payment: PaymentWithReservation, paymentIntentId: string | null) {
+async function refundLatePayment(payment: PaymentWithReservation, paymentIntentId: string | null): Promise<PaymentOutcome> {
 	if (!paymentIntentId) {
 		logger.error(
 			{ paymentId: payment.id },
@@ -243,6 +246,7 @@ async function refundLatePayment(payment: PaymentWithReservation, paymentIntentI
 			logger.error({ err: error }, 'Failed to send late-payment refund SMS');
 		}
 	}
+	return 'refunded';
 }
 
 /**

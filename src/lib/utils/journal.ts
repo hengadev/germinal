@@ -117,6 +117,7 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'reservation.refund_given_otherwise': 'argent',
 	'reservation.refund_dropped': 'argent',
 	'reservation.refunded_by_stripe': 'argent',
+	'payment.read_again': 'argent',
 	'reservation.balance_settled': 'argent',
 	'reservation.balance_settled_undo': 'argent',
 	'reservation.balance_gift_card_redeemed': 'argent',
@@ -369,6 +370,8 @@ function aboutReservation(line: JournalLine, names: JournalNames): Part[] | null
 			const ways = texts(meta.ways).flatMap((way) => (WAYS[way] ? [WAYS[way]] : []));
 			return noted(subject, `billet renvoyé${ways.length ? ` par ${ways.join(' et ')}` : ''}`);
 		}
+		case 'payment.read_again':
+			return noted(subject, `paiement relu chez Stripe : ${meta.outcome === 'refunded' ? 'remboursé, il est arrivé trop tard' : 'réservation confirmée'}`);
 		case 'reservation.invite':
 			return labelled('Nouvelle invitation (offerte)', subject, more(amount(meta.quantity) > 0 && people(amount(meta.quantity))));
 		case 'comp.create':
