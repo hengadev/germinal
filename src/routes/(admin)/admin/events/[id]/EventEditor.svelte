@@ -58,6 +58,8 @@
 	import Team from './Team.svelte';
 	import Brief from './Brief.svelte';
 	import Tasks from './Tasks.svelte';
+	import PastNotes from './PastNotes.svelte';
+	import { formatDay } from '#lib/utils/french-dates.ts';
 	import Reservations from './Reservations.svelte';
 	import PromoCodes from './PromoCodes.svelte';
 
@@ -101,29 +103,40 @@
 	];
 	// « Portfolio » comes last: it is filled in after the Event.
 	//
-	// A Portfolio-only Event (issue 078) — past, and never a Reservation —
-	// gets the reduced editor: only Essentiel, Lieu, Dates & séances and
-	// Portfolio. The other tabs are not even mounted, so they are never
+	// A Portfolio-only Event (issue 078) — past, and never a Reservation, or
+	// created as « Il a déjà eu lieu » — has one page in place of the tabs:
+	// its photos beside its texts, then its Days with their Menus, then what
+	// is optional. The other tabs are not even mounted, so they are never
 	// saved or marked modified, and their saved data is left untouched.
-	// « Menus » (issue 082): its pricing tab in menus-only mode — the tab's
-	// own title there, not the standard « Menus & tarifs ».
-	const portfolioOnly = $derived(
+	// Decided once, as the editor opens: a date typed there never swaps the
+	// page under the Admin's hands.
+	const portfolioOnly = untrack(() =>
 		isPortfolioOnly(
-			{ lastSeatingStart: data.lastSeatingStart ?? null, hasReservations: data.hasReservations ?? false },
+			{
+				lastSeatingStart: data.lastSeatingStart ?? null,
+				hasReservations: data.hasReservations ?? false,
+				alreadyHeld: 'alreadyHeld' in data.event && data.event.alreadyHeld,
+			},
 			new Date()
 		)
 	);
-	const tabs = $derived(
-		portfolioOnly
-			? EDITOR_TABS.filter((tab) => ['essentiel', 'lieu', 'dates-seances', 'tarifs', 'portfolio'].includes(tab.id)).map(
-				(tab) => (tab.id === 'tarifs' ? { ...tab, title: 'Menus' } : tab)
-			)
-			: [
+	// The parts of that page, in the order they are saved.
+	const PAST_PARTS = [
+		{ id: 'essentiel', title: 'Titre' },
+		{ id: 'lieu', title: 'Lieu' },
+		{ id: 'dates-seances', title: 'Dates' },
+		{ id: 'tarifs', title: 'Menus' },
+		{ id: 'programme', title: 'Générique' },
+		{ id: 'notes', title: 'Notes internes' },
+		{ id: 'portfolio', title: 'Photos et récap' },
+	];
+	const tabs = portfolioOnly
+		? PAST_PARTS
+		: [
 				...EDITOR_TABS.filter((tab) => tab.id !== 'portfolio'),
 				...OPERATIONAL_TABS,
 				...EDITOR_TABS.filter((tab) => tab.id === 'portfolio'),
-			]
-	);
+			];
 
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
@@ -183,9 +196,21 @@
 	// replaces the address hash: no navigation, no new history entry, no
 	// load re-run. Only the hash moves, so the leave guard never sees it.
 	function selectTab(id: string) {
-		if (panelIndex(id) === -1) return; // not one of this editor's tabs
+		if (panelIndex(id) === -1 && id !== 'recap') return; // not one of this editor's tabs
+		if (portfolioOnly) {
+			showPart(id);
+			return;
+		}
 		openTab.hash = `#${id}`;
 		goto(`#${id}`, { shallow: true, replace: true });
+	}
+
+	/** On the page of a past Event: bring a part into view, unfolded. */
+	function showPart(id: string) {
+		const part = document.getElementById(`panel-${id}`);
+		const folded = part?.closest('details');
+		if (folded) folded.open = true;
+		part?.scrollIntoView({ block: 'start' });
 	}
 
 	// The Time Zone picked in Lieu; the Seatings follow the saved zone.
@@ -210,12 +235,20 @@
 	let pricingTab: ReturnType<typeof Pricing> | undefined = $state();
 	let visualsTab: ReturnType<typeof Photos> | undefined = $state();
 	let portfolioTab: ReturnType<typeof Portfolio> | undefined = $state();
+	/** The Recap, when it is apart from the photos (the page of a past Event). */
+	let recapPart: ReturnType<typeof Portfolio> | undefined = $state();
+	let notesPart: ReturnType<typeof PastNotes> | undefined = $state();
 	let programmeTab: ReturnType<typeof Programme> | undefined = $state();
 	let practicalTab: ReturnType<typeof PracticalInfo> | undefined = $state();
 	let afterEventTab: ReturnType<typeof AfterEvent> | undefined = $state();
 	let briefTab: ReturnType<typeof Brief> | undefined = $state();
 	let teamTab: ReturnType<typeof Team> | undefined = $state();
 	let tasksTab: ReturnType<typeof Tasks> | undefined = $state();
+	const portfolioValues = $derived.by(() => {
+		const values = portfolioTab?.warningValues();
+		const recap = recapPart?.warningValues();
+		return values && recap ? { ...values, recapFr: recap.recapFr, recapEn: recap.recapEn } : values;
+	});
 	const unsavedValues: UnsavedEditorValues = $derived({
 		essentiel: essentielTab?.warningValues(),
 		lieu: lieuTab?.warningValues(),
@@ -223,7 +256,7 @@
 		pricing: pricingTab?.warningValues(),
 		programme: programmeTab?.warningValues(),
 		visuels: visualsTab?.warningValues(),
-		portfolio: portfolioTab?.warningValues(),
+		portfolio: portfolioValues,
 	});
 	const liveWarnings = $derived(
 		liveEditorWarnings(
@@ -240,13 +273,11 @@
 	// the Event is in the Portfolio. Warnings only, like publishing's.
 	const portfolioWarnings = $derived(liveWarnings.portfolio);
 	// A Portfolio-only Event shows only what its project page reads
-	// (issue 079): « À vérifier », the tab marks and the leave-Brouillon
+	// (issue 079), its Recap and photos included: « À vérifier » and the leave-Brouillon
 	// confirmation all use this filtered list.
 	const warnings = $derived(
 		portfolioOnly
-			? portfolioOnlyWarnings(
-					event.isPortfolio ? [...publishingWarnings, ...portfolioWarnings] : publishingWarnings
-			)
+			? portfolioOnlyWarnings([...publishingWarnings, ...portfolioWarnings])
 			: event.isPortfolio
 				? [...publishingWarnings, ...portfolioWarnings]
 				: publishingWarnings
@@ -257,7 +288,7 @@
 
 	/** Open an item's tab and, where it names one, its field. */
 	async function goToWarning(warning: EventWarning) {
-		selectTab(warning.tab);
+		selectTab(portfolioOnly && warning.code.startsWith('missing-recap') ? 'recap' : warning.tab);
 		if (!warning.field) return;
 		await tick();
 		if (warning.tab === 'tarifs') pricingTab?.reveal(warning.field);
@@ -285,7 +316,7 @@
 	// published Event holds every edit: no save buttons, one bar to save
 	// them all or discard them (issue 020).
 	const modeOf = (visibility: string) => (visibility === 'draft' ? 'draft' : 'published');
-	const AUTOSAVED_TABS: ReadonlySet<string> = new Set(['essentiel', 'lieu', 'dates-seances', 'tarifs', 'programme', 'visuels', 'pratique', 'portfolio', 'brief']);
+	const AUTOSAVED_TABS: ReadonlySet<string> = new Set(['essentiel', 'lieu', 'dates-seances', 'tarifs', 'programme', 'visuels', 'pratique', 'portfolio', 'brief', 'notes']);
 	// Pricing refers to Services « Dates & séances » saves: its save waits,
 	// and it follows the meals picked there.
 	const SAVED_AFTER: Record<string, string[]> = { tarifs: ['dates-seances'] };
@@ -314,13 +345,17 @@
 		essentiel: () => essentielTab?.restore(),
 		lieu: () => lieuTab?.restore(),
 		'dates-seances': () => seatingsTab?.restore(),
-		tarifs: () => pricingTab?.restore(),
+		tarifs: () => {
+			pricingTab?.restore();
+			if (portfolioOnly) seatingsTab?.reinfer();
+		},
+		notes: () => notesPart?.restore(),
 		programme: () => programmeTab?.restore(),
 		visuels: () => visualsTab?.restore(),
 		pratique: () => practicalTab?.restore(),
 		'apres-evenement': () => afterEventTab?.restore(),
 		brief: () => briefTab?.restore(),
-		'portfolio:recap': () => portfolioTab?.restoreRecap(),
+		'portfolio:recap': () => (recapPart ?? portfolioTab)?.restoreRecap(),
 		'portfolio:event-photos': () => portfolioTab?.restorePhotos(),
 	};
 
@@ -331,7 +366,7 @@
 		for (const { id } of tabs) {
 			// A form marked `data-editor-skip` (« Publication », ADR 0010) saves
 			// on its own: never a unit, so its changes and its submit pass by.
-			const forms = [...(root.querySelector(`[data-editor-tab="${id}"]`)?.querySelectorAll<HTMLFormElement>('form:not([data-editor-skip])') ?? [])];
+			const forms = [...root.querySelectorAll<HTMLFormElement>(`[data-editor-tab="${id}"] form:not([data-editor-skip])`)];
 			forms.forEach((form, i) => {
 				const unitId = forms.length > 1 ? `${id}:${form.dataset.editorForm ?? i}` : id;
 				const tab = formTab(form);
@@ -604,7 +639,7 @@
 	// The header's one save status; « il y a 2 min » follows the clock.
 	let now = $state(Date.now());
 	const unsavedLabel = $derived(
-		saveState.dirtyCount > 1 ? `${saveState.dirtyCount} onglets modifiés, non enregistrés` : 'Modifications non enregistrées'
+		saveState.dirtyCount > 1 && !portfolioOnly ? `${saveState.dirtyCount} onglets modifiés, non enregistrés` : 'Modifications non enregistrées'
 	);
 	// A published Event's bar announces its own count (issue 020).
 	const saveAnnouncement = $derived(
@@ -699,6 +734,19 @@
 	let publishAfterList = false;
 	const bookedDays = $derived(confirmedByDay(data.schedule ?? [], data.sessions ?? []));
 
+	/** « samedi 14 mars 2026 », « 3 jours, du 14 mars 2026 au 16 mars 2026 ». */
+	const pastDays = $derived.by(() => {
+		const days = [...new Set((seatingsTab?.pickedMeals() ?? data.days ?? []).map((day) => day.date))].sort();
+		const full = { day: 'numeric', month: 'long', year: 'numeric' } as const;
+		if (days.length === 0) return 'Aucune date';
+		if (days.length === 1) return formatDay(days[0], { weekday: 'long', ...full });
+		return `${days.length} jours, du ${formatDay(days[0], full)} au ${formatDay(days.at(-1)!, full)}`;
+	});
+	function goToDays() {
+		showPart('dates-seances');
+		seatingsTab?.focusDays();
+	}
+
 	const headerTitle = $derived(event.titleFr || event.titleEn || 'Sans titre');
 </script>
 
@@ -752,10 +800,10 @@
 						data-publishes
 						aria-haspopup="dialog"
 						aria-expanded={publicationOpen}
-						onclick={(press) => (publicationOpen ? (publicationOpen = false) : publication?.openFrom(press.currentTarget))}
+						onclick={(press) => publication?.publishFrom(press.currentTarget)}
 						class="sm:hidden relative rounded-md bg-foreground px-2.5 text-sm font-medium leading-6 text-background after:absolute after:-inset-y-2.5 after:inset-x-0 cursor-pointer"
 					>
-						Publier
+						{portfolioOnly ? 'Mettre en ligne' : 'Publier'}
 					</button>
 				{/if}
 				<span aria-hidden="true" class="max-sm:hidden">·</span>
@@ -770,10 +818,7 @@
 				</button>
 				{#if portfolioOnly}
 					<span aria-hidden="true">·</span>
-					<!-- Portfolio-only Event (issue 078): past, never a Reservation —
-					     the reduced editor, and the project preview once it joins the
-					     Portfolio. -->
-					<span class="italic">Événement passé — pour le Portfolio</span>
+					<span>Événement passé</span>
 				{/if}
 				{#if warnings.length > 0}
 					<span aria-hidden="true">·</span>
@@ -821,7 +866,7 @@
 									{:else}
 										Rien n’oblige à les compléter avant de publier : la décision vous reste.
 									{/if}
-									Chaque point ouvre l’onglet qui le corrige.
+									{portfolioOnly ? 'Chaque point mène à ce qu’il faut compléter.' : 'Chaque point ouvre l’onglet qui le corrige.'}
 								</p>
 								<ul class="divide-y divide-border-card">
 									{#each warnings as warning, i (i)}
@@ -914,7 +959,7 @@
 				bind:open={publicationOpen}
 				{event}
 				lastSeatingStart={data.lastSeatingStart ?? null}
-				warnings={portfolioOnly ? portfolioOnlyWarnings(publishingWarnings) : publishingWarnings}
+				warnings={portfolioOnly ? warnings : publishingWarnings}
 				{portfolioOnly}
 				confirmedToCome={confirmedToCome(data.sessions ?? [])}
 				otherSpotlight={data.otherSpotlight ?? null}
@@ -939,6 +984,7 @@
 		</div>
 	{/if}
 
+	{#if !portfolioOnly}
 	<!-- Hand-rolled tabs: bits-ui unmounts inactive panels, which would drop
 	     what was typed in them. `relative`: the marks' texts for screen readers
 	     are out of the flow, and would widen the page of a phone up to the last
@@ -996,6 +1042,7 @@
 			{/each}
 		</div>
 	</div>
+	{/if}
 
 	{#snippet panel(id: string, content: import('svelte').Snippet, guarded = true)}
 		<div
@@ -1015,15 +1062,15 @@
 		<Essentiel bind:this={essentielTab} {event} {portfolioOnly} />
 	{/snippet}
 	{#snippet lieu()}
-		<Lieu bind:this={lieuTab} {event} zones={data.timeZones ?? []} locked={data.timeZoneLocked ?? false} bind:timeZone />
+		<Lieu bind:this={lieuTab} {event} past={portfolioOnly} zones={data.timeZones ?? []} locked={data.timeZoneLocked ?? false} bind:timeZone />
 	{/snippet}
 	{#snippet seatings()}
-		<Seatings bind:this={seatingsTab} {data} timeZone={data.event.timeZone} {portfolioOnly} reserved={bookedDays} />
+		<Seatings bind:this={seatingsTab} {data} timeZone={data.event.timeZone} {portfolioOnly} reserved={bookedDays} menuBook={portfolioOnly ? () => pricingTab : undefined} />
 	{/snippet}
 	{#snippet pricing()}
-		<Pricing bind:this={pricingTab} {data} meals={seatingsTab?.pickedMeals()} menusOnly={portfolioOnly} />
+		<Pricing bind:this={pricingTab} {data} meals={seatingsTab?.pickedMeals()} menusOnly={portfolioOnly} usual={portfolioOnly ? () => seatingsTab?.usualMeals() : undefined} />
 	{/snippet}
-	{#snippet programme()}<Programme bind:this={programmeTab} {event} talents={data.talents ?? []} />{/snippet}
+	{#snippet programme()}<Programme bind:this={programmeTab} {event} talents={data.talents ?? []} creditsOnly={portfolioOnly} />{/snippet}
 	{#snippet visuels()}<Photos bind:this={visualsTab} event={data.event} onAltChange={handleAltChange} />{/snippet}
 	{#snippet pratique()}
 		<PracticalInfo bind:this={practicalTab} {event} dietaryRoles={data.dietaryRoles} />
@@ -1035,19 +1082,69 @@
 		<Portfolio bind:this={portfolioTab} {event} lastSeatingStart={data.lastSeatingStart ?? null} warnings={portfolioWarnings} onAltChange={handleAltChange} />
 	{/snippet}
 
+	{#snippet part(id: string, content: import('svelte').Snippet, name = id)}
+		<div data-editor-tab={id} data-editor-autosave={autosaved(id) ? '' : undefined} id="panel-{name}" class="scroll-mt-6">
+			{@render content()}
+		</div>
+	{/snippet}
+	{#snippet photosPart()}
+		<Portfolio bind:this={portfolioTab} {event} part="photos" onAltChange={handleAltChange} />
+	{/snippet}
+	{#snippet recap()}<Portfolio bind:this={recapPart} {event} part="recap" />{/snippet}
+	{#snippet notes()}<PastNotes bind:this={notesPart} {event} />{/snippet}
+	{#snippet fold(title: string, content: import('svelte').Snippet)}
+		<details class="group border-b border-border-card">
+			<summary class="flex min-h-12 items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-medium text-foreground select-none">
+				<ChevronRight size={16} aria-hidden="true" class="text-foreground-alt transition-transform group-open:rotate-90" />
+				{title}
+			</summary>
+			<div class="pb-6 sm:pl-6">{@render content()}</div>
+		</details>
+	{/snippet}
+	{#snippet credits()}{@render part('programme', programme)}{/snippet}
+	{#snippet lastNotes()}{@render part('notes', notes)}{/snippet}
+
+	{#if portfolioOnly}
+		<!-- The page of a past Event: photos beside texts, as on its public page. -->
+		<div class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 pt-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start">
+			{@render part('portfolio', photosPart)}
+			<div class="space-y-8">
+				{@render part('essentiel', essentiel)}
+				<div>
+					<p class="text-sm font-medium text-foreground-alt mb-1">Dates</p>
+					<p class="flex flex-wrap items-center gap-x-3 text-foreground">
+						<span class="first-letter:uppercase">{pastDays}</span>
+						<button type="button" onclick={goToDays} class="min-h-11 text-sm font-medium underline underline-offset-4 decoration-foreground/30 hover:decoration-foreground cursor-pointer">
+							{pastDays === 'Aucune date' ? 'Choisir les dates' : 'Modifier'}
+						</button>
+					</p>
+				</div>
+				{@render part('lieu', lieu)}
+				{@render part('portfolio', recap, 'recap')}
+			</div>
+			<section class="lg:col-span-2 space-y-4 border-t border-border-card pt-8" aria-labelledby="past-days-title">
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					<h2 id="past-days-title" class="text-lg font-semibold text-foreground">Dates et menus</h2>
+					{@render part('tarifs', pricing)}
+				</div>
+				{@render part('dates-seances', seatings)}
+			</section>
+			<div class="lg:col-span-2 border-t border-border-card">
+				{@render fold('Générique', credits)}
+				{@render fold('Notes internes', lastNotes)}
+			</div>
+		</div>
+	{:else}
 	{@render panel('essentiel', essentiel)}
 	{@render panel('lieu', lieu)}
 	{@render panel('dates-seances', seatings)}
 	{@render panel('tarifs', pricing)}
-	{#if !portfolioOnly}
 		{@render panel('programme', programme)}
 		{@render panel('visuels', visuels)}
 		{@render panel('pratique', pratique)}
 		{@render panel('apres-evenement', apresEvenement)}
-	{/if}
 	{@render panel('portfolio', portfolio)}
 
-	{#if !portfolioOnly}
 	{#snippet team()}<Team bind:this={teamTab} {data} {form} bind:eventStaff />{/snippet}
 	{#snippet brief()}<Brief bind:this={briefTab} {data} active={activeTab === panelIndex('brief')} />{/snippet}
 	{#snippet tasks()}<Tasks bind:this={tasksTab} {data} {form} {eventStaff} />{/snippet}
@@ -1083,7 +1180,7 @@
 		>
 			<div class="text-sm">
 				<p role="status" class="font-medium text-foreground">
-					{savingAll ? 'Enregistrement…' : `${modifiedTabsLabel(heldTabs.length)}, non enregistré${heldTabs.length > 1 ? 's' : ''}`}
+					{savingAll ? 'Enregistrement…' : portfolioOnly ? 'Modifications non enregistrées' : `${modifiedTabsLabel(heldTabs.length)}, non enregistré${heldTabs.length > 1 ? 's' : ''}`}
 				</p>
 				{#if stillUnsaved.length > 0 && !savingAll}
 					<ul class="mt-1 space-y-0.5 text-red-700 dark:text-red-300">
@@ -1135,7 +1232,7 @@
 	description={[saveConsequence(heldTabs), movedGuests].filter(Boolean).join(' ')}
 >
 	<p class="text-sm text-foreground-alt">
-		{heldTabs.length === 1 ? 'Onglet modifié :' : 'Onglets modifiés :'}
+		{portfolioOnly ? 'Ce qui a changé :' : heldTabs.length === 1 ? 'Onglet modifié :' : 'Onglets modifiés :'}
 	</p>
 	<ul class="my-2 space-y-1.5 text-sm text-foreground-alt list-disc pl-5">
 		{#each heldTabs as tab (tab.id)}

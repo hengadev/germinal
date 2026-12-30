@@ -1,9 +1,8 @@
 <script lang="ts">
 	// « Essentiel » tab (issue 036): titles, subtitles and descriptions —
 	// nothing required (ADR 0008) — and the Internal Notes (issue 039). A
-	// Portfolio-only Event never has an announcement, so its subtitles and
-	// descriptions are hidden (and, not posted, left as saved): its page
-	// reads the Récap from « Portfolio ».
+	// past Event never has an announcement, so only its title is asked (the
+	// rest, not posted, is left as saved): its page reads the Récap.
 	// Saved with `updateEvent`, which only touches the fields posted here.
 	// The Publication control (Visibility, Spotlight, Portfolio, ADR 0010)
 	// lives in the editor's header (issue 077).
@@ -65,7 +64,7 @@
 </script>
 
 <div class="space-y-6">
-	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+	<div class={portfolioOnly ? '' : 'bg-background rounded-lg border border-border-card p-4 lg:p-8'}>
 		<form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
 			<div>
 				<label for="titleFr" class="block text-sm font-medium text-foreground-alt mb-2">Titre</label>
@@ -74,9 +73,7 @@
 					<input id="titleFr" name="titleFr" type="text" bind:value={titleFr} placeholder="Festival de musique d'été 2026" class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
 				</div>
 			</div>
-			{#if portfolioOnly}
-				<p class="-mt-3 text-xs text-muted-foreground">Pour un projet, le texte de la page est le Récap, dans l’onglet « Portfolio ».</p>
-			{:else}
+			{#if !portfolioOnly}
 				<div>
 					<label for="subtitleFr" class="block text-sm font-medium text-foreground-alt mb-2">Sous-titre</label>
 					<div class="relative">
@@ -93,7 +90,7 @@
 				</div>
 			{/if}
 
-			<EnglishVersion>
+			<EnglishVersion folded={portfolioOnly}>
 				<div>
 					<label for="titleEn" class="block text-sm font-medium text-foreground-alt mb-2">Titre (anglais)</label>
 					<div class="relative">
@@ -119,7 +116,9 @@
 				{/if}
 			</EnglishVersion>
 
-			<!-- Notes internes (issue 039): only Admins ever see them -->
+			<!-- Notes internes (issue 039): only Admins ever see them. A past Event has
+			     them at the end of its page (PastNotes.svelte). -->
+			{#if !portfolioOnly}
 			<div>
 				<label for="internalNotes" class="block text-sm font-medium text-foreground-alt mb-2">
 					Notes internes
@@ -143,6 +142,7 @@
 					Visibles des seuls administrateurs : jamais montrées aux clients ni à l’équipe.
 				</p>
 			</div>
+			{/if}
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">

@@ -31,6 +31,7 @@ export type CompletenessEvent = EditorWarningsEvent &
 		id: string;
 		visibility: Visibility;
 		isPortfolio: boolean;
+		alreadyHeld?: boolean;
 	};
 
 /** Each Draft's completeness, by Event id; published Events are left out. */
@@ -122,7 +123,7 @@ export async function draftCompleteness(
 			null
 		);
 		const portfolioOnly = isPortfolioOnly(
-			{ lastSeatingStart, hasReservations: withReservations.has(event.id) },
+			{ lastSeatingStart, hasReservations: withReservations.has(event.id), alreadyHeld: event.alreadyHeld },
 			new Date()
 		);
 		completeness[event.id] = eventCompleteness(

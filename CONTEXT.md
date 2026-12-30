@@ -76,7 +76,7 @@ The curated set of Events Germinal showcases as projects once they are over, lis
 _Avoid_: Archive, past events, gallery (the homepage block only)
 
 **Portfolio-only Event**:
-An Event that has at least one Seating, whose every Seating has started, and that has never taken a Reservation — any status counts, a cancelled one included, and Waitlist entries don't. It gets a reduced editor (Essentiel, Lieu, Dates & séances, Portfolio) and a project preview.
+An Event that has at least one Seating, whose every Seating has started, and that has never taken a Reservation — any status counts, a cancelled one included, and Waitlist entries don't. An Event created as « Il a déjà eu lieu » is one from the start, before it has any date, as long as it has taken no Reservation. Its editor is a single page (photos and texts, then its Days with their Menus) without prices, sales, practical information or staff, and it gets a project preview.
 
 **Recap**:
 The text written after an Event for its Portfolio presentation, telling what took place. Once the Event is in the Portfolio, its page leads with the Recap and no longer shows the announcement text, Seatings or prices.

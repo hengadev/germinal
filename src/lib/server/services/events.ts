@@ -375,6 +375,7 @@ export async function createEvent(input: CreateEventInput, { actorId }: { actorI
       coverMediaId: input.coverMediaId,
       visibility,
       isSpotlight: input.isSpotlight ?? false,
+      alreadyHeld: input.alreadyHeld ?? false,
     }).returning();
 
     // Created as a Draft, nothing is shown yet: there is nothing to tell.

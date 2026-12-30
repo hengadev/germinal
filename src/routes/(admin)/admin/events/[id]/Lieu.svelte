@@ -17,12 +17,15 @@
 		zones,
 		locked = false,
 		timeZone = $bindable(),
+		past = false,
 	}: {
 		event: EditorEvent;
 		zones: string[];
 		locked?: boolean;
 		/** The Time Zone picked. */
 		timeZone: string;
+		/** A past Event: the venue and its city first, the rest folded. */
+		past?: boolean;
 	} = $props();
 
 	const toast = getToastContext();
@@ -99,53 +102,101 @@
 	}
 </script>
 
-<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
-    <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
-        <div>
-            <label for="locationFr" class="block text-sm font-medium text-foreground-alt mb-2">Lieu en bref</label>
-            <div class="relative">
-                <MapPin size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input id="locationFr" name="locationFr" type="text" bind:value={locationFr} placeholder="ex: Jardin du Palais-Royal, Paris" class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
-            </div>
-            <p class="text-xs text-muted-foreground mt-2">Affiché sur les cartes des événements et dans l’agenda des clients.</p>
+{#snippet venueName()}
+    <div>
+        <label for="venueNameFr" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu</label>
+        <input id="venueNameFr" name="venueNameFr" type="text" bind:value={venueNameFr} onchange={fillBriefFr} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet streetAddress()}
+    <div>
+        <label for="streetAddressFr" class="block text-sm font-medium text-foreground-alt mb-2">Adresse</label>
+        <input id="streetAddressFr" name="streetAddressFr" type="text" bind:value={streetAddressFr} placeholder="ex: 12 rue de Rivoli" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet district()}
+    <div>
+        <label for="districtFr" class="block text-sm font-medium text-foreground-alt mb-2">Quartier</label>
+        <input id="districtFr" name="districtFr" type="text" bind:value={districtFr} placeholder="ex: Le Marais" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet postalCodeField()}
+    <div>
+        <label for="postalCode" class="block text-sm font-medium text-foreground-alt mb-2">Code postal</label>
+        <input id="postalCode" name="postalCode" type="text" bind:value={postalCode} placeholder="ex: 75004" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet city()}
+    <div>
+        <label for="cityFr" class="block text-sm font-medium text-foreground-alt mb-2">Ville</label>
+        <input id="cityFr" name="cityFr" type="text" bind:value={cityFr} onchange={fillBriefFr} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet country()}
+    <div>
+        <label for="countryFr" class="block text-sm font-medium text-foreground-alt mb-2">Pays</label>
+        <input id="countryFr" name="countryFr" type="text" bind:value={countryFr} placeholder="ex: France" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+    </div>
+{/snippet}
+
+{#snippet brief()}
+    <div>
+        <label for="locationFr" class="block text-sm font-medium text-foreground-alt mb-2">Lieu en bref</label>
+        <div class="relative">
+            <MapPin size={18} class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input id="locationFr" name="locationFr" type="text" bind:value={locationFr} placeholder="ex: Jardin du Palais-Royal, Paris" class="w-full pl-10 pr-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent" />
         </div>
+        <p class="text-xs text-muted-foreground mt-2">Affiché sur les cartes des événements et dans l’agenda des clients.</p>
+    </div>
+{/snippet}
+
+<div class={past ? '' : 'bg-background rounded-lg border border-border-card p-4 lg:p-8'}>
+    <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
+        {#if past}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {@render venueName()}
+            {@render city()}
+        </div>
+        <details class="rounded-lg border border-border-card">
+            <summary class="px-2.5 sm:px-4 py-3 cursor-pointer text-sm font-medium text-foreground-alt hover:text-foreground select-none">Adresse complète</summary>
+            <div class="space-y-4 px-2.5 sm:px-4 pb-4">
+                {@render streetAddress()}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {@render district()}
+                    {@render postalCodeField()}
+                </div>
+                {@render country()}
+                {@render brief()}
+                <TimeZoneField bind:value={timeZone} {zones} {locked} />
+            </div>
+        </details>
+        {:else}
+        {@render brief()}
 
         <!-- Venue Details -->
         <div class="space-y-4">
             <h2 class="text-sm font-medium text-foreground-alt">Détails du lieu</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="venueNameFr" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu</label>
-                    <input id="venueNameFr" name="venueNameFr" type="text" bind:value={venueNameFr} onchange={fillBriefFr} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
-                <div>
-                    <label for="streetAddressFr" class="block text-sm font-medium text-foreground-alt mb-2">Adresse</label>
-                    <input id="streetAddressFr" name="streetAddressFr" type="text" bind:value={streetAddressFr} placeholder="ex: 12 rue de Rivoli" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
+                {@render venueName()}
+                {@render streetAddress()}
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="districtFr" class="block text-sm font-medium text-foreground-alt mb-2">Quartier</label>
-                    <input id="districtFr" name="districtFr" type="text" bind:value={districtFr} placeholder="ex: Le Marais" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
-                <div>
-                    <label for="postalCode" class="block text-sm font-medium text-foreground-alt mb-2">Code postal</label>
-                    <input id="postalCode" name="postalCode" type="text" bind:value={postalCode} placeholder="ex: 75004" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
+                {@render district()}
+                {@render postalCodeField()}
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="cityFr" class="block text-sm font-medium text-foreground-alt mb-2">Ville</label>
-                    <input id="cityFr" name="cityFr" type="text" bind:value={cityFr} onchange={fillBriefFr} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
-                <div>
-                    <label for="countryFr" class="block text-sm font-medium text-foreground-alt mb-2">Pays</label>
-                    <input id="countryFr" name="countryFr" type="text" bind:value={countryFr} placeholder="ex: France" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
-                </div>
+                {@render city()}
+                {@render country()}
             </div>
         </div>
+        {/if}
 
-        <EnglishVersion>
+        <EnglishVersion folded={past}>
             <div>
                 <label for="locationEn" class="block text-sm font-medium text-foreground-alt mb-2">Lieu en bref (anglais)</label>
                 <div class="relative">
@@ -180,7 +231,7 @@
         </EnglishVersion>
 
         <!-- Time Zone of the venue (ADR 0006) -->
-        <TimeZoneField bind:value={timeZone} {zones} {locked} />
+        {#if !past}<TimeZoneField bind:value={timeZone} {zones} {locked} />{/if}
 
         <!-- Hidden on a Draft, which saves itself (issue 018). -->
         <div data-editor-save class="flex flex-col sm:flex-row sm:items-center gap-3 pt-4 border-t border-border-card">

@@ -246,6 +246,9 @@ export const events = pgTable('events', {
     visibility: eventVisibilityEnum('visibility').notNull().default('draft'),
     isSpotlight: boolean('is_spotlight').default(false).notNull(),
     isPortfolio: boolean('is_portfolio').default(false).notNull(),
+    // Created as « Il a déjà eu lieu »: it is filled in on the page of a past
+    // Event, before any date is known and whatever the dates.
+    alreadyHeld: boolean('already_held').default(false).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({

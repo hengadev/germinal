@@ -16,7 +16,7 @@
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import SendButton from '#lib/components/admin/SendButton.svelte';
-	import { reportSave } from '#lib/utils/editor-save-form.ts';
+	import { reportChange, reportSave } from '#lib/utils/editor-save-form.ts';
 	import { adoptSavedDrinkCards, adoptSavedExtras, adoptSavedMenus, followPickedMeals, keepEdits } from '#lib/utils/editor-refresh.ts';
 	import { AUTOSAVE_ATTRIBUTE, tabSaving } from './editor-forms';
 	import ProgrammeEditor from '#lib/components/admin/schedule/ProgrammeEditor.svelte';
@@ -51,11 +51,15 @@
 		data,
 		meals,
 		menusOnly = false,
+		usual,
 	}: {
 		data: { pricing?: PricingEditorData };
 		/** The meals picked in « Dates & séances »; left out, the saved ones. */
 		meals?: { date: string; kind: Kind }[];
 		menusOnly?: boolean;
+		/** On the page of a past Event, the calendar of « Dates & séances » is the
+		 * only one and gives each meal its Menu: what a new meal is offered. */
+		usual?: () => Record<Kind, MealPlan> | undefined;
 	} = $props();
 
 	const toast = getToastContext();
@@ -129,7 +133,7 @@
 			programme.reinferServed();
 			for (const { date, kind } of added) {
 				const service = findService(date, kind);
-				const plan = programme.plan[kind];
+				const plan = usual?.()?.[kind] ?? programme.plan[kind];
 				if (!service || !plan.served) continue;
 				service.menuKey = plan.menu;
 				service.drinkCardKey = plan.drinks;
@@ -266,6 +270,37 @@
 		};
 	}
 
+	let formEl: HTMLFormElement | undefined = $state();
+
+	/** The Menu and the Drinks card of a meal, as typed; null while it has none of its own. */
+	export function offeredAt(date: string, kind: Kind): { menu: string; drinks: string } | null {
+		const service = findService(date, kind);
+		return service ? { menu: service.menuKey, drinks: service.drinkCardKey } : null;
+	}
+
+	/** Give a meal its Menu or its Drinks card, from the calendar of the Days. */
+	export function offer(date: string, kind: Kind, field: 'menu' | 'drinks', key: string) {
+		const service = findService(date, kind) ?? [...dropped.values()].find((meal) => meal.date === date && meal.kind === kind);
+		if (!service) return;
+		// Typed in another form: this one says itself that it changes.
+		reportChange(formEl);
+		if (field === 'menu') service.menuKey = key;
+		else service.drinkCardKey = key;
+	}
+
+	/** What the lists of the calendar show, and its words. */
+	export function choices() {
+		return { menus: menuOptions, drinkCards: drinkCardOptions, words };
+	}
+
+	export function createMenu(use: (key: string) => void) {
+		editor?.createMenu(use);
+	}
+
+	export function createDrinkCard(use: (key: string) => void) {
+		editor?.createDrinkCard(use);
+	}
+
 	/** Go to the field an « À vérifier » item asks for. */
 	export function reveal(field: string) {
 		const extra = /^extra-(.+)-(nameEn)$/.exec(field);
@@ -287,7 +322,7 @@
 	{/if}
 </div>
 
-<form data-editor-form="pricing" method="POST" action="?/savePricing" use:enhance={save.enhance} novalidate class="space-y-8">
+<form bind:this={formEl} data-editor-form="pricing" method="POST" action="?/savePricing" use:enhance={save.enhance} novalidate class="space-y-8">
 	<PricingEditor
 		bind:this={editor}
 		bind:menus
@@ -299,9 +334,11 @@
 		currencyLocked={data.pricing?.currencyLocked ?? false}
 		{menusOnly}
 		daysTabName="Dates & séances"
-		servicesList={services.some((service) => service.legacySeatings.length > 0)}
+		servicesList={!usual && services.some((service) => service.legacySeatings.length > 0)}
 	>
-		{#if services.length === 0}
+		{#if usual}
+			<!-- The calendar is the one of « Dates & séances ». -->
+		{:else if services.length === 0}
 			<p class="bg-background rounded-lg border border-border-card px-4 lg:px-6 py-6 text-sm text-muted-foreground">
 				Aucun repas pour le moment : choisissez d’abord les jours et les repas dans l’onglet « Dates &amp; séances ».
 			</p>

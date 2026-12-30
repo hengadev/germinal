@@ -11,7 +11,8 @@
  *
  * A tab plugs its drafts in through a `ScheduleSource`: « Dates &
  * séances » edits whether a meal is served, its Seating start times,
- * duration and capacity; « Menus & tarifs » its Menu and price.
+ * duration and capacity; « Menus & tarifs » its Menu and price. The page
+ * of a past Event edits it all at once, but for what is for sale.
  */
 import { clockText, formatDay } from '#lib/utils/french-dates.ts';
 import type { ServiceKind } from '#lib/utils/seating-times.ts';
@@ -72,18 +73,21 @@ export interface MealPlan {
 	seatings: Record<string, SeatingInfo>;
 }
 export type Field = keyof MealPlan;
-export type Facet = 'seances' | 'tarifs';
+export type Facet = 'seances' | 'tarifs' | 'projet';
 
 /** The fields each tab edits. */
 export const FACET_FIELDS: Record<Facet, Field[]> = {
 	seances: ['served', 'starts', 'duration', 'capacity', 'published', 'waitlist', 'seatings'],
 	tarifs: ['menu', 'price', 'drinks'],
+	projet: ['served', 'starts', 'duration', 'menu', 'drinks'],
 };
 
 /** The tab's drafts, read and written one Day's meal at a time. */
 export interface ScheduleSource {
 	/** The Event's Days, sorted. */
 	readonly days: string[];
+	/** The last date that can become a Day (`YYYY-MM-DD`): today, for an Event that is over. */
+	readonly latest?: string;
 	meal(date: string, kind: Kind): MealPlan;
 	write<F extends Field>(date: string, kind: Kind, field: F, value: MealPlan[F]): void;
 	/** A Seating start time changed in place (keeps the Seating). */
@@ -266,7 +270,7 @@ export class Programme {
 	set<F extends Field>(dates: string[], kind: Kind, field: F, value: MealPlan[F]) {
 		for (const date of dates) {
 			this.source.write(date, kind, field, copy(value));
-			if (field === 'served' && value && this.facet === 'seances') {
+			if (field === 'served' && value && this.facet !== 'tarifs') {
 				const meal = this.meal(date, kind);
 				if (meal.starts.length === 0) {
 					this.source.write(date, kind, 'starts', [...this.plan[kind].starts]);
@@ -358,8 +362,13 @@ export class Programme {
 		return !!this.source.addDays && !!this.source.removeDays;
 	}
 
+	/** Whether this date is after the last one that can be a Day. */
+	isTooLate(date: string): boolean {
+		return this.source.latest !== undefined && date > this.source.latest;
+	}
+
 	addDays(dates: string[]) {
-		const fresh = dates.filter((date) => !this.days.includes(date));
+		const fresh = dates.filter((date) => !this.days.includes(date) && !this.isTooLate(date));
 		if (fresh.length) this.source.addDays?.(fresh, this.plan);
 	}
 
@@ -455,9 +464,10 @@ export function capacityLabel(capacity: number | null, venueCapacity: number | n
 /** One line: « 12 h 30 » or « 19 h 00 · 21 h 30 », or « Pas de dîner ». */
 export function mealLine(meal: MealPlan, kind: Kind, facet: Facet, words: Wording): string {
 	if (!meal.served) return `Pas de ${MEAL[kind].toLowerCase()}`;
-	if (facet === 'tarifs')
-		return [words.menuName(meal.menu), words.drinksName?.(meal.drinks), words.price(meal.price)].filter(Boolean).join(' · ');
-	return meal.starts.length === 0 ? 'Aucune séance' : meal.starts.map(frClock).join(' · ');
+	const offered = [meal.menu || facet === 'tarifs' ? words.menuName(meal.menu) : '', words.drinksName?.(meal.drinks), words.price(meal.price)];
+	if (facet === 'tarifs') return offered.filter(Boolean).join(' · ');
+	const starts = meal.starts.length === 0 ? 'Aucune séance' : meal.starts.map(frClock).join(' · ');
+	return facet === 'projet' && meal.menu ? `${starts} · ${words.menuName(meal.menu)}` : starts;
 }
 
 /** What sets a Day apart, a few words per meal: « Dîner : 18 h 30 · 20 h 45, 40 places ». */

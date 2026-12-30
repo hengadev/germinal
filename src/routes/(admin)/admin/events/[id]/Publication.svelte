@@ -127,6 +127,14 @@
 		open = true;
 	}
 
+	/** « Publier »: the menu. For a past Event, « Mettre en ligne »: at once Public and in
+	 * the Portfolio, or the menu, which says why, while that cannot be. */
+	export function publishFrom(button: HTMLElement) {
+		if (open) open = false;
+		else if (portfolioOnly && portfolioJoinable && !shown.isPortfolio) addToPortfolio();
+		else openFrom(button);
+	}
+
 	function backToButton() {
 		openedBy?.focus({ preventScroll: true });
 		if (!openedBy || document.activeElement !== openedBy) pill?.focus({ preventScroll: true });
@@ -368,10 +376,10 @@
 			data-publishes
 			aria-haspopup="dialog"
 			aria-expanded={open}
-			onclick={() => (open ? (open = false) : openFrom(publishButton!))}
+			onclick={() => publishFrom(publishButton!)}
 			class="max-sm:hidden px-4 py-1.5 rounded-lg border border-foreground bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
 		>
-			Publier
+			{portfolioOnly ? 'Mettre en ligne' : 'Publier'}
 		</button>
 	{/if}
 
@@ -435,7 +443,7 @@
 						<button
 							type="button"
 							onclick={addToPortfolio}
-							disabled={saving}
+							disabled={saving || !portfolioJoinable}
 							class="disabled:opacity-50 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-700 hover:border-indigo-700 transition-colors cursor-pointer"
 						>
 							<LayoutGrid size={15} aria-hidden="true" />

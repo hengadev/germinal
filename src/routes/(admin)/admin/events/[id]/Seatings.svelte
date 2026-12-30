@@ -44,6 +44,8 @@
 	import type { EditorService } from '#lib/types/seatings-editor.ts';
 	import { clockOf, dayOf, DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 	import { clockText, formatDay, shortDay } from '#lib/utils/french-dates.ts';
+	import type { PricingEditorData } from '#lib/types/pricing-editor.ts';
+	import type Pricing from './Pricing.svelte';
 	import type { SeatingsValues } from '#lib/utils/event-warnings-live.ts';
 
 	let {
@@ -51,6 +53,7 @@
 		timeZone = data.event?.timeZone,
 		portfolioOnly = false,
 		reserved = {},
+		menuBook,
 	}: {
 		data: {
 			days?: PickedDay[];
@@ -61,7 +64,9 @@
 				timeZone?: string;
 				bookingOpensAt?: Date | string | null;
 				bookingClosesHoursBefore?: number | null;
+				alreadyHeld?: boolean;
 			} | null;
+			pricing?: PricingEditorData;
 			/** The Seatings that someone waits for. */
 			waited?: { id: string; waiting: number }[];
 		};
@@ -71,7 +76,12 @@
 		portfolioOnly?: boolean;
 		/** Confirmed Reservations to come, by Day. */
 		reserved?: Record<string, number>;
+		/** The Menus and Drinks cards of the Event, which the calendar of a past Event
+		 * gives to its meals. A function: they are written in a form further on. */
+		menuBook?: () => MenuBook | undefined;
 	} = $props();
+
+	type MenuBook = Pick<ReturnType<typeof Pricing>, 'offeredAt' | 'offer' | 'choices' | 'createMenu' | 'createDrinkCard'>;
 
 	const toast = getToastContext();
 
@@ -149,9 +159,21 @@
 	/** Start times a Seating with Reservations kept although removed. */
 	let kept: string | null = $state(null);
 
+	/** What a meal offers: as typed, or as saved while the Menus are not on the page yet. */
+	function offeredAt(date: string, kind: Kind): { menu: string; drinks: string } {
+		const typed = menuBook?.()?.offeredAt(date, kind);
+		if (typed) return typed;
+		const saved = data.pricing?.services.find((service) => service.date === date && service.kind === kind);
+		return { menu: saved?.menuId ?? '', drinks: saved?.drinkCardId ?? '' };
+	}
+
 	const source: ScheduleSource = {
 		get days() {
 			return days.map((day) => day.date).sort();
+		},
+		// Said to be over when it was created: its Days are behind.
+		get latest() {
+			return portfolioOnly && data.event?.alreadyHeld ? dayOf(new Date(), timeZone ?? DEFAULT_EVENT_TIME_ZONE) : undefined;
 		},
 		meal(date, kind): MealPlan {
 			const served = days.some((day) => day.date === date && day.kinds.includes(kind));
@@ -161,6 +183,7 @@
 			const first = service.seatings[0];
 			return {
 				...EMPTY_MEAL,
+				...(menuBook ? offeredAt(date, kind) : {}),
 				served,
 				starts: [...shownAt(service).keys()].filter(Boolean).sort(),
 				duration: service.duration,
@@ -171,6 +194,10 @@
 			};
 		},
 		write(date, kind, field, value) {
+			if (field === 'menu' || field === 'drinks') {
+				menuBook?.()?.offer(date, kind, field, value as string);
+				return;
+			}
 			if (field === 'served') {
 				const day = days.find((d) => d.date === date);
 				if (!day) return;
@@ -242,7 +269,8 @@
 		},
 	};
 
-	const programme = new Programme(source, 'seances');
+	// svelte-ignore state_referenced_locally (an Event does not become another kind of one)
+	const programme = new Programme(source, menuBook ? 'projet' : 'seances');
 
 	// What is closed is what the server says, never what the drafts hold.
 	const waiting = $derived(new Map((data.waited ?? []).map((seating) => [seating.id, seating.waiting])));
@@ -276,8 +304,10 @@
 	);
 	setSeatingClosing(closing);
 
+	const book = $derived(menuBook?.()?.choices());
 	const words: Wording = {
-		menuName: () => '',
+		menuName: (key) => book?.words.menuName(key) ?? '',
+		drinksName: (key) => (key ? (book?.words.drinksName?.(key) ?? '') : ''),
 		price: () => '',
 		get venueCapacity() {
 			return venueCapacity;
@@ -449,6 +479,20 @@
 		return { services, bookingOpensAt, bookingClosesHoursBefore };
 	}
 
+	/** What a meal is on the usual Day: a new one is offered its Menu. */
+	export function usualMeals() {
+		return programme.plan;
+	}
+
+	/** Read the usual Day again: the Menus were put back as saved after the Days. */
+	export function reinfer() {
+		programme.reinfer();
+	}
+
+	export function focusDays() {
+		schedule?.focusDays();
+	}
+
 	/** The meals picked, saved or not: « Menus & tarifs » follows them. */
 	export function pickedMeals(): { date: string; kind: Kind }[] {
 		return days.flatMap((day) => day.kinds.map((kind) => ({ date: day.date, kind })));
@@ -483,8 +527,19 @@
 		</p>
 	{/if}
 
-	<ProgrammeEditor bind:this={schedule} {programme} {words} {reserved} idPrefix="seatings-programme">
-		{#snippet programmeExtra()}
+	<ProgrammeEditor
+		bind:this={schedule}
+		{programme}
+		{words}
+		{reserved}
+		menus={book?.menus}
+		drinkCards={book?.drinkCards}
+		onnewmenu={(use) => menuBook?.()?.createMenu(use)}
+		onnewdrinkscard={(use) => menuBook?.()?.createDrinkCard(use)}
+		programmeExtra={portfolioOnly ? undefined : places}
+		idPrefix="seatings-programme"
+	/>
+	{#snippet places()}
 			<div class="flex flex-wrap items-end gap-x-4 gap-y-1">
 				<div>
 					<label for="venue-capacity" class="block text-xs font-medium text-foreground-alt mb-1">Places par séance</label>
@@ -506,8 +561,7 @@
 				</div>
 				<p id="venue-capacity-help" class="pb-2 text-xs text-muted-foreground">Capacité du lieu, pour chaque séance. Vide : sans limite.</p>
 			</div>
-		{/snippet}
-	</ProgrammeEditor>
+	{/snippet}
 
 	<!-- The payload and its checks; every field is on the programme above -->
 	<SeatingsEditor bind:this={editor} bind:services bind:venueCapacity {timeZone} layout="none" />

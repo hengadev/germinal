@@ -232,6 +232,11 @@ describe('isPortfolioOnly', () => {
 		expect(isPortfolioOnly({ lastSeatingStart: LATER, hasReservations: false }, NOW)).toBe(false);
 	});
 
+	it('is true without any date for an Event created as « Il a déjà eu lieu », until a Reservation', () => {
+		expect(isPortfolioOnly({ lastSeatingStart: null, hasReservations: false, alreadyHeld: true }, NOW)).toBe(true);
+		expect(isPortfolioOnly({ lastSeatingStart: EARLIER, hasReservations: true, alreadyHeld: true }, NOW)).toBe(false);
+	});
+
 	it('is true when the last Seating starts exactly now, without Reservations', () => {
 		expect(isPortfolioOnly({ lastSeatingStart: NOW, hasReservations: false }, NOW)).toBe(true);
 	});

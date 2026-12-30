@@ -68,7 +68,8 @@
 	let waiting = $state.raw<string[]>([]);
 	let asking = $state(false);
 
-	function add(dates: string[], from: string) {
+	function add(picked: string[], from: string) {
+		const dates = picked.filter((date) => !programme.isTooLate(date));
 		if (!programme.unchosen || programme.days.length > 0 || dates.length === 0) {
 			programme.addDays(dates);
 			period = null;
@@ -202,7 +203,7 @@
 				: 'border-2 border-dashed border-red-400 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300';
 		}
 		if (!isDay) {
-			if (!editable) return 'border border-transparent text-muted-foreground/60 cursor-default';
+			if (!editable || programme.isTooLate(date)) return 'border border-transparent text-muted-foreground/60 cursor-default';
 			return period?.first === date
 				? 'border-2 border-foreground text-foreground'
 				: 'border border-transparent text-foreground-alt hover:border-border-input hover:border-dashed';
@@ -293,7 +294,8 @@
 					tabindex={date === stop ? 0 : -1}
 					onfocus={() => (reached = date)}
 					aria-pressed={isDay && selected.includes(date)}
-					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}{booked(date)}"
+					aria-disabled={!isDay && programme.isTooLate(date) ? 'true' : undefined}
+					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable && !programme.isTooLate(date) ? ', ajouter' : ''}{booked(date)}"
 					onpointerdown={(e) => down(date, e)}
 					onpointerenter={() => {
 						hovered = date;

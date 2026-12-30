@@ -484,6 +484,13 @@
       "when": 1798635026865,
       "tag": "0068_waitlist_ended_told_at",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798642682040,
+      "tag": "0069_event_already_held",
+      "breakpoints": true
     }
   ]
 }

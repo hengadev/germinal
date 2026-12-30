@@ -91,7 +91,7 @@
 	});
 
 	// A mention, not a check: an open capacity is a choice.
-	const unlimited = $derived(value.capacity === null && words.venueCapacity == null && !mixed('capacity'));
+	const unlimited = $derived(FACET_FIELDS[facet].includes('capacity') && value.capacity === null && words.venueCapacity == null && !mixed('capacity'));
 
 	const NEW_MENU = '__new__';
 	const NEW_DRINKS = '__new_drinks__';
@@ -334,7 +334,7 @@
 						Séance
 					</button>
 				</div>
-				<SeatingClosings {kind} {dates} />
+				{#if facet === 'seances'}<SeatingClosings {kind} {dates} />{/if}
 				{#if openStart && onsetinfo}
 					{@const start = openStart}
 					{@const info = infoAt(value, start)}

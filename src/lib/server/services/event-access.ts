@@ -25,12 +25,14 @@ export function toAccessEvent(event: {
 	bookingClosesHoursBefore?: number | null;
 	isPortfolio?: boolean | null;
 	lastSeatingStart?: Date | null;
+	alreadyHeld?: boolean;
 }): AccessEvent {
 	return {
 		visibility: event.visibility,
 		bookingWindow: { opensAt: event.bookingOpensAt ?? null, closesHoursBefore: event.bookingClosesHoursBefore ?? null },
 		isPortfolio: event.isPortfolio ?? false,
 		lastSeatingStart: event.lastSeatingStart ?? null,
+		alreadyHeld: event.alreadyHeld ?? false,
 	};
 }
 

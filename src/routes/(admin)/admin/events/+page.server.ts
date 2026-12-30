@@ -128,6 +128,7 @@ export const actions: Actions = {
                 coverMedia: null,
                 media: [],
                 isPortfolio: false,
+                alreadyHeld: isPast,
                 id,
                 visibility: 'draft',
                 isSpotlight: false,
@@ -139,15 +140,14 @@ export const actions: Actions = {
         } else {
             const { createDraftEvent } = await import('#lib/server/services/event-draft.ts');
             try {
-                id = await createDraftEvent({ timeZone: DEFAULT_EVENT_TIME_ZONE, depositType: deposit.type, depositValue: deposit.value });
+                id = await createDraftEvent({ timeZone: DEFAULT_EVENT_TIME_ZONE, depositType: deposit.type, depositValue: deposit.value, alreadyHeld: isPast });
             } catch (error) {
                 logger.error({ err: error }, 'Error creating draft event');
                 return fail(500, { error: 'La création de l’événement a échoué.' });
             }
         }
 
-        // Its real dates come first: they open the Portfolio tab.
-        throw redirect(303, `/admin/events/${id}${isPast ? '#dates-seances' : ''}`);
+        throw redirect(303, `/admin/events/${id}`);
     },
 
     /**

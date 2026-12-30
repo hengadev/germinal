@@ -21,12 +21,19 @@
 	import type { Snippet } from 'svelte';
 	import { Languages } from '@lucide/svelte';
 
-	let { children }: { children: Snippet } = $props();
+	let {
+		children,
+		folded = false,
+	}: {
+		children: Snippet;
+		/** Closed at first even when it is typed by hand: where the French stands in for it. */
+		folded?: boolean;
+	} = $props();
 
 	const englishAuto = getEnglishAuto();
 </script>
 
-<details class="group rounded-lg border border-border-card" open={!englishAuto}>
+<details class="group rounded-lg border border-border-card" open={!englishAuto && !folded}>
 	<summary class="flex items-center gap-2 px-2.5 sm:px-4 py-3 cursor-pointer text-sm font-medium text-foreground-alt hover:text-foreground select-none">
 		<Languages size={16} aria-hidden="true" />
 		Version anglaise

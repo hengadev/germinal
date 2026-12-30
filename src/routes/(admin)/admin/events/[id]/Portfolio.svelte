@@ -29,6 +29,7 @@
 		lastSeatingStart = null,
 		warnings = [],
 		onAltChange,
+		part,
 	}: {
 		event: EditorEvent;
 		/** When the Event's last Seating starts: until then the tab is locked. */
@@ -36,7 +37,11 @@
 		/** The Portfolio list (issue 045): warnings only, never blocking. */
 		warnings?: EventWarning[];
 		onAltChange?: (mediaId: string, alt: { altEn: string | null; altFr: string | null }) => void;
+		/** One of the two alone, on the page of a past Event; left out, the whole tab. */
+		part?: 'recap' | 'photos';
 	} = $props();
+
+	const CARD = 'bg-background rounded-lg border border-border-card p-4 lg:p-8';
 
 	const toast = getToastContext();
 
@@ -139,53 +144,11 @@
 	}
 </script>
 
-{#if !over}
-	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
-		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
-		<p class="text-sm text-foreground-alt">Disponible une fois l’événement terminé.</p>
-		<p class="text-sm text-muted-foreground mt-2">
-			{#if lastSeatingStart}
-				Le récap et les photos de l’événement s’ajoutent après sa dernière séance, prévue le
-				{longDate(lastSeatingStart, event?.timeZone ?? PARIS)}.
-			{:else}
-				Le récap et les photos de l’événement s’ajoutent après sa dernière séance ; renseignez d’abord ses
-				dates dans « Dates & séances ». Pour un événement passé, saisissez ses vraies dates : l’onglet s’ouvre aussitôt.
-			{/if}
-		</p>
-	</div>
-{:else}
-
-<div class="space-y-6">
-	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
-		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
-		<p class="text-sm text-muted-foreground">
-			{#if inPortfolio}
-				Cet événement est dans le Portfolio : sa page publique présente le projet — récap, photos de
-				l’événement, générique, dates et lieu — à la place du texte d’annonce, des séances et des tarifs.
-			{:else}
-				Une fois l’événement dans le Portfolio (à cocher dans le menu Publication, à côté du titre, une fois
-				sa dernière séance commencée), sa page publique présente ce récap et ces photos à la place de l’annonce.
-			{/if}
-		</p>
-
-		{#if warnings.length > 0}
-			<!-- The Portfolio list (issue 045): warnings only, adding to the
-			     Portfolio is never refused for them. -->
-			<div class="mt-5 border-t border-border-card pt-4" aria-label="À vérifier pour le Portfolio">
-				<p class="text-sm font-medium text-foreground mb-2">À vérifier pour le Portfolio</p>
-				<ul class="space-y-1.5 text-sm text-foreground-alt list-disc pl-5">
-					{#each warnings as warning (warning.code)}
-						<li>{warning.message}</li>
-					{/each}
-				</ul>
-			</div>
-		{/if}
-	</div>
-
+{#snippet recapForm()}
 	<!-- Recap -->
-	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+	<div class={part ? '' : CARD}>
 		<form method="POST" action="?/updateEvent" data-editor-form="recap" use:enhance={saveRecap.enhance} class="space-y-6">
-			<div>
+			<div class={part ? 'hidden' : ''}>
 				<h3 class="text-base font-semibold text-foreground mb-1">Récap</h3>
 				<p class="text-xs text-muted-foreground">
 					Ce qui s’est passé, écrit après l’événement. La page du projet s’ouvre sur ce texte ; une ligne
@@ -202,9 +165,12 @@
 					rows="7"
 					class="w-full px-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-y"
 				></textarea>
+				{#if part}
+					<p class="mt-2 text-xs text-muted-foreground">Ce qui s’est passé. Le premier paragraphe est mis en avant sur le site ; une ligne vide les sépare.</p>
+				{/if}
 			</div>
 
-			<EnglishVersion>
+			<EnglishVersion folded={!!part}>
 				<div>
 					<label for="recapEn" class="block text-sm font-medium text-foreground-alt mb-2">Récap (anglais)</label>
 					<textarea
@@ -228,14 +194,16 @@
 			</div>
 		</form>
 	</div>
+{/snippet}
 
+{#snippet photosForm()}
 	<!-- Event Photos -->
-	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+	<div class={part ? '' : CARD}>
 		<form bind:this={photosFormEl} method="POST" action="?/updateEventPhotos" data-editor-form="event-photos" use:enhance={savePhotos.enhance} class="space-y-6">
 			<div>
 				<h3 class="text-base font-semibold text-foreground mb-1">Photos de l’événement</h3>
 				<p class="text-xs text-muted-foreground">
-					Les photos prises pendant l’événement, distinctes des visuels d’annonce. Le texte alternatif de
+					{part ? 'Les photos prises pendant l’événement.' : 'Les photos prises pendant l’événement, distinctes des visuels d’annonce.'} Le texte alternatif de
 					chaque image, en français et en anglais, est enregistré dès qu’un champ est quitté.
 				</p>
 			</div>
@@ -312,7 +280,58 @@
 			</div>
 		</form>
 	</div>
+{/snippet}
+
+{#if part === 'recap'}
+	{@render recapForm()}
+{:else if part === 'photos'}
+	{@render photosForm()}
+{:else if !over}
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
+		<p class="text-sm text-foreground-alt">Disponible une fois l’événement terminé.</p>
+		<p class="text-sm text-muted-foreground mt-2">
+			{#if lastSeatingStart}
+				Le récap et les photos de l’événement s’ajoutent après sa dernière séance, prévue le
+				{longDate(lastSeatingStart, event?.timeZone ?? PARIS)}.
+			{:else}
+				Le récap et les photos de l’événement s’ajoutent après sa dernière séance ; renseignez d’abord ses
+				dates dans « Dates & séances ». Pour un événement passé, saisissez ses vraies dates : l’onglet s’ouvre aussitôt.
+			{/if}
+		</p>
+	</div>
+{:else}
+
+<div class="space-y-6">
+	<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+		<h2 class="text-lg font-semibold text-foreground mb-1">Portfolio</h2>
+		<p class="text-sm text-muted-foreground">
+			{#if inPortfolio}
+				Cet événement est dans le Portfolio : sa page publique présente le projet — récap, photos de
+				l’événement, générique, dates et lieu — à la place du texte d’annonce, des séances et des tarifs.
+			{:else}
+				Une fois l’événement dans le Portfolio (à cocher dans le menu Publication, à côté du titre, une fois
+				sa dernière séance commencée), sa page publique présente ce récap et ces photos à la place de l’annonce.
+			{/if}
+		</p>
+
+		{#if warnings.length > 0}
+			<!-- The Portfolio list (issue 045): warnings only, adding to the
+			     Portfolio is never refused for them. -->
+			<div class="mt-5 border-t border-border-card pt-4" aria-label="À vérifier pour le Portfolio">
+				<p class="text-sm font-medium text-foreground mb-2">À vérifier pour le Portfolio</p>
+				<ul class="space-y-1.5 text-sm text-foreground-alt list-disc pl-5">
+					{#each warnings as warning (warning.code)}
+						<li>{warning.message}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+	</div>
+
+	{@render recapForm()}
+	{@render photosForm()}
 </div>
 {/if}
 
-<DeletePhoto bind:this={deletion} form={photosFormEl} />
+{#if part !== 'recap'}<DeletePhoto bind:this={deletion} form={photosFormEl} />{/if}

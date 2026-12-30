@@ -22,9 +22,13 @@
 	let {
 		event,
 		talents,
+		creditsOnly = false,
 	}: {
 		event: EditorEvent;
 		talents: { id: string; firstName: string; lastName: string }[];
+		/** A past Event: who made it, without the hours nor the conditions of entry
+		 * (not posted, they are left as saved). */
+		creditsOnly?: boolean;
 	} = $props();
 
 	const toast = getToastContext();
@@ -119,7 +123,7 @@
 	const ADD = 'text-sm text-foreground-alt hover:text-foreground font-medium cursor-pointer';
 </script>
 
-<div class="bg-background rounded-lg border border-border-card p-4 lg:p-8">
+<div class={creditsOnly ? '' : 'bg-background rounded-lg border border-border-card p-4 lg:p-8'}>
     <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
         <!-- Collaborators -->
         <div>
@@ -176,6 +180,7 @@
             <input type="hidden" name="collaborators" value={JSON.stringify(writtenCollaborators.map(({ talentId, name, role, roleEn }) => ({ talentId, name, role, roleEn })))} />
         </div>
 
+        {#if !creditsOnly}
         <!-- Timings -->
         <div>
             <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'événement</p>
@@ -212,29 +217,35 @@
             <input type="hidden" name="timings" value={JSON.stringify(writtenTimings.map(({ label, time, labelEn }) => ({ label, time, labelEn })))} />
         </div>
 
+        {/if}
+
         <!-- Event Details -->
         <div class="space-y-4">
-            <h2 class="text-sm font-medium text-foreground-alt">Détails supplémentaires</h2>
+            {#if !creditsOnly}<h2 class="text-sm font-medium text-foreground-alt">Détails supplémentaires</h2>{/if}
             <div>
                 <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par</label>
                 <input id="curatorFr" name="curatorFr" type="text" bind:value={curatorFr} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
             </div>
 
+            {#if !creditsOnly}
             <div>
                 <label for="admissionInfoFr" class="block text-sm font-medium text-foreground-alt mb-2">Conditions d'entrée</label>
                 <input id="admissionInfoFr" name="admissionInfoFr" type="text" bind:value={admissionInfoFr} placeholder="ex: Gratuit, 25 €, membres seulement" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
             </div>
+            {/if}
 
-            <EnglishVersion>
+            <EnglishVersion folded={creditsOnly}>
                 <div>
                     <label for="curatorEn" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par (anglais)</label>
                     <input id="curatorEn" name="curatorEn" type="text" bind:value={curatorEn} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
 
+                {#if !creditsOnly}
                 <div>
                     <label for="admissionInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">Conditions d'entrée (anglais)</label>
                     <input id="admissionInfoEn" name="admissionInfoEn" type="text" bind:value={admissionInfoEn} placeholder="ex: Free, €25, members only" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
+                {/if}
 
                 {#each collaborators.filter((line) => line.role.trim()) as collab (collab.key)}
                     <div>
@@ -242,7 +253,7 @@
                         <input id="{uid}-collaborator-{collab.key}-roleEn" type="text" bind:value={collab.roleEn} class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                     </div>
                 {/each}
-                {#each timings.filter((line) => line.label.trim()) as timing (timing.key)}
+                {#each creditsOnly ? [] : timings.filter((line) => line.label.trim()) as timing (timing.key)}
                     <div>
                         <label for="{uid}-timing-{timing.key}-labelEn" class="block text-sm font-medium text-foreground-alt mb-2">Intitulé « {timing.label.trim()} » (anglais)</label>
                         <input id="{uid}-timing-{timing.key}-labelEn" type="text" bind:value={timing.labelEn} class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />

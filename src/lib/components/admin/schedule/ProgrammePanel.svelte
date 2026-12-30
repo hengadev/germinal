@@ -59,6 +59,16 @@
 	// An Event of dinners only does not open on « Pas de déjeuner ».
 	let open: Kind = $state(untrack(() => KINDS.find((kind) => programme.plan[kind].served) ?? KINDS[0]));
 
+	// The first date has just said what is served: its meal is the one to fill in.
+	let asked = untrack(() => programme.unchosen);
+	$effect(() => {
+		if (!asked || programme.unchosen) return;
+		asked = false;
+		untrack(() => {
+			if (!programme.plan[open].served) open = KINDS.find((kind) => programme.plan[kind].served) ?? open;
+		});
+	});
+
 	const view = (kind: Kind) => (exception ? programme.selection(dates, kind) : null);
 
 	/** On the selected Days: this meal differs from the programme. In the

@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "already_held" boolean DEFAULT false NOT NULL;

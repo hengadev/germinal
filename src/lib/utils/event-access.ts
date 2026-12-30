@@ -55,6 +55,8 @@ export interface AccessEvent {
 	/** Whether the Event has ever taken a Reservation, any status (078).
 	 * Absent: fail closed — a Draft previews as its announcement. */
 	hasReservations?: boolean;
+	/** Created as « Il a déjà eu lieu ». Absent: no. */
+	alreadyHeld?: boolean;
 }
 
 /** What Event access needs to know about a Seating. */
@@ -95,7 +97,11 @@ export function eventAccess(event: AccessEvent, viewer: Viewer, now?: Date): Eve
 				event.isPortfolio === true ||
 				(now !== undefined &&
 					isPortfolioOnly(
-						{ lastSeatingStart: event.lastSeatingStart ?? null, hasReservations: event.hasReservations ?? true },
+						{
+							lastSeatingStart: event.lastSeatingStart ?? null,
+							hasReservations: event.hasReservations ?? true,
+							alreadyHeld: event.alreadyHeld,
+						},
 					now
 				));
 			return { visible: true, view: asProject ? 'portfolio-preview' : 'preview' };
@@ -156,14 +162,19 @@ export function canJoinPortfolio(event: AccessEvent, now: Date): boolean {
  * Whether the Event is a **Portfolio-only Event** (issue 078): an Event
  * with at least one Seating, whose every Seating has started, and that
  * has never taken a Reservation — any status counts, a cancelled one
- * included, and Waitlist entries don't (they live apart). It gets the
- * reduced admin editor and a project preview.
+ * included, and Waitlist entries don't (they live apart). One created as
+ * « Il a déjà eu lieu » is one from the start, before it has any Seating.
+ * It gets the one-page admin editor and a project preview.
  */
 export function isPortfolioOnly(
-	{ lastSeatingStart, hasReservations }: { lastSeatingStart: Date | null; hasReservations: boolean },
+	{
+		lastSeatingStart,
+		hasReservations,
+		alreadyHeld = false,
+	}: { lastSeatingStart: Date | null; hasReservations: boolean; alreadyHeld?: boolean },
 	now: Date
 ): boolean {
-	return !hasReservations && canJoinPortfolio({ visibility: 'public', lastSeatingStart }, now);
+	return !hasReservations && (alreadyHeld || canJoinPortfolio({ visibility: 'public', lastSeatingStart }, now));
 }
 
 /** Why a Seating cannot be booked, in the order the rules are checked. */
