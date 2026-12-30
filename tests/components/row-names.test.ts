@@ -166,7 +166,7 @@ describe('the menu of a row', () => {
 	});
 
 	it.each([
-		['« Staff » of an Event', 'Anna Lambert', 'Retirer de l’événement', 'Retirer du staff', 'Bruno Lambert'],
+		['« Staff » of an Event', 'Anna Lambert', 'Retirer de l’événement', 'Retirer du Staff', 'Bruno Lambert'],
 		['« Tâches » of an Event', 'Dresser les tables', 'Supprimer', 'Supprimer', 'Ouvrir le vin']
 	])('in %s asks before it removes, then goes on to the next row', async (page, name, action, confirm, next) => {
 		PAGES.find(([title]) => title === page)![1]();
