@@ -45,6 +45,12 @@ describe('a payment without an answer', () => {
 		expect(screen.getAllByText('Rien à faire d’ici')).toHaveLength(2);
 	});
 
+	it('says in French that nobody paid in time', () => {
+		draw({ ...payment('refund', 'expired'), status: 'failed', lastError: 'Reservation expired' });
+		expect(screen.getAllByText('La réservation a expiré avant le paiement.')).toHaveLength(2);
+		expect(screen.queryByText(/Reservation expired/)).toBeNull();
+	});
+
 	it('says so when Stripe has answered for all', () => {
 		draw();
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Journal technique des paiements');

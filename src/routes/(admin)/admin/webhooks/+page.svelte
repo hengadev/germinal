@@ -21,6 +21,10 @@
 	};
 	const RESERVATION: Record<string, string> = { pending: 'En attente de paiement', confirmed: 'Confirmée', cancelled: 'Annulée', expired: 'Expirée' };
 
+	/** What the app itself writes, in English, when nobody has paid in time. */
+	const WHY: Record<string, string> = { 'Reservation expired': 'La réservation a expiré avant le paiement.' };
+	const why = ({ lastError }: Payment) => lastError && (WHY[lastError] ?? lastError);
+
 	const amount = (payment: Payment) => formatCurrency(payment.amount, payment.currency, 'fr-FR');
 	const when = (payment: Payment) => dateTime(payment.createdAt, PARIS);
 
@@ -136,7 +140,7 @@
 							</td>
 							<td class="max-w-64 px-3 py-3 break-words xl:px-4">
 								{@render state(payment)}
-								{#if payment.lastError}<p class="mt-1 text-foreground-alt">{payment.lastError}</p>{/if}
+								{#if payment.lastError}<p class="mt-1 text-foreground-alt">{why(payment)}</p>{/if}
 							</td>
 							<td class="px-3 py-3 text-right xl:px-4">{@render retry(payment)}</td>
 						</tr>
@@ -160,7 +164,7 @@
 					values={[
 						{ name: 'Montant', value: amount(payment) },
 						{ name: 'Date', value: when(payment) },
-						...(payment.lastError ? [{ name: 'Erreur', value: payment.lastError, wide: true }] : []),
+						...(payment.lastError ? [{ name: 'Erreur', value: why(payment), wide: true }] : []),
 						{ name: 'Identifiant Stripe', value: stripeId, wide: true }
 					]}
 					{actions}
