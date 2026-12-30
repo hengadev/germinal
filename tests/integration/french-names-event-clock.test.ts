@@ -230,8 +230,9 @@ describe('the Day of a Seating, after its name', () => {
 		// Like the list of Réservations, the Waitlist says the Day and the hour of every meal.
 		expect(waitlist).toContain('Table d’hiver · mer. 11 févr. 2099 · Dîner de 19 h 00 ·');
 		expect(waitlist).not.toContain(name);
-		// The list of Réservations says the Day and hour of every meal, and no name made of them.
-		expect(reservations).toContain('Table d’hiver mer. 11 févr. 2099 · 19 h 00 2 ·');
+		// The list of Réservations says the Day above the meals of that Day, the hour on each line, and no name made of them.
+		expect(reservations).toContain('Mer. 11 février 2099 1 réservation');
+		expect(reservations).toMatch(/19 h 00 ?, Table d’hiver/);
 		expect(reservations).not.toContain(name);
 	});
 
@@ -240,7 +241,7 @@ describe('the Day of a Seating, after its name', () => {
 		const { dashboard, reservations, waitlist } = await pages();
 		expect(dashboard).toContain('Second service · 11 févr. 2099 à 19 h 00');
 		expect(waitlist).toContain('mer. 11 févr. 2099 · Dîner de 19 h 00 (Second service)');
-		expect(reservations).toContain('mer. 11 févr. 2099 · 19 h 00 · Second service');
+		expect(reservations).toMatch(/19 h 00 ?, Table d’hiver · Second service/);
 		// The same bookings, in the Event's own page.
 		expect((await load.event(eventId)).reservations).toMatchObject([{ sessionTitle: 'Second service', titled: true }]);
 	});

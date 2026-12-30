@@ -6,10 +6,11 @@ import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
 import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
-import { wholeHours } from '#lib/utils/french-dates.ts';
+import { hourOf, wholeHours } from '#lib/utils/french-dates.ts';
 import {
 	arrangeReservations,
 	bookedDay,
+	dayGroups,
 	mealTime,
 	pageOf,
 	type ArrangedReservation,
@@ -22,7 +23,11 @@ function arranged(rows: ArrangedReservation[], url: URL, now: Date) {
 	const query: ReservationQuery = { search: given('q'), status: given('status'), seating: given('seating'), sort: given('sort') };
 	const { matched, ...list } = arrangeReservations(rows, query, now);
 	const { rows: shown, page, pageCount } = pageOf(matched, Number(given('page') ?? 1));
-	return { shown, found: matched.length, page, pageCount, ...list };
+	// The days of this page, each with the count of all that matches.
+	const days = dayGroups(matched, list.filters, now);
+	const dayOf = new Map(shown.map((row) => [row.id, days?.keyOf(row) ?? null]));
+	const groups = Object.fromEntries([...new Set(dayOf.values())].flatMap((key) => (key && days ? [[key, days.groups[key]]] : [])));
+	return { shown, dayOf, groups, found: matched.length, page, pageCount, ...list };
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -59,13 +64,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 				giftCardPaidAtDoor: 0
 			};
 		});
-		const { shown, ...list } = arranged(rows, url, now);
+		const { shown, dayOf, ...list } = arranged(rows, url, now);
 		return {
 			...list,
 			reservations: shown.map((row) => {
 				const r = row as (typeof rows)[number];
 				return {
-					...listed(r, now),
+					...listed(r, now, dayOf.get(r.id) ?? null),
 					paymentStatus: r.paymentStatus,
 					balanceSettledAt: null as string | null,
 					arrived: 0
@@ -78,7 +83,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { arrivedByReservation } = await import('#lib/server/services/check-ins.ts');
 
 	const narrow = await reservationsToArrange();
-	const { shown, ...list } = arranged(narrow, url, now);
+	const { shown, dayOf, ...list } = arranged(narrow, url, now);
 	const ids = shown.map((row) => row.id);
 	const [whole, arrived] = await Promise.all([reservationsInOrder(ids), arrivedByReservation(ids)]);
 	const byId = new Map(shown.map((row) => [row.id, row]));
@@ -86,7 +91,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		...list,
 		reservations: whole.map((r: (typeof whole)[number]) => ({
-			...listed({ ...byId.get(r.id)!, ...r }, now),
+			...listed({ ...byId.get(r.id)!, ...r }, now, dayOf.get(r.id) ?? null),
 			paymentStatus: r.payment?.status || (r.giftCardAmount > 0 ? 'gift_card' : 'none'),
 			balanceSettledAt: r.balanceSettledAt?.toISOString() ?? null,
 			arrived: arrived.get(r.id) ?? 0
@@ -116,7 +121,7 @@ interface Listed {
 }
 
 /** What a row and a card show of a Reservation. */
-function listed(r: Listed, now: Date) {
+function listed(r: Listed, now: Date, day: string | null) {
 	return {
 		id: r.id,
 		guestName: shownGuestName(r.guestName),
@@ -135,6 +140,14 @@ function listed(r: Listed, now: Date) {
 		eventTitle: r.eventTitle ?? '',
 		/** « mar. 29 déc. · 19 h 00 · Premier service ». */
 		meal: wholeHours([mealTime(r.startTime, r.timeZone, now), r.seatingTitle].filter(Boolean).join(' · ')),
+		/** « mar. 29 déc. · 19 h 00 », for a row that stands under no day, or under the day of its booking. */
+		mealTime: wholeHours(mealTime(r.startTime, r.timeZone, now)),
+		/** « Premier service », or '' for a Seating without a title of its own. */
+		seatingTitle: r.seatingTitle,
+		/** The day it stands under in the list, or null where the list has none. */
+		day,
+		/** « 19 h 00 », for a row under the day of its meal. */
+		hour: wholeHours(hourOf(r.startTime, r.timeZone)),
 		bookedOn: bookedDay(r.createdAt, now),
 		createdAt: r.createdAt.toISOString()
 	};

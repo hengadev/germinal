@@ -5,7 +5,7 @@
 import { fuzzyFilter } from './fuzzy-search.ts';
 import { reservationSearchable, totalBalanceToCollect, type BalanceSource, type SearchableReservation } from './balance-due.ts';
 import { dayOf } from './event-time.ts';
-import { formatDay, hourOf, PARIS, plain, shortDay } from './french-dates.ts';
+import { capital, formatDay, hourOf, PARIS, plain, shortDay } from './french-dates.ts';
 import { nameOf } from './person-name.ts';
 import { oneOf } from './one-of.ts';
 
@@ -128,6 +128,39 @@ export function arrangeReservations(rows: ArrangedReservation[], query: Reservat
 		/** What the door collects for the chosen Seating, on all that matches. */
 		balance: seating && matched.length > 0 ? { amount: totalBalanceToCollect(matched), currency: matched[0].currency } : null
 	};
+}
+
+export interface DayGroup {
+	/** « Mer. 30 décembre », or « Réservées le 30 décembre ». */
+	label: string;
+	/** How many of all that matches, on every page. */
+	count: number;
+}
+
+/**
+ * The days the list stands under: the day of the meal, on the Event's clock, or the day of the
+ * booking with « Dernières réservations ». A meal that is over is apart from one to come the
+ * same day, as in the order of the list. With a search there are none: the closest come
+ * first, whatever their day.
+ */
+export function dayGroups(matched: ArrangedReservation[], filters: { search: string; sort: string | null }, now = new Date()) {
+	if (filters.search) return null;
+	const booked = filters.sort === 'booked';
+	const dayOfRow = (row: ArrangedReservation) => (booked ? dayOf(row.createdAt, PARIS) : dayOf(row.startTime, row.timeZone));
+	const keyOf = (row: ArrangedReservation) => (booked ? dayOfRow(row) : `${row.endTime > now ? 'next' : 'past'} ${dayOfRow(row)}`);
+	const label = (row: ArrangedReservation) => {
+		const day = dayOfRow(row);
+		const year = day.slice(0, 4) !== dayOf(now, booked ? PARIS : row.timeZone).slice(0, 4) && { year: 'numeric' as const };
+		return booked
+			? `Réservées le ${formatDay(day, { day: 'numeric', month: 'long', ...year })}`
+			: capital(formatDay(day, { weekday: 'short', day: 'numeric', month: 'long', ...year }));
+	};
+	const groups: Record<string, DayGroup> = {};
+	for (const row of matched) {
+		const group = (groups[keyOf(row)] ??= { label: label(row), count: 0 });
+		group.count += 1;
+	}
+	return { keyOf, groups };
 }
 
 /** The page asked for, or the closest one there is. */

@@ -169,8 +169,9 @@ describe('in the admin area', () => {
 			currency: 'EUR', eventTitle: 'Dîner', sessionTitle: 'Dîner', sessionStartTime: '2099-01-22T18:30:00Z', timeZone: 'Europe/Paris', createdAt: '2099-01-01T10:00:00Z',
 		});
 		render(Bookings, { data: { reservations: [booking('a', 'partially_refunded'), booking('b', 'processing'), booking('c', 'none'), booking('d', 'gift_card')], total: 4, found: 4, page: 1, pageCount: 1, balance: null, seatings: { upcoming: [], past: [] }, filters: { search: '', status: '', seating: '', sort: '' } } } as never);
-		// In the table of a computer, and in the card of a phone.
-		for (const label of ['Partiellement remboursé', 'En cours', 'Aucun', 'Carte cadeau']) expect(screen.getAllByText(label)).toHaveLength(2);
+		// At the end of each line. Where nothing unusual happened to the payment, what is left to collect is said instead.
+		const ends = screen.getAllByRole('listitem').map((line) => line.lastElementChild!.lastElementChild!.textContent!.replace(/\s/g, ' ').trim());
+		expect(ends).toEqual(['Partiellement remboursé', 'En cours', 'Reste 10,00 €', 'Reste 10,00 €']);
 	});
 
 });

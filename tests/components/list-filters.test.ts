@@ -95,20 +95,52 @@ describe('Réservations', () => {
 		expect(screen.getByRole('link', { name: 'Télécharger le tableau (pour Excel)' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
 	});
 
-	it('keeps its cards up to 1279 px, the table in its box from there', () => {
-		const row = { id: 'b1', guestName: 'Clémence Rault', quantity: 2, totalAmount: 5000, currency: 'EUR', status: 'confirmed', origin: 'online', paymentStatus: 'none', createdAt: '2026-12-22T10:00:00Z', arrived: 0 };
+	it('writes one line a booking under the day of its meal, the same at every width', () => {
+		const row = (id: string, guestName: string, day: string, more: object = {}) => ({
+			id, guestName, guestEmail: `${id}@example.com`, quantity: 2, totalAmount: 11000, balanceAmount: 0, currency: 'EUR', status: 'confirmed', origin: 'online',
+			paymentStatus: 'succeeded', eventTitle: 'Table d’hiver', mealTime: 'mer. 30 déc. · 19 h 00', hour: '19 h 00', seatingTitle: '', day, bookedOn: '22 déc.', createdAt: '2026-12-22T10:00:00Z', arrived: 0, ...more,
+		});
+		const reservations = [
+			row('b1', 'Karim Benali', 'next 2026-12-30', { quantity: 4, totalAmount: 22000, balanceAmount: 14000, dietaryRequirements: 'Sans gluten', seatingTitle: 'Premier service' }),
+			row('b2', 'Paul Renaud', 'next 2026-12-30', { arrived: 1, origin: 'walk_in' }),
+			row('b3', 'Victor Lang', 'next 2026-12-31', { status: 'cancelled' }),
+			row('b4', 'Omar Haddad', 'past 2026-12-20'),
+		];
+		const groups = {
+			'next 2026-12-30': { label: 'Mer. 30 décembre', count: 7 },
+			'next 2026-12-31': { label: 'Jeu. 31 décembre', count: 1 },
+			'past 2026-12-20': { label: 'Dim. 20 décembre', count: 1 },
+		};
 		goTo('/admin/reservations');
-		render(Reservations, { data: { ...data, found: 1, reservations: [row] } as never });
-		const frame = screen.getByRole('table').parentElement!.parentElement!;
-		expect(frame).toHaveClass('hidden', 'xl:block');
-		expect(frame.nextElementSibling).toHaveClass('xl:hidden');
+		render(Reservations, { data: { ...data, found: 4, reservations, groups } as never });
+		const read = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+
+		expect(screen.queryByRole('table')).toBeNull();
+		const days = screen.getAllByRole('region');
+		expect(days.map((day) => read(within(day).getByRole('heading').parentElement!))).toEqual(['Mer. 30 décembre 7 réservations', 'Jeu. 31 décembre 1 réservation', 'Dim. 20 décembre 1 réservation']);
+		// Said once, where the meals that are over begin.
+		expect(screen.getAllByText('Repas passés')).toHaveLength(1);
+		expect(days[2].previousElementSibling).toHaveTextContent('Repas passés');
+		expect(within(days[0]).getAllByRole('listitem').map(read)).toEqual([
+			'4 personnes Karim Benali Régime b1@example.com 19 h 00, Table d’hiver · Premier service Réservée le 22 déc. 220,00 € Reste 140,00 €',
+			'2 personnes Paul Renaud b2@example.com 19 h 00, Table d’hiver · 1 / 2 arrivées · Walk-in Réservée le 22 déc. 110,00 € Payé',
+		]);
+		expect(read(within(days[1]).getByRole('listitem'))).toContain('110,00 € Annulée');
+		expect(within(days[0]).getByText('Régime').parentElement).toHaveAttribute('title', 'Allergies ou régime : Sans gluten');
+	});
+
+	it('writes no day, and the whole date of each meal, under a search', () => {
+		const found = { id: 'b1', guestName: 'Clémence Rault', guestEmail: null, quantity: 2, totalAmount: 5000, currency: 'EUR', status: 'confirmed', origin: 'online', paymentStatus: 'succeeded', eventTitle: 'Table d’hiver', mealTime: 'mar. 29 déc. · 19 h 00', hour: '19 h 00', day: null, bookedOn: '22 déc.', createdAt: '2026-12-22T10:00:00Z', arrived: 0 };
+		draw('/admin/reservations?q=rault', { search: 'rault' }).rerender({ data: { ...data, found: 1, reservations: [found], groups: {}, filters: { ...data.filters, search: 'rault' } } as never });
+		expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+		expect(screen.getByRole('listitem')).toHaveTextContent('mar. 29 déc. · 19 h 00, Table d’hiver');
 	});
 
 	it('opens a booking from anywhere in its row, and leaves the name to its link', async () => {
 		goTo('/admin/reservations');
 		const row = {
 			id: 'b1', guestName: 'Clémence Rault', guestEmail: 'clemence@example.com', quantity: 2, totalAmount: 5000, currency: 'EUR', status: 'confirmed',
-			origin: 'online', paymentStatus: 'none', eventTitle: 'Table d’hiver', meal: 'mar. 29 déc. · 19 h 00', bookedOn: '22 déc.', createdAt: '2026-12-22T10:00:00Z', arrived: 0,
+			origin: 'online', paymentStatus: 'none', eventTitle: 'Table d’hiver', mealTime: 'mar. 29 déc. · 19 h 00', bookedOn: '22 déc.', createdAt: '2026-12-22T10:00:00Z', arrived: 0,
 		};
 		render(Reservations, { data: { ...data, found: 1, reservations: [row] } as never });
 		for (const name of screen.getAllByRole('link', { name: 'Clémence Rault' })) {
@@ -116,7 +148,7 @@ describe('Réservations', () => {
 			await fireEvent.click(name, { ctrlKey: true });
 		}
 		expect(goto).not.toHaveBeenCalled();
-		await fireEvent.click(within(screen.getByRole('table')).getByText('mar. 29 déc. · 19 h 00'));
+		await fireEvent.click(within(screen.getByRole('listitem')).getByText('mar. 29 déc. · 19 h 00'));
 		expect(goto).toHaveBeenCalledExactlyOnceWith('/admin/reservations/b1');
 	});
 

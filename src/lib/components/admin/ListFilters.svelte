@@ -53,7 +53,7 @@
 			type="button"
 			onclick={() => (open = true)}
 			aria-haspopup="dialog"
-			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border-input bg-background px-4 text-sm font-medium text-foreground lg:hidden"
+			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-muted px-4 text-base text-foreground transition-colors hover:bg-accent lg:hidden"
 		>
 			<SlidersHorizontal size={16} aria-hidden="true" />
 			{active > 0 ? `Filtres (${active})` : 'Filtres'}

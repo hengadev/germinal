@@ -92,7 +92,8 @@ async function load(address = '') {
 }
 
 interface Loaded {
-	reservations: { id: string; guestName: string; meal: string; bookedOn: string }[];
+	reservations: { id: string; guestName: string; meal: string; bookedOn: string; day: string | null; hour: string }[];
+	groups: Record<string, { label: string; count: number }>;
 	seatings: Record<'upcoming' | 'past', { id: string; label: string }[]>;
 	balance: { amount: number; currency: string } | null;
 	total: number;
@@ -138,6 +139,23 @@ describe('the order of the list', () => {
 		const row = (await load()).reservations[1];
 		expect(row.meal.replaceAll('\u00a0', ' ')).toMatch(/^\S+\.? \d{1,2}(er)? \S+( \d{4})? · \d{1,2} h \d{2} · Premier service$/);
 		expect(row.bookedOn).not.toBe('');
+	});
+
+	it('stands each row under the day of its meal, counted on all that matches, and under none with a search', async () => {
+		await meals();
+		const data = await load();
+		const days = data.reservations.map((r) => r.day);
+		// Énard and Zola come to the same meal; the meals that are over are apart.
+		expect(days[1]).toMatch(/^next \d{4}-\d{2}-\d{2}$/);
+		expect(days[2]).toBe(days[1]);
+		expect(data.groups[days[1]!]).toEqual({ label: expect.stringMatching(/^\S+\.\s\d{1,2}(er)?\s\S+(\s\d{4})?$/), count: 2 });
+		expect(days[5]).toMatch(/^past /);
+		expect(data.reservations[1].hour.replaceAll('\u00a0', ' ')).toMatch(/^\d{1,2} h \d{2}$/);
+
+		const found = await load('?q=zola');
+		expect(found.reservations.length).toBeGreaterThan(0);
+		expect(found.reservations.every((r) => r.day === null)).toBe(true);
+		expect(found.groups).toEqual({});
 	});
 
 	it('lists the Seatings to come first, the past ones apart, each with its date', async () => {
