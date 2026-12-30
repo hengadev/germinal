@@ -35,6 +35,13 @@ describe('the card of an alert of À traiter', () => {
 		expect(within(card).getByRole('link', { name: LONG })).toHaveAttribute('href', '/admin/reservations/r1');
 		expect(within(card).getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', '/admin/reservations/r1');
 	});
+
+	it('is one per dispute, when a payment is disputed twice', () => {
+		const dispute = (id: string, amount: number) => ({ ...alert, kind: 'dispute_open', amount, detail: 'Fraude', stripeSays: null, href: `https://dashboard.stripe.com/disputes/${id}` });
+		render(ToDo, { data: { alerts: [dispute('dp_1', 4000), dispute('dp_2', 2500)], emails: [] } as never });
+		const cards = screen.getAllByRole('article', { name: LONG });
+		expect(cards.map((card) => pairs(card)[0])).toEqual([['Montant', '40,00 €'], ['Montant', '25,00 €']]);
+	});
 });
 
 describe('the card of a gift card', () => {

@@ -53,6 +53,7 @@
 		}
 	];
 
+	// Told apart by their address: a Payment disputed twice gives two lines to one Reservation.
 	const alertsOf = (kind: Alert['kind']) => data.alerts.filter((alert) => alert.kind === kind);
 	const knownKinds = new Set(groups.map((g) => g.kind));
 
@@ -143,7 +144,7 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each alerts as alert (alert.reservationId)}
+								{#each alerts as alert (alert.href)}
 									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}">
 										<td class="px-4 py-3 font-semibold whitespace-nowrap">
 											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
@@ -167,7 +168,7 @@
 						</table>
 					</SlidingBox>
 					<div class="space-y-3 xl:hidden">
-						{#each alerts as alert (alert.reservationId)}
+						{#each alerts as alert (alert.href)}
 							{@const red = alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}
 							{#snippet amount()}
 								<span class={red}>{formatCurrency(alert.amount, alert.currency, 'fr-FR')}</span>
@@ -200,7 +201,7 @@
 		{/each}
 
 		<!-- Safety net for kinds the page doesn't describe yet (later issues). -->
-		{#each data.alerts.filter((alert) => !knownKinds.has(alert.kind)) as alert (alert.reservationId)}
+		{#each data.alerts.filter((alert) => !knownKinds.has(alert.kind)) as alert (alert.href)}
 			<p class="text-sm text-foreground-alt">
 				<a href={alert.href} class="underline">{alert.guestName}</a> — {alert.detail}
 			</p>
