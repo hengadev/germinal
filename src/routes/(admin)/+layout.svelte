@@ -163,7 +163,7 @@
     <!-- Beside the page on a computer -->
     <AdminSidebar {data} {siteClosed} />
 
-    <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. In an
+    <!-- Above the page on a phone or a tablet. The menu is in the sidebar too; the theme, in the menu of its account. In an
          Event, its name takes the place: a phone has no height for both. -->
     <header class="{inEvent ? 'hidden' : 'lg:hidden'} flex-shrink-0 bg-background border-b border-border-card z-40">
         <div class="flex items-center justify-between px-4 py-3">

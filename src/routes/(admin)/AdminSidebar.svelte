@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
     import { page } from "$app/state";
     import { DropdownMenu } from "bits-ui";
 
-    import { ExternalLink, KeyRound, LogOut, EllipsisVertical } from "@lucide/svelte";
+    import { ExternalLink, KeyRound, LogOut, EllipsisVertical, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "@lucide/svelte";
     import { ADMIN_NAV_GROUPS, isAdminNavActive } from "./admin-nav";
     import NavBadge from "./NavBadge.svelte";
-    import ThemeToggle from "#lib/components/admin/ThemeToggle.svelte";
+    import { adminDarkMode } from "#lib/stores/adminDarkMode.svelte.ts";
     import AppName from "#lib/components/AppName.svelte";
     import SiteClosed from "#lib/components/admin/SiteClosed.svelte";
 
@@ -35,10 +35,19 @@
         isCollapsed = localStorage.getItem(COLLAPSED_KEY) === "true";
     });
 
-    function toggleSidebar() {
+    // The button that folds the menu, or the « G » that opens it again: one of the two is drawn.
+    let fold = $state<HTMLButtonElement | null>(null);
+
+    async function toggleSidebar() {
+        const held = document.activeElement === fold;
         isCollapsed = !isCollapsed;
         localStorage.setItem(COLLAPSED_KEY, String(isCollapsed));
+        // The button pressed is gone: the keyboard goes on from the one in its place.
+        await tick();
+        if (held) fold?.focus();
     }
+
+    const isDark = $derived(adminDarkMode.get());
 
     // Collapsed, the badge is the only text left: the name carries it for a screen reader.
     const linkName = (label: string, badge: number | null) =>
@@ -64,63 +73,42 @@
 
 <!-- Desktop Sidebar Navigation -->
 <aside
-    class="ink-panel z-30 hidden lg:flex lg:flex-col shrink-0 rounded-[2rem] bg-background sticky top-4 m-4 mr-0 h-[calc(100vh-2rem)] transition-all duration-300 {isCollapsed
+    class="ink-panel hidden lg:flex lg:flex-col shrink-0 rounded-[2rem] bg-background sticky top-4 m-4 mr-0 h-[calc(100vh-2rem)] transition-all duration-300 {isCollapsed
  ? 'lg:w-20'
  : 'lg:w-64'}"
  aria-label="Menu principal"
 >
- <!-- Collapse Toggle Button: half on the page, in its colours. The panel is above the page for it. -->
- <button
- onclick={toggleSidebar}
- class="absolute -right-4 bottom-24 z-10 w-8 h-8 rounded-full bg-white text-neutral-900 hover:bg-neutral-100 dark:bg-neutral-800 dark:text-white dark:hover:bg-neutral-700 flex items-center justify-center transition-all duration-200 border border-black/15 dark:border-white/20 shadow-mini"
- aria-label={isCollapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
- title={isCollapsed ? "Agrandir la barre latérale" : "Réduire la barre latérale"}
- >
- {#if isCollapsed}
- <svg
- xmlns="http://www.w3.org/2000/svg"
- width="16"
- height="16"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- stroke-width="2"
- stroke-linecap="round"
- stroke-linejoin="round"
- >
- <polyline points="9 18 15 12 9 6"></polyline>
- </svg>
- {:else}
- <svg
- xmlns="http://www.w3.org/2000/svg"
- width="16"
- height="16"
- viewBox="0 0 24 24"
- fill="none"
- stroke="currentColor"
- stroke-width="2"
- stroke-linecap="round"
- stroke-linejoin="round"
- >
- <polyline points="15 18 9 12 15 6"></polyline>
- </svg>
- {/if}
- </button>
-
- <!-- Sidebar Header -->
- <div
- class="flex items-center justify-between pt-6 pb-3 {isCollapsed
- ? 'px-3'
- : 'px-6'}"
- >
- {#if !isCollapsed}
- <AppName app="admin" />
-            <ThemeToggle />
+    <!-- The name, and beside it the button that folds the menu. Folded, the « G » opens it again. -->
+    <div class="flex items-center justify-between pt-6 pb-3 {isCollapsed ? 'px-3' : 'pl-6 pr-4'}">
+        {#if !isCollapsed}
+            <AppName app="admin" />
+            <button
+                type="button"
+                bind:this={fold}
+                onclick={toggleSidebar}
+                class="flex size-10 shrink-0 items-center justify-center rounded-full text-foreground-alt transition-colors hover:bg-surface-hover hover:text-foreground"
+                aria-label="Réduire la barre latérale"
+                title="Réduire la barre latérale"
+            >
+                <PanelLeftClose size={19} strokeWidth={1.5} aria-hidden="true" />
+            </button>
         {:else}
-            <div class="mx-auto flex flex-col items-center gap-2">
-                <span class="text-lg font-bold text-foreground">G</span>
-                <ThemeToggle />
-            </div>
+            <button
+                type="button"
+                bind:this={fold}
+                onclick={toggleSidebar}
+                class="group/fold relative mx-auto flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface-hover"
+                aria-label="Agrandir la barre latérale"
+                title="Agrandir la barre latérale"
+            >
+                <span class="font-serif text-2xl leading-none transition-opacity group-hover/fold:opacity-0 group-focus-visible/fold:opacity-0" aria-hidden="true">G</span>
+                <PanelLeftOpen
+                    size={19}
+                    strokeWidth={1.5}
+                    class="absolute opacity-0 transition-opacity group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100"
+                    aria-hidden="true"
+                />
+            </button>
         {/if}
     </div>
 
@@ -252,6 +240,16 @@
                                     <span>Changer le mot de passe</span>
                                 </a>
                             {/snippet}
+                        </DropdownMenu.Item>
+                        <!-- As in Staff: the theme is chosen here, and the menu stays open to see it. -->
+                        <DropdownMenu.Item class={PLAIN} closeOnSelect={false} onSelect={() => adminDarkMode.toggle()}>
+                            {#if isDark}
+                                <Sun size={15} aria-hidden="true" />
+                                <span>Mode clair</span>
+                            {:else}
+                                <Moon size={15} aria-hidden="true" />
+                                <span>Mode sombre</span>
+                            {/if}
                         </DropdownMenu.Item>
                         <DropdownMenu.Separator class="my-1 border-t border-border-card" />
                         <DropdownMenu.Item

@@ -60,6 +60,7 @@ describe('the menu of the account, by keyboard', () => {
 			'Voir le site',
 			'Portail Staff',
 			'Changer le mot de passe',
+			'Mode sombre',
 			'Déconnexion'
 		]);
 		expect(menuItem('Voir le site')).toHaveAttribute('target', '_blank');
