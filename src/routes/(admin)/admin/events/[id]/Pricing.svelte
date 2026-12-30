@@ -278,9 +278,9 @@
 <div aria-live="polite">
 	{#if shownBlocking}
 		{@const field = shownBlocking}
-		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+		<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
 			<p><span class="font-medium">Non enregistré :</span> {field.message}</p>
-			<button type="button" onclick={() => focusField(field.id)} class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer">
+			<button type="button" onclick={() => focusField(field.id)} class="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200 transition-colors cursor-pointer">
 				Corriger
 			</button>
 		</div>

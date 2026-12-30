@@ -66,7 +66,7 @@
 			<div class="w-full lg:order-last lg:mt-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 p-5">
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex items-center gap-3">
-						<AlertTriangle size={18} class="shrink-0 text-red-600 dark:text-red-400" />
+						<AlertTriangle size={18} class="shrink-0 text-red-700 dark:text-red-400" />
 						<p class="text-sm font-medium text-foreground">
 							{#if data.moneyAlerts}
 								{#if reservationsToHandle > 0}
@@ -177,7 +177,7 @@
 				</div>
 				<a
 					href="/admin/reservations"
-					class="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
+					class="inline-flex items-center gap-1.5 text-xs text-foreground-alt hover:text-foreground transition-colors font-medium"
 				>
 					Voir tout
 					<ArrowRight size={12} />
@@ -229,7 +229,7 @@
 				</div>
 				<a
 					href="/admin/events"
-					class="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
+					class="inline-flex items-center gap-1.5 text-xs text-foreground-alt hover:text-foreground transition-colors font-medium"
 				>
 					Voir tout
 					<ArrowRight size={12} />

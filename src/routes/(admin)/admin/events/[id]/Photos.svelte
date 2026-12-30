@@ -185,7 +185,7 @@
 					<button
 						type="button"
 						onclick={handleVideoRemove}
-						class="mt-2 px-4 py-2 text-sm font-medium text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
+						class="mt-2 px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
 					>
 						Retirer la vidéo
 					</button>

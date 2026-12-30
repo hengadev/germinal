@@ -219,7 +219,7 @@
 
 {#snippet mark(field: Field)}
 	{#if base && overridden(field)}
-		<span class="ml-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
+		<span class="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
 			<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 			personnalisé
 		</span>
@@ -227,7 +227,7 @@
 			<button
 				type="button"
 				onclick={() => onreset(field)}
-				class="ml-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+				class="ml-2 inline-flex items-center gap-1 text-xs text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 				title="Revenir au programme : {inherited(field)}"
 			>
 				<RotateCcw size={11} aria-hidden="true" />
@@ -235,7 +235,7 @@
 			</button>
 		{/if}
 	{:else if base && mixed(field)}
-		<span class="ml-1.5 text-[11px] text-muted-foreground">valeurs différentes selon les jours</span>
+		<span class="ml-1.5 text-xs text-muted-foreground">valeurs différentes selon les jours</span>
 	{/if}
 {/snippet}
 
@@ -299,11 +299,11 @@
 									aria-label="Titre, description et badge de la séance de {plain(frClock(start))}"
 									title="Titre, description, badge"
 									class="inline-flex items-center gap-1 px-1.5 py-1.5 text-xs cursor-pointer {isBlankInfo(info)
-										? 'text-muted-foreground hover:text-foreground'
+										? 'text-foreground-alt hover:text-foreground'
 										: 'text-foreground font-medium'}"
 								>
 									{#if info.badge !== 'none'}
-										<span class="rounded bg-foreground px-1 py-0.5 text-[10px] uppercase tracking-wide text-background">{BADGE_LABEL[info.badge]}</span>
+										<span class="rounded bg-foreground px-1 py-0.5 text-xs uppercase tracking-wide text-background">{BADGE_LABEL[info.badge]}</span>
 									{:else if info.titleFr || info.descriptionFr}
 										<span class="max-w-24 truncate">{info.titleFr || 'Description'}</span>
 									{:else}
@@ -315,7 +315,7 @@
 								type="button"
 								onclick={() => removeStart(start)}
 								aria-label="Retirer la séance de {plain(frClock(start))}"
-								class="px-2 py-1.5 text-muted-foreground hover:text-red-600 cursor-pointer"
+								class="px-2 py-1.5 text-foreground-alt hover:text-red-600 dark:hover:text-red-300 cursor-pointer"
 							>
 								<X size={14} />
 							</button>
@@ -344,19 +344,19 @@
 							<p class="text-sm font-semibold text-foreground">
 								Séance de {frClock(start)}
 								{#if infoDiffers(start)}
-									<span class="ml-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
+									<span class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
 										<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>personnalisée
 									</span>
 									<button
 										type="button"
 										onclick={() => base && onsetinfo(start, infoAt(base, start))}
-										class="ml-2 inline-flex items-center gap-1 text-[11px] font-normal text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+										class="ml-2 inline-flex items-center gap-1 text-xs font-normal text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 									>
 										<RotateCcw size={11} aria-hidden="true" /> comme le programme
 									</button>
 								{/if}
 							</p>
-							<button type="button" onclick={() => (openStart = null)} aria-label="Fermer" class="p-1 -m-1 rounded text-muted-foreground hover:text-foreground cursor-pointer">
+							<button type="button" onclick={() => (openStart = null)} aria-label="Fermer" class="p-1 -m-1 rounded text-foreground-alt hover:text-foreground cursor-pointer">
 								<X size={16} />
 							</button>
 						</div>
@@ -372,7 +372,7 @@
 								<button
 									type="button"
 									onclick={() => setTitle(start, { titleFr: '', titleEn: '' })}
-									class="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
+									class="mt-1 inline-flex items-center gap-1 text-xs text-foreground-alt hover:text-foreground underline-offset-2 hover:underline cursor-pointer"
 								>
 									<RotateCcw size={11} aria-hidden="true" /> Revenir au nom automatique
 								</button>

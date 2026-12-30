@@ -136,6 +136,7 @@
 	aria-label={label}
 	aria-modal={isOpen}
 	aria-hidden={!isOpen}
+	inert={!isOpen}
 	tabindex="-1"
 	onkeydown={handleKeydown}
 >

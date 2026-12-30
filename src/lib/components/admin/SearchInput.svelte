@@ -54,11 +54,11 @@
 				input?.focus();
 			}}
 			aria-label="Effacer la recherche"
-			class="absolute right-1 top-1/2 -translate-y-1/2 size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+			class="absolute right-1 top-1/2 -translate-y-1/2 size-7 inline-flex items-center justify-center rounded-md text-foreground-alt hover:text-foreground hover:bg-muted cursor-pointer"
 		>
 			<X size={14} />
 		</button>
 	{:else}
-		<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-[11px] text-muted-foreground" aria-hidden="true">/</kbd>
+		<kbd class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:inline-flex h-5 items-center rounded border border-border-input px-1.5 text-xs text-muted-foreground" aria-hidden="true">/</kbd>
 	{/if}
 </div>

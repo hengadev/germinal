@@ -177,7 +177,7 @@
 <div bind:this={wrapperEl} id={idPrefix} tabindex="-1" class="space-y-4 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 rounded-lg">
 	<div>
 		<span class="block text-sm font-medium text-foreground-alt mb-1">
-			Jours de l'événement <span class="text-red-500">*</span>
+			Jours de l'événement <span class="text-red-700 dark:text-red-300">*</span>
 		</span>
 		<p class="text-xs text-muted-foreground">
 			Sélectionnez chaque date où l'événement a lieu — des dates non consécutives sont permises.
@@ -327,7 +327,7 @@
 							<button
 								type="button"
 								onclick={() => toggleDay(day.date)}
-								class="text-sm text-red-600 hover:text-red-700 font-medium cursor-pointer"
+								class="text-sm text-red-700 dark:text-red-300 hover:text-red-700 dark:hover:text-red-300 font-medium cursor-pointer"
 							>
 								Retirer
 							</button>

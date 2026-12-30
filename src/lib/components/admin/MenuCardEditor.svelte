@@ -81,10 +81,10 @@
 
 	// Inputs that read as the printed card until touched.
 	const BARE =
-		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60';
-	const LABEL = `${BARE} text-[11px] uppercase tracking-[0.2em] text-muted-foreground`;
+		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground';
+	const LABEL = `${BARE} text-xs uppercase tracking-[0.2em] text-muted-foreground`;
 	const TOOL =
-		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
+		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-xs text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
 </script>
 
 <datalist id="menu-course-labels">
@@ -202,7 +202,7 @@
 									onclick={() => (dish.alternative = !dish.alternative)}
 									aria-pressed={dish.alternative}
 									title={dish.alternative ? 'Servi en même temps que le plat précédent' : 'Servi à la place du plat précédent (« ou »)'}
-									class="absolute left-0 top-1/2 -translate-y-1/2 h-9 px-1 font-serif text-sm italic cursor-pointer {dish.alternative ? 'text-foreground' : 'text-muted-foreground/40 hover:text-muted-foreground'}"
+									class="absolute left-0 top-1/2 -translate-y-1/2 h-9 px-1 font-serif text-sm italic cursor-pointer {dish.alternative ? 'text-foreground font-semibold underline underline-offset-4' : 'text-foreground-alt hover:text-foreground'}"
 								>
 									{english ? 'or' : 'ou'}
 								</button>
@@ -212,7 +212,7 @@
 									type="button"
 									onclick={() => course.dishes.splice(d, 1)}
 									aria-label="Retirer le plat {d + 1} de l’étape {i + 1}"
-									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-red-600 hover:bg-muted cursor-pointer"
+									class="absolute right-0 top-1/2 -translate-y-1/2 size-9 inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:bg-muted cursor-pointer"
 								>
 									<X size={14} />
 								</button>
@@ -242,7 +242,7 @@
 									bind:value={dish.noteEn}
 									placeholder={dish.noteFr || 'Note (optional)'}
 									aria-label="Note du « ou » du plat {d + 1} de l’étape {i + 1} (anglais)"
-									class="{BARE} text-[10px] uppercase tracking-[0.15em] text-muted-foreground"
+									class="{BARE} text-xs uppercase tracking-[0.15em] text-muted-foreground"
 								/>
 							{:else}
 								<input
@@ -250,7 +250,7 @@
 									bind:value={dish.noteFr}
 									placeholder="Une note ? Options sans gluten…"
 									aria-label="Note du « ou » du plat {d + 1} de l’étape {i + 1}"
-									class="{BARE} text-[10px] uppercase tracking-[0.15em] text-muted-foreground"
+									class="{BARE} text-xs uppercase tracking-[0.15em] text-muted-foreground"
 								/>
 							{/if}
 						{/if}
@@ -259,7 +259,7 @@
 						type="button"
 						onclick={() => addDish(course.key)}
 						disabled={course.dishes.length >= MAX_COURSE_DISHES}
-						class="mx-auto block min-h-9 px-4 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground cursor-pointer"
+						class="mx-auto block min-h-9 px-4 text-xs text-foreground-alt hover:text-foreground disabled:opacity-30 disabled:hover:text-foreground-alt cursor-pointer"
 						style="font-family: var(--font-sans)"
 					>
 						+ Ajouter un plat
@@ -268,7 +268,7 @@
 			{/each}
 		</ol>
 		{#if m.courses.length === 0}
-			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
+			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-foreground-alt hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
 				+ Ajouter une étape
 			</button>
 		{/if}
@@ -290,7 +290,7 @@
 		<button type="button" class={TOOL} disabled={at === -1 || at === m.courses.length - 1} onclick={() => move(at + 1)}><ArrowDown size={18} aria-hidden="true" />Descendre</button>
 		<button type="button" class={TOOL} disabled={at === -1 || m.courses[at].dishes.length >= MAX_COURSE_DISHES} onclick={() => addDish(m.courses[at].key)}><Plus size={18} aria-hidden="true" />Plat</button>
 		<button type="button" class={TOOL} disabled={m.courses.length >= MAX_MENU_COURSES} onclick={insert}><Plus size={18} aria-hidden="true" />Étape</button>
-		<button type="button" class="{TOOL} text-red-600" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
+		<button type="button" class="{TOOL} text-red-700 dark:text-red-300" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
 	</div>
 
 	<p class="border-t border-border-card pt-3 text-sm text-muted-foreground">

@@ -48,9 +48,9 @@
 	function statusBadge(status: string) {
 		switch (status) {
 			case 'done':
-				return { class: 'bg-green-100 text-green-800', icon: CheckCircle2 };
+				return { class: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300', icon: CheckCircle2 };
 			case 'in_progress':
-				return { class: 'bg-blue-100 text-blue-800', icon: Clock };
+				return { class: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300', icon: Clock };
 			default:
 				return { class: 'bg-muted text-foreground-alt', icon: Circle };
 		}

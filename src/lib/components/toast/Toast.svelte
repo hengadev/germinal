@@ -11,9 +11,9 @@
 	const toastState = getToastContext();
 
 	const iconConfig = {
-		success: { icon: Check, color: "text-green-600 dark:text-green-400", bgColor: "bg-green-50 dark:bg-green-950", borderColor: "border-green-200 dark:border-green-800" },
-		error: { icon: XCircle, color: "text-red-600 dark:text-red-400", bgColor: "bg-red-50 dark:bg-red-950", borderColor: "border-red-200 dark:border-red-800" },
-		warning: { icon: AlertTriangle, color: "text-orange-600 dark:text-orange-400", bgColor: "bg-orange-50 dark:bg-orange-950", borderColor: "border-orange-200 dark:border-orange-800" },
+		success: { icon: Check, color: "text-green-700 dark:text-green-400", bgColor: "bg-green-50 dark:bg-green-950", borderColor: "border-green-200 dark:border-green-800" },
+		error: { icon: XCircle, color: "text-red-700 dark:text-red-400", bgColor: "bg-red-50 dark:bg-red-950", borderColor: "border-red-200 dark:border-red-800" },
+		warning: { icon: AlertTriangle, color: "text-orange-700 dark:text-orange-400", bgColor: "bg-orange-50 dark:bg-orange-950", borderColor: "border-orange-200 dark:border-orange-800" },
 		info: { icon: InfoIcon, color: "text-blue-600 dark:text-blue-400", bgColor: "bg-blue-50 dark:bg-blue-950", borderColor: "border-blue-200 dark:border-blue-800" }
 	};
 
@@ -59,7 +59,7 @@
 	<button
 		type="button"
 		onclick={() => toastState.remove(toast.id)}
-		class="-m-[9px] inline-flex size-11 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+		class="-m-[9px] inline-flex size-11 flex-shrink-0 items-center justify-center rounded text-foreground-alt transition-colors hover:bg-black/5 dark:hover:bg-white/10"
 		aria-label="Fermer"
 	>
 		<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

@@ -888,8 +888,8 @@
 			{#if menus.length === 0}
 				<Plus size={14} aria-hidden="true" /> Créer un menu
 			{:else}
-				<UtensilsCrossed size={14} class="text-muted-foreground" aria-hidden="true" />
-				Menus <span class="text-muted-foreground tabular-nums">· {menus.length}</span>
+				<UtensilsCrossed size={14} class="text-foreground-alt" aria-hidden="true" />
+				Menus <span class="text-foreground-alt tabular-nums">· {menus.length}</span>
 			{/if}
 		</button>
 
@@ -897,8 +897,8 @@
 			{#if drinkCards.length === 0}
 				<Plus size={14} aria-hidden="true" /> Créer une carte des boissons
 			{:else}
-				<GlassWater size={14} class="text-muted-foreground" aria-hidden="true" />
-				Boissons <span class="text-muted-foreground tabular-nums">· {drinkCards.length}</span>
+				<GlassWater size={14} class="text-foreground-alt" aria-hidden="true" />
+				Boissons <span class="text-foreground-alt tabular-nums">· {drinkCards.length}</span>
 			{/if}
 		</button>
 
@@ -906,14 +906,14 @@
 		{#if deposit.way === 'deposit'}
 		<button type="button" onclick={() => (depositOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm whitespace-nowrap rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={depositRule ? depositSummary : undefined}>
 			Acompte
-			<span class="tabular-nums {depositRule ? 'text-muted-foreground' : 'text-amber-700'}">· {depositShort}</span>
+			<span class="tabular-nums {depositRule ? 'text-foreground-alt' : 'text-amber-700 dark:text-amber-300'}">· {depositShort}</span>
 		</button>
 		{/if}
 
 		{#if deposit.way !== 'on_site'}
 		<button type="button" onclick={() => (refundOpen = true)} class="inline-flex items-center gap-2 h-9 px-3 text-sm rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={refundPreview?.fr || undefined}>
 			Remboursement
-			<span class={refundPreview ? 'text-muted-foreground' : 'text-amber-700'}>· {refundShort}</span>
+			<span class={refundPreview ? 'text-foreground-alt' : 'text-amber-700 dark:text-amber-300'}>· {refundShort}</span>
 		</button>
 		{/if}
 		{/if}
@@ -937,7 +937,7 @@
 				<button
 					type="button"
 					onclick={askRemoveMenu}
-					class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 bg-background text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+					class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 dark:border-red-800 bg-background text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 transition-colors cursor-pointer"
 				>
 					<Trash2 size={16} aria-hidden="true" /> Supprimer ce menu
 				</button>
@@ -962,7 +962,7 @@
 				<button
 					type="button"
 					onclick={askRemoveDrinkCard}
-					class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 bg-background text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+					class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-red-300 dark:border-red-800 bg-background text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 transition-colors cursor-pointer"
 				>
 					<Trash2 size={16} aria-hidden="true" /> Supprimer cette carte
 				</button>
@@ -1197,7 +1197,7 @@
 									disabled={refund.tiers.length === 1}
 									aria-label="Supprimer ce palier"
 									title={refund.tiers.length === 1 ? 'Il faut au moins un palier.' : 'Supprimer ce palier'}
-									class="mb-0.5 inline-flex items-center justify-center size-8 rounded-md text-red-600 hover:bg-red-50 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
+									class="mb-0.5 inline-flex items-center justify-center size-8 rounded-md text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 disabled:text-muted-foreground disabled:hover:bg-transparent disabled:cursor-not-allowed"
 								>
 									<Trash2 size={16} />
 								</button>
@@ -1250,7 +1250,7 @@
 			<div class="border-t border-border-card pt-3" aria-live="polite">
 				<p class="text-xs font-medium text-foreground-alt mb-1">Ce que verront les convives</p>
 				{#if !refundPreview}
-					<p class="text-sm text-amber-700">Complétez les paliers pour voir l’aperçu.</p>
+					<p class="text-sm text-amber-700 dark:text-amber-300">Complétez les paliers pour voir l’aperçu.</p>
 				{:else if !refundPreview.fr && !refundPreview.en}
 					<p class="text-sm text-muted-foreground">Rien ne sera affiché.</p>
 				{:else}
@@ -1329,15 +1329,15 @@
 						{/if}
 
 						{#if blank && seatingCount > 0}
-							<p class="flex items-center gap-1.5 text-xs text-amber-700">
+							<p class="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
 								<AlertTriangle size={14} class="shrink-0" />
 								Prix non défini : les séances de ce repas ne peuvent pas être réservées.
 							</p>
 						{/if}
 
 						{#if service.legacySeatings.length > 0}
-							<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 space-y-2">
-								<p class="text-xs text-amber-800">
+							<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 px-3 py-2 space-y-2">
+								<p class="text-xs text-amber-800 dark:text-amber-300">
 									{service.legacySeatings.length > 1 ? 'Ces séances ont gardé' : 'Cette séance a gardé'} le tarif
 									qu’elle{service.legacySeatings.length > 1 ? 's avaient' : ' avait'} avant la mise en place des
 									prix par repas :
@@ -1345,7 +1345,7 @@
 										.map((seating) => `${clockText(seating.start)} (${formatCurrency(seating.priceAmount, seating.currency, 'fr-FR')})`)
 										.join(', ')}.
 								</p>
-								<label class="flex items-center gap-2 text-xs text-amber-900">
+								<label class="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
 									<input type="checkbox" bind:checked={service.clearLegacyPrices} class="size-4" />
 									Appliquer le prix du repas à {service.legacySeatings.length > 1 ? 'ces séances' : 'cette séance'}
 								</label>

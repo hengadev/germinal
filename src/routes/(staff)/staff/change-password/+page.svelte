@@ -45,7 +45,7 @@
 		>
 			<button
 				type="submit"
-				class="w-full py-3 px-4 text-sm text-red-600 border border-border-card rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
+				class="w-full py-3 px-4 text-sm text-red-700 dark:text-red-300 border border-border-card rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
 			>
 				Se déconnecter
 			</button>

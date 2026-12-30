@@ -154,7 +154,7 @@
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 					<div>
 						<label for="firstName" class="block text-sm font-medium text-foreground-alt mb-2">
-							Prénom <span class="text-red-500">*</span>
+							Prénom <span class="text-red-700 dark:text-red-300">*</span>
 						</label>
 						<div class="relative">
 							<User
@@ -176,7 +176,7 @@
 
 					<div>
 						<label for="lastName" class="block text-sm font-medium text-foreground-alt mb-2">
-							Nom <span class="text-red-500">*</span>
+							Nom <span class="text-red-700 dark:text-red-300">*</span>
 						</label>
 						<div class="relative">
 							<User
@@ -200,7 +200,7 @@
 				<!-- Role (French) -->
 				<div>
 					<label for="roleFr" class="block text-sm font-medium text-foreground-alt mb-2">
-						Rôle <span class="text-red-500">*</span>
+						Rôle <span class="text-red-700 dark:text-red-300">*</span>
 					</label>
 					<div class="relative">
 						<Briefcase
@@ -223,7 +223,7 @@
 				<!-- Bio (French) -->
 				<div>
 					<label for="bioFr" class="block text-sm font-medium text-foreground-alt mb-2">
-						Bio <span class="text-red-500">*</span>
+						Bio <span class="text-red-700 dark:text-red-300">*</span>
 					</label>
 					<div class="relative">
 						<FileText
@@ -340,7 +340,7 @@
 								<button
 									type="button"
 									onclick={() => specializationsFr = specializationsFr.filter((_, idx) => idx !== i)}
-									class="px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+									class="px-3 py-2 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition-colors"
 								>
 									Supprimer
 								</button>
@@ -365,7 +365,7 @@
 					<!-- Role (English) -->
 					<div>
 						<label for="roleEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Rôle (Anglais) {#if !englishAuto}<span class="text-red-500">*</span>{/if}
+							Rôle (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 						</label>
 						<div class="relative">
 							<Briefcase
@@ -388,7 +388,7 @@
 					<!-- Bio (English) -->
 					<div>
 						<label for="bioEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Bio (Anglais) {#if !englishAuto}<span class="text-red-500">*</span>{/if}
+							Bio (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 						</label>
 						<div class="relative">
 							<FileText
@@ -442,7 +442,7 @@
 									<button
 										type="button"
 										onclick={() => specializationsEn = specializationsEn.filter((_, idx) => idx !== i)}
-										class="px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+										class="px-3 py-2 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950 rounded-lg transition-colors"
 									>
 										Supprimer
 									</button>

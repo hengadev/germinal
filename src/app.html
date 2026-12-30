@@ -38,7 +38,12 @@
 				// every page load.
 				document.documentElement.classList.add('no-launch');
 			}
-			if (localStorage.getItem('admin-dark-mode') === 'true') {
+			// The dark theme is chosen in the two apps: theirs and their sign-in pages', never
+			// the public site's.
+			if (
+				localStorage.getItem('admin-dark-mode') === 'true' &&
+				/^\/(admin|staff|login|forgot-password)(\/|$)/.test(location.pathname)
+			) {
 				document.documentElement.classList.add('dark');
 			}
 		</script>

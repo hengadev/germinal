@@ -165,7 +165,7 @@
 				type="button"
 				onclick={close}
 				aria-label="Fermer"
-				class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+				class="-mr-2 flex size-11 items-center justify-center rounded-full text-foreground-alt hover:bg-muted hover:text-foreground"
 			>
 				<X class="size-5" aria-hidden="true" />
 			</button>
@@ -215,7 +215,7 @@
 				</fieldset>
 
 				{#if overflowSeats > 0}
-					<p role="alert" class="text-sm font-medium text-amber-600">
+					<p role="alert" class="text-sm font-medium text-amber-700 dark:text-amber-300">
 						Cette séance est complète : {overflowSeats} place{overflowSeats > 1 ? 's' : ''} au-delà de la capacité
 					</p>
 				{/if}

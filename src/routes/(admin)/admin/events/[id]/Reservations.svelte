@@ -45,11 +45,11 @@
 	function getStatusBadge(status: string) {
 		switch (status) {
 			case 'confirmed':
-				return { text: 'Confirmée', class: 'bg-green-50 text-green-700', icon: CheckCircle2 };
+				return { text: 'Confirmée', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300', icon: CheckCircle2 };
 			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700', icon: Clock };
+				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300', icon: Clock };
 			case 'cancelled':
-				return { text: 'Annulée', class: 'bg-red-50 text-red-700', icon: XCircle };
+				return { text: 'Annulée', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300', icon: XCircle };
 			case 'expired':
 				return { text: 'Expirée', class: 'bg-muted text-foreground-alt', icon: AlertCircle };
 			default:
@@ -61,19 +61,19 @@
 	function getPaymentStatusBadge(status: string) {
 		switch (status) {
 			case 'succeeded':
-				return { text: 'Payé', class: 'bg-green-50 text-green-700' };
+				return { text: 'Payé', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
 			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700' };
+				return { text: 'En attente', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
 			case 'processing':
-				return { text: 'En cours', class: 'bg-yellow-50 text-yellow-700' };
+				return { text: 'En cours', class: 'bg-yellow-50 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300' };
 			case 'failed':
-				return { text: 'Échoué', class: 'bg-red-50 text-red-700' };
+				return { text: 'Échoué', class: 'bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300' };
 			case 'refunded':
 				return { text: 'Remboursé', class: 'bg-muted text-foreground-alt' };
 			case 'partially_refunded':
 				return { text: 'Partiellement remboursé', class: 'bg-muted text-foreground-alt' };
 			case 'gift_card':
-				return { text: 'Carte cadeau', class: 'bg-green-50 text-green-700' };
+				return { text: 'Carte cadeau', class: 'bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300' };
 			default:
 				return { text: 'Aucun', class: 'bg-muted text-foreground-alt' };
 		}
@@ -322,19 +322,19 @@
 		{statusBadge.text}
 	</span>
 	{#if reservation.origin === 'walk_in'}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-50 text-blue-700 rounded-full">
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-full">
 			<Footprints size={12} />
 			Walk-in
 		</span>
 	{/if}
 	{#if reservation.isComp}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-50 text-purple-700 rounded-full">
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-purple-50 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-full">
 			<Gift size={12} />
 			Invitation
 		</span>
 	{/if}
 	{#if reservation.balanceSettledAt}
-		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-50 text-green-700 rounded-full">
+		<span class="inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
 			<BadgeCheck size={12} />
 			Solde réglé
 		</span>

@@ -128,7 +128,7 @@
 </script>
 
 {#if error === 'permission'}
-	<div class="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+	<div class="rounded-lg bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300">
 		<p class="font-medium">Accès à la caméra refusé.</p>
 		<p class="mt-1">
 			Autorisez la caméra pour ce site&nbsp;: sur iPhone, Réglages &gt; Safari (ou Réglages &gt; Germinal
@@ -137,15 +137,15 @@
 		</p>
 	</div>
 {:else if error === 'no-camera'}
-	<div class="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+	<div class="rounded-lg bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300">
 		<p class="font-medium">Aucune caméra détectée sur cet appareil.</p>
 	</div>
 {:else if error === 'insecure'}
-	<div class="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+	<div class="rounded-lg bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300">
 		<p class="font-medium">La caméra nécessite une connexion sécurisée (HTTPS).</p>
 	</div>
 {:else if error === 'unknown'}
-	<div class="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+	<div class="rounded-lg bg-red-50 dark:bg-red-950 p-4 text-sm text-red-700 dark:text-red-300">
 		<p class="font-medium">Impossible de démarrer le scanner sur cet appareil.</p>
 	</div>
 {:else}

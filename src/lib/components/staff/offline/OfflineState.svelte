@@ -92,7 +92,7 @@
 	}
 
 	const PILL =
-		'inline-flex h-5 min-w-0 items-center gap-1.5 rounded bg-foreground px-1.5 text-xs font-semibold whitespace-nowrap text-background max-[343px]:gap-1 max-[343px]:px-1 max-[343px]:text-[11px]';
+		'inline-flex h-5 min-w-0 items-center gap-1.5 rounded bg-foreground px-1.5 text-xs font-semibold whitespace-nowrap text-background max-[343px]:gap-1 max-[343px]:px-1';
 </script>
 
 <!-- Always there, empty at rest: a screen reader then says what comes in. -->

@@ -47,7 +47,7 @@
 		<button
 			type="button"
 			onclick={() => (shown = !shown)}
-			class="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-muted-foreground hover:text-foreground-alt transition-colors"
+			class="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-foreground-alt hover:text-foreground transition-colors"
 			aria-label={shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
 		>
 			{#if shown}

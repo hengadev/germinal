@@ -91,10 +91,10 @@
 
 	// Inputs that read as the printed card until touched.
 	const BARE =
-		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60';
-	const LABEL = `${BARE} text-[11px] uppercase tracking-[0.2em] text-muted-foreground`;
+		'w-full bg-transparent text-center rounded-sm border border-transparent hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground';
+	const LABEL = `${BARE} text-xs uppercase tracking-[0.2em] text-muted-foreground`;
 	const TOOL =
-		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
+		'flex-1 min-h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg text-xs text-foreground-alt hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default';
 </script>
 
 <div class="flex flex-wrap items-center gap-2 border-b border-border-card pb-3">
@@ -207,9 +207,9 @@
 										bind:value={drink.price}
 										placeholder="Prix"
 										aria-label="Prix de la boisson {d + 1} de la section {s + 1} (facultatif)"
-										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground/60"
+										class="w-full bg-transparent text-right text-sm tabular-nums border border-transparent rounded-sm hover:border-border-input focus:border-foreground focus:outline-none placeholder:text-muted-foreground"
 										style="font-family: var(--font-sans)"
-										messageClass="-ml-44 min-h-4 w-64 text-right text-[11px] leading-4"
+										messageClass="-ml-44 min-h-4 w-64 text-right text-xs leading-4"
 									/>
 								</div>
 								{#if section.drinks.length > 1}
@@ -218,7 +218,7 @@
 										type="button"
 										onclick={() => section.drinks.splice(d, 1)}
 										aria-label="Retirer la boisson {d + 1} de la section {s + 1}"
-										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-muted-foreground/70 hover:text-red-600 hover:bg-muted cursor-pointer"
+										class="size-9 shrink-0 self-center inline-flex items-center justify-center rounded-full text-foreground-alt hover:text-red-600 dark:hover:text-red-300 hover:bg-muted cursor-pointer"
 									>
 										<X size={14} />
 									</button>
@@ -247,7 +247,7 @@
 						type="button"
 						onclick={() => addDrink(section.key)}
 						disabled={section.drinks.length >= MAX_DRINKS_PER_SECTION}
-						class="mx-auto block min-h-9 px-4 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground cursor-pointer"
+						class="mx-auto block min-h-9 px-4 text-xs text-foreground-alt hover:text-foreground disabled:opacity-30 disabled:hover:text-foreground-alt cursor-pointer"
 						style="font-family: var(--font-sans)"
 					>
 						+ Ajouter une boisson
@@ -256,7 +256,7 @@
 			{/each}
 		</ol>
 		{#if c.sections.length === 0}
-			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
+			<button type="button" onclick={insert} class="mx-auto block min-h-11 px-4 text-sm text-foreground-alt hover:text-foreground cursor-pointer" style="font-family: var(--font-sans)">
 				+ Ajouter une section
 			</button>
 		{/if}
@@ -278,7 +278,7 @@
 		<button type="button" class={TOOL} disabled={at === -1 || at === c.sections.length - 1} onclick={() => move(at + 1)}><ArrowDown size={18} aria-hidden="true" />Descendre</button>
 		<button type="button" class={TOOL} disabled={at === -1 || c.sections[at].drinks.length >= MAX_DRINKS_PER_SECTION} onclick={() => addDrink(c.sections[at].key)}><Plus size={18} aria-hidden="true" />Boisson</button>
 		<button type="button" class={TOOL} disabled={c.sections.length >= MAX_DRINK_SECTIONS} onclick={insert}><Plus size={18} aria-hidden="true" />Section</button>
-		<button type="button" class="{TOOL} text-red-600" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
+		<button type="button" class="{TOOL} text-red-700 dark:text-red-300" disabled={at === -1} onclick={remove}><Trash2 size={18} aria-hidden="true" />Retirer</button>
 	</div>
 
 	<p class="border-t border-border-card pt-3 text-sm text-muted-foreground">

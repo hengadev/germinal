@@ -32,11 +32,11 @@
 	};
 
 	const statusClasses: Record<string, string> = {
-		new: 'bg-blue-100 text-blue-800',
-		discussing: 'bg-amber-100 text-amber-800',
-		quote_sent: 'bg-purple-100 text-purple-800',
-		confirmed: 'bg-green-100 text-green-800',
-		lost: 'bg-red-100 text-red-800'
+		new: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300',
+		discussing: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300',
+		quote_sent: 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300',
+		confirmed: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300',
+		lost: 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300'
 	};
 
 	const fieldClass =

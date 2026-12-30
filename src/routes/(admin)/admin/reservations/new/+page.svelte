@@ -64,7 +64,7 @@
 	<title>Nouvelle invitation | Tableau de bord Admin</title>
 </svelte:head>
 
-{#snippet star()}<span class="text-red-600">*</span>{/snippet}
+{#snippet star()}<span class="text-red-700 dark:text-red-300">*</span>{/snippet}
 
 <div class="container mx-auto px-4 py-8 lg:py-12 max-w-2xl">
 	<BackLink href="/admin/reservations" />

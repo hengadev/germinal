@@ -127,7 +127,7 @@
 
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
-		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
+		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-foreground-alt',
 		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]',
 		// On a phone, a line of 44 px: a tab covers it whole, and its own line falls on the one under them.
 		'max-md:h-11 max-md:p-0 max-md:items-stretch'
@@ -727,7 +727,7 @@
 	<div class="relative flex flex-wrap items-start gap-3 max-lg:-mt-2 mb-1 lg:mb-8">
 		<div class="min-w-0 flex-1">
 			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-4xl font-bold mb-1 lg:mb-2">{headerTitle}</h1>
-			<p class="text-muted-foreground flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
+			<p class="text-foreground-alt flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->
 				<a
@@ -835,7 +835,7 @@
 													{warning.message}
 													{#if warning.detail}· {warning.detail}{/if}
 												</span>
-												<span class="flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground whitespace-nowrap">
+												<span class="flex items-center gap-1 text-xs text-foreground-alt group-hover:text-foreground whitespace-nowrap">
 													{tabs.find((tab) => tab.id === warning.tab)?.title}
 													<ChevronRight size={14} aria-hidden="true" />
 												</span>
@@ -875,19 +875,19 @@
 						{#if saveState.status === 'saving'}
 							<span aria-hidden="true">Enregistrement…</span>
 						{:else if saveState.status === 'failed'}
-							<span class="text-red-700">
+							<span class="text-red-700 dark:text-red-300">
 								<span aria-hidden="true">Échec —</span>
 								<!-- A published Event retries through the bar's confirmation. -->
 								<button
 									type="button"
 									onclick={() => (held ? askSaveAll() : void saves.retry())}
-									class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer"
+									class="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200 transition-colors cursor-pointer"
 								>
 									Réessayer
 								</button>
 							</span>
 						{:else if saveState.status === 'invalid'}
-							<span aria-hidden="true" class="text-red-700">Non enregistré — à corriger</span>
+							<span aria-hidden="true" class="text-red-700 dark:text-red-300">Non enregistré — à corriger</span>
 						{:else if saveState.status === 'dirty'}
 							<span aria-hidden="true" class="lg:hidden">Non enregistré</span>
 							<span aria-hidden="true" class="max-lg:hidden">{unsavedLabel}</span>
@@ -925,13 +925,13 @@
 	</div>
 
 	{#if form?.error}
-		<div class="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
+		<div class="mb-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300 px-4 py-3 rounded-lg">
 			<p class="text-sm font-medium">{form.error}</p>
 		</div>
 	{/if}
 
 	{#if form?.success}
-		<div class="mb-6 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
+		<div class="mb-6 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-4 py-3 rounded-lg">
 			<p class="text-sm font-medium">{form.success}</p>
 		</div>
 	{/if}
@@ -982,7 +982,7 @@
 						     alone — named for screen readers like the others. -->
 						<span
 							aria-hidden="true"
-							class="ml-1.5 inline-flex items-center text-red-700"
+							class="ml-1.5 inline-flex items-center text-red-700 dark:text-red-300"
 							title={error === 'failed' ? 'Échec de l’enregistrement' : 'Non enregistré — à corriger'}
 						>
 							<X size={11} strokeWidth={2.5} />
@@ -1083,13 +1083,13 @@
 					{savingAll ? 'Enregistrement…' : `${modifiedTabsLabel(heldTabs.length)}, non enregistré${heldTabs.length > 1 ? 's' : ''}`}
 				</p>
 				{#if stillUnsaved.length > 0 && !savingAll}
-					<ul class="mt-1 space-y-0.5 text-red-700">
+					<ul class="mt-1 space-y-0.5 text-red-700 dark:text-red-300">
 						{#each stillUnsaved as tab (tab.id)}
 							<li>
 								<button
 									type="button"
 									onclick={() => selectTab(tab.id)}
-									class="underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer"
+									class="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200 transition-colors cursor-pointer"
 								>« {tab.title} »</button>
 								non enregistré{tab.message ? ` : ${tab.message}` : ''}
 								{#if tab.signIn}<SignIn />{/if}

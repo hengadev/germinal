@@ -631,22 +631,22 @@
 		align-items: center;
 		justify-content: center;
 		padding: 2rem;
-		border: 2px dashed #e5e7eb;
+		border: 2px dashed var(--border-input);
 		border-radius: 0.5rem;
-		background-color: #f9fafb;
+		background-color: var(--muted);
 		cursor: pointer;
 		transition: all 0.2s;
 		min-height: 150px;
 	}
 
 	.upload-zone:hover {
-		border-color: #d1d5db;
-		background-color: #f3f4f6;
+		border-color: var(--border-input-hover);
+		background-color: var(--surface);
 	}
 
 	.upload-zone.drag-over {
 		border-color: #3b82f6;
-		background-color: #eff6ff;
+		background-color: color-mix(in srgb, #3b82f6 12%, var(--background));
 	}
 
 	.upload-zone:focus-visible {
@@ -655,20 +655,20 @@
 	}
 
 	.upload-icon {
-		color: #9ca3af;
+		color: var(--muted-foreground);
 		margin-bottom: 0.5rem;
 	}
 
 	.upload-text {
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: #374151;
+		color: var(--foreground-alt);
 		margin: 0;
 	}
 
 	.upload-hint {
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: var(--muted-foreground);
 		margin: 0.25rem 0 0 0;
 		text-align: center;
 	}
@@ -690,14 +690,14 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.75rem;
-		background-color: #f9fafb;
-		border: 1px solid #e5e7eb;
+		background-color: var(--muted);
+		border: 1px solid var(--border-card);
 		border-radius: 0.5rem;
 	}
 
 	.upload-progress-item.error {
-		background-color: #fef2f2;
-		border-color: #fecaca;
+		background-color: color-mix(in srgb, #dc2626 8%, var(--background));
+		border-color: color-mix(in srgb, #dc2626 35%, var(--background));
 	}
 
 	.progress-preview {
@@ -714,9 +714,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background-color: #e5e7eb;
+		background-color: var(--surface);
 		border-radius: 0.25rem;
-		color: #9ca3af;
+		color: var(--muted-foreground);
 		flex-shrink: 0;
 	}
 
@@ -728,7 +728,7 @@
 	.progress-name {
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: #374151;
+		color: var(--foreground-alt);
 		margin: 0 0 0.25rem 0;
 		white-space: nowrap;
 		overflow: hidden;
@@ -744,6 +744,10 @@
 		margin: 0 0 0.25rem 0;
 	}
 
+	:global(.dark) .progress-error {
+		color: #fca5a5;
+	}
+
 	.progress-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -757,16 +761,16 @@
 		gap: 0.25rem;
 		padding: 0.25rem 0.5rem;
 		font-size: 0.75rem;
-		color: #374151;
-		background-color: white;
-		border: 1px solid #d1d5db;
+		color: var(--foreground-alt);
+		background-color: var(--background);
+		border: 1px solid var(--border-input);
 		border-radius: 0.25rem;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 
 	.retry-btn:hover {
-		background-color: #f3f4f6;
+		background-color: var(--muted);
 	}
 
 	@media (max-width: 1023px) {
@@ -778,7 +782,7 @@
 
 	.progress-bar-container {
 		height: 4px;
-		background-color: #e5e7eb;
+		background-color: var(--surface);
 		border-radius: 2px;
 		overflow: hidden;
 	}
@@ -791,7 +795,7 @@
 
 	.progress-percent {
 		font-size: 0.75rem;
-		color: #6b7280;
+		color: var(--muted-foreground);
 		margin: 0.25rem 0 0 0;
 	}
 
@@ -808,7 +812,7 @@
 		aspect-ratio: 1;
 		border-radius: 0.5rem;
 		overflow: hidden;
-		background-color: #f3f4f6;
+		background-color: var(--muted);
 		cursor: grab;
 	}
 
@@ -828,9 +832,9 @@
 		flex: 1;
 		padding: 0.25rem 0.5rem;
 		font-size: 0.75rem;
-		color: #374151;
-		background-color: white;
-		border: 1px solid #d1d5db;
+		color: var(--foreground-alt);
+		background-color: var(--background);
+		border: 1px solid var(--border-input);
 		border-radius: 0.25rem;
 		cursor: pointer;
 	}
@@ -882,7 +886,7 @@
 		bottom: 0.5rem;
 		left: 0.5rem;
 		padding: 0.125rem 0.5rem;
-		font-size: 0.625rem;
+		font-size: 0.75rem;
 		font-weight: 600;
 		color: white;
 		background-color: rgba(0, 0, 0, 0.6);
@@ -890,7 +894,7 @@
 	}
 
 	.media-badge.cover-badge {
-		background-color: #3b82f6;
+		background-color: #1d4ed8;
 	}
 
 	.drag-handle {
@@ -902,9 +906,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background-color: rgba(255, 255, 255, 0.8);
+		background-color: color-mix(in srgb, var(--background) 85%, transparent);
 		border-radius: 0.25rem;
-		color: #6b7280;
+		color: var(--foreground-alt);
 	}
 
 	/* Replace Button */
@@ -916,17 +920,17 @@
 		padding: 0.5rem 1rem;
 		font-size: 0.875rem;
 		font-weight: 500;
-		color: #374151;
-		background-color: white;
-		border: 1px solid #d1d5db;
+		color: var(--foreground-alt);
+		background-color: var(--background);
+		border: 1px solid var(--border-input);
 		border-radius: 0.375rem;
 		cursor: pointer;
 		transition: all 0.2s;
 	}
 
 	.replace-btn:hover {
-		background-color: #f9fafb;
-		border-color: #9ca3af;
+		background-color: var(--muted);
+		border-color: var(--border-input-hover);
 	}
 
 	.replace-btn.loading {
