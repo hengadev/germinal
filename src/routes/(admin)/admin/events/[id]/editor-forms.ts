@@ -137,7 +137,7 @@ export async function handleTabResult(
 	if (result.type === 'success') {
 		const data = result.data as { success?: string; translationFailed?: boolean } | undefined;
 		const quiet = form?.closest(`[${AUTOSAVE_ATTRIBUTE}]`) != null && !data?.translationFailed;
-		if (!quiet) toast.success('Succès', data?.success ?? successFallback);
+		if (!quiet) toast.success(data?.success ?? successFallback);
 		await refreshAfterSave(form, refresh, atOnce);
 		reportSave(form, { ok: true });
 		if (form) clearFieldErrors(form);

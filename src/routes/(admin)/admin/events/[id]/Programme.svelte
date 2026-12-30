@@ -216,7 +216,7 @@
         <div class="space-y-4">
             <h2 class="text-sm font-medium text-foreground-alt">Détails Supplémentaires (Optionnel)</h2>
             <div>
-                <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Commissaire</label>
+                <label for="curatorFr" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par</label>
                 <input id="curatorFr" name="curatorFr" type="text" bind:value={curatorFr} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
             </div>
 
@@ -227,7 +227,7 @@
 
             <EnglishVersion>
                 <div>
-                    <label for="curatorEn" class="block text-sm font-medium text-foreground-alt mb-2">Commissaire (Anglais)</label>
+                    <label for="curatorEn" class="block text-sm font-medium text-foreground-alt mb-2">Imaginé par (Anglais)</label>
                     <input id="curatorEn" name="curatorEn" type="text" bind:value={curatorEn} placeholder="ex: Jeanne Martin" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
 

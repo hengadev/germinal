@@ -113,7 +113,7 @@ describe('the line that says who will be told', () => {
 
 describe('« Staff » of an Event', () => {
 	async function pick(person: Person) {
-		await choose('Membre du staff', `${person.firstName} ${person.lastName}`);
+		await choose('Membre du Staff', `${person.firstName} ${person.lastName}`);
 		await choose(/^Rôle$/, 'Bar');
 	}
 
@@ -127,7 +127,7 @@ describe('« Staff » of an Event', () => {
 
 	it('says before « Assigner » who will be told, and how', async () => {
 		await open('Staff');
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		expect(box()).toBeNull();
 
 		await pick(theo);
@@ -142,18 +142,18 @@ describe('« Staff » of an Event', () => {
 
 	it('promises no text where texts are off', async () => {
 		await open('Staff', false);
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		await pick(theo);
 		expect(boxSays()).toBe('Prévenir Théo Marchand par email');
-		await press('Assigner');
+		await press('Ajouter');
 		await waitFor(() => expect(toastsShown()).toEqual(['Un email est envoyé à Théo Marchand.']));
 	});
 
 	it('adds them, tells them, and says what has left', async () => {
 		await open('Staff');
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		await pick(theo);
-		await press('Assigner');
+		await press('Ajouter');
 
 		await waitFor(() => expect(toastsShown()).toEqual(['Un email et un SMS sont envoyés à Théo Marchand.']));
 		expect(screen.getByRole('listitem', { name: 'Équipe mise à jour' })).toBeVisible();
@@ -162,19 +162,19 @@ describe('« Staff » of an Event', () => {
 
 	it('tells nobody once the box is unticked, that time only', async () => {
 		await open('Staff');
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		await pick(theo);
 		await fireEvent.click(box()!);
-		await press('Assigner');
+		await press('Ajouter');
 		await waitFor(() => expect(toastsShown()).toEqual(['Aucun message n’est envoyé à Théo Marchand.']));
 		expect(saved()).toEqual([['POST /api/admin/events/dinner/staff', { userId: 'theo', staffRoleId: 'bar', notify: false }]]);
 
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		await pick(ines);
 		expect(box()).toBeChecked();
 		await fireEvent.click(box()!);
 		await press('Annuler');
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		await pick(ines);
 		expect(box()).toBeChecked();
 	});
@@ -183,14 +183,14 @@ describe('« Staff » of an Event', () => {
 describe('« Tâches » of an Event', () => {
 	it('offers someone as soon as they are on the team', async () => {
 		await open('Staff');
-		await press('Assigner du staff');
-		await choose('Membre du staff', 'Théo Marchand');
+		await press('Ajouter du Staff');
+		await choose('Membre du Staff', 'Théo Marchand');
 		await choose(/^Rôle$/, 'Bar');
-		await press('Assigner');
+		await press('Ajouter');
 		await openTab('Tâches');
 		await press('Ajouter une tâche');
 
-		await choose('Assigner à', 'Théo Marchand (theo@example.com)');
+		await choose('Confier à', 'Théo Marchand (theo@example.com)');
 		expect(boxSays()).toBe('Prévenir Théo Marchand par email et par SMS');
 	});
 
@@ -200,7 +200,7 @@ describe('« Tâches » of an Event', () => {
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		expect(box()).toBeNull();
-		await choose('Assigner à', 'Théo');
+		await choose('Confier à', 'Théo');
 		await type('Date d\'échéance', '2027-03-20T17:00');
 		await press('Créer la tâche');
 
@@ -216,14 +216,14 @@ describe('« Tâches » of an Event', () => {
 		await open('Tâches');
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
-		await choose('Assigner à', 'Théo');
+		await choose('Confier à', 'Théo');
 		await fireEvent.click(box()!);
 		await press('Créer la tâche');
 		await waitFor(() => expect(toastsShown()).toEqual(['Aucun message n’est envoyé à Théo Marchand.']));
 		expect(saved()[0][1]).toMatchObject({ notify: false, dueDate: null });
 
 		await press('Ajouter une tâche');
-		await choose('Assigner à', 'Théo');
+		await choose('Confier à', 'Théo');
 		expect(box()).toBeChecked();
 	});
 
@@ -232,7 +232,15 @@ describe('« Tâches » of an Event', () => {
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
 		await press('Créer la tâche');
-		await waitFor(() => expect(toastsShown()).toEqual(['Elle n’est assignée à personne.']));
+		await waitFor(() => expect(toastsShown()).toEqual(['Elle n’est confiée à personne.']));
+	});
+
+	it('says the priority of a task in words, not in the code of the database', async () => {
+		tasks = [{ ...task(theo), priority: 'low' }];
+		await open('Tâches');
+		const row = within(document.getElementById('panel-tasks')!);
+		expect(row.getByText('Basse')).toBeVisible();
+		expect(row.queryByText('low')).toBeNull();
 	});
 
 	it('names the person of a task, and gives its deadline on the clock of the Event', async () => {
@@ -282,7 +290,7 @@ describe('« Tâches » of an Event', () => {
 		it('opens a task with its person and its deadline, and saves both as they were', async () => {
 			tasks = [task(theo)];
 			await openTask();
-			expect(chosen('Assigner à')).toBe('Théo Marchand (theo@example.com)');
+			expect(chosen('Confier à')).toBe('Théo Marchand (theo@example.com)');
 			expect(field('Date d\'échéance')).toHaveValue('2027-03-20T17:00');
 			expect(alreadyTheirs()).toBe('Aucun message : Théo Marchand a déjà cette tâche.');
 			expect(box()).toBeNull();
@@ -300,7 +308,7 @@ describe('« Tâches » of an Event', () => {
 		it('tells the next person, who did not have it', async () => {
 			tasks = [task(theo)];
 			await openTask();
-			await choose('Assigner à', 'Inès');
+			await choose('Confier à', 'Inès');
 			expect(box()).toBeChecked();
 			expect(boxSays()).toBe('Prévenir Inès Carvalho par email');
 			expect(alreadyTheirs()).toBeUndefined();
@@ -314,14 +322,14 @@ describe('« Tâches » of an Event', () => {
 			tasks = [task(null)];
 			await openTask();
 			expect(box()).toBeNull();
-			await choose('Assigner à', 'Théo');
+			await choose('Confier à', 'Théo');
 			await fireEvent.click(box()!);
 			await press('Enregistrer');
 			await waitFor(() => expect(toastsShown()).toEqual(['Aucun message n’est envoyé à Théo Marchand.']));
 			expect(change()).toEqual(['PUT /api/admin/tasks/tables', expect.objectContaining({ assignedTo: 'theo', notify: false })]);
 
 			await openAgain();
-			await choose('Assigner à', 'Théo');
+			await choose('Confier à', 'Théo');
 			expect(box()).toBeChecked();
 		});
 
@@ -336,7 +344,7 @@ describe('« Tâches » of an Event', () => {
 		it('keeps a task with someone who left the team', async () => {
 			tasks = [task(omar)];
 			await openTask();
-			expect(chosen('Assigner à')).toBe('Omar Diallo (n’est plus dans l’équipe)');
+			expect(chosen('Confier à')).toBe('Omar Diallo (n’est plus dans l’équipe)');
 			expect(alreadyTheirs()).toBe('Aucun message : Omar Diallo a déjà cette tâche.');
 			await press('Enregistrer');
 			await waitFor(() => expect(change()).toEqual(['PUT /api/admin/tasks/tables', expect.objectContaining({ assignedTo: 'omar' })]));

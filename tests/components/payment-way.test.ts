@@ -69,8 +69,8 @@ describe('each stored rule', () => {
 	});
 
 	it.each([
-		['online', ONLINE, /^Ce que le convive récupère de son paiement .* le paiement est toujours intégralement remboursé\.$/],
-		['a part online', PART, /^Ce que le convive récupère de son acompte .* l’acompte est toujours intégralement remboursé\.$/],
+		['online', ONLINE, /^Ce que le client récupère de son paiement .* le paiement est toujours intégralement remboursé\.$/],
+		['a part online', PART, /^Ce que le client récupère de son acompte .* l’acompte est toujours intégralement remboursé\.$/],
 	])('%s: « Remboursement » names what was paid', async (_, rule, said) => {
 		draw(rule);
 		await fireEvent.click(screen.getByRole('button', { name: /^Remboursement/ }));

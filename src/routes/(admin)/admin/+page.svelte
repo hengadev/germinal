@@ -145,7 +145,7 @@
 		<div class="bg-background rounded-lg border border-border-card p-5">
 			<div class="flex items-center gap-2 mb-3">
 				<Ticket size={16} class="text-muted-foreground" />
-				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Billets (7 j)</span>
+				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Personnes (7 j)</span>
 			</div>
 			<div class="text-2xl font-bold text-foreground">{data.stats.ticketsThisWeek}</div>
 		</div>
@@ -153,7 +153,7 @@
 		<div class="bg-background rounded-lg border border-border-card p-5">
 			<div class="flex items-center gap-2 mb-3">
 				<Calendar size={16} class="text-muted-foreground" />
-				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Sessions à venir</span>
+				<span class="text-xs font-medium text-muted-foreground uppercase tracking-wider">Séances à venir</span>
 			</div>
 			<div class="text-2xl font-bold text-foreground">{data.stats.upcomingSessionsCount}</div>
 		</div>
@@ -173,7 +173,7 @@
 			<div class="flex items-center justify-between px-6 py-4 border-b border-border-card">
 				<div>
 					<h2 class="text-base font-semibold text-foreground">Dernières réservations</h2>
-					<p class="text-xs text-muted-foreground mt-0.5">Billets confirmés récemment</p>
+					<p class="text-xs text-muted-foreground mt-0.5">Confirmées récemment</p>
 				</div>
 				<a
 					href="/admin/reservations"

@@ -163,7 +163,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 		await open(staff('nora', 'Nora', { eventsToCome }));
 		await choose(menuOf('Nora'), 'Désactiver');
 		expect(screen.getByRole('dialog')).toHaveTextContent(
-			`${sentence}Nora (nora@example.com) n’aura plus accès au portail staff. Vous pourrez réactiver ce compte pendant un an.`
+			`${sentence}Nora (nora@example.com) n’aura plus accès au portail Staff. Vous pourrez réactiver ce compte pendant un an.`
 		);
 	});
 
@@ -206,7 +206,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 
 	it('an address that belonged to an Admin: says that they come back as such, and tells the other tab', async () => {
 		await open(staff('nora', 'Nora'));
-		await press('Ajouter un membre du staff');
+		await press('Ajouter un membre du Staff');
 		for (const [label, value] of [[/^Prénom/, 'Inès'], [/^Nom/, 'Lambert'], [/^Adresse email/, 'ines@example.com']] as const) {
 			await fireEvent.input(screen.getByLabelText(label), { target: { value } });
 		}
@@ -266,7 +266,7 @@ describe('Équipe, Staff: what an account goes through', () => {
 });
 
 describe.each([
-	['Staff', StaffTab, { textMessages: false }, 'Le staff n’a pas pu être chargé.', 'Aucun membre du staff'],
+	['Staff', StaffTab, { textMessages: false }, 'Le staff n’a pas pu être chargé.', 'Aucun membre du Staff'],
 	['Admin', AdminTab, { currentUserId: 'me' }, 'Les comptes admin n’ont pas pu être chargés.', 'Aucun compte admin'],
 ])('Équipe, %s, when the list does not come', (_, component, props, sentence, nobody) => {
 	afterEach(() => {

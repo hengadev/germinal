@@ -49,7 +49,7 @@
 		done: ({ message }) => {
 			isOpen = false;
 			delete typed[correcting!.id];
-			toast.success('Succès', message ?? '');
+			toast.success(message ?? 'Enregistré');
 		},
 		after: async () => {
 			await tick();

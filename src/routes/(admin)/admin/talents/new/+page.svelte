@@ -40,7 +40,7 @@
         // This page holds only the form: read again, it would be empty and say nothing.
         says: { then: 'Regardez dans «\u00a0Talents\u00a0» si le talent est créé avant de réessayer.' },
         done: async ({ success }) => {
-            toast.success('Succès', success ?? 'Talent créé');
+            toast.success(success ?? 'Talent créé');
             // In place of the form: a way back must not find it sent.
             await goto('/admin/talents', { replace: true });
             return false;

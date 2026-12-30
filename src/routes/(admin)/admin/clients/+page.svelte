@@ -56,7 +56,7 @@
 		{#if data.erased}
 			<p class="mt-3 rounded-lg border border-border-card bg-muted/50 px-4 py-3 text-sm text-foreground">
 				Les données du client ont été supprimées : ses réservations ont été anonymisées et sa note,
-				sa lettre d'information et ses listes d'attente supprimées.
+				sa newsletter et ses listes d'attente supprimées.
 			</p>
 		{/if}
 		<p class="text-sm text-muted-foreground mt-1">
@@ -70,7 +70,7 @@
 			href="/admin/export/subscribers"
 			class="mt-1 lg:mt-3 inline-flex min-h-11 lg:min-h-0 items-center gap-1 text-sm text-foreground-alt hover:text-foreground"
 		>
-			<Download size={14} /> Exporter les abonnés à l'infolettre (CSV)
+			<Download size={14} /> Exporter les abonnés à la newsletter (CSV)
 		</a>
 	</div>
 
@@ -138,12 +138,12 @@
 					<tr>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Client</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Visites</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Personnes arrivées</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">No-shows</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Dernière visite</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">À venir</th>
-							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Infolettre</th>
+							<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Newsletter</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
@@ -212,7 +212,7 @@
 						<span>Visites : {guest.visits}</span>
 						<span>À venir : {guest.upcoming}</span>
 						<span>Arrivés : {guest.guestsArrived}</span>
-						<span>Infolettre : {guest.newsletter === null ? '—' : guest.newsletter.subscribed ? 'abonné' : 'désabonné'}</span>
+						<span>Newsletter : {guest.newsletter === null ? '—' : guest.newsletter.subscribed ? 'abonné' : 'désabonné'}</span>
 						<span>No-shows : {guest.noShows}</span>
 					</div>
 					{#if guest.amounts.length > 0}

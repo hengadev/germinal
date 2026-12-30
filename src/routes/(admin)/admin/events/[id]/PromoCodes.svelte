@@ -90,7 +90,7 @@
 		done: ({ success }) => {
 			createDialogOpen = false;
 			emptyKeptText(draftKey);
-			toast.success('Succès', success ?? 'Code promo créé');
+			toast.success(success ?? 'Code promo créé');
 			return false;
 		},
 		after: () => refreshAll(),
@@ -151,7 +151,7 @@
 
 	async function switchOn(id: string, eventId = data.event.id) {
 		const answer = await send('reactivatePromoCode', id, eventId);
-		if (answer) toast.success('Succès', answer.success ?? 'Code réactivé');
+		if (answer) toast.success(answer.success ?? 'Code réactivé');
 	}
 
 	/** Asks nothing: the toast takes it back. Not for a code that is used up: it could not come back. */
@@ -161,7 +161,7 @@
 		const eventId = data.event.id;
 		const answer = await send('deactivatePromoCode', code.id, eventId);
 		if (!answer) return;
-		toast.success('Succès', `Code ${code.code} désactivé`, 10_000, back ? { label: 'Annuler', run: () => switchOn(code.id, eventId) } : undefined);
+		toast.success(`Code ${code.code} désactivé`, '', 10_000, back ? { label: 'Annuler', run: () => switchOn(code.id, eventId) } : undefined);
 	}
 </script>
 

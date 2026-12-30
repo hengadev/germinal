@@ -386,13 +386,13 @@
 		const amount = (value: number) => formatCurrency(value, currency, 'fr-FR');
 		if (price.balance === 0) {
 			return isFullPayment(depositRule)
-				? `Paiement intégral en ligne : ${amount(price.deposit)} par convive.`
-				: `Acompte : ${amount(price.deposit)} par convive (le prix entier) — rien à régler sur place.`;
+				? `Paiement intégral en ligne : ${amount(price.deposit)} par personne.`
+				: `Acompte : ${amount(price.deposit)} par personne (le prix entier) — rien à régler sur place.`;
 		}
 		if (price.deposit === 0) {
-			return `Pas d’acompte : ${amount(price.balance)} par convive à régler sur place.`;
+			return `Pas d’acompte : ${amount(price.balance)} par personne à régler sur place.`;
 		}
-		return `Acompte : ${amount(price.deposit)} par convive — reste ${amount(price.balance)} à régler sur place.`;
+		return `Acompte : ${amount(price.deposit)} par personne — reste ${amount(price.balance)} à régler sur place.`;
 	}
 
 	/** The last amount that was right: while another is typed, the window keeps the
@@ -800,7 +800,7 @@
 				? { id: 'deposit-percent', message: 'Pourcentage d’acompte invalide : saisissez un nombre entier de 1 à 99.' }
 				: {
 					id: 'deposit-fixed',
-					message: `Acompte fixe invalide : saisissez un montant par convive supérieur à zéro, au centime près (${MAX_FIXED_DEPOSIT / 100} au plus).`,
+					message: `Acompte fixe invalide : saisissez un montant par personne supérieur à zéro, au centime près (${MAX_FIXED_DEPOSIT / 100} au plus).`,
 				};
 		}
 		// Nothing paid online, nothing to refund: the policy is out of reach, and
@@ -921,7 +921,7 @@
 
 	{@render children?.()}
 
-	<Modal bind:isOpen={menusOpen} wide title="Menus" description="Chaque menu est décrit une fois, tel que les convives le liront ; son prix se règle repas par repas.">
+	<Modal bind:isOpen={menusOpen} wide title="Menus" description="Chaque menu est décrit une fois, tel que les clients le liront ; son prix se règle repas par repas.">
 		<MenuCardEditor
 			{menus}
 			bind:selected={shownMenu}
@@ -946,7 +946,7 @@
 		</div>
 	</Modal>
 
-	<Modal bind:isOpen={drinksOpen} wide title="Cartes des boissons" description="Chaque carte est décrite une fois, telle que les convives la liront ; les boissons sont réglées sur place, un repas peut en proposer une ou aucune.">
+	<Modal bind:isOpen={drinksOpen} wide title="Cartes des boissons" description="Chaque carte est décrite une fois, telle que les clients la liront ; les boissons sont réglées sur place, un repas peut en proposer une ou aucune.">
 		<DrinksCardEditor
 			cards={drinkCards}
 			bind:selected={shownDrinkCard}
@@ -1020,7 +1020,7 @@
 	<Modal
 		bind:isOpen={depositOpen}
 		title="Acompte"
-		description="Ce que le convive règle en ligne à la réservation ; le reste est à régler sur place. L’acompte est calculé sur le prix après code promo et ne dépasse jamais ce prix."
+		description="Ce que le client règle en ligne à la réservation ; le reste est à régler sur place. L’acompte est calculé sur le prix après code promo et ne dépasse jamais ce prix."
 	>
 		<fieldset class="flex flex-wrap gap-x-6">
 			<legend class="sr-only">Unité de l’acompte</legend>
@@ -1069,7 +1069,7 @@
 		{#if depositExamples.length > 0}
 			<div class="mt-4 border-t border-border-card pt-3 {depositRule ? '' : 'invisible'}" aria-live="polite">
 				<p class="text-sm text-foreground mb-2">{depositSummary}</p>
-				<p class="text-xs font-medium text-foreground-alt mb-1">Pour un convive</p>
+				<p class="text-xs font-medium text-foreground-alt mb-1">Pour une personne</p>
 				{#each depositExamples as example (example.kind)}
 					<p class="text-sm text-foreground tabular-nums">{example.text}</p>
 				{/each}
@@ -1105,7 +1105,7 @@
 		bind:isOpen={refundOpen}
 		wide
 		title="Politique de remboursement"
-		description="Ce que le convive récupère de son {deposit.way === 'online' ? 'paiement' : 'acompte'} s’il annule, présenté avant de payer et sur son billet. Si Germinal annule une séance ou l’événement, {deposit.way === 'online' ? 'le paiement' : 'l’acompte'} est toujours intégralement remboursé."
+		description="Ce que le client récupère de son {deposit.way === 'online' ? 'paiement' : 'acompte'} s’il annule, présenté avant de payer et sur son billet. Si Germinal annule une séance ou l’événement, {deposit.way === 'online' ? 'le paiement' : 'l’acompte'} est toujours intégralement remboursé."
 	>
 		<div class="space-y-4">
 			<fieldset class="space-y-3">
@@ -1148,7 +1148,7 @@
 
 					<div class="space-y-2">
 						<p class="text-xs text-muted-foreground">
-							Chaque palier s’applique si le convive annule au moins ce délai avant la séance (délai exact
+							Chaque palier s’applique si le client annule au moins ce délai avant la séance (délai exact
 							inclus). Plus près de la séance que le dernier palier, rien n’est remboursé.
 						</p>
 						{#each refund.tiers as tier, index (tier.key)}
@@ -1242,13 +1242,13 @@
 						</div>
 					</EnglishVersion>
 					<p class="text-xs text-muted-foreground">
-						Si une langue est vide, l’autre est affichée ; si les deux sont vides, rien n’est affiché aux convives.
+						Si une langue est vide, l’autre est affichée ; si les deux sont vides, rien n’est affiché aux clients.
 					</p>
 				</div>
 			{/if}
 
 			<div class="border-t border-border-card pt-3" aria-live="polite">
-				<p class="text-xs font-medium text-foreground-alt mb-1">Ce que verront les convives</p>
+				<p class="text-xs font-medium text-foreground-alt mb-1">Ce que verront les clients</p>
 				{#if !refundPreview}
 					<p class="text-sm text-amber-700 dark:text-amber-300">Complétez les paliers pour voir l’aperçu.</p>
 				{:else if !refundPreview.fr && !refundPreview.en}
@@ -1267,7 +1267,7 @@
 		<header class="p-4 lg:p-6 border-b border-border-card">
 			<h2 id="service-prices-title" class="text-lg font-semibold text-foreground">Menu et prix par repas</h2>
 			<p class="text-sm text-muted-foreground">
-				Toutes les séances d’un repas sont réservées à son prix, par convive. Saisissez 0 pour un repas
+				Toutes les séances d’un repas sont réservées à son prix, par personne. Saisissez 0 pour un repas
 				gratuit ; tant que le prix est vide, ses séances ne peuvent pas être réservées.
 			</p>
 		</header>
@@ -1313,7 +1313,7 @@
 							</div>
 							<div>
 								<label for="service-{service.serviceId}-price" class={LABEL_CLASS}>
-									Prix par convive, {currency} {blank ? '(non défini)' : service.price === 0 ? '(gratuit)' : ''}
+									Prix par personne, {currency} {blank ? '(non défini)' : service.price === 0 ? '(gratuit)' : ''}
 								</label>
 								<AmountField
 									id="service-{service.serviceId}-price"

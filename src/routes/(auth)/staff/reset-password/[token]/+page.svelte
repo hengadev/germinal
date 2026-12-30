@@ -14,7 +14,7 @@
 				<h1 class="text-2xl font-bold text-foreground text-center text-balance mb-8">Définir votre mot de passe</h1>
 				<div class="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg p-6 text-center">
 					<CheckCircle2 class="w-12 h-12 text-green-700 dark:text-green-300 mx-auto mb-4" />
-					<h2 class="text-lg font-semibold text-green-900 dark:text-green-200 mb-2">Mot de passe défini avec succès</h2>
+					<h2 class="text-lg font-semibold text-green-900 dark:text-green-200 mb-2">Mot de passe défini</h2>
 					<p class="text-sm text-green-700 dark:text-green-300 mb-6">
 						Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.
 					</p>

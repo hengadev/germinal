@@ -204,7 +204,7 @@
         await create.request('/api/admin/tasks', { method: 'POST', headers: JSON_HEADERS, body }, async () => {
             toast.success(
                 'Tâche créée',
-                taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est assignée à personne.',
+                taskPerson ? whatWasSent(taskPerson, data.textMessages, taskNotify) : 'Elle n’est confiée à personne.',
             );
             closeCreateForm();
             await loadData();
@@ -213,7 +213,7 @@
 
     const deleteTask = (task: Task) =>
         remove.request(`/api/admin/tasks/${task.id}`, { method: 'DELETE' }, async () => {
-            toast.success('Succès', 'Tâche supprimée avec succès');
+            toast.success('Tâche supprimée');
             deleteDialogOpen = false;
             selectedTask = null;
             // Without the spinner, which would take every row away.
@@ -318,9 +318,22 @@
             case 'in_progress':
                 return { class: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300', icon: Clock, label: 'En cours' };
             case 'pending':
-                return { class: 'bg-muted text-foreground-alt', icon: Circle, label: 'En attente' };
+                return { class: 'bg-muted text-foreground-alt', icon: Circle, label: 'À faire' };
             default:
                 return { class: 'bg-muted text-foreground-alt', icon: AlertCircle, label: status };
+        }
+    }
+
+    function priorityLabel(priority: string) {
+        switch (priority) {
+            case 'high':
+                return 'Haute';
+            case 'medium':
+                return 'Moyenne';
+            case 'low':
+                return 'Basse';
+            default:
+                return priority;
         }
     }
 
@@ -353,7 +366,7 @@
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
             <p class="text-2xl font-bold text-muted-foreground">{unread ? '—' : taskSummary.pending}</p>
-            <p class="text-sm text-muted-foreground">En attente</p>
+            <p class="text-sm text-muted-foreground">À faire</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
             <p class="text-2xl font-bold text-blue-600 dark:text-blue-300">{unread ? '—' : taskSummary.inProgress}</p>
@@ -419,7 +432,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label for="task-assignee" class="block text-sm font-medium text-foreground mb-2">
-                            Assigner à
+                            Confier à
                         </label>
                         <select
                             id="task-assignee"
@@ -427,7 +440,7 @@
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={processing}
                         >
-                            <option value="">Non assigné</option>
+                            <option value="">Personne pour l’instant</option>
                             {#each team as person (person.id)}
                                 <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                             {/each}
@@ -444,9 +457,9 @@
                             class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                             disabled={processing}
                         >
-                            <option value="low">Faible</option>
+                            <option value="low">Basse</option>
                             <option value="medium">Moyenne</option>
-                            <option value="high">Élevée</option>
+                            <option value="high">Haute</option>
                         </select>
                     </div>
                 </div>
@@ -512,7 +525,7 @@
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                                 <h3 class="min-w-0 basis-full break-words text-base font-semibold text-foreground lg:basis-auto">{task.title}</h3>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium {getPriorityBadge(task.priority)}">
-                                    {task.priority}
+                                    {priorityLabel(task.priority)}
                                 </span>
                             </div>
                             {#if task.description}
@@ -526,7 +539,7 @@
                                 {#if task.assignedToUser}
                                     <span>• {task.assignedToUser.firstName} {task.assignedToUser.lastName}</span>
                                 {:else}
-                                    <span>• Non assigné</span>
+                                    <span>• Confiée à personne</span>
                                 {/if}
                                 <span>• {formatDate(task.dueDate)}</span>
                             </div>
@@ -634,7 +647,7 @@
 
             <div>
                 <label for="edit-task-assignee" class="block text-sm font-medium text-foreground mb-2">
-                    Assigner à
+                    Confier à
                 </label>
                 <select
                     id="edit-task-assignee"
@@ -642,7 +655,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="">Non assigné</option>
+                    <option value="">Personne pour l’instant</option>
                     {#each team as person (person.id)}
                         <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}
@@ -662,7 +675,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="pending">En attente</option>
+                    <option value="pending">À faire</option>
                     <option value="in_progress">En cours</option>
                     <option value="done">Terminé</option>
                 </select>
@@ -678,9 +691,9 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="low">Faible</option>
+                    <option value="low">Basse</option>
                     <option value="medium">Moyenne</option>
-                    <option value="high">Élevée</option>
+                    <option value="high">Haute</option>
                 </select>
             </div>
 
@@ -757,7 +770,7 @@
 
             <div>
                 <label for="edit-task-assignee-d" class="block text-sm font-medium text-foreground mb-2">
-                    Assigner à
+                    Confier à
                 </label>
                 <select
                     id="edit-task-assignee-d"
@@ -765,7 +778,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="">Non assigné</option>
+                    <option value="">Personne pour l’instant</option>
                     {#each team as person (person.id)}
                         <option value={person.id}>{person.firstName} {person.lastName} ({person.email})</option>
                     {/each}
@@ -785,7 +798,7 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="pending">En attente</option>
+                    <option value="pending">À faire</option>
                     <option value="in_progress">En cours</option>
                     <option value="done">Terminé</option>
                 </select>
@@ -801,9 +814,9 @@
                     class="w-full px-3 py-2 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     disabled={processing}
                 >
-                    <option value="low">Faible</option>
+                    <option value="low">Basse</option>
                     <option value="medium">Moyenne</option>
-                    <option value="high">Élevée</option>
+                    <option value="high">Haute</option>
                 </select>
             </div>
 

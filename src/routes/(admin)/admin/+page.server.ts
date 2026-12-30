@@ -1,3 +1,4 @@
+import { shownGuestName } from '#lib/utils/erased-guest.ts';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import { env } from '#lib/server/env.ts';
@@ -82,7 +83,7 @@ async function getMockDashboardData() {
 		const event = session ? MOCK_EVENTS.find((e) => e.id === session.eventId) : null;
 		return {
 			id: r.id,
-			guestName: r.guestName,
+			guestName: shownGuestName(r.guestName),
 			eventTitle: adminEventTitle(event ?? {}),
 			sessionTitle: session ? adminSeatingTitle(session, { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : '',
 			quantity: r.quantity,
@@ -162,7 +163,7 @@ async function getDbDashboardData() {
 
 	const recentBookings: RecentBooking[] = recentConfirmedDetailed.map((r) => ({
 		id: r.id,
-		guestName: r.guestName,
+		guestName: shownGuestName(r.guestName),
 		eventTitle: adminEventTitle(r.eventSession?.event ?? {}),
 		sessionTitle: r.eventSession ? adminSeatingTitle(r.eventSession, { timeZone: r.eventSession.event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }) : '',
 		quantity: r.quantity,

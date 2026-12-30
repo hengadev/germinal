@@ -62,7 +62,7 @@
 
     // Closes the open form once the server has accepted it.
     const accepted = ({ success }: { success?: string }) => {
-        toast.success('Succès', success ?? 'Rôle enregistré');
+        toast.success(success ?? 'Rôle enregistré');
         return close();
     };
     const create = sending({ says: 'once', reset: false, after: accepted });
@@ -202,7 +202,7 @@
 <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du staff</h2>
+            <h2 class="text-lg font-semibold text-foreground mb-1">Rôles du Staff</h2>
             <p class="text-sm text-muted-foreground">
                 Chaque rôle est un ensemble de permissions. Il est utilisé une fois par personne et par
                 événement, passé ou à venir.

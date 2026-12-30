@@ -56,7 +56,7 @@
 		},
 		done: ({ message, success }) => {
 			// Some actions answer with a sentence, others only that it is done.
-			toast.success('Succès', message ?? (typeof success === 'string' ? success : (sent?.saved ?? '')));
+			toast.success(message ?? (typeof success === 'string' ? success : (sent?.saved ?? '')));
 		},
 		after: async () => {
 			await tick();

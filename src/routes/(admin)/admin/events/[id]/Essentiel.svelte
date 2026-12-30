@@ -140,7 +140,7 @@
 					></textarea>
 				</div>
 				<p id="internalNotesHint" class="mt-1 text-xs text-muted-foreground">
-					Visibles des seuls administrateurs : jamais montrées aux invités ni à l’équipe.
+					Visibles des seuls administrateurs : jamais montrées aux clients ni à l’équipe.
 				</p>
 			</div>
 

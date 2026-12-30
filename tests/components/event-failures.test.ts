@@ -69,13 +69,13 @@ const type = (label: string, value: string) => fireEvent.input(screen.getByLabel
 describe('a list that could not be read', () => {
 	it.each([
 		['Tâches', '/api/admin/events/dinner/tasks', 'Les tâches n’ont pas pu être chargées.', 'Aucune tâche créée pour cet événement pour le moment.'],
-		['Staff', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', '1 membre du staff assigné'],
+		['Staff', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', '1 membre du Staff ajouté'],
 		['Brief', '/api/admin/events/dinner/staff', 'Le staff n’a pas pu être chargé.', 'Pour le rôle : Bar'],
 	] as const)('%s says so, counts nothing, and « Réessayer » reads it', async (tab, list, sentence, read) => {
 		instead[list] = failed;
 		const panel = await open(tab);
 		expect(await panel.findByText(sentence)).toHaveAttribute('role', 'alert');
-		expect(panel.queryByText(/Aucun|Assignez du staff|\d+ membre/)).toBeNull();
+		expect(panel.queryByText(/Aucun|Ajoutez du Staff|\d+ membre/)).toBeNull();
 		expect(panel.queryByText('0')).toBeNull();
 		expect(toastsShown()).toEqual([]);
 
@@ -101,7 +101,7 @@ describe('a list that could not be read', () => {
 	it('says that the roles could not be read, where one is chosen', async () => {
 		instead['/api/admin/staff-roles?assignable=1'] = failed;
 		const panel = await open('Staff');
-		await press('Assigner du staff');
+		await press('Ajouter du Staff');
 		expect(panel.getByText('Les rôles n’ont pas pu être chargés.')).toBeVisible();
 	});
 });
@@ -138,12 +138,12 @@ describe('what a task or the team sends', () => {
 		lists['/api/admin/staff'] = () => [theo, { ...theo, id: 'ines', firstName: 'Inès' }];
 		instead['POST /api/admin/events/dinner/staff'] = failed;
 		const panel = await open('Staff');
-		await press('Assigner du staff');
-		await fireEvent.change(screen.getByLabelText('Membre du staff'), { target: { value: 'ines' } });
+		await press('Ajouter du Staff');
+		await fireEvent.change(screen.getByLabelText('Membre du Staff'), { target: { value: 'ines' } });
 		await fireEvent.change(screen.getByLabelText(/^Rôle$/), { target: { value: 'bar' } });
-		await press('Assigner');
+		await press('Ajouter');
 		await waitFor(() => expect(panel.getByRole('alert')).toHaveTextContent('L’opération n’a pas abouti. Rechargez la page pour voir si c’est fait.'));
-		expect(screen.getByLabelText('Membre du staff')).toHaveValue('ines');
+		expect(screen.getByLabelText('Membre du Staff')).toHaveValue('ines');
 	});
 });
 

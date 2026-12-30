@@ -42,7 +42,7 @@
 <div class="container mx-auto px-4 py-8 lg:py-12">
     <div class="mb-8">
         <h1 class="text-3xl lg:text-4xl font-bold mb-2">Équipe</h1>
-        <p class="text-muted-foreground">Les personnes qui se connectent : staff, administrateurs et rôles</p>
+        <p class="text-muted-foreground">Les personnes qui se connectent : Staff, administrateurs et rôles</p>
     </div>
 
     <Tabs value={tab} onValueChange={(onglet) => list.choose({ onglet: onglet === "staff" ? "" : onglet })} class="space-y-4">

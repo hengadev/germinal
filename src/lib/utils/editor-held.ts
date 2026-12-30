@@ -44,8 +44,8 @@ const isForStaff = (tab: HeldTab) => STAFF_TABS.has(tab.id);
 
 /** What a save of the modified `tabs` changes, and for whom, before it is confirmed. */
 export function saveConsequence(tabs: readonly HeldTab[]): string {
-	if (tabs.length > 0 && tabs.every(isForStaff)) return 'Le brief est destiné au staff : les visiteurs ne le voient pas.';
-	const except = tabs.some(isForStaff) ? ', sauf le brief, destiné au staff' : '';
+	if (tabs.length > 0 && tabs.every(isForStaff)) return 'Le brief est destiné au Staff : les visiteurs ne le voient pas.';
+	const except = tabs.some(isForStaff) ? ', sauf le brief, destiné au Staff' : '';
 	return `Elles deviennent aussitôt visibles des visiteurs et des détenteurs d’un billet${except}.`;
 }
 
@@ -66,7 +66,7 @@ export function offlineConsequence(count: number): string {
 /** Who sees nothing of the modified `tabs` until they are saved. */
 export function heldNotice(tabs: readonly HeldTab[]): string {
 	return tabs.length > 0 && tabs.every(isForStaff)
-		? 'Le staff ne voit rien avant l’enregistrement.'
+		? 'Le Staff ne voit rien avant l’enregistrement.'
 		: 'Rien n’est visible en ligne avant l’enregistrement.';
 }
 
@@ -100,7 +100,7 @@ export function quoteList(titles: readonly string[]): string {
 
 /**
  * What the meals about to be added will cost, for the dialog: « Dîner du
- * vendredi 29 janvier : 72,00 € par convive », « 5 dîners ajoutés : … ».
+ * vendredi 29 janvier : 72,00 € par personne », « 5 dîners ajoutés : … ».
  * Prices in major units, null while not set.
  */
 export function newMealLines(meals: readonly { date: string; kind: ServiceKind; price: number | null }[], currency: string): string[] {
@@ -119,7 +119,7 @@ export function newMealLines(meals: readonly { date: string; kind: ServiceKind; 
 		const cost =
 			price === null || Number.isNaN(price) ? `sans prix, donc pas réservable${several ? 's' : ''}`
 			: price === 0 ? `gratuit${several ? 's' : ''}`
-			: `${formatCurrency(Math.round(price * 100), currency, 'fr-FR')} par convive`;
+			: `${formatCurrency(Math.round(price * 100), currency, 'fr-FR')} par personne`;
 		return `${which} : ${cost}`;
 	});
 }
@@ -177,7 +177,7 @@ export function saveAllReport(results: readonly TabSaveResult[], tabs: readonly 
 export function saveAllToast(report: SaveAllReport): { level: 'success' | 'error'; title: string; message: string; signIn?: boolean } {
 	if (report.unsaved.length === 0) {
 		const online = report.saved.some(isForStaff) ? '' : ' et visibles en ligne';
-		return { level: 'success', title: 'Succès', message: `Modifications enregistrées${online}.` };
+		return { level: 'success', title: `Modifications enregistrées${online}`, message: '' };
 	}
 	const which = quoteList(report.unsaved.map((tab) => tab.title));
 	const signIn = report.unsaved.some((tab) => tab.signIn);

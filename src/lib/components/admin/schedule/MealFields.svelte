@@ -549,7 +549,7 @@
 			{/if}
 			{#if shows('price')}
 				<div>
-					<label for="{idPrefix}-price" class={LABEL}>Prix par convive, {currency}{@render mark('price')}</label>
+					<label for="{idPrefix}-price" class={LABEL}>Prix par personne, {currency}{@render mark('price')}</label>
 					<AmountField
 						id="{idPrefix}-price"
 						placeholder="Non défini"

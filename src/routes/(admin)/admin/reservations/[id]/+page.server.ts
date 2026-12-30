@@ -1,3 +1,4 @@
+import { shownGuestName } from '#lib/utils/erased-guest.ts';
 import { env } from '#lib/server/env.ts';
 import { MOCK_EVENTS, MOCK_SESSIONS, MOCK_RESERVATIONS } from '#lib/mock-data.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
@@ -55,7 +56,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const session = MOCK_SESSIONS.find(s => s.id === reservation.eventSessionId);
 
 		if (!session) {
-			throw error(404, 'Session not found');
+			throw error(404, 'Séance introuvable');
 		}
 
 		// Find the event from MOCK_EVENTS
@@ -107,7 +108,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			},
 			reservation: {
 				id: reservation.id,
-				guestName: reservation.guestName,
+				guestName: shownGuestName(reservation.guestName),
 				...namePartsOf({ firstName: null, lastName: null, fullName: reservation.guestName }),
 				guestEmail: reservation.guestEmail,
 				guestPhone: reservation.guestPhone,
@@ -318,7 +319,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			},
 			reservation: {
 				id: reservation.id,
-				guestName: reservation.guestName,
+				guestName: shownGuestName(reservation.guestName),
 				...namePartsOf({ firstName: reservation.guestFirstName, lastName: reservation.guestLastName, fullName: reservation.guestName }),
 				guestEmail: reservation.guestEmail,
 				guestPhone: reservation.guestPhone,

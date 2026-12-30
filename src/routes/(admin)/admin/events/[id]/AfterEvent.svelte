@@ -36,7 +36,7 @@
 		toast,
 		refusal: 'Envoi impossible.',
 		done: ({ success }) => {
-			toast.success('Test envoyé', success ?? 'E-mail de test mis en file d’attente.');
+			toast.success('Test envoyé', success ?? 'Email de test mis en file d’attente.');
 			return false;
 		},
 	});
@@ -64,8 +64,8 @@
 		<div>
 			<h2 class="text-lg font-semibold text-foreground mb-1">Après l'événement</h2>
 			<p class="text-xs text-muted-foreground">
-				Le lendemain de chaque journée, dès 10&nbsp;h&nbsp;00 (heure de l'événement), un e-mail de
-				remerciement est envoyé aux invités confirmés qui sont venus (au moins un enregistrement
+				Le lendemain de chaque journée, dès 10&nbsp;h&nbsp;00 (heure de l'événement), un email de
+				remerciement est envoyé aux clients confirmés qui sont venus (au moins un enregistrement
 				d'arrivée) — une seule fois par réservation, et jusqu'à 3 jours après la fin de la journée.
 			</p>
 		</div>
@@ -123,7 +123,7 @@
 					class="w-full px-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-y"
 				></textarea>
 				<p class="text-xs text-muted-foreground mt-2">
-					Une langue vide retombe sur l'autre ; l'e-mail part dans la langue de réservation de l'invité.
+					Une langue vide retombe sur l'autre ; l’email part dans la langue de réservation du client.
 				</p>
 			</div>
 		</EnglishVersion>
@@ -196,7 +196,7 @@
 			<SendButton busy={preview.busy} doing="Chargement…"
 				class="px-4 py-2 border border-border-input rounded-lg hover:bg-muted focus:outline-none focus:ring-2 focus:ring-foreground transition-colors text-sm font-medium"
 			>
-				Aperçu de l'e-mail
+				Aperçu de l'email
 			</SendButton>
 		</form>
 		<form method="POST" action="?/testThankYou" use:enhance={test.enhance} data-editor-skip>

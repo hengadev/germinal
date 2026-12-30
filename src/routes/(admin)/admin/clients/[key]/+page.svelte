@@ -100,7 +100,7 @@
 				<dd class="font-semibold text-foreground">{guest.visits}</dd>
 			</div>
 			<div>
-				<dt class="text-muted-foreground">Invités arrivés</dt>
+				<dt class="text-muted-foreground">Personnes arrivées</dt>
 				<dd class="font-semibold text-foreground">{guest.guestsArrived}</dd>
 			</div>
 			<div>
@@ -128,7 +128,7 @@
 				<dd class="font-semibold text-foreground">{guest.upcoming}</dd>
 			</div>
 			<div>
-				<dt class="text-muted-foreground">Infolettre</dt>
+				<dt class="text-muted-foreground">Newsletter</dt>
 				<dd class="font-semibold text-foreground">
 					{#if guest.newsletter === null}
 						—
@@ -229,9 +229,9 @@
 					<tr>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Événement</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Date de séance</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Convives</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Personnes</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Statut</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Invités arrivés</th>
+						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Personnes arrivées</th>
 						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">Payé</th>
 					</tr>
 				</thead>
@@ -265,7 +265,7 @@
 					<span class="text-xs text-muted-foreground whitespace-nowrap">{shortDate(reservation.seatingStart, reservation.timeZone)}</span>
 				</div>
 				<div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-foreground-alt">
-					<span>Convives : {reservation.quantity}</span>
+					<span>Personnes : {reservation.quantity}</span>
 					<span>{statusLabels[reservation.status] ?? reservation.status}</span>
 					<span>Arrivés : {reservation.guestsArrived}</span>
 					<span>Payé : {formatCurrency(reservation.paid, reservation.currency, 'fr-FR')}</span>
@@ -278,7 +278,7 @@
 	<div class="bg-background rounded-lg border border-red-600/30 p-4 mt-6">
 		<h2 class="text-sm font-semibold text-red-700 dark:text-red-300 uppercase tracking-wider mb-1">Données personnelles</h2>
 		<p class="text-sm text-muted-foreground mb-4">
-			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa lettre d'information et ses inscriptions en liste d'attente. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
+			En réponse à une demande d'effacement (RGPD) : anonymise toutes les réservations de ce client, efface ses exigences alimentaires, sa note et ses tags, sa newsletter et ses inscriptions en liste d'attente. Les montants, dates, statuts et identifiants Stripe sont conservés pour la comptabilité. Irréversible.
 		</p>
 		<button
 			type="button"
@@ -296,7 +296,7 @@
 <Modal
 	bind:isOpen={eraseModalOpen}
 	title="Supprimer les données du client"
-	description="Anonymiser toutes les réservations de {guest.email} et supprimer sa note, ses tags, sa lettre d'information et ses listes d'attente ? Cette action est irréversible."
+	description="Anonymiser toutes les réservations de {guest.email} et supprimer sa note, ses tags, sa newsletter et ses listes d'attente ? Cette action est irréversible."
 >
 	<form
 		method="POST"

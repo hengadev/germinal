@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe('in Admin', () => {
-	const EMAIL = /^Email de l'invité/;
+	const EMAIL = /^Email du client/;
 	const PHONE = /^Téléphone/;
 	const SEATING = /^Séance/;
 
@@ -167,7 +167,7 @@ describe('in Admin', () => {
 
 		await choose(SEATING, 'lunch');
 		expect(line).toHaveTextContent(/^Offert, au lieu de 55,00 € par personne\.$/);
-		await type(/^Quantité/, '3');
+		await type(/^Personnes/, '3');
 		expect(line).toHaveTextContent(/^1 place au-delà de la capacité\. Offert, au lieu de 55,00 € par personne\.$/);
 		await choose(SEATING, 'dinner');
 		expect(line).toHaveTextContent('Offert. Ce repas n’a pas encore de prix.');

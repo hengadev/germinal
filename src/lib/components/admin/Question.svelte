@@ -64,7 +64,7 @@
 		const { done: then, saved = '', onlyRead = false } = asked!;
 		const back = goBack;
 		isOpen = false;
-		toast.success('Succès', message ?? (typeof success === 'string' ? success : saved));
+		toast.success(message ?? (typeof success === 'string' ? success : saved));
 		rest = async () => {
 			await then?.(answer);
 			if (onlyRead) await refreshAll();

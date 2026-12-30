@@ -171,7 +171,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	async function setPrice(name: RegExp, value: string) {
 		await press(day(name, 'tarifs'));
 		await press(panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const price = panel('tarifs').getByLabelText(/^Prix par convive/);
+		const price = panel('tarifs').getByLabelText(/^Prix par personne/);
 		await fireEvent.focusIn(price);
 		await fireEvent.input(price, { target: { value } });
 	}
@@ -209,7 +209,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		openKept(original);
 		await press(day(NEW_DAY));
 		expect(await ask()).toHaveTextContent(
-			'Onglets modifiés : Dates & séances Menus & tarifs Dîner du mercredi 30 décembre : 72,00 € par convive'
+			'Onglets modifiés : Dates & séances Menus & tarifs Dîner du mercredi 30 décembre : 72,00 € par personne'
 		);
 		await saveAll();
 
@@ -222,7 +222,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 			'original-2099-12-28': 7200,
 			'original-2099-12-30': 7200,
 		});
-		expect(await screen.findByRole('listitem', { name: 'Succès' })).toHaveTextContent('visibles en ligne');
+		expect(await screen.findByRole('listitem', { name: /^Modifications enregistrées/ })).toHaveTextContent('visibles en ligne');
 		expect(screen.queryByRole('region', { name: 'Modifications en attente' })).toBeNull();
 	});
 
@@ -232,7 +232,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		await setPrice(NEW_DAY, '95');
 		expect(received).toHaveLength(0);
 
-		expect(await ask()).toHaveTextContent('Dîner du mercredi 30 décembre : 95,00 € par convive');
+		expect(await ask()).toHaveTextContent('Dîner du mercredi 30 décembre : 95,00 € par personne');
 		await saveAll();
 		await waitFor(() => expect(priced(posted('pricing'))).toMatchObject({ 'original-2099-12-28': 7200, 'original-2099-12-30': 9500 }));
 	});
@@ -321,13 +321,13 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(waiting()).toBeNull();
 
 		await write(kitchen, 'Pain au four à 19 h');
-		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré Le staff ne voit rien avant l’enregistrement.');
+		expect(await bar()).toHaveTextContent('1 onglet modifié, non enregistré Le Staff ne voit rien avant l’enregistrement.');
 		const question = await ask();
 		expect(question).toHaveTextContent('Onglet modifié : Brief');
 		expect(question).not.toHaveTextContent('billet');
 		accept('Brief enregistré.');
 		await saveAll();
-		expect(await screen.findByRole('listitem', { name: 'Succès' })).toHaveTextContent(/^Modifications enregistrées\.$/);
+		expect(await screen.findByRole('listitem', { name: /^Modifications enregistrées/ })).toHaveTextContent(/^Modifications enregistrées$/);
 		// The waiter's part, left alone, is not sent: nothing of someone else's is replaced.
 		expect([...received[0].keys()]).toEqual(['general', 'role_Cuisine']);
 		expect(waiting()).toBeNull();
@@ -458,7 +458,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		expect(Object.values(prices())).toEqual([8000, 8000]);
 		// The next choice in « Publication » must not bring the old one back.
 		expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
-		expect(screen.queryAllByRole('listitem', { name: /Succès|Erreur/ })).toEqual([]);
+		expect(screen.queryAllByRole('listitem', { name: /enregistré|Erreur/ })).toEqual([]);
 		expect(received).toHaveLength(0);
 	});
 
@@ -536,22 +536,22 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		openKept(original);
 		await press(panel('tarifs').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
 		await press(panel('dates-seances').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
-		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		expect(panel('tarifs').queryByLabelText(/^Prix par personne/)).toBeNull();
 		const served = panel('dates-seances').getByRole('switch', { name: 'Déjeuner servi chaque jour', hidden: true });
 
 		await press(served);
-		expect(panel('tarifs').getByLabelText(/^Prix par convive/)).toHaveValue('');
+		expect(panel('tarifs').getByLabelText(/^Prix par personne/)).toHaveValue('');
 		expect(Object.keys(prices())).toHaveLength(4);
 		expect(await ask()).toHaveTextContent('2 déjeuners ajoutés : sans prix, donc pas réservables');
 
 		await press(served);
-		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		expect(panel('tarifs').queryByLabelText(/^Prix par personne/)).toBeNull();
 		expect(Object.keys(prices())).toHaveLength(2);
 	});
 
 	const venueCapacity = () => document.getElementById('venue-capacity')!;
 	const dinner = () => panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true });
-	const price = () => panel('tarifs').getByLabelText<HTMLInputElement>(/^Prix par convive/);
+	const price = () => panel('tarifs').getByLabelText<HTMLInputElement>(/^Prix par personne/);
 	const places = () => received.findLast((sent) => sent.has('venueCapacity'))?.get('venueCapacity');
 
 	/** One key in a field that has the cursor, and nothing more. */

@@ -105,7 +105,7 @@
 							<dd class="text-foreground">{demande.preferredDates ?? '—'}</dd>
 						</div>
 						<div>
-							<dt class="text-muted-foreground">Nombre d’invités</dt>
+							<dt class="text-muted-foreground">Personnes</dt>
 							<dd class="text-foreground">{demande.guestCount ?? '—'}</dd>
 						</div>
 						<div>
