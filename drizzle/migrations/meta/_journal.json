@@ -477,6 +477,13 @@
       "when": 1798562651775,
       "tag": "0067_small_letter_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798635026865,
+      "tag": "0068_waitlist_ended_told_at",
+      "breakpoints": true
     }
   ]
 }

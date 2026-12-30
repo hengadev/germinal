@@ -767,6 +767,8 @@ export const waitlist = pgTable('waitlist', {
     notified: boolean('notified').default(false).notNull(),
     notifiedAt: timestamp('notified_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    // Set once the guest has been emailed that the request ended; null until then.
+    endedToldAt: timestamp('ended_told_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
     sessionIdIdx: index('waitlist_session_id_idx').on(table.eventSessionId),
