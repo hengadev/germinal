@@ -114,6 +114,8 @@
 	// ---- The menu, and where the keyboard goes back ----
 
 	let pill: HTMLElement | null = $state(null);
+	/** « Publier » and the label: the menu opens under them, whichever is on screen. */
+	let group: HTMLElement | null = $state(null);
 	let publishButton: HTMLButtonElement | undefined = $state();
 	let radios: HTMLButtonElement[] = $state([]);
 	/** The button that has opened the menu, when it is not the label. */
@@ -367,9 +369,9 @@
 	hidden
 ></form>
 
-<div class="flex items-center gap-2">
+<div bind:this={group} class="flex items-center gap-2">
 	{#if event.visibility === 'draft'}
-		<!-- On a phone, the editor shows it under the title, in the place of « Dupliquer ». -->
+		<!-- On a phone it stands alone: « Brouillon » is said under the title. -->
 		<button
 			bind:this={publishButton}
 			type="button"
@@ -377,7 +379,7 @@
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			onclick={() => publishFrom(publishButton!)}
-			class="max-sm:hidden px-4 py-1.5 rounded-lg border border-foreground bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
+			class="px-4 py-1.5 min-h-10 lg:min-h-12 lg:px-6 lg:text-base rounded-full border border-foreground bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer"
 		>
 			{portfolioOnly ? 'Mettre en ligne' : 'Publier'}
 		</button>
@@ -389,7 +391,7 @@
 			bind:ref={pill}
 			data-publishes
 			onclick={() => (openedBy = null)}
-			class="inline-flex items-center gap-1.5 px-3 py-1.5 max-sm:min-h-11 rounded-full border border-border-input bg-background text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+			class="{event.visibility === 'draft' ? 'max-lg:hidden' : ''} inline-flex items-center gap-1.5 px-3 lg:px-4 py-1.5 max-sm:min-h-11 lg:min-h-12 rounded-full border border-border-input bg-background text-sm font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
 			title="Publication — modifier la visibilité, la mise à la une, le Portfolio"
 			aria-describedby="{uid}-opens"
 		>
@@ -406,6 +408,7 @@
 		<span id="{uid}-opens" class="sr-only">Ouvre le menu de publication</span>
 		<Popover.Portal>
 			<Popover.Content
+				customAnchor={group}
 				side="bottom"
 				align="end"
 				sideOffset={8}

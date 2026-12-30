@@ -14,6 +14,7 @@
 	import { clearFieldErrors } from '#lib/utils/editor-field-errors.ts';
 	import { eventCompleteness, EVENT_EDITOR_TABS, portfolioOnlyWarnings, type EventWarning } from '#lib/utils/event-warnings.ts';
 	import { isPortfolioOnly } from '#lib/utils/event-access.ts';
+	import { projectPhotosOf } from '#lib/utils/event-photos.ts';
 	import { differsOnlyByHash, tabIndexFromHash } from '#lib/utils/editor-tab.ts';
 	import { liveEditorWarnings, type UnsavedEditorValues } from '#lib/utils/event-warnings-live.ts';
 	import type { EventStaffWithUser } from '#lib/server/services/event-staff.ts';
@@ -147,19 +148,14 @@
 	const strip = portfolioOnly ? PAST_TABS : tabs.map((tab) => ({ ...tab, parts: [tab.id] }));
 
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
-	const TAB_LIST_CLASS = cn(
-		'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-foreground-alt',
-		'inline-flex items-center w-fit bg-transparent gap-2 md:gap-1 text-sm font-semibold border-b-1 border-border-card md:p-1 md:leading-[0.01em]',
-		// On a phone, a line of 44 px: a tab covers it whole, and its own line falls on the one under them.
-		'max-md:h-11 max-md:p-0 max-md:items-stretch'
-	);
+	// Pills, 44 px high at least. The three tabs of a past Event share the width of a phone, and
+	// are in the letters of the titles on a computer; the others slide.
+	const TAB_LIST_CLASS = cn('flex w-max items-center gap-1', portfolioOnly && 'max-md:w-full');
 	const TAB_TRIGGER_CLASS = cn(
-		'inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all',
-		'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-		'data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-mini',
-		'data-[state=inactive]:hover:bg-accent hover:text-accent-foreground',
-		'px-2 py-1.75 md:px-4 md:py-2 md:h-8 rounded-none bg-transparent border-b-3 data-[state=active]:shadow-none mb-[-2px] data-[state=active]:border-b-foreground data-[state=active]:text-foreground data-[state=inactive]:border-transparent data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:bg-transparent data-[state=inactive]:hover:text-foreground-alt transition-colors cursor-pointer whitespace-nowrap',
-		'max-md:mb-[-1px]'
+		'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full px-4 text-base text-foreground-alt transition-colors cursor-pointer',
+		'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground',
+		'data-[state=active]:bg-foreground data-[state=active]:text-background',
+		portfolioOnly && 'max-md:flex-auto max-md:px-2 lg:h-13 lg:px-6 lg:font-serif lg:text-[1.4rem]'
 	);
 
 	// The open tab lives in the page address (issue 011): the hash names
@@ -741,6 +737,9 @@
 	const bookedDays = $derived(confirmedByDay(data.schedule ?? [], data.sessions ?? []));
 
 	const headerTitle = $derived(event.titleFr || event.titleEn || 'Sans titre');
+	const photos = $derived(projectPhotosOf(event.media));
+	/** Beside the title on a computer: the photo that opens its page of the site. */
+	const cover = $derived(photos.find((photo) => photo.isCover) ?? photos[0] ?? null);
 </script>
 
 <svelte:head>
@@ -765,56 +764,48 @@
 	onsubmitcapture={submitForm}
 	class="px-4 sm:px-6 lg:px-8 pt-1 pb-8 lg:py-8"
 >
-	<BackLink href="/admin/events" />
 	<!-- Below `lg`, as low as it can be, for the first field of a tab to be in the upper half of a
-	     phone: « Publication » is beside « Retour », the title has two lines and is whole in « Titre ». -->
-	<div class="relative flex flex-wrap items-start gap-3 max-lg:-mt-2 mb-1 lg:mb-8">
-		<div class="min-w-0 flex-1">
-			<h1 class="text-xl max-lg:line-clamp-2 max-lg:break-words lg:text-2xl font-semibold text-foreground mb-1 lg:mb-2">{headerTitle}</h1>
-			<p class="text-foreground-alt flex items-center gap-x-2 lg:gap-y-2 flex-wrap">
+	     phone: one line for the way back, the title and « Publication », one for the state. On a
+	     computer, « Retour » is above, and the photo of the Event beside its title. -->
+	<div class="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center mb-1 lg:mb-7 lg:gap-x-8 {cover ? 'lg:grid-cols-[17rem_minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-4'}">
+		<div class="flex lg:col-span-full"><BackLink href="/admin/events" compact /></div>
+		{#if cover}
+			<img src={cover.url} alt="" class="max-lg:hidden row-span-2 h-52 w-full rounded-[6.5rem] bg-muted object-cover" />
+		{/if}
+			<h1 class="font-serif text-[1.375rem] leading-tight max-lg:truncate lg:self-end lg:break-words {headerTitle.length > 24 ? 'editor-title-long' : 'editor-title'}">{headerTitle}</h1>
+			<p class="text-foreground-alt flex items-center max-lg:col-span-full max-lg:h-8 max-lg:gap-x-3.5 max-lg:overflow-hidden max-lg:whitespace-nowrap max-lg:text-sm gap-x-2 order-1 lg:max-xl:relative lg:mt-3 lg:gap-y-2 lg:self-start lg:flex-wrap {newVersion.ready && !needsSaving ? 'max-lg:invisible' : ''}">
 				<!-- Aperçu (issue 033) : ouvre la page publique — un brouillon
 				     n'y est visible que pour un Admin, avec la réservation coupée. -->
 				<a
 					href="/events/{event.id}"
 					target="_blank"
 					rel="noopener"
-					class="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+					class="inline-flex items-center gap-1 hover:text-foreground transition-colors max-lg:order-last max-lg:ml-auto max-lg:min-h-8 max-lg:text-foreground max-lg:underline max-lg:underline-offset-4 {needsSaving ? 'max-lg:hidden' : ''}"
 					title="Voir la page publique"
 				>
-					<Eye size={14} />
+					<Eye size={14} class="max-lg:hidden" aria-hidden="true" />
 					Aperçu
 				</a>
 				{#if event.visibility === 'draft'}
-					<!-- On a phone, in the place of « Dupliquer » (see below the tabs). Its target is
-					     larger than it looks, so that the line stays as high. -->
-					<span aria-hidden="true" class="sm:hidden">·</span>
-					<button
-						type="button"
-						data-publishes
-						aria-haspopup="dialog"
-						aria-expanded={publicationOpen}
-						onclick={(press) => publication?.publishFrom(press.currentTarget)}
-						class="sm:hidden relative rounded-md bg-foreground px-2.5 text-sm font-medium leading-6 text-background after:absolute after:-inset-y-2.5 after:inset-x-0 cursor-pointer"
-					>
-						{portfolioOnly ? 'Mettre en ligne' : 'Publier'}
-					</button>
+					<!-- On a phone, « Publier » is in the place of the state. -->
+					<span class="lg:hidden max-[379px]:hidden {needsSaving ? 'hidden' : ''}">Brouillon</span>
 				{/if}
-				<span aria-hidden="true" class="max-sm:hidden">·</span>
+				<span aria-hidden="true" class="max-lg:hidden">·</span>
 				<button
 					type="button"
 					onclick={() => (duplicateDialogOpen = true)}
-					class="max-sm:hidden inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
+					class="max-lg:hidden inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
 					title="Créer une copie de cet événement sur d’autres jours"
 				>
 					<Copy size={14} />
 					Dupliquer
 				</button>
 				{#if portfolioOnly}
-					<span aria-hidden="true">·</span>
-					<span>Événement passé</span>
+					<span aria-hidden="true" class="max-lg:hidden">·</span>
+					<span class="max-lg:hidden">Événement passé</span>
 				{/if}
 				{#if warnings.length > 0}
-					<span aria-hidden="true">·</span>
+					<span aria-hidden="true" class="max-lg:hidden">·</span>
 					<!-- « À vérifier » (issue 038): what is missing for publishing,
 					     out of the way until asked for — the tabs already mark
 					     theirs with the same hollow ring. Each item opens the tab
@@ -822,11 +813,12 @@
 					     the list stays while the Event is published. -->
 					<Popover.Root bind:open={warningsOpen}>
 						<Popover.Trigger
-							class="inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer"
+							class="inline-flex items-center gap-1.5 hover:text-foreground transition-colors cursor-pointer max-lg:order-1 max-lg:min-h-8"
 							title="Ce qui manque pour publier"
 						>
 							<span aria-hidden="true" class="inline-block size-2 rounded-full border-[1.5px] border-current opacity-70"></span>
-							{warnings.length} à vérifier
+							<!-- Beside a save that was refused, a phone has room for the number only. -->
+							{warnings.length}<span class={needsSaving ? 'max-lg:sr-only' : ''}>{' à vérifier'}</span>
 						</Popover.Trigger>
 						<Popover.Portal>
 							<Popover.Content
@@ -903,13 +895,12 @@
 					</Popover.Root>
 				{/if}
 				<!-- The save status (issue 016). Screen readers hear each change
-				     of state once, not every tick of « il y a … ». Below `lg` it has
-				     a line of its own, always there and one line high, in words
-				     that fit on the smallest phone; up to `xl` it stands in the
+				     of state once, not every tick of « il y a … ». Below `lg`, in words
+				     that fit on the one line of the state; up to `xl` it stands in the
 				     margin above the tabs. The form never moves when it comes. -->
 				<span
 					data-save-state
-					class="max-lg:h-5 max-lg:basis-full max-lg:leading-5 lg:max-xl:absolute lg:max-xl:top-full lg:max-xl:left-0 lg:max-xl:mt-1 lg:max-xl:leading-6 max-xl:flex max-xl:gap-1 max-xl:text-sm max-xl:whitespace-nowrap xl:contents {newVersion.ready && !needsSaving ? 'max-xl:invisible' : ''}"
+					class="{hasSaveStatus ? '' : 'max-lg:hidden'} lg:max-xl:absolute lg:max-xl:top-full lg:max-xl:left-0 lg:max-xl:mt-1 lg:max-xl:leading-6 max-xl:flex max-xl:gap-1 max-xl:text-sm max-xl:whitespace-nowrap xl:contents {newVersion.ready && !needsSaving ? 'max-xl:invisible' : ''}"
 				>
 					{#if hasSaveStatus}
 						<span aria-hidden="true" class="max-xl:hidden">·</span>
@@ -937,16 +928,14 @@
 							<span class="max-lg:hidden">Enregistré {formatSavedAgo(saveState.lastSavedAt, Math.max(now, saveState.lastSavedAt))}</span>
 						{/if}
 						{#if event.visibility === 'draft'}
-							<!-- Beside the longest sentence, a phone has no room for it. -->
-							<span class={saveState.status === 'invalid' ? 'max-sm:hidden' : ''}>· pas encore en ligne</span>
+							<span class="max-lg:hidden">· pas encore en ligne</span>
 						{/if}
 					{/if}
 				</span>
 				<span role="status" class="sr-only">{saveAnnouncement}</span>
 			</p>
-		</div>
 		<!-- Publication (issue 077): on the title row, from every tab. -->
-		<div class="shrink-0 ml-auto lg:pt-1.5 max-lg:absolute max-lg:right-0 max-lg:bottom-full max-lg:flex max-lg:h-11 max-lg:items-center">
+		<div class="shrink-0 pl-2 lg:self-end lg:pb-1.5">
 			<Publication
 				bind:this={publication}
 				bind:open={publicationOpen}
@@ -1043,7 +1032,7 @@
 			role="tabpanel"
 			id="panel-{id}"
 			aria-labelledby="tab-{id}"
-			class="lg:p-6"
+			class="lg:pt-2"
 		>
 			{@render content()}
 		</div>
@@ -1135,7 +1124,7 @@
 	{@render panel('promotions', promotions, false)}
 	{/if}
 
-	<div class="sm:hidden mt-6 border-t border-border-card pt-4">
+	<div class="lg:hidden mt-6 border-t border-border-card pt-4">
 		<button
 			type="button"
 			onclick={() => (duplicateDialogOpen = true)}
@@ -1307,5 +1296,17 @@
 	:global([data-editor-autosave] [data-editor-save]),
 	:global([data-editor-held] [data-editor-save]) {
 		display: none;
+	}
+
+	/* Out of the reach of the rule of the titles of the two apps (app.css). */
+	@media (min-width: 64rem) {
+		h1.editor-title {
+			font-size: clamp(3rem, 4.8vw, 5rem);
+			line-height: 1;
+		}
+		h1.editor-title-long {
+			font-size: clamp(2.25rem, 3vw, 3.25rem);
+			line-height: 1.05;
+		}
 	}
 </style>

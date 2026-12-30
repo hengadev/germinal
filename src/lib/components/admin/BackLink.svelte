@@ -5,7 +5,14 @@
 	import { on } from 'svelte/events';
 	import { stepsBack } from '#lib/utils/way-back.ts';
 
-	let { href }: { href: string } = $props();
+	let {
+		href,
+		compact = false,
+	}: {
+		href: string;
+		/** On a phone or a tablet, the arrow alone: it is beside the title. */
+		compact?: boolean;
+	} = $props();
 
 	// One return at a time: a second tap before the page changes would go two back.
 	let going = false;
@@ -29,7 +36,9 @@
 <a
 	{href}
 	{@attach goBack}
-	class="mb-2 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-foreground-alt hover:text-foreground lg:min-h-9"
+	class="mb-2 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-sm font-medium text-foreground-alt hover:text-foreground lg:min-h-9 {compact
+		? 'max-lg:mb-0 max-lg:-ml-3 max-lg:size-11 max-lg:shrink-0 max-lg:justify-center max-lg:text-xl max-lg:text-foreground'
+		: ''}"
 >
-	<span aria-hidden="true">←</span> Retour
+	<span aria-hidden="true">←</span> <span class={compact ? 'max-lg:sr-only' : ''}>Retour</span>
 </a>

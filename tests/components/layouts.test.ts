@@ -371,3 +371,23 @@ describe('the login page and the pages of a password link', () => {
 		expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toBeInTheDocument();
 	});
 });
+
+describe('the top of a phone, in the admin', () => {
+	const draw = () => render(InLayout, { layout: AdminLayout as never, data: ADMIN });
+	const top = () => document.querySelector('header')!;
+
+	it('gives its line to the name of an Event, on the page of that Event only', () => {
+		page.url = new URL('http://localhost/admin/events');
+		const list = draw();
+		expect(top()).toHaveClass('lg:hidden');
+		expect(top()).not.toHaveClass('hidden');
+		list.unmount();
+
+		// « ← », the name of the Event and « Publier » are that line: a phone has no height for both.
+		page.url = new URL('http://localhost/admin/events/e1');
+		draw();
+		expect(top()).toHaveClass('hidden');
+		// The bar at the bottom still leads everywhere else.
+		expect(within(screen.getAllByRole('navigation', { name: 'Menu principal' }).at(-1)!).getByRole('link', { name: 'Accueil' })).toBeInTheDocument();
+	});
+});

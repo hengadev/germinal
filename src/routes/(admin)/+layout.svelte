@@ -135,6 +135,9 @@
         }
     });
 
+    /** The page of one Event has a line of its own at the top of a phone: « ← », its name, « Publier ». */
+    const inEvent = $derived(/^\/admin\/events\/[^/]+$/.test(page.url.pathname) && !page.error);
+
     // Clean up: remove dark class when leaving admin routes
     $effect(() => {
         return () => {
@@ -156,12 +159,13 @@
      overflow there, or what is `sticky` would no longer stick to the window. <main> is `relative`
      to hold what is out of the flow, such as a text for a screen reader: else the document gets
      taller than the phone, and the whole screen can be pushed up. -->
-<div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
+<div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:bg-background lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
     <!-- Beside the page on a computer -->
     <AdminSidebar {data} {siteClosed} />
 
-    <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. -->
-    <header class="lg:hidden flex-shrink-0 bg-background border-b border-border-card z-40">
+    <!-- Above the page on a phone or a tablet. The theme and the menu are in the sidebar too. In an
+         Event, its name takes the place: a phone has no height for both. -->
+    <header class="{inEvent ? 'hidden' : 'lg:hidden'} flex-shrink-0 bg-background border-b border-border-card z-40">
         <div class="flex items-center justify-between px-4 py-3">
             <AppName app="admin" />
             <div class="flex items-center gap-2">
@@ -273,7 +277,7 @@
         <!-- Menu Items: the rest of the navigation, under the sidebar's headings -->
         {#each menuGroups as group (group.label)}
             <div>
-                <p class="px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</p>
+                <p class="px-4 pb-1 text-xs text-muted-foreground">{group.label}</p>
                 {#each group.items as item (item.href)}
                     {@const active = isAdminNavActive(item.href, page.url.pathname)}
                     {@const badge = badgeOf(item)}

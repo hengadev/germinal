@@ -36,9 +36,10 @@ describe('the line of the state of saving, on a phone', () => {
 		for (const wide of shown.querySelectorAll('.max-lg\\:hidden, .max-xl\\:hidden, .max-sm\\:hidden')) wide.remove();
 		return shown.textContent!.replace(/\s+/g, ' ').trim();
 	}
+	/** The line it is on has its height whatever it says, and never a second one. */
 	function isOneLine() {
-		expect(line()).toHaveClass('max-lg:h-5', 'max-lg:basis-full', 'max-xl:whitespace-nowrap');
-		expect(line().className).not.toMatch(/(^|\s)(max-(sm|md|lg|xl):)?hidden(\s|$)/);
+		expect(line().parentElement).toHaveClass('max-lg:h-8', 'max-lg:whitespace-nowrap', 'max-lg:overflow-hidden');
+		expect(line()).toHaveClass('max-xl:whitespace-nowrap');
 	}
 	async function type(value: string) {
 		const title = document.querySelector<HTMLInputElement>('[name="titleFr"]')!;
@@ -57,9 +58,11 @@ describe('the line of the state of saving, on a phone', () => {
 		open('draft');
 		const place = line();
 		await type('Table de printemps');
-		await waitFor(() => expect(says()).toBe('Non enregistré · pas encore en ligne'));
+		await waitFor(() => expect(says()).toBe('Non enregistré'));
 		isOneLine();
-		await waitFor(() => expect(says()).toBe('Enregistré · pas encore en ligne'), { timeout: 5000 });
+		await waitFor(() => expect(says()).toBe('Enregistré'), { timeout: 5000 });
+		// That it is not online is said beside it, in one word.
+		expect(screen.getByText('Brouillon', { selector: 'p > span' })).toHaveClass('lg:hidden');
 		isOneLine();
 		expect(line()).toBe(place);
 	});
@@ -79,9 +82,16 @@ describe('the line of the state of saving, on a phone', () => {
 		isOneLine();
 	});
 
-	it('leaves two lines to the title', () => {
+	it('keeps the title on the line of the way back, cut where it has no room', () => {
 		open('public');
-		expect(screen.getByRole('heading', { level: 1, name: LONGEST })).toHaveClass('text-xl', 'max-lg:line-clamp-2', 'lg:text-2xl');
+		const title = screen.getByRole('heading', { level: 1, name: LONGEST });
+		expect(title).toHaveClass('max-lg:truncate');
+		expect(title.previousElementSibling).toContainElement(screen.getByRole('link', { name: /Retour/ }));
+	});
+
+	it('leaves the name of the app to the other pages', () => {
+		open('public');
+		expect(screen.getByRole('link', { name: /Retour/ })).toHaveClass('max-lg:size-11');
 	});
 });
 

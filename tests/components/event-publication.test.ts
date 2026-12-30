@@ -84,7 +84,7 @@ afterEach(() => {
 describe('« Publier » and the label', () => {
 	it('gives a Draft the button and no arrow, and an Event online its label alone, with one', async () => {
 		const { unmount } = open(saved('draft'));
-		expect(publishButtons()).toHaveLength(2);
+		expect(publishButtons()).toHaveLength(1);
 		expect(label('Brouillon').querySelector('.lucide-chevron-down')).toBeNull();
 		expect(label('Brouillon')).toHaveAccessibleDescription('Ouvre le menu de publication');
 		unmount();
@@ -203,7 +203,7 @@ describe('« Publier » and the label', () => {
 		refreshAll.mockImplementation(async () => {
 			await rerender({ data: saved('public') });
 		});
-		await press(publishButtons()[1]);
+		await press(publishButtons()[0]);
 		await menu();
 		await press(choice('Public'));
 		const asked = await screen.findByRole('dialog', { name: 'Publier cet événement ?' });
