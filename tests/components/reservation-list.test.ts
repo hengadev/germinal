@@ -18,7 +18,7 @@ const draw = (depositType: string, depositValue: number, reservations: ReturnTyp
 /** Said in the table of a computer and on the cards of a phone. */
 const column = () => screen.queryAllByText('Reste à régler').length;
 const total = () => screen.queryByText(/Reste à régler \(réservations confirmées\)/);
-const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par Séance'), { target: { value: 's1' } });
+const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par séance'), { target: { value: 's1' } });
 const PAID = [booking('a', 'Alice Fontaine', 0), booking('b', 'Bruno Petit', 0)];
 
 // The filters are in the address: each list starts from a bare one.

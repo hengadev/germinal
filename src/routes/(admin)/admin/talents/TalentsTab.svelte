@@ -137,7 +137,7 @@
                         </td>
                         <td class="px-4 xl:px-6 py-4">
                             {#if talent.published}
-                                <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-foreground text-background rounded-full">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
                                     <Eye size={14} /> Publié
                                 </span>
                             {:else}
@@ -184,7 +184,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border-card">
                     <div>
                         {#if talent.published}
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-foreground text-background rounded-full">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-300 rounded-full">
                                 <Eye size={14} /> Publié
                             </span>
                         {:else}

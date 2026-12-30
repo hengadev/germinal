@@ -106,7 +106,7 @@
 	<div class="bg-background rounded-lg border border-border-card overflow-hidden mb-6">
 		<div class="px-6 py-4 border-b border-border-card">
 			<h2 class="text-base font-semibold text-foreground">Fréquentation</h2>
-			<p class="text-sm text-muted-foreground">Comptes par Séance. Walk-ins et Invitations : tables · personnes.</p>
+			<p class="text-sm text-muted-foreground">Comptes par séance. Walk-ins et invitations : tables · personnes.</p>
 		</div>
 		<SlidingBox label="Fréquentation" class="hidden lg:block">
 			<table class="w-full text-sm tabular-nums">

@@ -71,7 +71,7 @@
 	const metrics = $derived(
 		analyticsFigures(data.metrics).map((figure) => ({
 			icon: ICONS[figure.key],
-			label: figure.label,
+			label: figure.name ?? figure.label,
 			sub: figure.sub,
 			href: figure.href,
 			value: 'money' in figure ? formatAmounts(figure.money) : (figure.shown ?? figure.text)
@@ -247,7 +247,7 @@
 								Places
 							</th>
 							<th class="pb-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-								Commandes
+								Réservations
 							</th>
 							<th class="pb-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider w-32">
 								Part
@@ -297,7 +297,7 @@
 							{ name: 'Payé en ligne', value: money(event.revenue, event.currency), large: true },
 							{ name: 'Part', value: `${event.share}\u00a0%` },
 							{ name: 'Places', value: event.places },
-							{ name: 'Commandes', value: event.payments },
+							{ name: 'Réservations', value: event.payments },
 							{ name: 'Rang', value: event.rank }
 						]}
 					/>

@@ -101,7 +101,7 @@ describe('who booked', () => {
 
 		show({ status: 'cancelled' }, { resendable: false });
 		expect(link('Ouvrir le billet du client')).toBeNull();
-		expect(screen.queryByText('QR Code du Billet')).toBeNull();
+		expect(screen.queryByText('QR code du billet')).toBeNull();
 	});
 });
 

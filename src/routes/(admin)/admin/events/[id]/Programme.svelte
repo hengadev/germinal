@@ -179,7 +179,7 @@
         <!-- Timings -->
         <div>
             <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'événement</p>
-            <p class="text-xs text-muted-foreground mb-3">Ajouter des informations de planning pour différentes sessions</p>
+            <p class="text-xs text-muted-foreground mb-3">Les heures à annoncer : accueil, repas, musique…</p>
 
             <div class="space-y-2">
                 {#each timings as timing, i (timing.key)}

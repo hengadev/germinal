@@ -50,7 +50,7 @@ describe('the drawer of filters', () => {
 		draw();
 		expect(screen.queryByRole('dialog')).toBeNull();
 		await open();
-		await fireEvent.change(within(drawer()).getByLabelText('Filtrer par Statut'), { target: { value: 'cancelled' } });
+		await fireEvent.change(within(drawer()).getByLabelText('Filtrer par statut'), { target: { value: 'cancelled' } });
 		expect(shown()).toBe('/admin/reservations?status=cancelled');
 		expect(within(drawer()).getByRole('group', { name: 'Passées' })).toBeInTheDocument();
 	});

@@ -11,6 +11,7 @@ export const EMAIL_KINDS = {
 	reservation_refunded: 'Remboursement',
 	thank_you: 'Remerciement',
 	contact_notification: 'Liste d’attente',
+	waitlist_ended: 'Fin d’attente',
 	gift_card: 'Carte cadeau',
 	gift_card_receipt: 'Reçu d’une carte cadeau',
 	newsletter_confirmation: 'Inscription à la newsletter',

@@ -71,7 +71,8 @@ export async function joinWaitlist(input: {
 		where: and(
 			eq(waitlist.eventSessionId, input.sessionId),
 			eq(waitlist.email, input.email),
-			eq(waitlist.notified, false)
+			// A request that has ended does not stand in the way of a new one.
+			waits()
 		),
 	});
 

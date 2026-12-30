@@ -110,7 +110,7 @@
 		{/snippet}
 		{#snippet fields(id)}
 			<div class="min-w-0 lg:flex-1">
-				<label for="{id}-seating" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Séance</label>
+				<label for="{id}-seating" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par séance</label>
 				<select id="{id}-seating" value={chosen.seating} onchange={(event) => list.choose({ seating: event.currentTarget.value })} class={selectClass}>
 					<option value="">Toutes les séances</option>
 					{#each data.seatings.upcoming as option (option.id)}
@@ -126,7 +126,7 @@
 				</select>
 			</div>
 			<div class="min-w-0 lg:flex-1">
-				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
+				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par statut</label>
 				<select id="{id}-status" value={chosen.status} onchange={(event) => list.choose({ status: event.currentTarget.value })} class={selectClass}>
 					<option value="">Tous les statuts</option>
 					<option value="confirmed">Confirmée</option>

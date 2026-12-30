@@ -182,7 +182,7 @@
                                     </div>
                                 </td>
                                 <td class="px-4 xl:px-6 py-4">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-foreground-alt">
                                         {staff.role === 'staff' ? 'Staff' : 'Administrateur'}
                                     </span>
                                 </td>
