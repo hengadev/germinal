@@ -17,8 +17,8 @@ import { toastsShown } from './toasts.ts';
 const emails = (...ids: string[]) => sentEmails(...ids.map((id) => sentEmail(id)));
 const open = (...ids: string[]) => render(WithToasts, { component: EmailsPage, ...emails(...ids) });
 
-/** The buttons of the table: the cards of a phone are drawn too. */
-const rows = () => within(screen.getByRole('table')).getAllByRole('button', { name: /^Supprimer : / });
+/** The buttons of the lines. */
+const rows = () => within(screen.getByRole('list', { name: 'Emails' })).getAllByRole('button', { name: /^Supprimer : / });
 const asked = () => within(screen.getByRole('dialog'));
 const press = (name: string) => fireEvent.click(asked().getByRole('button', { name }));
 const closed = () => expect(screen.queryByRole('dialog')).toBeNull();

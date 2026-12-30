@@ -13,7 +13,8 @@ import WithToasts from './WithToasts.svelte';
 const BODY = '<!DOCTYPE html><html><body><script>top.hacked = 1</script><img src="https://spy.example/p.gif"><a href="https://germinal.example/tickets/secret">Billet</a></body></html>';
 
 const draw = (...emails: object[]) => render(WithToasts, { component: EmailsPage as never, ...sentEmails(...emails) });
-const row = () => within(within(screen.getByRole('table')).getAllByRole('row')[1]);
+const emails = () => screen.getByRole('list', { name: 'Emails' });
+const row = () => within(within(emails()).getAllByRole('listitem')[0]);
 const seeButton = () => row().getByRole('button', { name: /^Voir l’email/ });
 const more = () => row().getByRole('button', { name: /^Actions pour / });
 const inWindow = () => within(screen.getByRole('dialog'));
@@ -31,15 +32,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the list', () => {
-	it('says the state, the tries and the dates in one column, in the table and on the card', () => {
+	it('says the state, the tries and the dates together, once on its line', () => {
 		draw(failedEmail('a'));
-		for (const place of [screen.getByRole('table'), screen.getByRole('article')]) {
+		for (const place of [emails()]) {
 			const text = plain(place);
 			for (const said of ['Billet a', 'a@example.com', 'Non parti', 'Dernier essai le 1er oct. 2026 à 12 h 01 · 3 essais', 'L’adresse n’est pas valide.', 'Écrit le']) {
 				expect(text).toContain(said);
 			}
 		}
-		expect(within(screen.getByRole('table')).getAllByRole('columnheader').map(plain)).toEqual(['Email', 'Pour', 'Statut', 'Actions']);
+		expect(screen.queryByRole('table')).toBeNull();
 	});
 
 	it('names each state in French', () => {
@@ -47,7 +48,7 @@ describe('the list', () => {
 			sentEmail('a'), sentEmail('b', { state: 'pending' }), sentEmail('c', { state: 'sending' }), sentEmail('d', { state: 'settled' }),
 			failedEmail('e'), failedEmail('f', { mayHaveLeft: true }, { mayHaveLeft: true })
 		);
-		const table = within(screen.getByRole('table'));
+		const table = within(emails());
 		for (const state of ['Envoyé', 'En attente', 'Envoi en cours', 'Réglé', 'Non parti', 'Peut-être parti']) expect(table.getByText(state)).toBeInTheDocument();
 	});
 
@@ -73,7 +74,7 @@ describe('what can be done', () => {
 
 	it('asks before it sends again, and says to whom', async () => {
 		draw(failedEmail('a', { to: 'alice@exemple.fr' }));
-		expect(plain(row().getAllByRole('cell')[1])).toBe('a@example.com Corrigée depuis : alice@exemple.fr');
+		expect(plain(row().getByText('Corrigée depuis : alice@exemple.fr').parentElement!)).toBe('Pour a@example.com Corrigée depuis : alice@exemple.fr');
 		await choose(more(), 'Renvoyer');
 		expect(plain(screen.getByRole('dialog'))).toContain('« Billet » part à alice@exemple.fr.');
 		expect(received).toHaveLength(0);

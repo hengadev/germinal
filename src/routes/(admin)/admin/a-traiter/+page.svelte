@@ -5,8 +5,6 @@
 	import FailedEmails from './FailedEmails.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
-	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { formatCurrency } from '#lib/utils/currency.ts';
 
 	let { data }: { data: PageData } = $props();
@@ -58,7 +56,13 @@
 	const knownKinds = new Set(groups.map((g) => g.kind));
 
 	const BUTTON =
-		'inline-flex min-h-11 items-center px-3 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium whitespace-nowrap';
+		'inline-flex min-h-11 items-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-foreground/10';
+
+	// A phone: who and the amount, the Seating, why, then the buttons, one under the other. A
+	// computer: the amount first, then who over why, and the buttons; from 1280 px why has its
+	// column. The last column has one width, so that the others line up from a line to the next.
+	const LINE =
+		'grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[7.5rem_minmax(0,1fr)_13rem] xl:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1fr)_22rem] lg:gap-x-5 lg:px-3';
 </script>
 
 {#snippet afterDetail(alert: Alert)}
@@ -104,98 +108,63 @@
 	<title>À traiter · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
-	<div class="mb-8">
+<div class="px-4 sm:px-6 lg:px-8 py-3 lg:py-8">
+	<div class="mb-5 lg:mb-8">
 		<h1 class="text-2xl font-semibold text-foreground mb-1">À traiter : argent et emails</h1>
-		<p class="text-muted-foreground">Les réservations dont l’argent attend une décision, et les emails qui ne sont pas partis</p>
+		<p class="text-muted-foreground max-lg:text-sm">Les réservations dont l’argent attend une décision, et les emails qui ne sont pas partis</p>
 	</div>
 
 	{#if data.alerts.length === 0 && data.emails.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-8 text-center">
+		<div class="rounded-[1.625rem] bg-muted p-8 text-center">
 			<p class="text-muted-foreground">Rien à traiter.</p>
 		</div>
 	{:else}
 		{#each groups as group (group.kind)}
 			{@const alerts = alertsOf(group.kind)}
 			{#if alerts.length > 0}
-				<section class="mb-8">
-					<div class="mb-3">
+				<section class="mb-9">
+					<div class="mb-3 px-1 lg:px-3">
 						<h2 class="text-lg font-semibold text-foreground flex items-center gap-2">
 							{#if group.kind === 'refund_failed' || group.kind === 'gift_card_lost' || group.kind === 'dispute_open'}
 								<AlertTriangle size={17} class="shrink-0 text-red-700 dark:text-red-300" />
 							{:else}
-								<CircleAlert size={17} class="shrink-0 text-amber-700 dark:text-amber-300" />
+								<CircleAlert size={17} class="shrink-0 text-foreground" />
 							{/if}
 							{group.title}
-							<span class="text-sm font-normal text-muted-foreground">({alerts.length})</span>
+							<span class="text-sm font-normal text-muted-foreground" style="font-family: var(--font-sans)">({alerts.length})</span>
 						</h2>
 						<p class="text-sm text-muted-foreground">{group.whatToDo}</p>
 					</div>
-					<SlidingBox label={group.title} class="bg-background rounded-lg border border-border-card hidden xl:block">
-						<table class="w-full text-sm">
-							<thead>
-								<tr class="border-b border-border-card text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-									<th class="px-4 py-3">Montant</th>
-									<th class="px-4 py-3">Client</th>
-									<th class="px-4 py-3">Événement</th>
-									<th class="px-4 py-3">Séance</th>
-									<th class="px-4 py-3">Détail</th>
-									<th class="px-4 py-3"><span class="sr-only">Action</span></th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each alerts as alert (alert.href)}
-									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}">
-										<td class="px-4 py-3 font-semibold whitespace-nowrap">
-											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
-										</td>
-										<td class="px-4 py-3">{alert.guestName}</td>
-										<td class="px-4 py-3 min-w-40">{alert.eventTitle}</td>
-										<td class="px-4 py-3 whitespace-nowrap">{dateTime(alert.seatingStart, alert.timeZone)}</td>
-										<td class="px-4 py-3 min-w-52 max-w-md">
-											{alert.detail}
-											{@render afterDetail(alert)}
-										</td>
-										<td class="px-4 py-3 text-right">
-											<!-- Those of a dispute are long: side by side, they leave no room for the name of the Event. -->
-											<div class="flex justify-end gap-2 text-left {alert.kind === 'dispute_open' ? 'flex-wrap 2xl:flex-nowrap' : ''}">
-												{@render buttons(alert)}
-											</div>
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</SlidingBox>
-					<div class="space-y-3 xl:hidden">
+					<!-- One line an alert, the same at every width: who and how much, for which Seating,
+					     why, then what can be done. A refund that failed is in red. -->
+					<ul aria-label={group.title} data-alerts class="border-t border-foreground/10">
 						{#each alerts as alert (alert.href)}
 							{@const red = alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}
-							{#snippet amount()}
-								<span class={red}>{formatCurrency(alert.amount, alert.currency, 'fr-FR')}</span>
-							{/snippet}
-							{#snippet detail()}
-								<div class="font-normal {red}">
+							<li class={LINE}>
+								<h3 class="min-w-0 text-[1.0625rem] leading-snug font-medium break-words text-foreground">
+									<a
+										href={alert.kind === 'dispute_open' ? `/admin/reservations/${alert.reservationId}` : alert.href}
+										class="hover:underline"
+									>{alert.guestName || '—'}</a>
+								</h3>
+								<p class="text-right text-[1.0625rem] leading-snug font-medium whitespace-nowrap tabular-nums {red || 'text-foreground'} lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:text-left">
+									{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
+								</p>
+								<p class="col-span-2 text-[0.9rem] leading-snug text-muted-foreground lg:col-span-1 lg:col-start-2">
+									<span class="note">{alert.eventTitle}</span>
+									<span class="note whitespace-nowrap">{dateTime(alert.seatingStart, alert.timeZone)}</span>
+								</p>
+								<div class="col-span-2 text-[0.9375rem] leading-snug {red || 'text-foreground'} pt-1 lg:col-span-1 lg:col-start-2 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:pt-0">
 									{alert.detail}
 									{@render afterDetail(alert)}
 								</div>
-							{/snippet}
-							{#snippet actions()}
-								{@render buttons(alert)}
-							{/snippet}
-							<ValuesCard
-								title={alert.guestName || '—'}
-								level={3}
-								href={alert.kind === 'dispute_open' ? `/admin/reservations/${alert.reservationId}` : alert.href}
-								values={[
-									{ name: 'Montant', value: amount, large: true },
-									{ name: 'Séance', value: dateTime(alert.seatingStart, alert.timeZone) },
-									{ name: 'Événement', value: alert.eventTitle, wide: true },
-									{ name: 'Détail', value: detail, wide: true }
-								]}
-								{actions}
-							/>
+								<!-- Those of a dispute are long: they wrap rather than push the reason away. -->
+								<div class="col-span-2 flex flex-wrap gap-2 max-lg:pt-2 lg:col-span-1 lg:col-start-3 lg:row-span-3 lg:row-start-1 lg:justify-end xl:col-start-4 xl:row-span-2 xl:row-start-1">
+									{@render buttons(alert)}
+								</div>
+							</li>
 						{/each}
-					</div>
+					</ul>
 				</section>
 			{/if}
 		{/each}
@@ -210,3 +179,12 @@
 	<!-- Outside the condition: a question that closes gives its answer after the last row has gone. -->
 	<FailedEmails emails={data.emails} button={BUTTON} />
 </div>
+
+<style>
+	/* A dot between the Event and its Seating. */
+	.note:not(:last-child)::after {
+		content: '·';
+		margin-inline: 0.45em 0.2em;
+		color: var(--muted-foreground);
+	}
+</style>

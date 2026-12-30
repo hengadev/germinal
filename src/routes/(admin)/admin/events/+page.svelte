@@ -208,7 +208,7 @@
  >
  {#snippet search()}
  <div class="min-w-0 flex-1 lg:flex-none">
- <SearchInput bind:value={list.typed.q} label="Rechercher un événement" placeholder="Rechercher : titre, lieu, date…" />
+ <SearchInput bind:value={list.typed.q} label="Rechercher un événement" placeholder="Titre, lieu, date…" />
  </div>
  {/snippet}
  {#snippet fields()}

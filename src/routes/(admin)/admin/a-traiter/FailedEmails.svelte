@@ -8,8 +8,6 @@
 	import CorrectAddress, { fieldsOf } from '#lib/components/admin/CorrectAddress.svelte';
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
-	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
 	import type { PageData } from './$types';
 
@@ -61,7 +59,7 @@
 {#snippet why(email: Email)}
 	<p>{email.why}</p>
 	{#if email.blocked}
-		<p class="mt-1 text-foreground-alt">{email.blocked}</p>
+		<p class="mt-1 text-muted-foreground">{email.blocked}</p>
 	{/if}
 {/snippet}
 
@@ -117,73 +115,37 @@
 {/snippet}
 
 {#if emails.length > 0}
-	<section class="mb-8">
-		<div class="mb-3">
+	<section class="mb-9">
+		<div class="mb-3 px-1 lg:px-3">
 			<h2 class="flex items-center gap-2 text-lg font-semibold text-foreground">
-				<CircleAlert size={17} class="shrink-0 text-amber-700 dark:text-amber-300" />
+				<CircleAlert size={17} class="shrink-0 text-foreground" />
 				Emails non partis
-				<span class="text-sm font-normal text-muted-foreground">({emails.length})</span>
+				<span class="text-sm font-normal text-muted-foreground" style="font-family: var(--font-sans)">({emails.length})</span>
 			</h2>
 			<p class="text-sm text-muted-foreground">
 				L’application a essayé d’envoyer ces emails, sans y arriver. Vérifiez l’adresse et renvoyez-les. Si la personne a été prévenue
 				autrement, appuyez sur «&nbsp;C’est réglé&nbsp;».
 			</p>
 		</div>
-		<SlidingBox label="Emails non partis" class="hidden rounded-lg border border-border-card bg-background xl:block">
-			<table class="w-full text-sm">
-				<thead>
-					<tr class="border-b border-border-card text-left text-xs font-medium tracking-wider text-muted-foreground uppercase">
-						<th class="px-4 py-3">Email</th>
-						<th class="px-4 py-3">Pour</th>
-						<th class="px-4 py-3">Pourquoi</th>
-						<th class="px-4 py-3"><span class="sr-only">Action</span></th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each emails as email (email.id)}
-						<tr class="border-b border-border-card align-top last:border-b-0">
-							<td class="min-w-40 px-4 py-3">
-								<p class="font-semibold">{email.name}</p>
-								<p class="text-foreground-alt">{email.about}</p>
-							</td>
-							<td class="max-w-72 px-4 py-3 break-words">{email.to ?? '—'}</td>
-							<td class="max-w-72 min-w-48 px-4 py-3">
-								{@render why(email)}
-								<p class="mt-1 text-foreground-alt">Dernier essai le {dateTime(email.failedAt, PARIS)}</p>
-							</td>
-							<td class="px-4 py-3">
-								<!-- « Renvoyer » and « Corriger l’adresse et renvoyer » on one line. -->
-								<div class="ml-auto flex w-88 flex-wrap justify-end gap-2">{@render buttons(email)}</div>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</SlidingBox>
-		<div class="space-y-3 xl:hidden">
+		<!-- One line an email, the same at every width: which one and to whom, why it did not
+		     leave, then what can be done. -->
+		<ul aria-label="Emails non partis" class="border-t border-foreground/10">
 			{#each emails as email (email.id)}
-				{#snippet reason()}
-					<div class="font-normal">{@render why(email)}</div>
-				{/snippet}
-				{#snippet under()}
-					{#if email.about}<p class="text-sm text-foreground-alt">{email.about}</p>{/if}
-				{/snippet}
-				{#snippet actions()}
-					{@render buttons(email)}
-				{/snippet}
-				<ValuesCard
-					title={email.name}
-					level={3}
-					{under}
-					values={[
-						{ name: 'Pour', value: email.to, wide: true },
-						{ name: 'Dernier essai', value: dateTime(email.failedAt, PARIS), wide: true },
-						{ name: 'Pourquoi', value: reason, wide: true }
-					]}
-					{actions}
-				/>
+				<li class="grid items-start gap-x-5 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_13rem] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_22rem] lg:px-3">
+					<div class="min-w-0">
+						<h3 class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{email.name}</h3>
+						{#if email.about}<p class="text-[0.9rem] leading-snug break-words text-muted-foreground">{email.about}</p>{/if}
+						<p class="text-[0.9rem] leading-snug break-words text-muted-foreground"><span class="sr-only">Pour</span> {email.to ?? '—'}</p>
+					</div>
+					<div class="min-w-0 text-[0.9375rem] leading-snug text-foreground">
+						{@render why(email)}
+						<p class="mt-1 text-[0.9rem] text-muted-foreground">Dernier essai le {dateTime(email.failedAt, PARIS)}</p>
+					</div>
+					<!-- « Renvoyer » and « Corriger l’adresse et renvoyer » on one line of a computer. -->
+					<div class="flex flex-wrap gap-2 max-lg:pt-2 lg:justify-end">{@render buttons(email)}</div>
+				</li>
 			{/each}
-		</div>
+		</ul>
 	</section>
 {/if}
 

@@ -30,7 +30,7 @@
 	// A phone: the place in the line, who, then what they asked and the buttons under the name.
 	// From 1280 px all of it is on one line.
 	const PERSON =
-		'grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:px-3 xl:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_auto] xl:gap-x-5 xl:py-2.5';
+		'grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:px-3 xl:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)_21rem] xl:gap-x-5 xl:py-2.5';
 
 	let question = $state<Question>();
 

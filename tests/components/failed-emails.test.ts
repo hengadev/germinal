@@ -30,8 +30,8 @@ const refusal = (data: object) => answerWith({ type: 'failure', status: 409, loc
 
 const draw = (...emails: Partial<typeof EMAIL>[]) =>
 	render(WithToasts, { component: ToHandle as never, data: { alerts: [], emails: emails.map((email) => ({ ...EMAIL, ...email })) } });
-/** Table and cards are both in the page: the table says it all. */
-const row = () => within(within(screen.getByRole('table')).getAllByRole('row')[1]);
+/** The line of the first email that did not leave. */
+const row = () => within(within(screen.getByRole('list', { name: 'Emails non partis' })).getAllByRole('listitem')[0]);
 const names = () => row().queryAllByRole('button').map((button) => button.textContent?.trim());
 const press = (name: RegExp) => fireEvent.click(row().getByRole('button', { name }));
 const inWindow = () => within(screen.getByRole('dialog'));
@@ -53,10 +53,10 @@ describe('the page', () => {
 		expect(screen.getByText('Rien à traiter.')).toBeInTheDocument();
 	});
 
-	it('says to whom, about what, when and why, in the table and on the card', () => {
+	it('says to whom, about what, when and why, on its line', () => {
 		draw({});
 		expect(screen.queryByText('Rien à traiter.')).toBeNull();
-		for (const place of [row(), within(screen.getByRole('article', { name: 'Billet' }))]) {
+		for (const place of [row()]) {
 			for (const said of ['alice@exemple.fr', EMAIL.about, /^(Dernier essai le )?29 déc\. 2026 à 14 h 05$/, EMAIL.why]) {
 				expect(place.getByText(said, { normalizer: (text) => text.replace(/\s+/g, ' ').trim() })).toBeInTheDocument();
 			}

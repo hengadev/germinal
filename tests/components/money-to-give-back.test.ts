@@ -34,8 +34,8 @@ const alert = (changes: object) => ({
 	kind: 'refund_failed', reservationId: 'r1', guestName: 'Elio Conti', eventTitle: 'Dîner', seatingStart: '2026-12-20T19:00:00Z',
 	amount: 3500, currency: 'EUR', detail: 'Paiement déjà remboursé', stripeSays: null, guestWasTold: false, href: '/admin/reservations/r1', ...changes,
 });
-/** The page draws a table and cards, one hidden by the style sheet: these read the table. */
-const table = () => within(screen.getByRole('table'));
+/** The lines of À traiter: one an alert, the same on a phone and on a computer. */
+const table = () => within(document.querySelector<HTMLElement>('[data-alerts]')!);
 const toDo = (changes: object) => render(WithToasts, { component: ToDo, data: { alerts: [alert(changes)], emails: [] } });
 
 describe('À traiter', () => {
@@ -71,7 +71,7 @@ describe('À traiter', () => {
 
 describe('« C’est rendu »', () => {
 	const open = async () => {
-		await fireEvent.click(screen.getAllByRole('button', { name: 'C’est rendu' })[0]); // the table's on À traiter
+		await fireEvent.click(screen.getAllByRole('button', { name: 'C’est rendu' })[0]);
 		const dialog = await screen.findByRole('dialog');
 		await waitFor(() => expect(within(dialog).getByRole('heading')).toBeVisible());
 		return within(dialog);

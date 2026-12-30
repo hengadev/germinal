@@ -9,8 +9,6 @@
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowActions from '#lib/components/admin/RowActions.svelte';
 	import type { RowActionItem } from '#lib/components/admin/row-actions.ts';
-	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
-	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
 	import { EMAIL_KINDS, EMAIL_STATES } from '#lib/utils/email-kinds.ts';
 	import { dateTime, PARIS, plain } from '#lib/utils/french-dates.ts';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
@@ -35,12 +33,13 @@
 	const at = (day: string) => dateTime(day, PARIS);
 	const named = (email: Email) => plain(`${email.name} à ${email.recipient}, ${at(email.createdAt)}`);
 
-	const LOOKS = {
-		sent: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300',
-		pending: 'bg-yellow-50 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300',
-		sending: 'bg-yellow-50 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300',
-		failed: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
-		settled: 'bg-muted text-foreground-alt'
+	// In words: in red when it did not leave, in ink while it waits, quiet once it is over.
+	const TONES = {
+		sent: 'text-muted-foreground',
+		pending: 'font-medium text-foreground',
+		sending: 'font-medium text-foreground',
+		failed: 'font-medium text-red-700 dark:text-red-300',
+		settled: 'text-muted-foreground'
 	};
 	const stateOf = (email: Email) => (email.mayHaveLeft ? 'Peut-être parti' : EMAIL_STATES[email.state]);
 
@@ -132,38 +131,33 @@
 	<title>Emails envoyés · Germinal Admin</title>
 </svelte:head>
 
-{#snippet state(email: Email)}
-	<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium {LOOKS[email.state]}">{stateOf(email)}</span>
-{/snippet}
-
 {#snippet more(email: Email)}
-	{#if when(email)}<p class="text-foreground-alt">{when(email)}</p>{/if}
+	{#if when(email)}<p class="text-muted-foreground">{when(email)}</p>{/if}
 	{#if email.why}<p class="text-foreground">{email.why}</p>{/if}
 	{#if email.again?.blocked}
-		<p class="text-foreground-alt">{email.again.blocked}</p>
+		<p class="text-muted-foreground">{email.again.blocked}</p>
 	{:else if email.state === 'failed' && !email.again}
-		<p class="text-foreground-alt">Ne sert plus</p>
+		<p class="text-muted-foreground">Ne sert plus</p>
 	{/if}
 {/snippet}
 
 {#snippet address(email: Email)}
 	{email.recipient}
 	{#if email.again?.to && email.again.to.toLowerCase() !== email.recipient.toLowerCase()}
-		<span class="block font-normal text-foreground-alt">Corrigée depuis : {email.again.to}</span>
+		<span class="block text-[0.9rem] text-muted-foreground">Corrigée depuis : {email.again.to}</span>
 	{/if}
 {/snippet}
 
-{#snippet buttons(email: Email, card: boolean)}
+{#snippet buttons(email: Email)}
 	<button
 		type="button"
 		data-asks="see-email"
 		aria-label="Voir l’email : {named(email)}"
 		onclick={(event) => see(email, event.currentTarget)}
-		class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border-input px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-muted {card ? '' : 'lg:min-h-9'}"
+		class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-foreground/10 lg:min-h-9"
 	>
 		Voir l’email
 	</button>
-	<!-- On a card too: « Voir l’email » is written, and one line of buttons is enough. -->
 	<RowActions name={named(email)} list="emails" actions={actionsOf(email)} />
 {/snippet}
 
@@ -214,72 +208,40 @@
 	{#if data.emails.length === 0 && filtered}
 		<NoResult onreset={showAll} />
 	{:else if data.emails.length === 0}
-		<div class="rounded-lg border border-border-card bg-background p-12 text-center">
-			<Mail size={48} class="mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
+		<div class="rounded-[1.625rem] bg-muted p-12 text-center">
+			<Mail size={40} strokeWidth={1.5} class="mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
 			<h2 class="text-xl font-semibold text-foreground">Aucun email pour le moment</h2>
 		</div>
 	{:else}
-		<SlidingBox label="Emails" class="hidden rounded-lg border border-border-card bg-background lg:block">
-			<table class="w-full text-sm">
-				<thead class="border-b border-border-card bg-muted">
-					<tr class="text-left text-xs font-semibold tracking-wider text-foreground-alt uppercase">
-						<th class="px-3 py-3 xl:px-4">Email</th>
-						<th class="px-3 py-3 xl:px-4">Pour</th>
-						<th class="px-3 py-3 xl:px-4">Statut</th>
-						<th class="w-px px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-border-card">
-					{#each data.emails as email (email.id)}
-						<tr class="align-top">
-							<td class="max-w-64 min-w-36 px-3 py-3 break-words xl:px-4">
-								<p class="font-semibold text-foreground">{email.name}</p>
-								<p class="text-foreground-alt">{email.subject}</p>
-							</td>
-							<td class="max-w-48 px-3 py-3 break-words text-foreground xl:max-w-64 xl:px-4">{@render address(email)}</td>
-							<td class="min-w-40 px-3 py-3 xl:px-4">
-								{@render state(email)}
-								<div class="mt-1 space-y-1">
-									{@render more(email)}
-									<p class="text-foreground-alt">Écrit le {at(email.createdAt)}</p>
-								</div>
-							</td>
-							<td class="px-3 py-3 xl:px-4">
-								<div class="flex items-center justify-end gap-1">{@render buttons(email, false)}</div>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</SlidingBox>
-
-		<div class="space-y-3 lg:hidden">
+		<!-- One line an email, the same at every width: which one, to whom, what it became, then
+		     « Voir l’email » and the ⋮. A phone puts them one under the other. -->
+		<ul aria-label="Emails" class="border-t border-foreground/10">
 			{#each data.emails as email (email.id)}
-				{#snippet under()}
-					<p class="mb-2 text-sm break-words text-foreground-alt">{email.subject}</p>
-					{@render state(email)}
-					<div class="mt-1 space-y-1 text-sm">{@render more(email)}</div>
-				{/snippet}
-				{#snippet to()}{@render address(email)}{/snippet}
-				{#snippet actions()}{@render buttons(email, true)}{/snippet}
-				<ValuesCard
-					title={email.name}
-					{under}
-					values={[
-						{ name: 'Pour', value: to, wide: true },
-						{ name: 'Écrit le', value: at(email.createdAt), wide: true }
-					]}
-					{actions}
-				/>
+				<li class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b border-foreground/10 px-1 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_13.5rem] lg:gap-x-5 lg:px-3">
+					<div class="min-w-0 max-lg:col-span-2">
+						<p class="text-[1.0625rem] leading-snug font-medium break-words text-foreground">{email.name}</p>
+						<p class="text-[0.9rem] leading-snug break-words text-muted-foreground">{email.subject}</p>
+					</div>
+					<!-- Under the rest on a phone: beside the name, they would leave it a third of the line. -->
+					<div class="flex items-center gap-1 max-lg:order-last max-lg:col-span-2 max-lg:pt-1 lg:col-start-4 lg:-mr-2 lg:justify-end">{@render buttons(email)}</div>
+					<p class="col-span-2 min-w-0 text-[0.9375rem] leading-snug break-words text-foreground lg:col-span-1 lg:col-start-2 lg:row-start-1">
+						<span class="text-muted-foreground lg:hidden">Pour</span> {@render address(email)}
+					</p>
+					<div class="col-span-2 min-w-0 space-y-0.5 text-[0.9rem] leading-snug lg:col-span-1 lg:col-start-3 lg:row-start-1">
+						<p class={TONES[email.state]}>{stateOf(email)}</p>
+						{@render more(email)}
+						<p class="text-muted-foreground">Écrit le {at(email.createdAt)}</p>
+					</div>
+				</li>
 			{/each}
-		</div>
+		</ul>
 
 		<div class="mt-6">
 			<button
 				type="button"
 				data-asks="delete-old-emails"
 				onclick={(event) => askDeleteOld(event.currentTarget)}
-				class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-input px-4 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+				class="inline-flex min-h-11 items-center gap-2 rounded-full bg-muted px-4 text-sm font-medium text-red-700 transition-colors hover:bg-foreground/10 dark:text-red-300"
 			>
 				<Trash2 size={16} aria-hidden="true" />
 				Supprimer les emails envoyés il y a plus de 30 jours
