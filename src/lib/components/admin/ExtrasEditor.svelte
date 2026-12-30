@@ -159,7 +159,7 @@
 		<h2 id="{uid}-title" class="text-lg font-semibold text-foreground">Extras</h2>
 		<p class="text-sm text-muted-foreground">
 			Ce que l’événement propose en plus des repas — accords mets-vins, ateliers… Le prix est dans la
-			devise de l’événement ({currency}), par convive ou à l’unité. Un extra déjà réservé ne peut plus
+			devise de l’événement ({currency}), par personne ou à l’unité. Un extra déjà réservé ne peut plus
 			être supprimé : désactivez-le pour le retirer de la vente.
 		</p>
 	</header>
@@ -260,7 +260,7 @@
 						<div>
 							<label for="{uid}-extra-{extra.key}-unit" class={LABEL_CLASS}>Unité</label>
 							<select id="{uid}-extra-{extra.key}-unit" bind:value={extra.unit} class={INPUT_CLASS}>
-								<option value="per_person">Par convive</option>
+								<option value="per_person">Par personne</option>
 								<option value="per_unit">À l’unité</option>
 							</select>
 						</div>
