@@ -74,10 +74,10 @@
 					type="button"
 					onclick={() => showService(s.id)}
 					aria-pressed={s.id === service?.id}
-					class="min-h-11 flex-1 rounded-lg border px-4 text-base font-semibold transition-colors sm:flex-none pointer-fine:min-h-9 {s.id ===
+					class="min-h-11 flex-1 rounded-full px-5 text-base transition-colors sm:flex-none pointer-fine:min-h-10 {s.id ===
 					service?.id
-						? 'border-foreground bg-foreground text-background'
-						: 'border-border-card bg-background text-foreground hover:bg-muted'}"
+						? 'bg-foreground text-background'
+						: 'bg-muted text-foreground hover:bg-accent'}"
 				>
 					{serviceLabel(s.kind)}
 				</button>

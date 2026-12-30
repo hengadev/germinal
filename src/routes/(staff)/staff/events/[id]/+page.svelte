@@ -237,6 +237,12 @@ import {
 	);
 
 	const dayLabel = $derived(data.access.day ? longDay(data.access.day) : null);
+
+	// The sections, as round marks: the one on screen is in ink.
+	const TAB =
+		'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-base whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none';
+	const TAB_ON = 'bg-foreground text-background';
+	const TAB_OFF = 'text-foreground-alt hover:bg-muted hover:text-foreground';
 </script>
 
 <svelte:head>
@@ -249,10 +255,11 @@ import {
 	<UpToDate at={data.readAt} timeZone={data.event.timeZone} />
 {/snippet}
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
-	<!-- En-tête : l'événement et le jour en cours -->
-	<div class="mb-6">
-		<div class="flex items-center gap-2">
+<div class="container mx-auto px-4 pt-1 pb-8 lg:py-12">
+	<!-- The Event on one line of a phone: the way back, its name, then what is asked for less
+	     often. During a Day, the guests come first: the dates, the place and the role open on a tap. -->
+	<div class="mb-1 lg:mb-6">
+		<div class="flex items-center gap-1">
 			<a
 				href="/staff?liste"
 				aria-label="Retour aux événements"
@@ -260,57 +267,55 @@ import {
 			>
 				<ArrowLeft size={22} aria-hidden="true" />
 			</a>
-			<h1 class="min-w-0 break-words text-2xl lg:text-3xl font-bold text-foreground">{title}</h1>
+			<h1 class="min-w-0 flex-1 text-[1.375rem] leading-tight text-foreground max-lg:line-clamp-2 lg:text-3xl lg:break-words">{title}</h1>
+			{#if data.access.day}
+				<button
+					type="button"
+					aria-expanded={aboutOpen}
+					onclick={() => (aboutOpen = !aboutOpen)}
+					class="inline-flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-base text-foreground-alt transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground sm:px-4"
+				>
+					<span class="max-sm:sr-only">Dates et lieu</span>
+					<ChevronDown class="size-5 transition-transform {aboutOpen ? 'rotate-180' : ''}" aria-hidden="true" />
+				</button>
+			{/if}
+			{#if data.openTasks > 0}
+				<a
+					href="/staff/taches"
+					class="inline-flex h-10 flex-shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 text-base text-foreground transition-colors hover:bg-accent"
+				>
+					<ListChecks class="size-4" aria-hidden="true" />
+					{data.openTasks}
+					<span class="max-sm:sr-only">tâche{data.openTasks > 1 ? 's' : ''} à faire</span>
+				</a>
+			{/if}
 			<EventActionsMenu {...eventMenuEntries(data)} />
 		</div>
-		{#if !data.access.day}<EventAbout about={data.about} />{/if}
-		{#if data.staffRoleName || dayLabel}
-			<p class="text-sm text-foreground-alt mt-1">
-				{#if data.staffRoleName}
-					<span class="font-medium">Rôle :</span> {data.staffRoleName}{dayLabel ? ' —' : ''}
-				{/if}
-				{#if dayLabel}
-					Jour en cours : <span class="font-medium">{dayLabel}</span>
-				{/if}
-			</p>
+		{#if !data.access.day || aboutOpen}
+			{#if data.staffRoleName || dayLabel}
+				<p class="text-sm text-foreground-alt mt-1">
+					{#if data.staffRoleName}
+						<span class="font-medium">Rôle :</span> {data.staffRoleName}{dayLabel ? ' —' : ''}
+					{/if}
+					{#if dayLabel}
+						Jour en cours : <span class="font-medium">{dayLabel}</span>
+					{/if}
+				</p>
+			{/if}
+			<EventAbout about={data.about} />
 		{/if}
 		{#if listToCome}
 			<p class="text-sm text-foreground mt-2">La liste des clients s’ouvrira ici le jour même.</p>
 		{:else if endedOn}
 			<p class="text-sm text-foreground mt-2">Événement terminé le {endedOn}.</p>
 		{/if}
-		<div class="flex flex-wrap items-center gap-x-6">
-			{#if data.access.day}
-				<!-- The Day under way, the team is there and the guests come first. This also holds
-				     the line, so that a task given or finished moves nothing below. -->
-				<button
-					type="button"
-					aria-expanded={aboutOpen}
-					onclick={() => (aboutOpen = !aboutOpen)}
-					class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-foreground"
-				>
-					Dates et lieu
-					<ChevronDown class="size-4 transition-transform {aboutOpen ? 'rotate-180' : ''}" aria-hidden="true" />
-				</button>
-			{/if}
-			{#if data.openTasks > 0}
-				<a
-					href="/staff/taches"
-					class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
-				>
-					<ListChecks class="size-4" aria-hidden="true" />
-					{data.openTasks} tâche{data.openTasks > 1 ? 's' : ''} à faire
-				</a>
-			{/if}
-		</div>
-		{#if data.access.day && aboutOpen}<EventAbout about={data.about} />{/if}
 	</div>
 
 	<!-- Onglets : seulement ce que l'accès autorise, plus le Brief
 	     (issue 032) pour tout membre du staff assigné -->
-	<div class="border-b border-border-card mb-6">
+	<div class="mb-2 lg:mb-6">
 			<nav
-				class="flex gap-6 -mx-1 -mt-1 -mb-[5px] p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				class="-mx-4 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 				aria-label="Sections de l'événement"
 				bind:this={tabBar}
 			>
@@ -319,9 +324,7 @@ import {
 						type="button"
 						onclick={() => goToTab('arrivees')}
 						aria-current={activeTab === 'arrivees' ? 'page' : undefined}
-						class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'arrivees'
-							? 'border-foreground text-foreground'
-							: 'border-transparent text-foreground-alt hover:text-foreground'}"
+						class="{TAB} {activeTab === 'arrivees' ? TAB_ON : TAB_OFF}"
 					>
 						Arrivées
 					</button>
@@ -331,9 +334,7 @@ import {
 						type="button"
 						onclick={() => goToTab('aujourdhui')}
 						aria-current={activeTab === 'aujourdhui' ? 'page' : undefined}
-						class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'aujourdhui'
-							? 'border-foreground text-foreground'
-							: 'border-transparent text-foreground-alt hover:text-foreground'}"
+						class="{TAB} {activeTab === 'aujourdhui' ? TAB_ON : TAB_OFF}"
 					>
 						Aujourd'hui
 					</button>
@@ -343,24 +344,22 @@ import {
 						type="button"
 						onclick={() => goToTab('cuisine')}
 						aria-current={activeTab === 'cuisine' ? 'page' : undefined}
-						class="inline-flex items-center gap-1.5 px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'cuisine'
-							? 'border-foreground text-foreground'
-							: 'border-transparent text-foreground-alt hover:text-foreground'}"
+						class="{TAB} {activeTab === 'cuisine' ? TAB_ON : TAB_OFF}"
 					>
 						Cuisine
-						<span class="rounded bg-muted px-1.5 text-xs leading-5 text-foreground tabular-nums">{notes}</span>
+						<span class="text-sm tabular-nums {activeTab === 'cuisine' ? 'opacity-75' : 'text-muted-foreground'}">{notes}</span>
 					</button>
 				{/if}
-				<button
-					type="button"
-					onclick={() => goToTab('brief')}
-					aria-current={activeTab === 'brief' ? 'page' : undefined}
-					class="px-1 py-3 text-sm font-medium border-b-2 {activeTab === 'brief'
-						? 'border-foreground text-foreground'
-						: 'border-transparent text-foreground-alt hover:text-foreground'}"
-				>
-					Brief
-				</button>
+				
+					<button
+						type="button"
+						onclick={() => goToTab('brief')}
+						aria-current={activeTab === 'brief' ? 'page' : undefined}
+						class="{TAB} {activeTab === 'brief' ? TAB_ON : TAB_OFF}"
+					>
+						Brief
+					</button>
+				
 			</nav>
 		</div>
 

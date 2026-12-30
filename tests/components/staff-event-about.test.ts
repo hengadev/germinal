@@ -75,8 +75,11 @@ describe('the head of the Event page', () => {
 		eventPage({ moment: 'during' }, { day: '2026-12-25' });
 
 		expect(read()).not.toContain('La Halle');
+		// The day and the role wait with them: the line of the name is all there is above the tabs.
+		expect(read()).not.toContain('Jour en cours');
 		const opener = screen.getByRole('button', { name: 'Dates et lieu', expanded: false });
 		await fireEvent.click(opener);
+		expect(read()).toContain('Jour en cours : vendredi 25 décembre 2026');
 		expect(screen.getByRole('link', { name: /12 rue des Lilas/ })).toBeVisible();
 		expect(read()).toContain('Dîner : 19 h 00 et 21 h 15');
 		await fireEvent.click(opener);

@@ -170,7 +170,7 @@
          rien autour de la page ne doit avoir d'overflow, sinon ce qui est `sticky` ne colle plus
          à la fenêtre. <main> est `relative` pour garder ce qui est hors du flux, comme un texte
          pour lecteur d'écran : sinon le document dépasse le téléphone, et tout l'écran peut glisser. -->
-    <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-muted/25 lg:bg-background lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
+    <div class="flex flex-col h-screen h-[100dvh] overflow-hidden bg-background lg:flex-row lg:h-auto lg:min-h-screen lg:overflow-visible">
         <!-- À côté de la page sur un ordinateur : elle reste à l'écran, quelle que soit la longueur de la liste -->
         <aside
             class="ink-panel hidden lg:flex flex-col shrink-0 sticky top-4 m-4 mr-0 h-[calc(100vh-2rem)] h-[calc(100dvh-2rem)] w-64 rounded-[2rem] bg-background"
