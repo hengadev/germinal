@@ -384,7 +384,9 @@
 
 @layer components {
 	*:not(body):not(.focus-override) {
-		outline: none !important;
+		/* Transparent even while there is none: with the colour of the text here, the outline
+		   below would flash before it fades, on whatever has a transition on its colours. */
+		outline: 2px none transparent !important;
 		&:focus-visible {
 			@apply focus-visible:ring-foreground focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-1;
 			/* The ring is a shadow, which the high contrast setting of Windows removes: it draws

@@ -13,6 +13,10 @@ describe('the outline of what has the keyboard', () => {
 		expect(rule.slice(rule.indexOf('&:focus-visible {'), rule.indexOf('}'))).toContain(OUTLINE);
 	});
 
+	it('has no colour to fade from when the keyboard arrives', () => {
+		expect(CSS).toMatch(/\*:not\(body\):not\(\.focus-override\) \{\s*outline: 2px none transparent !important;/);
+	});
+
 	it('is on what stands for a hidden control', () => {
 		expect(CSS).toMatch(/input\.peer:focus-visible \+ \* \{\s*outline: 2px solid transparent !important;/);
 	});
