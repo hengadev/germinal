@@ -63,7 +63,8 @@ describe.each(DOORS)('the window opened from %s', (_door, draw, opener, action) 
 		await open();
 		expect(dialog()).toHaveAccessibleDescription('Comment vos clients paient-ils ? L’événement est créé pour cela.');
 		const buttons = within(dialog()!).getAllByRole('button');
-		expect(buttons.map((button) => button.getAttribute('value'))).toEqual(['online', 'deposit', 'on_site', null]);
+		const past = action === '?/createEvent' ? [] : ['past'];
+		expect(buttons.map((button) => button.getAttribute('value'))).toEqual(['online', 'deposit', 'on_site', ...past, null]);
 		expect(answer('Tout en ligne')).toHaveAccessibleDescription('Ils paient tout en réservant. Rien à régler sur place.');
 		expect(answer('Un acompte en ligne, le reste sur place')).toHaveAccessibleDescription(/^L’acompte se fixe dans l’événement\s: 30\s% au départ\.$/);
 		expect(answer('Tout sur place')).toHaveAccessibleDescription('Ils réservent sans payer.');
@@ -108,6 +109,25 @@ describe.each(DOORS)('the window opened from %s', (_door, draw, opener, action) 
 		await fireEvent.click(dialog()!.previousElementSibling!);
 		expect(dialog()).toBeNull();
 		expect(sent()).toEqual([]);
+	});
+});
+
+describe('an Event that is over', () => {
+	it.each(DOORS.slice(0, 2))('on %s: has its own answer, and a double click creates one Event', async (_door, draw, opener) => {
+		answerWith(new Promise(() => {}));
+		draw();
+		await fireEvent.click(screen.getByRole('button', { name: opener }));
+		const button = answer('Il a déjà eu lieu');
+		expect(button).toHaveAccessibleDescription(/^Pour le Portfolio\s: ses dates, ses photos, son récap\. Rien à payer\.$/);
+		await fireEvent.click(button);
+		await fireEvent.click(button);
+		expect(sent()).toEqual(['past']);
+	});
+
+	it('is not offered on a request, which is for an Event to come', async () => {
+		requestPage();
+		await fireEvent.click(screen.getByRole('button', { name: 'Créer l’événement' }));
+		expect(within(dialog()!).queryByRole('button', { name: 'Il a déjà eu lieu' })).toBeNull();
 	});
 });
 

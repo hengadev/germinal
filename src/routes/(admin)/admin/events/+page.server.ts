@@ -9,7 +9,7 @@ import type { EventWithMedia } from '#lib/types/events.ts';
 import type { ServiceKind } from '#lib/utils/event-time.ts';
 import { parsePickedDays, pickedDaysErrorMessage } from '#lib/server/services/event-schedule.ts';
 import { parseVisibility } from '#lib/utils/event-access.ts';
-import { parsePaymentWay, startingDepositRule } from '#lib/utils/pricing.ts';
+import { PAST_EVENT, parsePaymentWay, startingDepositRule } from '#lib/utils/pricing.ts';
 import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 import { EVENT_TEXT_FIELDS } from '#lib/server/services/event-draft.ts';
 import type { EventCompleteness } from '#lib/utils/event-warnings.ts';
@@ -108,7 +108,10 @@ export const actions: Actions = {
      */
     createEvent: async ({ request, locals }) => {
         requireAdmin(locals);
-        const way = parsePaymentWay((await request.formData()).get('payment'));
+        const answer = (await request.formData()).get('payment');
+        const isPast = answer === PAST_EVENT;
+        // Over: it keeps the rule of any new Event, in case its dates turn out to be to come.
+        const way = isPast ? 'online' : parsePaymentWay(answer);
         if (!way) return fail(400, { error: 'Choisissez comment vos clients paient.' });
         const deposit = startingDepositRule(way);
 
@@ -143,7 +146,8 @@ export const actions: Actions = {
             }
         }
 
-        throw redirect(303, `/admin/events/${id}`);
+        // Its real dates come first: they open the Portfolio tab.
+        throw redirect(303, `/admin/events/${id}${isPast ? '#dates-seances' : ''}`);
     },
 
     /**

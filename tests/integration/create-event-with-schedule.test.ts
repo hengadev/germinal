@@ -166,6 +166,13 @@ describe('« Nouvel événement »', () => {
 		expect(await eventById(answer.location.split('/').pop()!)).toMatchObject({ depositType, depositValue });
 	});
 
+	it('« Il a déjà eu lieu » creates the Draft and opens it on its dates', async () => {
+		const { location } = (await createEvent(admin, 'past')) as { location: string };
+		expect(location).toMatch(/^\/admin\/events\/[0-9a-f-]{36}#dates-seances$/);
+		const id = location.split('/').pop()!.split('#')[0];
+		expect(await eventById(id)).toMatchObject({ visibility: 'draft', depositType: 'percent', depositValue: 100 });
+	});
+
 	it.each([['unknown', 'free'], ['empty', ''], ['missing', null]])('creates nothing when the answer is %s', async (_, payment) => {
 		expect(await createEvent(admin, payment)).toMatchObject({ status: 400, data: { error: expect.any(String) } });
 		expect(await testDb.select().from(events)).toHaveLength(0);

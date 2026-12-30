@@ -183,6 +183,10 @@ export function isStartingDepositRule(rule: DepositRule): boolean {
 	return rule.type === start.type && rule.value === start.value;
 }
 
+/** The answer of « Nouvel événement » for an Event that is over: nobody will pay. It is
+ * not a way to pay, so nothing else takes it. */
+export const PAST_EVENT = 'past';
+
 /** A posted answer, or null when it is none of the three. */
 export function parsePaymentWay(value: unknown): PaymentWay | null {
 	return PAYMENT_WAYS.find((way) => way === value) ?? null;

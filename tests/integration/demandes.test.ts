@@ -456,7 +456,7 @@ describe('« Créer l’événement » saves the note and the status first', () 
 		expect(event).toMatchObject({ depositType, depositValue });
 	});
 
-	it.each(['free', ''])('keeps the note and creates nothing when the answer is « %s »', async (payment) => {
+	it.each(['free', 'past', ''])('keeps the note and creates nothing when the answer is « %s »', async (payment) => {
 		const { id } = await demande();
 		const answer = await createEvent(id, { adminNote: 'Rappeler.', status: 'new', payment });
 
