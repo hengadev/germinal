@@ -30,7 +30,7 @@ const FORMS: [string, string, () => void][] = [
 		},
 	],
 	[
-		'« Nouvelle réservation », in the staff app',
+		'« Nouvelle invitation (offerte) », in the staff app',
 		'Envoyer l’invitation',
 		() => {
 			render(WithToasts, { component: Invite, timeZone, seatings: [{ id: 's1', dayDate: '2099-01-22', serviceKind: 'dinner', startTime: start, remaining: 20 }] });

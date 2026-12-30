@@ -102,8 +102,8 @@ function title() {
 
 describe.each<[string, () => void]>([
 	['« Ajouter un walk-in »', () => (draw(SpotForm, { timeZone, seatings: [] }), flushSync(() => openSpotForm('walk_in')))],
-	['« Offrir une invitation »', () => (draw(SpotForm, { timeZone, seatings: [] }), flushSync(() => openSpotForm('comp')))],
-	['« Nouvelle réservation »', () => (draw(Invite, { timeZone, seatings: [{ ...seating, remaining: 20 }] }), flushSync(openInviteForm))],
+	['« Invité déjà sur place (offert) »', () => (draw(SpotForm, { timeZone, seatings: [] }), flushSync(() => openSpotForm('comp')))],
+	['« Nouvelle invitation (offerte) »', () => (draw(Invite, { timeZone, seatings: [{ ...seating, remaining: 20 }] }), flushSync(openInviteForm))],
 	[
 		'« Fermer aux réservations »',
 		() => (
@@ -115,7 +115,7 @@ describe.each<[string, () => void]>([
 	['« Annuler la réservation »', () => (draw(CancelRefundSheet), flushSync(() => openCancelRefund('cancel', { ...target, paidOnline: 4000, refundable: 4000, suggested: 4000, guestReach: 'email', collectedOnSite: 0 })))],
 	['« Carte cadeau »', () => (draw(GiftCardSheet), flushSync(() => openGiftCard({ ...target, balance: 13000 })))],
 	['« Retirer »', () => (draw(RemovePartySheet), flushSync(() => openRemoveParty({ reservationId: 'r1', guestName: 'Greta Olsen', quantity: 2 })))],
-	['« Pour quel événement ? »', () => (draw(EventPicker), flushSync(() => pickEvent('Nouvelle réservation', [{ eventId: 'e1', title: 'Table d’hiver' }], () => {})))],
+	['« Pour quel événement ? »', () => (draw(EventPicker), flushSync(() => pickEvent('Nouvelle invitation (offerte)', [{ eventId: 'e1', title: 'Table d’hiver' }], () => {})))],
 	['« Arrivées à vérifier »', () => {
 		const view = draw(ArrivalConflictsSheet, { open: false, onClose: () => view.rerender({ open: false }) });
 		view.rerender({ open: true });

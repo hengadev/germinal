@@ -66,7 +66,7 @@
 		else pickEvent(action, events, go);
 	}
 
-	const newReservation = () => start('Nouvelle réservation', targets.invite, openInviteForm);
+	const newReservation = () => start('Nouvelle invitation (offerte)', targets.invite, openInviteForm);
 
 	let reloading = $state(false);
 	async function reload() {
@@ -93,8 +93,8 @@
 		<button
 			type="button"
 			onclick={newReservation}
-			aria-label="Nouvelle réservation"
-			title="Nouvelle réservation"
+			aria-label="Nouvelle invitation (offerte)"
+			title="Nouvelle invitation (offerte)"
 			class="inline-flex size-10 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-150 ease-out hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:outline-none active:scale-95 motion-reduce:transition-none"
 		>
 			<Plus class="size-5" aria-hidden="true" />

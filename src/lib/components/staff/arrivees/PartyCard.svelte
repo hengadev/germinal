@@ -302,7 +302,7 @@
 						<span class="{PILL} tabular-nums">Reste {balance} à encaisser</span>
 						<span class="{PILL_DONE} tabular-nums"><Check size={14} aria-hidden="true" /> {paid} réglés</span>
 					{:else if balance}
-						<span class="{PILL} tabular-nums">Reste sur place {balance}</span>
+						<span class="{PILL} tabular-nums">Reste à régler {balance}</span>
 					{/if}
 					{#if party.quantity !== undefined && arrived > 0}
 						<!-- Everyone in: a solid black pill, so the door sees at a glance the party is complete. -->

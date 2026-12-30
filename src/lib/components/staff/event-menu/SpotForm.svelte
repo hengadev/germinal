@@ -145,7 +145,7 @@
 		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
-		aria-label={isCompForm ? 'Offrir une invitation' : 'Ajouter un walk-in'}
+		aria-label={isCompForm ? 'Invité déjà sur place (offert)' : 'Ajouter un walk-in'}
 		tabindex="-1"
 		class="fixed inset-x-0 bottom-0 z-[60] mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border-card bg-background p-4 [@media(display-mode:standalone)]:pb-8 shadow-lg"
 		transition:fly={{ y: 320, duration: motion(250), easing: cubicOut }}
@@ -154,7 +154,7 @@
 	>
 		<header class="mb-3 flex items-center justify-between gap-3">
 			<h2 class="text-lg font-semibold text-foreground">
-				{isCompForm ? 'Offrir une invitation' : 'Ajouter un walk-in'}
+				{isCompForm ? 'Invité déjà sur place (offert)' : 'Ajouter un walk-in'}
 			</h2>
 			<button
 				type="button"
@@ -275,7 +275,7 @@
 				</div>
 				<div class="grid gap-3 sm:grid-cols-2">
 					<div>
-						<label class={LABEL} for="{uid}-email">E-mail (facultatif)</label>
+						<label class={LABEL} for="{uid}-email">Email (facultatif)</label>
 						<input id="{uid}-email" name="email" type="email" bind:value={typed.email} class={INPUT} />
 					</div>
 					<div>

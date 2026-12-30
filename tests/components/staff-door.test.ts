@@ -127,7 +127,7 @@ describe('the search by name', () => {
 		await openDoor();
 		await search();
 		const found = text(row('Greta Olsen'));
-		for (const words of ['Greta Olsen', '4 personnes', '1 / 4 arrivé', 'Reste sur place 130,00 €', DIET]) expect(found).toContain(words);
+		for (const words of ['Greta Olsen', '4 personnes', '1 / 4 arrivé', 'Reste à régler 130,00 €', DIET]) expect(found).toContain(words);
 		expect(text(row('Paul Martin'))).not.toContain('Régime');
 		expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Dîner · 19 h 30');
 

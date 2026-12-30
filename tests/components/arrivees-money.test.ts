@@ -93,7 +93,7 @@ describe('« À régler »', () => {
 		await redraw(rerender, seatings);
 		expect(filter()).toBeVisible();
 		const walkIn = screen.getByRole('article', { name: 'Walter Noir' });
-		expect(plain(walkIn)).toContain('Reste sur place 90,00 €');
+		expect(plain(walkIn)).toContain('Reste à régler 90,00 €');
 		expect(within(walkIn).getByRole('button', { name: 'Marquer réglé' })).toBeVisible();
 		const paidOnline = screen.getByRole('article', { name: 'Chloé Martin' });
 		expect(plain(paidOnline)).not.toContain('€');

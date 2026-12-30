@@ -152,14 +152,14 @@ describe('what the card of a party says is left to pay', () => {
 
 	it('says one amount when nothing was paid on site', () => {
 		drawCard({ canSettle: true }, { balanceAmount: 39000 });
-		expect(screen.getByText(/^Reste sur place 390,00 €$/)).toBeVisible();
+		expect(screen.getByText(/^Reste à régler 390,00 €$/)).toBeVisible();
 		expect(screen.queryByText(/réglés/)).toBeNull();
 	});
 
 	it('says it is settled once nothing is due', () => {
 		drawCard({ canSettle: true }, { balanceSettledAmount: 13000, balanceSettledAt: settledAt, balanceSettledByName: 'Jean Porte' });
 		expect(screen.getByText('Solde réglé')).toBeVisible();
-		expect(screen.queryByText(/Reste sur place/)).toBeNull();
+		expect(screen.queryByText(/Reste à régler/)).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
 	});
 });
@@ -255,7 +255,7 @@ describe('what each starting role can do from the card', () => {
 		expect(screen.queryByRole('button', { name: 'Marquer réglé' })).toBeNull();
 		drawn.unmount();
 		drawFor(role(name), { origin: 'walk_in', balanceAmount: 17000, hasEmail: false });
-		expect(screen.getByText(/^Reste sur place 170,00 €$/)).toBeVisible();
+		expect(screen.getByText(/^Reste à régler 170,00 €$/)).toBeVisible();
 		expect(screen.queryAllByRole('button', { name: 'Marquer réglé' })).toHaveLength(settles ? 1 : 0);
 	});
 
@@ -386,7 +386,7 @@ describe('the diet on the card', () => {
 	it('is only said to have been declared, under the name, to who sees the guest list', () => {
 		drawFor(role('Salle'), { dietaryDeclared: true });
 		const mark = screen.getByText('Régime déclaré');
-		const due = screen.getByText(/Reste sur place/);
+		const due = screen.getByText(/Reste à régler/);
 		expect(mark.parentElement).toBe(due.parentElement);
 		expect(mark.compareDocumentPosition(due) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});

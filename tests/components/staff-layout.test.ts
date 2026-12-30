@@ -313,10 +313,10 @@ describe('what stands under the name of the app', () => {
 	});
 });
 
-describe('« Nouvelle réservation », from another page', () => {
+describe('« Nouvelle invitation (offerte) », from another page', () => {
 	const invitation = async () => {
 		const app = drawLayout({ invite: [{ eventId: 'e1', title: 'Table d’hiver' }] });
-		await fireEvent.click(header(app).getByRole('button', { name: 'Nouvelle réservation' }));
+		await fireEvent.click(header(app).getByRole('button', { name: 'Nouvelle invitation (offerte)' }));
 		return app;
 	};
 	afterEach(closeInviteForm);

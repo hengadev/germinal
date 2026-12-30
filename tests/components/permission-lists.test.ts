@@ -33,17 +33,17 @@ async function locksAndFrees() {
 	expect(guestList().disabled).toBe(false);
 	expect(reason()).toBeNull();
 
-	await fireEvent.click(box('Check-in par scan'));
+	await fireEvent.click(box('Arrivée par scan'));
 	await fireEvent.click(box('Déplacer'));
 	expect(guestList().checked).toBe(true);
 	expect(guestList().disabled).toBe(true);
-	expect(reason()).toBe('Nécessaire pour : Check-in par scan, Déplacer');
+	expect(reason()).toBe('Nécessaire pour : Arrivée par scan, Déplacer');
 
 	await fireEvent.click(box('Déplacer'));
-	expect(reason()).toBe('Nécessaire pour : Check-in par scan');
+	expect(reason()).toBe('Nécessaire pour : Arrivée par scan');
 
 	// Nothing keeps it any more: the box goes back to what was ticked by hand.
-	await fireEvent.click(box('Check-in par scan'));
+	await fireEvent.click(box('Arrivée par scan'));
 	expect(guestList().checked).toBe(false);
 	expect(guestList().disabled).toBe(false);
 }
@@ -73,7 +73,7 @@ describe('Rôles, a new role', () => {
 		accept('Rôle créé');
 		await fireEvent.input(screen.getByLabelText('Nom'), { target: { value: 'Accueil' } });
 		await fireEvent.click(box('Tâches'));
-		await fireEvent.click(box('Check-in par scan'));
+		await fireEvent.click(box('Arrivée par scan'));
 		await fireEvent.click(button('Créer'));
 
 		await waitFor(() => expect(received).toHaveLength(1));
@@ -223,7 +223,7 @@ describe('Team tab, the access of a person', () => {
 
 	it('sends what it shows, the guest list included', async () => {
 		await open();
-		await fireEvent.click(box('Check-in par scan'));
+		await fireEvent.click(box('Arrivée par scan'));
 		await fireEvent.click(button('Enregistrer'));
 
 		await waitFor(() => expect(patched()).toHaveLength(1));

@@ -723,7 +723,7 @@ export const actions: Actions = {
 			return fail(400, { error: 'Choisissez une séance.', invite: true });
 		}
 		if (!name) {
-			return fail(400, { error: "Le prénom ou le nom de l'invité est requis.", invite: true });
+			return fail(400, { error: 'Il faut le prénom ou le nom du client.', invite: true });
 		}
 		if (firstName.length > 100 || lastName.length > 100) {
 			return fail(400, { error: 'Le prénom et le nom font au plus 100 caractères.', invite: true });
@@ -736,7 +736,7 @@ export const actions: Actions = {
 			return fail(400, { error: wrongPhone, invite: true });
 		}
 		if (!Number.isInteger(quantity) || quantity < 1) {
-			return fail(400, { error: 'Le nombre d\u2019invités doit être un entier positif.', invite: true });
+			return fail(400, { error: 'Le nombre de personnes doit être un nombre entier, 1 au moins.', invite: true });
 		}
 
 		// Même validation que l'action create de l'admin (/admin/reservations/new) :
