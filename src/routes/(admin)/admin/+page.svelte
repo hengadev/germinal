@@ -14,7 +14,7 @@
 	import InstallCard from '#lib/components/install/InstallCard.svelte';
 	import { formatAmounts } from '#lib/utils/analytics.ts';
 	import { formatCurrency } from '#lib/utils/currency.ts';
-	import { dateTime, wholeHours } from '#lib/utils/french-dates.ts';
+	import { dateTime, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -95,6 +95,15 @@
 				</div>
 			</div>
 		{/if}
+		{#if data.newDemandes > 0}
+			<a
+				href="/admin/demandes?status=new"
+				class="w-full lg:order-last text-sm font-medium text-foreground inline-flex items-center gap-2 hover:underline underline-offset-4"
+			>
+				<ArrowRight size={15} />
+				{data.newDemandes} {data.newDemandes > 1 ? 'nouvelles demandes' : 'nouvelle demande'}
+			</a>
+		{/if}
 
 		<!-- Quick Actions -->
 		<div class="flex flex-wrap gap-3">
@@ -102,7 +111,7 @@
 			<button
 				type="button"
 				onclick={() => (creating = true)}
-				class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors text-sm font-medium cursor-pointer"
+				class="inline-flex min-h-11 lg:min-h-0 items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors text-sm font-medium cursor-pointer"
 			>
 				<Plus size={15} />
 				<span class="whitespace-nowrap">Nouvel événement</span>
@@ -194,7 +203,7 @@
 			{:else}
 				<div class="divide-y divide-border-card">
 					{#each data.recentBookings as booking}
-						<div class="px-6 py-4 hover:bg-muted/40 transition-colors">
+						<a href="/admin/reservations/{booking.id}" class="block px-6 py-4 hover:bg-muted/40 transition-colors">
 							<div class="flex items-start justify-between gap-4">
 								<div class="min-w-0">
 									<div class="font-medium text-foreground text-sm truncate">{booking.guestName}</div>
@@ -214,7 +223,7 @@
 									</div>
 								</div>
 							</div>
-						</div>
+						</a>
 					{/each}
 				</div>
 			{/if}
@@ -247,17 +256,21 @@
 				<div class="divide-y divide-border-card">
 					{#each data.upcomingSessions as session}
 						{@const fill = session.totalCapacity === null ? null : fillRate(session.totalCapacity, session.reservedSeats)}
-						<div class="px-6 py-4">
+						<a href="/admin/events/{session.eventId}#reservations" class="block px-6 py-4 hover:bg-muted/40 transition-colors">
 							<div class="font-medium text-foreground text-sm truncate">{session.eventTitle}</div>
 							<div class="text-xs text-muted-foreground mt-0.5 mb-3">
-								{wholeHours(session.sessionTitle)}{#if session.titled}{' '}· {dateTime(session.startTime, session.timeZone)}{/if}
+								{#if session.titled}
+									{wholeHours(session.sessionTitle)}{' '}· {dateTime(session.startTime, session.timeZone)}
+								{:else}
+									{shortDate(session.startTime, session.timeZone)}
+								{/if}
 							</div>
 							<div class="flex items-center justify-between text-xs mb-1.5">
 								<span class="text-muted-foreground">
 									{#if session.totalCapacity === null}
-										{session.reservedSeats} place{session.reservedSeats > 1 ? 's' : ''} réservée{session.reservedSeats > 1 ? 's' : ''} · sans limite
+										{session.reservedSeats} personne{session.reservedSeats > 1 ? 's' : ''}
 									{:else}
-										{session.reservedSeats}/{session.totalCapacity} places
+										{session.reservedSeats} / {session.totalCapacity} {session.totalCapacity === 1 ? 'place' : 'places'}
 									{/if}
 								</span>
 								{#if fill !== null}
@@ -272,7 +285,7 @@
 									></div>
 								</div>
 							{/if}
-						</div>
+						</a>
 					{/each}
 				</div>
 			{/if}

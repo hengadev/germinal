@@ -9,6 +9,7 @@ import { adminEventTitle } from '#lib/utils/event-text.ts';
 import { sumByCurrency, type CurrencyAmount } from '#lib/utils/analytics.ts';
 import { lastDays } from '#lib/utils/sales-days.ts';
 import { toHandleCounts } from '#lib/server/services/to-handle.ts';
+import { countNewDemandes } from '#lib/server/services/contact.ts';
 
 interface RecentBooking {
 	id: string;
@@ -23,6 +24,7 @@ interface RecentBooking {
 
 interface UpcomingSession {
 	id: string;
+	eventId: string;
 	eventTitle: string;
 	sessionTitle: string;
 	/** Without a title of its own, the name already says the Day and hour. */
@@ -100,6 +102,7 @@ async function getMockDashboardData() {
 			const event = MOCK_EVENTS.find((e) => e.id === s.eventId);
 			return {
 				id: s.id,
+				eventId: s.eventId,
 				eventTitle: adminEventTitle(event ?? {}),
 				sessionTitle: adminSeatingTitle(s, { timeZone: event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE }),
 				titled: hasOwnTitle(s),
@@ -206,6 +209,7 @@ async function getDbDashboardData() {
 		const timeZone = event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE;
 		return {
 			id: s.id,
+			eventId: s.eventId,
 			eventTitle: adminEventTitle(event ?? {}),
 			sessionTitle: adminSeatingTitle(s, { timeZone }),
 			titled: hasOwnTitle(s),
@@ -233,6 +237,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	// Issue 042: the alerts block shows only when there is at least one, or when nobody can tell.
 	const moneyAlerts = await toHandleCounts().catch(() => null);
+	const newDemandes = await countNewDemandes().catch(() => 0);
 
-	return { ...dashboard, moneyAlerts };
+	return { ...dashboard, moneyAlerts, newDemandes };
 };
