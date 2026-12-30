@@ -154,6 +154,12 @@ describe('Équipe, Staff: what an account goes through', () => {
 		await waitFor(() => expect(screen.queryByText(/^Chargement/)).toBeNull());
 	}
 
+	it('names the role in French, not by its code', async () => {
+		await open(staff('1', 'Nora'));
+		expect(screen.queryByText('staff', { exact: true })).toBeNull();
+		expect(screen.getAllByText('Staff').length).toBeGreaterThan(0);
+	});
+
 	it.each([
 		[['Table d’hiver, ce soir'], 'Nora est dans l’équipe de Table d’hiver, ce soir. '],
 		[['Table d’hiver, ce soir', 'Brunch, le 3 janvier'], 'Nora est dans l’équipe de Table d’hiver, ce soir, et de Brunch, le 3 janvier. '],
@@ -299,7 +305,7 @@ describe('Équipe, on a phone', () => {
 		render(WithToasts, { component: StaffTab, textMessages: true });
 		const card = await cardOf();
 		expect(card.getAllByRole('term').map((term) => [term.textContent!.trim(), term.nextElementSibling!.textContent!.trim()])).toEqual([
-			['Rôle', longest.role],
+			['Rôle', 'Administrateur'],
 			['Créé le', expect.stringMatching(/\d{4}$/)]
 		]);
 		expect(card.getByText(longest.email)).toBeInTheDocument();

@@ -79,7 +79,7 @@ describe('the order without dragging', () => {
 });
 
 describe('the text of a photo', () => {
-	const french = () => screen.getByLabelText<HTMLInputElement>('Texte alternatif (FR)');
+	const french = () => screen.getByLabelText<HTMLInputElement>('Description de la photo, lue aux personnes aveugles');
 	async function write(value: string) {
 		await fireEvent.input(french(), { target: { value } });
 		await fireEvent.change(french());

@@ -92,7 +92,7 @@ describe('Réservations', () => {
 		render(Reservations, { data: { ...data, found: 60, page: 2, pageCount: 3, filters: { search: 'a', status: 'pending', seating: '', sort: '' } } as never });
 		expect(screen.getByRole('link', { name: 'Précédent' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending');
 		expect(screen.getByRole('link', { name: 'Suivant' })).toHaveAttribute('href', '/admin/reservations?q=a&status=pending&page=3');
-		expect(screen.getByRole('link', { name: 'Exporter CSV' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
+		expect(screen.getByRole('link', { name: 'Télécharger le tableau (pour Excel)' })).toHaveAttribute('href', '/admin/export/reservations?status=pending&search=a');
 	});
 
 	it('keeps its cards up to 1279 px, the table in its box from there', () => {
