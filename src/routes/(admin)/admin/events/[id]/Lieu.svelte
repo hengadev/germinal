@@ -86,16 +86,16 @@
 		return { locationEn, locationFr };
 	}
 
-	// « Lieu en bref » is filled from the venue and the city when it is
-	// empty and one of them is left; a text typed there is never replaced.
-	function briefFrom(venue: string, city: string): string {
-		return [venue, city].map((part) => part.trim()).filter(Boolean).join(', ');
-	}
+	// « Lieu en bref » follows the venue and the city as they are typed, until
+	// someone writes a text of their own there: that one is never replaced.
+	let filledFr = $state('');
+	let filledEn = $state('');
+	const briefFrom = (venue: string, city: string) => [venue, city].map((part) => part.trim()).filter(Boolean).join(', ');
 	function fillBriefFr() {
-		if (locationFr.trim() === '') locationFr = briefFrom(venueNameFr, cityFr);
+		if (locationFr.trim() === filledFr) locationFr = filledFr = briefFrom(venueNameFr, cityFr);
 	}
 	function fillBriefEn() {
-		if (locationEn.trim() === '') locationEn = briefFrom(venueNameEn, cityEn);
+		if (locationEn.trim() === filledEn) locationEn = filledEn = briefFrom(venueNameEn, cityEn);
 	}
 </script>
 
@@ -116,7 +116,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label for="venueNameFr" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu</label>
-                    <input id="venueNameFr" name="venueNameFr" type="text" bind:value={venueNameFr} onblur={fillBriefFr} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+                    <input id="venueNameFr" name="venueNameFr" type="text" bind:value={venueNameFr} onchange={fillBriefFr} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
                     <label for="streetAddressFr" class="block text-sm font-medium text-foreground-alt mb-2">Adresse</label>
@@ -136,7 +136,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label for="cityFr" class="block text-sm font-medium text-foreground-alt mb-2">Ville</label>
-                    <input id="cityFr" name="cityFr" type="text" bind:value={cityFr} onblur={fillBriefFr} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+                    <input id="cityFr" name="cityFr" type="text" bind:value={cityFr} onchange={fillBriefFr} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
                     <label for="countryFr" class="block text-sm font-medium text-foreground-alt mb-2">Pays</label>
@@ -156,7 +156,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label for="venueNameEn" class="block text-sm font-medium text-foreground-alt mb-2">Nom du lieu (anglais)</label>
-                    <input id="venueNameEn" name="venueNameEn" type="text" bind:value={venueNameEn} onblur={fillBriefEn} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+                    <input id="venueNameEn" name="venueNameEn" type="text" bind:value={venueNameEn} onchange={fillBriefEn} placeholder="ex: Maison Lenoir" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
                     <label for="streetAddressEn" class="block text-sm font-medium text-foreground-alt mb-2">Adresse (anglais)</label>
@@ -170,7 +170,7 @@
                 </div>
                 <div>
                     <label for="cityEn" class="block text-sm font-medium text-foreground-alt mb-2">Ville (anglais)</label>
-                    <input id="cityEn" name="cityEn" type="text" bind:value={cityEn} onblur={fillBriefEn} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
+                    <input id="cityEn" name="cityEn" type="text" bind:value={cityEn} onchange={fillBriefEn} placeholder="ex: Paris" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
                 <div>
                     <label for="countryEn" class="block text-sm font-medium text-foreground-alt mb-2">Pays (anglais)</label>

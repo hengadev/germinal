@@ -5,10 +5,11 @@
 	// - Tap a weekday heading: selects every such Day.
 	// - « Ajouter une période »: tap the first then the last date, keeping
 	//   only the weekdays ticked. Works the same with a finger or a mouse.
+	// - With the keyboard: the arrows, Home and End; with Shift, the Days passed are selected.
 	// - With a mouse, dragging across dates also adds them (from a Day:
 	//   removes them).
 	// Without `editable` (« Menus & tarifs »), Days are only selected.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { CalendarRange, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
 	import { WEEKDAYS, datesBetween, frDay, frMonth, weekdayOf, type Programme } from './programme.svelte';
 	import MealsQuestion from './MealsQuestion.svelte';
@@ -156,7 +157,41 @@
 
 	/** Focus the calendar (a Day blocks the save). */
 	export function focus() {
-		grid?.querySelector<HTMLElement>('[role="button"][aria-label]')?.focus();
+		grid?.querySelector<HTMLElement>(`[data-date="${stop}"]`)?.focus();
+	}
+
+	// ── The keyboard ──
+	// The dates are one stop of Tab: the arrows go from one to the next.
+	let reached = $state<string | null>(null);
+	const stop = $derived.by(() => {
+		const shown = (date: string | undefined | null) => (date && cells.includes(date) ? date : null);
+		return (
+			shown(reached) ??
+			shown(selected.find((date) => cells.includes(date))) ??
+			(editable ? shown(today) : shown(programme.days.find((date) => cells.includes(date)))) ??
+			cells.find((date) => date !== null)
+		);
+	});
+
+	const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+	async function move(date: string, event: KeyboardEvent) {
+		const next = new Date(`${date}T12:00:00Z`);
+		if (event.key in STEPS) next.setUTCDate(next.getUTCDate() + STEPS[event.key]);
+		else if (event.key === 'Home') next.setUTCDate(1);
+		else if (event.key === 'End') next.setUTCMonth(next.getUTCMonth() + 1, 0);
+		else return;
+		event.preventDefault();
+		const to = next.toISOString().slice(0, 10);
+		if (event.shiftKey) {
+			const [a, b] = [date, to].sort();
+			selected = [...new Set([...selected, ...programme.days.filter((d) => d >= a && d <= b)])];
+		}
+		reached = to;
+		year = next.getUTCFullYear();
+		month = next.getUTCMonth();
+		await tick();
+		grid?.querySelector<HTMLElement>(`[data-date="${to}"]`)?.focus();
 	}
 
 	function cellClass(date: string): string {
@@ -255,7 +290,8 @@
 				<div
 					role="button"
 					data-date={date}
-					tabindex={isDay || editable ? 0 : -1}
+					tabindex={date === stop ? 0 : -1}
+					onfocus={() => (reached = date)}
 					aria-pressed={isDay && selected.includes(date)}
 					aria-label="{plain(frDay(date, 'long'))}{isDay ? (programme.isCustom(date) ? ', exception' : ', suit le programme') : editable ? ', ajouter' : ''}{booked(date)}"
 					onpointerdown={(e) => down(date, e)}
@@ -270,6 +306,7 @@
 							e.preventDefault();
 							tap(date, e.shiftKey);
 						} else if ((e.key === 'Delete' || e.key === 'Backspace') && isDay && editable) remove([date]);
+						else void move(date, e);
 					}}
 					class="group relative h-11 sm:h-12 rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-1 {cellClass(date)}"
 				>

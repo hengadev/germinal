@@ -40,6 +40,11 @@ describe('Lieu en bref', () => {
 	const venue = () => screen.getByLabelText<HTMLInputElement>('Nom du lieu');
 	const city = () => screen.getByLabelText<HTMLInputElement>('Ville');
 
+	async function type(field: HTMLInputElement, value: string) {
+		await fireEvent.input(field, { target: { value } });
+		await fireEvent.change(field);
+	}
+
 	function open() {
 		render(WithToasts, { component: Lieu, event, zones: ['Europe/Paris'], timeZone: 'Europe/Paris' });
 	}
@@ -49,23 +54,25 @@ describe('Lieu en bref', () => {
 		expect(screen.getByText('Affiché sur les cartes des événements et dans l’agenda des clients.')).toBeInTheDocument();
 	});
 
-	it('fills « nom, ville » when the venue or the city is left while the brief is empty', async () => {
+	it('follows the venue, then the city, as each is typed', async () => {
 		open();
-		await fireEvent.input(venue(), { target: { value: 'Maison Lenoir' } });
-		await fireEvent.input(city(), { target: { value: 'Paris' } });
-		await fireEvent.blur(venue());
+		await type(venue(), 'Maison Lenoir');
+		expect(brief().value).toBe('Maison Lenoir');
+		await type(city(), 'Paris');
 		expect(brief().value).toBe('Maison Lenoir, Paris');
-		// Filled once: a later change of the city leaves the brief as it is.
-		await fireEvent.input(city(), { target: { value: 'Lyon' } });
+	});
+
+	it('stays empty when a field is only passed through', async () => {
+		open();
+		await fireEvent.focus(city());
 		await fireEvent.blur(city());
-		expect(brief().value).toBe('Maison Lenoir, Paris');
+		expect(brief().value).toBe('');
 	});
 
 	it('never replaces a text typed by hand', async () => {
 		open();
 		await fireEvent.input(brief(), { target: { value: 'Au bord de la Seine' } });
-		await fireEvent.input(city(), { target: { value: 'Rouen' } });
-		await fireEvent.blur(city());
+		await type(city(), 'Rouen');
 		expect(brief().value).toBe('Au bord de la Seine');
 	});
 });
