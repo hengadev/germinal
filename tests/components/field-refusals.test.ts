@@ -168,7 +168,7 @@ describe('a talent and an invitation', () => {
 		refusal('Les liens doivent être des URL absolues en http(s)', 'website');
 		render(WithToasts, { component: NewTalent, data: { categories: [], englishAuto: true }, form: null });
 		await type('Site web', 'ftp://ada.example');
-		const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Ajouter le Talent' });
+		const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Ajouter le talent' });
 		// What the browser would ask to fill first is not what is looked at here.
 		button.form!.noValidate = true;
 		await fireEvent.click(button);

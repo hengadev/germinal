@@ -88,8 +88,7 @@
 					Envoyer le remerciement après l'événement
 				</label>
 				<p class="text-xs text-muted-foreground">
-					L'activation exige un message dans au moins une langue. C'est un message de service :
-					pas de désabonnement.
+					Écrivez le message dans au moins une langue. Tous les clients venus le reçoivent, même sans être abonnés à la newsletter.
 				</p>
 			</div>
 		</div>
@@ -112,7 +111,7 @@
 		<EnglishVersion>
 			<div>
 				<label for="thankYouMessageEn" class="block text-sm font-medium text-foreground-alt mb-2">
-					Message (Anglais)
+					Message (anglais)
 				</label>
 				<textarea
 					id="thankYouMessageEn"
@@ -132,7 +131,7 @@
 		<div class="grid gap-4 sm:grid-cols-2">
 			<div>
 				<label for="thankYouLinkUrl" class="block text-sm font-medium text-foreground-alt mb-2">
-					Lien (URL, facultatif)
+					Adresse du lien (facultatif)
 				</label>
 				<input
 					id="thankYouLinkUrl"
@@ -145,7 +144,7 @@
 			</div>
 			<div>
 				<label for="thankYouLinkLabelFr" class="block text-sm font-medium text-foreground-alt mb-2">
-					Libellé du lien
+					Texte du lien
 				</label>
 				<input
 					id="thankYouLinkLabelFr"
@@ -160,7 +159,7 @@
 		<EnglishVersion>
 			<div>
 				<label for="thankYouLinkLabelEn" class="block text-sm font-medium text-foreground-alt mb-2">
-					Libellé du lien (Anglais)
+					Texte du lien (anglais)
 				</label>
 				<input
 					id="thankYouLinkLabelEn"
@@ -224,7 +223,7 @@
 			{/if}
 			{#if previewEn !== null}
 				<div>
-					<h3 class="text-sm font-semibold text-foreground-alt mb-2">Aperçu (Anglais)</h3>
+					<h3 class="text-sm font-semibold text-foreground-alt mb-2">Aperçu (anglais)</h3>
 					<pre class="whitespace-pre-wrap text-xs text-foreground bg-muted rounded-lg border border-border-card p-4">{previewEn}</pre>
 				</div>
 			{/if}

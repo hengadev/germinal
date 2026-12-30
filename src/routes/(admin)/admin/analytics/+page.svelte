@@ -80,7 +80,7 @@
 </script>
 
 <svelte:head>
-	<title>Analytiques des Paiements | Tableau de bord Admin</title>
+	<title>Analytiques des paiements | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
@@ -110,7 +110,7 @@
 					class="inline-flex items-center gap-2 px-4 py-2 bg-background border border-border-input text-foreground-alt rounded-lg hover:bg-muted transition-colors font-medium text-sm whitespace-nowrap"
 				>
 					<Download size={16} />
-					Exporter CSV
+					Télécharger le tableau (pour Excel)
 				</a>
 			</div>
 		</div>

@@ -52,11 +52,11 @@ afterEach(() => {
 describe('a talent', () => {
 	const open = () => draw(NewTalent, { data: { categories: [], englishAuto: true }, form: null });
 
-	it('« Ajouter le Talent » pressed twice creates one, and opens the list', async () => {
+	it('« Ajouter le talent » pressed twice creates one, and opens the list', async () => {
 		wait();
 		open();
 		await type(/^Prénom/, 'Anna');
-		await press('Ajouter le Talent');
+		await press('Ajouter le talent');
 		await press('Création…');
 		await fireEvent.submit(button('Création…').form!);
 		expect(received.map((form) => form.get('firstName'))).toEqual(['Anna']);
@@ -71,17 +71,17 @@ describe('a talent', () => {
 		answerWith(SILENCE);
 		open();
 		await type(/^Prénom/, 'Anna');
-		await press('Ajouter le Talent');
+		await press('Ajouter le talent');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Pas de réponse du serveur. Regardez dans « Talents » si le talent est créé avant de réessayer.'));
 		expect(screen.getByLabelText(/^Prénom/)).toHaveValue('Anna');
 		expect(toastsShown()).toEqual([]);
-		expect(button('Ajouter le Talent')).toBeEnabled();
+		expect(button('Ajouter le talent')).toBeEnabled();
 	});
 
 	it('says in the window why it was not deleted, and closes it once it is', async () => {
 		draw(TalentsTab, { talents: [{ id: 't1', firstName: 'Anna', lastName: 'Blum', roleEn: '', bioEn: '', published: true }] });
 		await choose(screen.getByRole('button', { name: menuName('Anna Blum') }), 'Supprimer');
-		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le Talent' }));
+		const dialog = within(screen.getByRole('dialog', { name: 'Supprimer le talent' }));
 		answerWith(ENDED);
 		await fireEvent.click(dialog.getByRole('button', { name: 'Supprimer le talent' }));
 		await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent(SESSION));

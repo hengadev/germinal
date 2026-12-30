@@ -80,7 +80,7 @@
 			href="/admin/export/bilan?periode={data.periode}"
 			class="inline-flex items-center gap-1 text-sm text-foreground-alt hover:text-foreground"
 		>
-			<Download size={14} /> Exporter (CSV)
+			<Download size={14} /> Télécharger le tableau (pour Excel)
 		</a>
 	</div>
 
@@ -248,7 +248,7 @@
 		<div class="px-6 py-4 border-b border-border-card">
 			<h2 class="text-base font-semibold text-foreground">Moyennes</h2>
 			<p class="text-sm text-muted-foreground">
-				Taux de no-show et Walk-ins par Service et jour de la semaine, pondérés par les personnes.
+				Taux de no-show et walk-ins par service et jour de la semaine, pondérés par les personnes.
 				Une case reste vide sous 3 séances. Les événements sans aucune arrivée n’y sont pas.
 			</p>
 		</div>

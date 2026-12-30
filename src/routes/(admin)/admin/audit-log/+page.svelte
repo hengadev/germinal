@@ -77,7 +77,7 @@
 </script>
 
 <svelte:head>
-	<title>Journal d'Audit | Tableau de bord Admin</title>
+	<title>Journal d’audit | Tableau de bord Admin</title>
 </svelte:head>
 
 <!-- On a phone a link of a sentence is tapped: its padding makes it 44 px high and moves no line. -->
@@ -90,9 +90,9 @@
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-2">Journal d'Audit</h1>
+		<h1 class="text-3xl lg:text-4xl font-bold mb-2">Journal d’audit</h1>
 		<p class="text-muted-foreground">
-			Historique chronologique des actions administratives sensibles (annulations, remboursements, suppressions, modifications de paramètres)
+			Qui a fait quoi dans l’admin et l’app Staff.
 		</p>
 	</div>
 

@@ -79,7 +79,7 @@ describe('the order without dragging', () => {
 });
 
 describe('the text of a photo', () => {
-	const french = () => screen.getByLabelText<HTMLInputElement>('Texte alternatif (FR)');
+	const french = () => screen.getByLabelText<HTMLInputElement>('Description de la photo, lue aux personnes aveugles');
 	async function write(value: string) {
 		await fireEvent.input(french(), { target: { value } });
 		await fireEvent.change(french());
@@ -105,7 +105,7 @@ describe('the text of a photo', () => {
 		await fireEvent.click(button(/Réessayer/));
 		await waitFor(() => expect(screen.getByText('Texte alternatif enregistré')).toBeVisible());
 		expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull();
-		expect(screen.getByLabelText('Texte alternatif (EN)')).toHaveValue('A laid table');
+		expect(screen.getByLabelText('Description de la photo (anglais)')).toHaveValue('A laid table');
 		expect(onAltChange).toHaveBeenLastCalledWith('a', { altFr: 'Une table dressée', altEn: 'A laid table' });
 		expect(JSON.parse(String(server.mock.lastCall![1]!.body))).toEqual({ altFr: 'Une table dressée' });
 	});

@@ -86,24 +86,24 @@
 </script>
 
 <svelte:head>
- <title>Nouveau Talent | Tableau de bord Admin</title>
+ <title>Nouveau talent | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
  <BackLink href="/admin/talents" />
  <div class="flex items-start gap-3 mb-8">
   <div>
-  <h1 class="text-3xl lg:text-4xl font-bold mb-2">Ajouter un Talent</h1>
+  <h1 class="text-3xl lg:text-4xl font-bold mb-2">Ajouter un talent</h1>
   <p class="text-muted-foreground">Remplissez les détails pour ajouter un nouveau talent</p>
   </div>
  </div>
 
  <div class="bg-background rounded-lg border border-border-card p-6 lg:p-8">
  <form method="POST" use:enhance={create.enhance} class="space-y-6">
- <!-- Photo de Profil Section -->
+ <!-- Photo de profil Section -->
  <div class="form-section">
  <label class="block text-sm font-medium text-foreground-alt mb-2">
- Photo de Profil
+ Photo de profil
  </label>
  <p class="text-xs text-muted-foreground mb-3">Ajoutez une photo de profil pour ce talent</p>
  <MediaUpload
@@ -226,7 +226,7 @@
  for="categoryId"
  class="block text-sm font-medium text-foreground-alt mb-2"
  >
- Catégorie (Optionnel)
+ Catégorie (optionnel)
  </label>
  <div class="relative">
  <Tag
@@ -253,7 +253,7 @@
 
  <!-- Location -->
  <div class="space-y-4">
- <h2 class="text-sm font-medium text-foreground-alt">Emplacement (Optionnel)</h2>
+ <h2 class="text-sm font-medium text-foreground-alt">Emplacement (optionnel)</h2>
  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div>
  <label
@@ -298,7 +298,7 @@
  for="quoteFr"
  class="block text-sm font-medium text-foreground-alt mb-2"
  >
- Citation personnelle (Optionnel)
+ Citation personnelle (optionnel)
  </label>
  <textarea
  id="quoteFr"
@@ -313,7 +313,7 @@
  <!-- Specializations (French) -->
  <div>
  <label class="block text-sm font-medium text-foreground-alt mb-2">
- Spécialisations (Optionnel)
+ Spécialisations (optionnel)
  </label>
  <p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -342,7 +342,7 @@
                                 onclick={() => specializationsFr = [...specializationsFr, ""]}
                                 class="text-sm text-foreground-alt hover:text-foreground font-medium"
                             >
-                                + Ajouter une Spécialisation
+                                + Ajouter une spécialisation
                             </button>
                         {/if}
                     </div>
@@ -357,7 +357,7 @@
 	 for="roleEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Rôle (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+	 Rôle (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 	 </label>
 	 <div class="relative">
 	 <Briefcase
@@ -383,7 +383,7 @@
 	 for="bioEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Bio (Anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
+	 Bio (anglais) {#if !englishAuto}<span class="text-red-700 dark:text-red-300">*</span>{/if}
 	 </label>
 	 <div class="relative">
 	 <FileText
@@ -409,7 +409,7 @@
 	 for="quoteEn"
 	 class="block text-sm font-medium text-foreground-alt mb-2"
 	 >
-	 Citation Personnelle (Anglais) (Optionnel)
+	 Citation personnelle (anglais) (optionnel)
 	 </label>
 	 <textarea
 	 id="quoteEn"
@@ -424,7 +424,7 @@
 	 <!-- Specializations (English) -->
 	 <div>
 	 <label class="block text-sm font-medium text-foreground-alt mb-2">
-	 Spécialisations (Anglais) (Optionnel)
+	 Spécialisations (anglais) (optionnel)
 	 </label>
 	 <p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -453,7 +453,7 @@
 	 onclick={() => specializationsEn = [...specializationsEn, ""]}
 	 class="text-sm text-foreground-alt hover:text-foreground font-medium"
 	 >
-	 + Ajouter une Spécialisation
+	 + Ajouter une spécialisation
 	 </button>
 	 {/if}
 	 </div>
@@ -465,7 +465,7 @@
                 <!-- Social Links -->
                 <div class="space-y-4">
                     <h2 class="text-sm font-medium text-foreground-alt">
-                        Liens Sociaux (Optionnel)
+                        Liens sociaux (optionnel)
                     </h2>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -601,7 +601,7 @@
                         value="create"
                         class="flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
                     >
-                        Ajouter le Talent
+                        Ajouter le talent
                     </SendButton>
                     <a
                         href="/admin/talents"

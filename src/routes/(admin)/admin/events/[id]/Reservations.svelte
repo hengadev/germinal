@@ -128,7 +128,7 @@
 				onchange={(event) => list.choose({ seating: event.currentTarget.value })}
 				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 			>
-				<option value="">Toutes les Séances</option>
+				<option value="">Toutes les séances</option>
 				{#each seatingOptions as option (option.id)}
 					<option value={option.id}>{option.label}</option>
 				{/each}
@@ -144,7 +144,7 @@
 				onchange={(event) => list.choose({ status: event.currentTarget.value })}
 				class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm"
 			>
-				<option value="">Tous les Statuts</option>
+				<option value="">Tous les statuts</option>
 				<option value="confirmed">Confirmée</option>
 				<option value="pending">En attente</option>
 				<option value="cancelled">Annulée</option>
@@ -283,7 +283,7 @@
 					href="/admin/reservations/{reservation.id}"
 					class="flex min-h-11 items-center gap-1 px-3 py-1.5 text-sm font-medium text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
 				>
-					Voir Détails
+					Voir les détails
 					<ArrowRight size={14} />
 				</a>
 			{/snippet}

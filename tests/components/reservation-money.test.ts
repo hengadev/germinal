@@ -44,7 +44,7 @@ const lines = () => [...screen.getByText('Total', { selector: 'dt' }).closest('d
 const due = () => screen.queryByText(/^Solde non réglé/);
 const settleButton = () => screen.queryByRole('button', { name: /comme réglé$/ });
 
-describe('« Informations de Paiement »', () => {
+describe('« Informations de paiement »', () => {
 	it('says the total, what was paid and what is left, and the button names the amount', () => {
 		show();
 		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 67,00 €', 'Reste à régler sur place 133,00 €']);
@@ -92,7 +92,7 @@ describe('« Informations de Paiement »', () => {
 	it('a refund that cancels nothing is said under the lines, which do not change', () => {
 		show({ payment: { ...booking.payment, status: 'partially_refunded', refundedAmount: 2000 } });
 		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 67,00 €', 'Reste à régler sur place 133,00 €']);
-		expect(plain(screen.getByText('Montant Remboursé').parentElement!)).toBe('Montant Remboursé −20,00 €');
+		expect(plain(screen.getByText('Montant remboursé').parentElement!)).toBe('Montant remboursé −20,00 €');
 	});
 
 	it('nothing is collected for a cancelled booking', () => {
