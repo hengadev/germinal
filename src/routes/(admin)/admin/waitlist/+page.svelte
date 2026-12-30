@@ -254,7 +254,7 @@
 										data-asks="delete"
 										aria-label="Supprimer la demande de {person.name}"
 										onclick={(event) => askDelete(person, event.currentTarget)}
-										class="inline-flex items-center justify-center min-h-11 min-w-11 lg:min-h-9 lg:min-w-9 rounded-full text-red-700 dark:text-red-300 hover:bg-muted transition-colors"
+										class="inline-flex items-center justify-center min-h-11 min-w-11 lg:min-h-9 lg:min-w-9 rounded-full text-foreground hover:bg-muted transition-colors"
 									>
 										<Trash2 size={16} />
 									</button>
@@ -270,7 +270,7 @@
 		<button
 			type="button"
 			onclick={(event) => askDeleteExpired(event.currentTarget)}
-			class="mt-8 inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-muted text-sm font-medium text-red-700 dark:text-red-300 hover:bg-foreground/10 transition-colors"
+			class="mt-8 inline-flex items-center gap-2 min-h-11 px-4 rounded-full bg-muted text-sm font-medium text-foreground hover:bg-foreground/10 transition-colors"
 		>
 			<Trash2 size={16} class="shrink-0" />
 			Supprimer les demandes expirées et déjà prévenues

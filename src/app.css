@@ -129,6 +129,18 @@
 	--hair: hsl(45 10% 91%);
 	--border-input: var(--rule);
 	--border-card: var(--hair);
+	/* Red is a warm brick, kept for the words of what went wrong: the bright one shouted. */
+	--color-red-50: hsl(18 50% 96.5%);
+	--color-red-100: hsl(16 48% 92%);
+	--color-red-200: hsl(14 42% 86%);
+	--color-red-300: hsl(12 48% 76%);
+	--color-red-400: hsl(10 48% 62%);
+	--color-red-500: hsl(9 50% 50%);
+	--color-red-600: hsl(8 54% 41%);
+	--color-red-700: hsl(8 56% 35%);
+	--color-red-800: hsl(8 56% 29%);
+	--color-red-900: hsl(8 50% 23%);
+	--color-red-950: hsl(8 45% 14%);
 	/* Round, where the public site is square: a button or a field of up to 44 px is a pill. */
 	--radius-md: 0.875rem;
 	--radius-lg: 1.375rem;

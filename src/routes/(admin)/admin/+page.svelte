@@ -63,12 +63,14 @@
 		{#if data.moneyAlerts?.total !== 0}
 			<!-- Issue 042 : argent à traiter. Sous le titre sur un téléphone ; sur un ordinateur, où
 				 les raccourcis sont à côté du titre, sous les deux. -->
-			<div class="w-full lg:order-last lg:mt-4 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/20 p-5">
-				<div class="flex flex-wrap items-center justify-between gap-3">
-					<div class="flex items-center gap-3">
-						<AlertTriangle size={18} class="shrink-0 text-red-700 dark:text-red-400" />
-						<p class="text-sm font-medium text-foreground">
-							{#if data.moneyAlerts}
+			<!-- Beige and ink, not red: it says what waits, and red is kept for what went wrong. A
+				 phone has no room for the detail: the count, what it is made of, and an arrow. -->
+			<div class="w-full rounded-lg border border-border-input bg-muted py-2.5 pr-2.5 pl-4 lg:order-last lg:mt-4 lg:p-5">
+				<div class="flex items-center justify-between gap-3 lg:flex-wrap">
+					<div class="flex min-w-0 items-center gap-3">
+						<AlertTriangle size={18} class="shrink-0 text-foreground" />
+						{#if data.moneyAlerts}
+						<p class="text-sm font-medium text-foreground max-lg:hidden">
 								{#if reservationsToHandle > 0}
 									{reservationsToHandle}
 									{reservationsToHandle > 1 ? 'réservations à traiter' : 'réservation à traiter'}
@@ -80,17 +82,28 @@
 								{#if emailsToHandle > 0}
 									{emailsToHandle} {emailsToHandle > 1 ? 'emails non partis' : 'email non parti'}
 								{/if}
-							{:else}
-								Impossible de vérifier ce qu’il y a à traiter.
-							{/if}
 						</p>
+						<p class="min-w-0 lg:hidden">
+							<span class="block text-base leading-snug font-medium text-foreground">{reservationsToHandle + emailsToHandle} à traiter</span>
+							<span class="block truncate text-[0.9rem] leading-snug text-muted-foreground">
+								{[
+									reservationsToHandle > 0 && `${reservationsToHandle} réservation${reservationsToHandle > 1 ? 's' : ''}`,
+									emailsToHandle > 0 && `${emailsToHandle} email${emailsToHandle > 1 ? 's' : ''}`
+								]
+									.filter(Boolean)
+									.join(', ')}
+							</span>
+						</p>
+						{:else}
+						<p class="text-sm font-medium text-foreground">Impossible de vérifier ce qu’il y a à traiter.</p>
+						{/if}
 					</div>
 					<a
 						href="/admin/a-traiter"
-						class="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium"
+						class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-medium text-background transition-opacity hover:opacity-85 max-lg:size-11 lg:px-4 lg:py-2"
 					>
-						<ArrowRight size={15} />
-						<span class="whitespace-nowrap">À traiter</span>
+						<ArrowRight size={16} />
+						<span class="whitespace-nowrap max-lg:sr-only">À traiter</span>
 					</a>
 				</div>
 			</div>

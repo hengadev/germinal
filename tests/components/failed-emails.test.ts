@@ -183,6 +183,12 @@ describe('the first page of the admin', () => {
 		});
 		return screen.getByRole('link', { name: 'À traiter' }).parentElement!.querySelector('p')!.textContent!.replace(/\s+/g, ' ').trim();
 	};
+	it('says it short on a phone: how many, then what they are', () => {
+		said({ total: 3, byKind: { refund_failed: 1 }, emails: 2 });
+		const short = screen.getByRole('link', { name: 'À traiter' }).parentElement!.querySelectorAll('p')[1];
+		expect(short.textContent!.replace(/\s+/g, ' ').trim()).toBe('3 à traiter 1 réservation, 2 emails');
+		expect(short).toHaveClass('lg:hidden');
+	});
 	it('counts the emails apart from the Reservations', () => {
 		expect(said({ total: 3, byKind: { refund_failed: 1 }, emails: 2 })).toBe('1 réservation à traiter — dont 1 remboursement refusé ; 2 emails non partis');
 	});
