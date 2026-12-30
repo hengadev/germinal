@@ -24,7 +24,7 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 		return Response.json(task);
 	} catch (error) {
 		console.error('Failed to update task:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to update task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };
 
@@ -37,6 +37,6 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
 		return Response.json({ success: true });
 	} catch (error) {
 		console.error('Failed to delete task:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to delete task' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

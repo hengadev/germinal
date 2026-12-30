@@ -12,14 +12,14 @@ export const GET: RequestHandler = async ({ params, locals }) => {
   try {
     event = await getEventById(params.id);
   } catch {
-    throw error(404, 'Event not found');
+    throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
   }
   // The Admin reads any Event's data; anyone else only an Event Event
   // access lets them see (issue 030) — and without its Practical Info,
   // which is for Ticket holders only (issue 040).
   const viewer = viewerOf(locals.user);
   if (viewer.role !== 'admin' && !eventAccess(toAccessEvent(event), viewer).visible) {
-    throw error(404, 'Event not found');
+    throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
   }
   return Response.json(viewer.role === 'admin' ? event : withoutPracticalInfo(event));
 };
@@ -44,7 +44,7 @@ export const PUT: RequestHandler = async (event) => {
     if (updateError instanceof SpotlightRequiresPublicError) {
       return Response.json({ error: updateError.message }, { status: 400 });
     }
-    throw error(404, 'Event not found');
+    throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
   }
 };
 
@@ -52,12 +52,12 @@ export const DELETE: RequestHandler = async (event) => {
   requireAdmin(event.locals);
 
   try {
-    if (!(await deleteEvent(event.params.id))) throw error(404, 'Event not found');
+    if (!(await deleteEvent(event.params.id))) throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
     return Response.json({ success: true });
   } catch (deleteError) {
     if (deleteError instanceof EventHasReservationsError) {
       return Response.json({ error: deleteError.message }, { status: 409 });
     }
-    throw error(404, 'Event not found');
+    throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
   }
 };

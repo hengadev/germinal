@@ -12,6 +12,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return await csvResponse(reservationsFile(), 'reservations', { 'Cache-Control': 'no-cache' });
 	} catch (err) {
 		console.error('Failed to export reservations:', err);
-		throw error(500, 'Failed to export reservations');
+		throw error(500, 'L’opération n’a pas abouti. Réessayez.');
 	}
 };

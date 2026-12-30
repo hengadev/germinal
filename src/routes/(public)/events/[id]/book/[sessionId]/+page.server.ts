@@ -111,7 +111,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	} catch (err) {
 		// Only what is not there is « introuvable »: any other failure is ours, answers 500 and
 		// reaches the server's log.
-		if (err instanceof Error && ['Event not found', 'Session not found'].includes(err.message)) {
+		if (err instanceof Error && ['Event not found', 'Session not found', 'Cet événement n’existe plus. Rechargez la page.', 'Cette séance n’existe plus. Rechargez la page.'].includes(err.message)) {
 			error(404, 'Not found');
 		}
 		throw err;

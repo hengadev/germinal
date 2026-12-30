@@ -168,7 +168,7 @@ describe('privatisation demandes (issue 069)', () => {
 		// The badge no longer counts the demande.
 		expect(await (await load()).countNewDemandes()).toBe(0);
 
-		await expect((await load()).updateDemande(row.id, { status: 'nope' })).rejects.toThrow('Invalid status');
+		await expect((await load()).updateDemande(row.id, { status: 'nope' })).rejects.toThrow('Choisissez un statut dans la liste.');
 	});
 
 	it('creates a Draft Event from a privatisation demande, links it, and only once (issue 070)', async () => {

@@ -282,7 +282,7 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   } catch (err) {
     // Only an Event that is not there is « introuvable »: any other failure is ours, answers
     // 500 and reaches the server's log.
-    if (err instanceof Error && err.message === 'Event not found') error(404, 'Event not found');
+    if (err instanceof Error && ['Event not found', 'Cet événement n’existe plus. Rechargez la page.'].includes(err.message)) error(404, 'Event not found');
     throw err;
   }
   // Event access (issue 030): an Event the viewer may not see is not found.

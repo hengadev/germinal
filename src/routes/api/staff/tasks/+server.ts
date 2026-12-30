@@ -7,7 +7,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	requireStaff(locals);
 
 	if (!locals.user) {
-		return Response.json({ error: 'User not authenticated' }, { status: 401 });
+		return Response.json({ error: 'Reconnectez-vous pour continuer.' }, { status: 401 });
 	}
 
 	try {
@@ -15,6 +15,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return Response.json(tasks);
 	} catch (error) {
 		console.error('Failed to get tasks for user:', error);
-		return Response.json({ error: 'Failed to get tasks' }, { status: 500 });
+		return Response.json({ error: 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

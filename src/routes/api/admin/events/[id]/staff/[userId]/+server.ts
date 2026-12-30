@@ -12,6 +12,6 @@ export const DELETE: RequestHandler = async ({ locals, params }) => {
 		return Response.json({ success: true });
 	} catch (error) {
 		console.error('Failed to remove staff:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to remove staff' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

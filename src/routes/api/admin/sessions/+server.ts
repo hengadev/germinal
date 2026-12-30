@@ -11,7 +11,7 @@ export const GET: RequestHandler = async (event) => {
 	const eventId = event.url.searchParams.get('eventId');
 
 	if (!eventId) {
-		return Response.json({ error: 'eventId query parameter is required' }, { status: 400 });
+		return Response.json({ error: 'Indiquez l’événement dont vous voulez voir les séances.' }, { status: 400 });
 	}
 
 	try {
@@ -19,7 +19,7 @@ export const GET: RequestHandler = async (event) => {
 		return Response.json({ sessions });
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to fetch sessions');
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to fetch sessions' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };
 
@@ -38,6 +38,6 @@ export const POST: RequestHandler = async (event) => {
 		return Response.json(session, { status: 201 });
 	} catch (error) {
 		logger.error({ err: error }, 'Failed to create session');
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to create session' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

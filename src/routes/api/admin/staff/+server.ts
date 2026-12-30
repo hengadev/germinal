@@ -17,6 +17,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return Response.json(staff);
 	} catch (error) {
 		console.error('Failed to get staff list:', error);
-		return Response.json({ error: isAppError(error) ? error.message : 'Failed to get staff list' }, { status: 500 });
+		return Response.json({ error: isAppError(error) ? error.message : 'L’opération n’a pas abouti. Réessayez.' }, { status: 500 });
 	}
 };

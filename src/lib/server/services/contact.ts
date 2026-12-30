@@ -14,7 +14,7 @@ export async function createContactSubmission(
 ): Promise<ContactSubmission> {
   if (input.honeypot && input.honeypot.trim() !== '') {
     logger.warn({ email: input.email }, '🚨 Honeypot triggered for submission');
-    throw new Error('Invalid submission');
+    throw new Error('Vérifiez les champs du formulaire et réessayez.');
   }
 
   let emailSent = false;
@@ -58,7 +58,7 @@ export async function createContactSubmission(
     emailSentAt = new Date();
   } catch (error) {
     logger.error({ err: error }, 'Failed to send contact email');
-    emailError = error instanceof Error ? error.message : 'Unknown error';
+    emailError = error instanceof Error ? error.message : 'Erreur inconnue.';
   }
 
   const [updated] = await db.update(contactSubmissions)
@@ -87,7 +87,7 @@ export async function getContactSubmissionById(id: string): Promise<ContactSubmi
   });
 
   if (!submission) {
-    throw new Error('Contact submission not found');
+    throw new Error('Ce message n’existe plus. Rechargez la page.');
   }
 
   return submission;
@@ -185,7 +185,7 @@ export async function updateDemande(
   if (input.status !== undefined && input.status !== null && input.status !== '') {
     const parsed = statusSchema.safeParse(input.status);
     if (!parsed.success) {
-      throw new Error('Invalid status');
+      throw new Error('Choisissez un statut dans la liste.');
     }
     patch.status = parsed.data;
   }
@@ -193,7 +193,7 @@ export async function updateDemande(
   if (input.adminNote !== undefined) {
     const note = typeof input.adminNote === 'string' ? input.adminNote.trim() : null;
     if (note && note.length > 5000) {
-      throw new Error('Note too long');
+      throw new Error('La note est trop longue. Raccourcissez-la.');
     }
     patch.adminNote = note || null;
   }
@@ -208,7 +208,7 @@ export async function updateDemande(
     .returning();
 
   if (!updated) {
-    throw new Error('Contact submission not found');
+    throw new Error('Ce message n’existe plus. Rechargez la page.');
   }
 
   return updated;
@@ -333,7 +333,7 @@ export async function retryContactEmail(id: string): Promise<ContactSubmission> 
 
     return updated;
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    const errorMessage = error instanceof Error ? error.message : 'Erreur inconnue.';
 
     const [updated] = await db.update(contactSubmissions)
       .set({

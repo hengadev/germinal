@@ -85,17 +85,17 @@ export async function assignStaff(
 			.limit(1);
 
 		if (!user) {
-			throw new StaffAssignmentError('User not found', 'NOT_FOUND');
+			throw new StaffAssignmentError('Ce compte n’existe plus. Rechargez la page.', 'NOT_FOUND');
 		}
 		if (user.role !== 'staff') {
-			throw new StaffAssignmentError('User does not have the staff role', 'WRONG_ROLE');
+			throw new StaffAssignmentError('Ce compte n’a pas le rôle Staff. Choisissez un autre compte.', 'WRONG_ROLE');
 		}
 
 		// Check for duplicate assignment
 		const alreadyAssigned = await isUserAssignedToEvent(userId, eventId);
 		if (alreadyAssigned) {
 			throw new StaffAssignmentError(
-				'Staff member is already assigned to this event',
+				'Ce compte est déjà affecté à cet événement.',
 				'ALREADY_ASSIGNED'
 			);
 		}
@@ -107,10 +107,10 @@ export async function assignStaff(
 			.limit(1);
 
 		if (!staffRole) {
-			throw new StaffAssignmentError('Staff role not found', 'NOT_FOUND');
+			throw new StaffAssignmentError('Ce rôle n’existe plus. Rechargez la page.', 'NOT_FOUND');
 		}
 		if (staffRole.archivedAt) {
-			throw new StaffAssignmentError('Staff role is archived and cannot be assigned', 'ROLE_NOT_ASSIGNABLE');
+			throw new StaffAssignmentError('Ce rôle est archivé. Choisissez un autre rôle.', 'ROLE_NOT_ASSIGNABLE');
 		}
 
 		const [staff] = await db
@@ -123,7 +123,7 @@ export async function assignStaff(
 			.returning();
 
 		if (!staff) {
-			throw new Error('Failed to assign staff to event');
+			throw new Error('L’opération n’a pas abouti. Réessayez.');
 		}
 
 		// Fetch only the newly inserted record with its user
@@ -134,7 +134,7 @@ export async function assignStaff(
 		});
 
 		if (!fullStaff) {
-			throw new Error('Failed to retrieve assigned staff');
+			throw new Error('L’opération n’a pas abouti. Réessayez.');
 		}
 
 		logger.info(`Assigned staff ${userId} to event ${eventId} with role ${staffRole.name}`);
@@ -189,7 +189,7 @@ export async function changeAssignmentRole(
 		.where(eq(staffRoles.id, staffRoleId))
 		.limit(1);
 	if (!staffRole) {
-		throw new StaffAssignmentError('Staff role not found', 'NOT_FOUND');
+		throw new StaffAssignmentError('Ce rôle n’existe plus. Rechargez la page.', 'NOT_FOUND');
 	}
 
 	const [assignment] = await db
@@ -198,11 +198,11 @@ export async function changeAssignmentRole(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
 		.limit(1);
 	if (!assignment) {
-		throw new StaffAssignmentError('Assignment not found', 'NOT_FOUND');
+		throw new StaffAssignmentError('Cette affectation n’existe plus. Rechargez la page.', 'NOT_FOUND');
 	}
 	if (assignment.staffRoleId === staffRoleId) return;
 	if (staffRole.archivedAt) {
-		throw new StaffAssignmentError('Staff role is archived and cannot be assigned', 'ROLE_NOT_ASSIGNABLE');
+		throw new StaffAssignmentError('Ce rôle est archivé. Choisissez un autre rôle.', 'ROLE_NOT_ASSIGNABLE');
 	}
 
 	await db
@@ -242,7 +242,7 @@ export async function adjustAssignmentPermissions(
 ): Promise<void> {
 	for (const perm of desired) {
 		if (!isStaffPermission(perm)) {
-			throw new StaffAssignmentError(`Unknown staff permission: ${String(perm)}`, 'INVALID_PERMISSION');
+			throw new StaffAssignmentError(`Droit inconnu : ${String(perm)}.`, 'INVALID_PERMISSION');
 		}
 	}
 
@@ -256,7 +256,7 @@ export async function adjustAssignmentPermissions(
 		.where(and(eq(eventStaff.eventId, eventId), eq(eventStaff.userId, userId)))
 		.limit(1);
 	if (!assignment) {
-		throw new StaffAssignmentError('Assignment not found', 'NOT_FOUND');
+		throw new StaffAssignmentError('Cette affectation n’existe plus. Rechargez la page.', 'NOT_FOUND');
 	}
 	const [role] = await db
 		.select({ permissions: staffRoles.permissions })
@@ -264,7 +264,7 @@ export async function adjustAssignmentPermissions(
 		.where(eq(staffRoles.id, assignment.staffRoleId))
 		.limit(1);
 	if (!role) {
-		throw new StaffAssignmentError('Staff role not found', 'NOT_FOUND');
+		throw new StaffAssignmentError('Ce rôle n’existe plus. Rechargez la page.', 'NOT_FOUND');
 	}
 
 	const wanted = new Set(desired);

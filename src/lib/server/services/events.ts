@@ -185,7 +185,7 @@ export async function getEventById(id: string, options: { withInternalNotes?: bo
   // Anything that is not a UUID cannot be an Event: not found, rather than
   // a database error on the cast.
   if (!EVENT_ID.test(id)) {
-    throw new Error('Event not found');
+    throw new Error('Cet événement n’existe plus. Rechargez la page.');
   }
 
   const event = await db.query.events.findFirst({
@@ -201,7 +201,7 @@ export async function getEventById(id: string, options: { withInternalNotes?: bo
   });
 
   if (!event) {
-    throw new Error('Event not found');
+    throw new Error('Cet événement n’existe plus. Rechargez la page.');
   }
 
   return event;
@@ -292,7 +292,7 @@ export async function hasUpcomingEvents(now = new Date()): Promise<boolean> {
  */
 export class SpotlightRequiresPublicError extends Error {
   constructor() {
-    super('Only a Public Event can be the Spotlight');
+    super('Seul un événement public peut être le Spotlight.');
     this.name = 'SpotlightRequiresPublicError';
   }
 }
@@ -305,7 +305,7 @@ export class SpotlightRequiresPublicError extends Error {
  */
 export class PortfolioRequiresOverEventError extends Error {
   constructor() {
-    super('Only an Event whose last Seating has started can join the Portfolio');
+    super('Seul un événement dont la dernière séance a commencé peut rejoindre le Portfolio.');
     this.name = 'PortfolioRequiresOverEventError';
   }
 }
@@ -415,7 +415,7 @@ export async function updateEvent(id: string, input: UpdateEventInput, { actorId
       const [current] = journals ? await query.for('update') : await query;
       if (journals) was = current;
       if (!current) {
-        throw new Error('Event not found');
+        throw new Error('Cet événement n’existe plus. Rechargez la page.');
       }
       const visibility = input.visibility ?? current.visibility;
       if (!canBeSpotlight({ visibility })) {
@@ -467,7 +467,7 @@ export async function updateEvent(id: string, input: UpdateEventInput, { actorId
       .returning();
 
     if (!updated) {
-      throw new Error('Event not found');
+      throw new Error('Cet événement n’existe plus. Rechargez la page.');
     }
 
     if (actorId && was) {
@@ -551,7 +551,7 @@ export async function setEventCoverMedia(eventId: string, mediaId: string) {
     .returning();
 
   if (!updated) {
-    throw new Error('Event not found');
+    throw new Error('Cet événement n’existe plus. Rechargez la page.');
   }
 
   return updated;

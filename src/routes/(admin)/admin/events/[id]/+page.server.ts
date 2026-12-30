@@ -185,7 +185,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const event = MOCK_EVENTS.find((e: typeof MOCK_EVENTS[number]) => e.id === id);
 
 		if (!event) {
-			throw error(404, 'Event not found');
+			throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
 		}
 
 		// Mock sessions - return sessions for this event with consistent structure
@@ -506,8 +506,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			staffBrief: await (await import('#lib/server/services/staff-brief.ts')).getEventBrief(id),
 		};
 	} catch (err) {
-		if (err instanceof Error && err.message === 'Event not found') {
-			throw error(404, 'Event not found');
+		if (err instanceof Error && err.message === 'Cet événement n’existe plus. Rechargez la page.') {
+			throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
 		}
 		throw err;
 	}
@@ -611,7 +611,7 @@ const editorActions: Actions = {
 			const eventIndex = MOCK_EVENTS.findIndex((e) => e.id === id);
 
 			if (eventIndex === -1) {
-				return fail(404, { error: 'Event not found' });
+				return fail(404, { error: 'Cet événement n’existe plus. Rechargez la page.' });
 			}
 
 			MOCK_EVENTS[eventIndex] = {
@@ -754,7 +754,7 @@ const editorActions: Actions = {
 		if (env.USE_MOCK_DATA) {
 			const eventIndex = MOCK_EVENTS.findIndex((e) => e.id === id);
 			if (eventIndex === -1) {
-				return fail(404, { error: 'Event not found' });
+				return fail(404, { error: 'Cet événement n’existe plus. Rechargez la page.' });
 			}
 			// Only one Spotlight at a time: making an Event the Spotlight
 			// takes it from the one that had it.
@@ -819,7 +819,7 @@ const editorActions: Actions = {
 
 		if (env.USE_MOCK_DATA) {
 			const eventIndex = MOCK_EVENTS.findIndex((e) => e.id === id);
-			if (eventIndex === -1) return fail(404, { error: 'Event not found' });
+			if (eventIndex === -1) return fail(404, { error: 'Cet événement n’existe plus. Rechargez la page.' });
 			MOCK_EVENTS[eventIndex] = {
 				...MOCK_EVENTS[eventIndex],
 				coverMediaId: coverMediaId || null,
@@ -900,7 +900,7 @@ const editorActions: Actions = {
 
 		const formData = await request.formData();
 		const mediaId = formData.get('mediaId')?.toString();
-		if (!mediaId) return fail(400, { error: 'Media ID is required' });
+		if (!mediaId) return fail(400, { error: 'Choisissez un fichier.' });
 
 		if (env.USE_MOCK_DATA) {
 			return { success: 'Photo supprimée' };

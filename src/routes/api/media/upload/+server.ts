@@ -36,7 +36,7 @@ export const POST: RequestHandler = async (event) => {
   logger.info({ fileCount: filesToUpload.length }, 'Files to upload');
 
   if (!filesToUpload.length) {
-    return error(400, 'No files provided');
+    return error(400, 'Aucun fichier reçu. Ajoutez un fichier et réessayez.');
   }
 
   const entityType = formData.get('entityType') as 'event' | 'talent' | 'site' | null;
@@ -50,14 +50,14 @@ export const POST: RequestHandler = async (event) => {
   // then they belong to nothing, like any other file.
   const roles = entityType === 'site' ? ['hero_image', 'hero_video'] : ['visual', 'event_photo'];
   if (entityType === 'site' ? !roles.includes(String(rawRole)) : rawRole !== null && !roles.includes(String(rawRole))) {
-    return error(400, 'Invalid media role');
+    return error(400, 'Le rôle du fichier n’est pas valide.');
   }
   const role = entityType === 'event' ? ((rawRole ?? 'visual') as 'visual' | 'event_photo') : null;
 
   logger.info({ entityType, entityId, role }, 'Upload entity info');
 
   if (!entityType) {
-    return error(400, 'Entity type required');
+    return error(400, 'Indiquez à quoi le fichier est rattaché.');
   }
 
   const uploadedMedia = [];

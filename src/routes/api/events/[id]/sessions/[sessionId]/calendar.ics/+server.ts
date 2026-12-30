@@ -14,12 +14,12 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	try {
 		event = await getEventById(params.id);
 	} catch {
-		throw error(404, 'Event not found');
+		throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
 	}
 
 	// Event access (issue 030): an Event the viewer may not see is not found.
 	if (!eventAccess(toAccessEvent(event), viewerOf(locals.user)).visible) {
-		throw error(404, 'Event not found');
+		throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
 	}
 
 	let session;
@@ -31,12 +31,12 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			.limit(1);
 	} catch (err) {
 		console.error('Failed to generate calendar file:', err);
-		throw error(500, 'Failed to generate calendar file');
+		throw error(500, 'L’opération n’a pas abouti. Réessayez.');
 	}
 
 	// The Seating must belong to the Event.
 	if (!session || session.eventId !== event.id) {
-		throw error(404, 'Session not found');
+		throw error(404, 'Cette séance n’existe plus. Rechargez la page.');
 	}
 
 	const icsContent = generateICS(event, session);

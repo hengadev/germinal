@@ -82,7 +82,7 @@ describe('a task without a title', () => {
 	it('refused by the server, is said under « Titre », with the cursor there', async () => {
 		await open();
 		server.mockImplementation(async (_url, init) =>
-			init?.method ? Response.json({ error: 'Event ID and title are required', field: 'title' }, { status: 400 }) : Response.json({ tasks: [] }),
+			init?.method ? Response.json({ error: 'Indiquez l’événement et le titre de la tâche.', field: 'title' }, { status: 400 }) : Response.json({ tasks: [] }),
 		);
 		await press('Ajouter une tâche');
 		await type('Titre *', 'Couper le pain');
@@ -90,7 +90,7 @@ describe('a task without a title', () => {
 
 		await waitFor(() => expect(field('Titre *')).toHaveFocus());
 		expect(field('Titre *')).toBeInvalid();
-		expect(field('Titre *')).toHaveAccessibleDescription('Event ID and title are required');
+		expect(field('Titre *')).toHaveAccessibleDescription('Indiquez l’événement et le titre de la tâche.');
 		expect(field('Titre *')).toHaveValue('Couper le pain');
 	});
 });

@@ -188,7 +188,7 @@ describe('event schedule (Days → Services → Seatings)', () => {
 		await expect(createEventSession(sessionInput({
 			startTime: new Date('2098-06-10T12:00:00Z'),
 			endTime: new Date('2098-06-10T13:30:00Z'),
-		}))).rejects.toThrow('Session times must fall within the event dates');
+		}))).rejects.toThrow('Les horaires de la séance doivent tomber dans les dates de l’événement.');
 
 		const seatings = await testDb.select().from(eventSessions).where(eq(eventSessions.eventId, event.id));
 		expect(seatings).toHaveLength(0);
@@ -451,7 +451,7 @@ describe('saveEventSchedule (admin Days picker)', () => {
 
 		await expect(
 			saveEventSchedule('00000000-0000-0000-0000-000000000000', [{ date: '2099-06-10', kinds: ['dinner'] }])
-		).rejects.toThrow('Event not found');
+		).rejects.toThrow('Cet événement n’existe plus. Rechargez la page.');
 	});
 });
 

@@ -57,7 +57,7 @@ export async function createEventSession(input: CreateEventSessionInput) {
 	});
 
 	if (!event) {
-		throw new Error('Event not found');
+		throw new Error('Cet événement n’existe plus. Rechargez la page.');
 	}
 
 	// No window to check until the Event has both dates: compared with
@@ -67,7 +67,7 @@ export async function createEventSession(input: CreateEventSessionInput) {
 		!await eventHasDays(input.eventId) &&
 		(input.startTime < event.startDate || input.endTime > event.endDate)
 	) {
-		throw new Error('Session times must fall within the event dates');
+		throw new Error('Les horaires de la séance doivent tomber dans les dates de l’événement.');
 	}
 
 	// The Seating is attached to its Day and Service (find-or-create) and the
@@ -127,7 +127,7 @@ export async function getSessionById(id: string) {
 	});
 
 	if (!session) {
-		throw new Error('Session not found');
+		throw new Error('Cette séance n’existe plus. Rechargez la page.');
 	}
 
 	// The price the Seating is booked at — its Service's (issue 022), or
@@ -231,7 +231,7 @@ export async function updateEventSession(id: string, input: UpdateEventSessionIn
 			!await eventHasDays(session.eventId) &&
 			(effectiveStartTime < startDate || effectiveEndTime > endDate)
 		) {
-			throw new Error('Session times must fall within the event dates');
+			throw new Error('Les horaires de la séance doivent tomber dans les dates de l’événement.');
 		}
 	}
 
@@ -262,7 +262,7 @@ export async function updateEventSession(id: string, input: UpdateEventSessionIn
 
 		if (input.totalCapacity !== undefined) {
 			if (input.totalCapacity < soldCount) {
-				throw new Error(`Cannot reduce capacity below ${soldCount} (already sold)`);
+				throw new Error(`Impossible de réduire la capacité sous ${soldCount} : des places sont déjà vendues.`);
 			}
 
 			const [updated] = await tx.update(eventSessions)
@@ -275,7 +275,7 @@ export async function updateEventSession(id: string, input: UpdateEventSessionIn
 				.returning();
 
 			if (!updated) {
-				throw new Error('Session not found');
+				throw new Error('Cette séance n’existe plus. Rechargez la page.');
 			}
 
 			if (input.startTime !== undefined || input.endTime !== undefined) {
@@ -294,7 +294,7 @@ export async function updateEventSession(id: string, input: UpdateEventSessionIn
 			.returning();
 
 		if (!updated) {
-			throw new Error('Session not found');
+			throw new Error('Cette séance n’existe plus. Rechargez la page.');
 		}
 
 		if (input.startTime !== undefined || input.endTime !== undefined) {
@@ -314,7 +314,7 @@ export async function deleteEventSession(id: string) {
 	});
 
 	if (confirmedReservations) {
-		throw new Error('Cannot delete session with confirmed reservations');
+		throw new Error('Cette séance a des réservations confirmées : elle ne peut pas être supprimée.');
 	}
 
 	// Only the Seating goes: its Day and Service were picked by the Admin

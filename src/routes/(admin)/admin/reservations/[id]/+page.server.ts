@@ -49,7 +49,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const reservation = MOCK_RESERVATIONS.find(r => r.id === params.id);
 
 		if (!reservation) {
-			throw error(404, 'Reservation not found');
+			throw error(404, 'Cette réservation n’existe plus. Rechargez la page.');
 		}
 
 		// Find the session from MOCK_SESSIONS
@@ -63,7 +63,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		const event = MOCK_EVENTS.find(e => e.id === session.eventId);
 
 		if (!event) {
-			throw error(404, 'Event not found');
+			throw error(404, 'Cet événement n’existe plus. Rechargez la page.');
 		}
 
 		const mockPayment = {
@@ -186,7 +186,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const { moveChoices } = await import('#lib/server/services/moves.ts');
 	const { ANONYMISED_EMAIL } = await import('#lib/server/jobs/purge-personal-data.ts');
 
-	if (!isUuid(params.id)) throw error(404, 'Reservation not found');
+	if (!isUuid(params.id)) throw error(404, 'Cette réservation n’existe plus. Rechargez la page.');
 	try {
 		const reservation = await getReservationById(params.id);
 
@@ -400,7 +400,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		};
 	} catch (err) {
 		// Any other failure is one: the page must not say that the Reservation does not exist.
-		if (err instanceof Error && err.message === 'Reservation not found') throw error(404, 'Reservation not found');
+		if (err instanceof Error && err.message === 'Reservation not found') throw error(404, 'Cette réservation n’existe plus. Rechargez la page.');
 		throw err;
 	}
 };

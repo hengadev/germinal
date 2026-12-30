@@ -209,7 +209,7 @@ export async function cancelByGuest(
 	if (!terms.canCancel) throw new CancellationError(terms.reason);
 
 	const outcome = await cancelReservationTransition(reservationId);
-	if (!outcome.won) throw new CancellationError('Reservation is not confirmed');
+	if (!outcome.won) throw new CancellationError('Cette réservation n’est pas confirmée.');
 
 	await notifyWaitlistOfFreedSeats(outcome);
 
