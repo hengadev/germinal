@@ -47,8 +47,14 @@ describe('siteIcons', () => {
 		}
 	});
 
-	it('gives no two tabs the same favicon', () => {
-		expect(new Set(HOSTS.map(({ host, site }) => siteIcons(site, host).favicon)).size).toBe(HOSTS.length);
+	it.each(['', '-staging'])('leaves the plain G to the public site and Staff, and marks the tab of Admin%s', (env) => {
+		const favicon = (site: Site) => siteIcons(site, `${site}${env}.germinalstudio.co`).favicon;
+		expect(favicon('staff')).toBe(favicon('public'));
+		expect(favicon('admin')).not.toBe(favicon('public'));
+	});
+
+	it('tells staging from production in every tab', () => {
+		expect(new Set(HOSTS.map(({ host, site }) => siteIcons(site, host).favicon)).size).toBe(4);
 	});
 
 	it('gives no two apps the same Home Screen icon', () => {

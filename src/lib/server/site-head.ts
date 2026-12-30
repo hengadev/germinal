@@ -28,7 +28,7 @@ export function siteOf(hostname: string, routeId: string | null): Site {
 }
 
 export interface SiteIcons {
-	/** Tabs and bookmarks: one capital, G, A or S. */
+	/** Tabs and bookmarks: the G, underlined on Admin. */
 	favicon: string;
 	/** The Home Screen icon, 192 px. */
 	icon192: string;
@@ -39,14 +39,14 @@ export interface SiteIcons {
 const FAVICONS: Record<Site, string> = {
 	public: 'favicon.ico',
 	admin: 'favicon-admin.ico',
-	staff: 'favicon-staff.ico'
+	staff: 'favicon.ico'
 };
 
 /** The icons of a site, in the colours of the environment `hostname` belongs to. */
 export function siteIcons(site: Site, hostname: string): SiteIcons {
 	const dir = isStagingHost(hostname) ? '/staging/' : '/';
-	// Staff, the app most people have, wears the logo as the public site does;
-	// Admin adds its name to it.
+	// Staff, the app most people have, wears the logo as the public site does,
+	// in its tab too; Admin adds its name to it, or a line where it can't be read.
 	const icon = site === 'admin' ? 'pwa-admin' : 'pwa';
 	return {
 		favicon: dir + FAVICONS[site],

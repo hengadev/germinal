@@ -241,10 +241,21 @@ def icone(mark, k, px=512, fg=PAPER, bg=INK, bold=0.0, label='Germinal'):
     return svg(px, px, body, label), px, px
 
 
-def initiale(color=INK, size=100, letter='G'):
-    """One capital alone, where three lines can't be read (16-32 px): the G for Germinal, the A
-    and the S for the Admin and Staff sites, so their tabs can be told apart side by side."""
-    g = G.gname(letter)
+def icone_soulignee(mark, fg=PAPER, bg=INK, label='Germinal'):
+    """The same for 16-32 px, with a line under the mark. The line sits on whole pixels at 16 px
+    (14 wide, 2 tall, 1 from the edges), so it stays sharp there."""
+    px, pixel = 512, 32
+    square, _, _ = icone(mark, 0.65, px, fg, bg, bold=3, label=label)
+    # the mark, centred by icone(), moves up to one pixel from the top
+    up = (px - 0.65 * px) / 2 - 1.2 * pixel
+    line = f'<rect x="{pixel}" y="{px - 3 * pixel}" width="{px - 2 * pixel}" height="{2 * pixel}" fill="{fg}"/>'
+    return (square.replace('<g ', f'<g transform="translate(0 {r(-up)})"><g ', 1)
+            .replace('</g></svg>', f'</g></g>{line}</svg>')), px, px
+
+
+def initiale(color=INK, size=100):
+    """The capital G alone, where three lines can't be read (16-32 px)."""
+    g = G.gname('G')
     b = G.bounds(g)
     k = size / 1000
     d = glyph_d(G, g, -b[0] * k, b[3] * k, size)

@@ -302,25 +302,20 @@ def final_files():
 def icons(fg, bg):
     """The icons of one environment. Germinal comes first on every one of them: the Staff app,
     the one most people have, takes GER MI NAL alone, as the site does; the Admin app adds
-    its name under it on a reversed line. In a tab, where neither can be read, one capital each."""
+    its name under it on a reversed line. In a tab, where neither can be read, the capital G
+    alone, and under it a line for the Admin app: what is left of its name at that size."""
     # the icons take a colour, not gen.INK (currentColor): a standalone file has none to inherit, so it renders black
     syllabes = gen.syllabes()[0]
     bandeau, bw, bh = gen.bandeau('ADMIN')
-    g_height = gen.initiale()[2]
-
-    def tab(letter, label):
-        """A capital for 16-32 px: large, its strokes slightly thickened so it holds up at 16 px.
-        Every letter at the G's scale (the G is the tallest: it overshoots the line)."""
-        mark, _, h = gen.initiale(letter=letter)
-        return gen.icone(mark, 0.72 * h / g_height, fg=fg, bg=bg, bold=3, label=label)[0]
+    # large, its strokes slightly thickened so that it holds up at 16 px
+    initiale = gen.initiale()[0]
 
     return {
         # 0.58, not 0.6: keeps the block inside the maskable safe circle (radius 0.4) on Android
         'icon.svg': gen.icone(syllabes, 0.58, fg=fg, bg=bg)[0],
         'icon-admin.svg': gen.icone(bandeau, safe(bw, bh), fg=fg, bg=bg, label='Germinal Admin')[0],
-        'icon-small.svg': tab('G', 'Germinal'),
-        'icon-admin-small.svg': tab('A', 'Germinal Admin'),
-        'icon-staff-small.svg': tab('S', 'Germinal Staff'),
+        'icon-small.svg': gen.icone(initiale, 0.72, fg=fg, bg=bg, bold=3)[0],
+        'icon-admin-small.svg': gen.icone_soulignee(initiale, fg=fg, bg=bg, label='Germinal Admin')[0],
     }
 
 

@@ -6,8 +6,7 @@
 //   icon.svg (GER MI NAL)             -> pwa-192x192.png, pwa-512x512.png
 //   icon-admin.svg (and ADMIN)        -> pwa-admin-192x192.png, pwa-admin-512x512.png
 //   icon-small.svg (the G)            -> favicon.ico (16, 32, 48)
-//   icon-admin-small.svg (the A)      -> favicon-admin.ico (16, 32, 48)
-//   icon-staff-small.svg (the S)      -> favicon-staff.ico (16, 32, 48)
+//   icon-admin-small.svg (G, underlined) -> favicon-admin.ico (16, 32, 48)
 // In production, icon-small.svg also gives favicon-16x16.png and favicon-32x32.png.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -59,8 +58,8 @@ for (const dir of ['', 'staging/']) {
   for (const [svg, name] of [['icon.svg', 'pwa'], ['icon-admin.svg', 'pwa-admin']]) {
     for (const px of [192, 512]) write(`${dir}${name}-${px}x${px}.png`, await png(dir + svg, px));
   }
-  // tabs and bookmarks: one capital per site (hooks.server.ts links the one of the domain)
-  for (const [svg, name] of [['icon-small.svg', 'favicon'], ['icon-admin-small.svg', 'favicon-admin'], ['icon-staff-small.svg', 'favicon-staff']]) {
+  // tabs and bookmarks: the G, underlined for the Admin site (site-head.ts picks the one of the domain)
+  for (const [svg, name] of [['icon-small.svg', 'favicon'], ['icon-admin-small.svg', 'favicon-admin']]) {
     const sizes = [];
     for (const px of [16, 32, 48]) sizes.push({ px, data: await png(dir + svg, px) });
     write(`${dir}${name}.ico`, ico(sizes));
