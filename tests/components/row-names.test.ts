@@ -2,8 +2,6 @@
  * Every button says what it does, and no two of a list sound the same: the pages that have rows
  * with actions are drawn and read, and every `.svelte` file of the Admin app is read for a
  * button that would be a picture alone.
- *
- * The waiting list, the emails and the webhooks are left out: they are being written again.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -12,6 +10,7 @@ import { parse } from 'svelte/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
 import Demandes from '../../src/routes/(admin)/admin/demandes/+page.svelte';
+import Emails from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import Tasks from '../../src/routes/(admin)/admin/events/[id]/Tasks.svelte';
 import Team from '../../src/routes/(admin)/admin/events/[id]/Team.svelte';
 import Events from '../../src/routes/(admin)/admin/events/+page.svelte';
@@ -19,8 +18,11 @@ import TalentsTab from '../../src/routes/(admin)/admin/talents/TalentsTab.svelte
 import AdminTab from '../../src/routes/(admin)/admin/team/AdminTab.svelte';
 import RolesTab from '../../src/routes/(admin)/admin/team/RolesTab.svelte';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
+import Waitlist from '../../src/routes/(admin)/admin/waitlist/+page.svelte';
+import PaymentLog from '../../src/routes/(admin)/admin/webhooks/+page.svelte';
 import { goto } from './app-navigation.ts';
 import { choose, menuName, openMenu, menuItems } from './row-menu.ts';
+import { failedEmail, sentEmail, sentEmails } from './sent-email.ts';
 import WithToasts from './WithToasts.svelte';
 
 const account = (id: string, firstName: string) => ({
@@ -45,6 +47,19 @@ const talent = (id: string, firstName: string) => ({ id, firstName, lastName: 'B
 const category = (id: string, displayNameFr: string) => ({ id, displayNameFr, displayNameEn: `${displayNameFr} en`, published: true, talentCount: 0 });
 const demande = (id: string, name: string) => ({
 	id, name, email: `${id}@example.com`, inquiryType: 'other', status: 'new', createdAt: new Date(0), updatedAt: new Date(0)
+});
+
+const person = (name: string, rank: number) => ({
+	id: name, name, email: `${name}@example.com`, phone: `+336123456${name.charCodeAt(0)}`, quantity: 1, rank, state: 'waits', says: 'En attente',
+	asked: 'Demande du 27 déc. à 9 h 12', hasRoom: true
+});
+const line = (id: string, event: string, ...names: string[]) => ({
+	id, event, day: 'ven. 22 janv.', meal: 'Dîner de 19 h 00', seats: '12 places, 2 libres', free: 2, waiting: names.length, off: null, closed: false,
+	next: names.map((name) => ({ name, quantity: 1 })), people: names.map((name, at) => person(name, at + 1))
+});
+const payment = (id: string, guestName: string) => ({
+	id, stripePaymentIntentId: `cs_${id}`, status: 'pending', amount: 13000, currency: 'EUR', lastError: null, createdAt: '2026-12-29T13:05:00.000Z',
+	next: 'confirm', reservation: { id, guestName, status: 'pending', sessionTitle: 'Dîner', eventTitle: 'Table d’hiver' }
 });
 
 let tasks: ReturnType<typeof task>[];
@@ -93,6 +108,16 @@ const PAGES: [string, () => unknown, string][] = [
 	['Rôles', () => draw(RolesTab, { roles: [role('a', 'Accueil'), role('b', 'Bar')] }), 'Accueil'],
 	['Talents', () => draw(TalentsTab, { talents: [talent('t1', 'Anna'), talent('t2', 'Nora')] }), 'Anna Blum'],
 	['Catégories', () => draw(TalentCategoriesTab, { categories: [category('c1', 'Arts'), category('c2', 'Danse')] }), 'Arts'],
+	['Emails envoyés', () => draw(Emails, sentEmails(sentEmail('a'), sentEmail('b', { reservation: '/admin/reservations/r1' }), failedEmail('c'))), 'Billet a'],
+	[
+		'Liste d’attente',
+		() =>
+			draw(Waitlist, {
+				data: { lines: [line('s1', 'Table d’hiver', 'Alice', 'Bruno')], seatings: [], filters: { session: '', notified: '' } }
+			}),
+		'Alice'
+	],
+	['Journal technique des paiements', () => draw(PaymentLog, { data: { payments: [payment('p1', 'Alice Fontaine'), payment('p2', 'Bruno Lambert')] } }), 'Alice Fontaine'],
 	['« Staff » of an Event', () => draw(Team, dinner), 'Anna Lambert'],
 	['« Tâches » of an Event', () => draw(Tasks, dinner), 'Dresser les tables']
 ];
@@ -223,7 +248,7 @@ describe('no button of the Admin app is a picture without a name', () => {
 	it('in any of its files', () => {
 		const files = ['src/routes/(admin)', 'src/lib/components/admin', 'src/lib/components/ui'].flatMap((folder) =>
 			readdirSync(folder, { recursive: true, encoding: 'utf8' })
-				.filter((file) => file.endsWith('.svelte') && !/(^|\/)(waitlist|emails|webhooks)\//.test(file))
+				.filter((file) => file.endsWith('.svelte'))
 				.map((file) => join(folder, file))
 		);
 		expect(files.length).toBeGreaterThan(50);

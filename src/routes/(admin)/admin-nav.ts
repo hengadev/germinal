@@ -76,7 +76,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
  * is in the ☰ menu, under the same headings as the sidebar. */
 export const ADMIN_MOBILE_BAR = ['/admin', '/admin/events', '/admin/reservations', '/admin/clients', '/admin/demandes'];
 
+/** Reached from Paramètres, and nowhere in the menu. */
+const FROM_SETTINGS = ['/admin/emails', '/admin/webhooks'];
+
 export function isAdminNavActive(href: string, currentPath: string): boolean {
+	if (href === '/admin/settings' && FROM_SETTINGS.some((page) => currentPath.startsWith(page))) return true;
 	if (href === '/admin') return currentPath === '/admin' || currentPath === '/admin/';
 	return currentPath.startsWith(href);
 }
