@@ -201,6 +201,7 @@ describe('the sentence of a line of the Journal', () => {
 		expect(of('email.settled', { kind: 'newsletter_confirmation' })).toBe(
 			'Email « Inscription à la newsletter » retiré de la liste des emails non partis, sans être renvoyé'
 		);
+		expect(of('email.deleted', { kind: 'ticket_confirmation' })).toBe('Email « Billet » supprimé de la liste des emails');
 	});
 
 	it('says what became of a payment that Stripe was asked about again', () => {

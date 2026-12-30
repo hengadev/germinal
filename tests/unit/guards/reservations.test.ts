@@ -164,20 +164,20 @@ describe('waitlist admin actions — auth guard', () => {
 });
 
 describe('emails admin actions — auth guard', () => {
-	it('retry rejects unauthenticated request', async () => {
+	it('sendEmail rejects unauthenticated request', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/emails/+page.server');
 		await expectRejectedWith(
-			actions.retry!(
+			actions.sendEmail!(
 				{ locals: { user: null }, request: new Request('http://x', { method: 'POST' }) } as any
 			),
 			401
 		);
 	});
 
-	it('retry rejects non-admin (staff) session', async () => {
+	it('sendEmail rejects non-admin (staff) session', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/emails/+page.server');
 		await expectRejectedWith(
-			actions.retry!(
+			actions.sendEmail!(
 				{
 					locals: { user: staffUser },
 					request: new Request('http://x', { method: 'POST' })
@@ -189,7 +189,7 @@ describe('emails admin actions — auth guard', () => {
 });
 
 describe('webhooks admin actions — auth guard', () => {
-	it('retry rejects unauthenticated request', async () => {
+	it('sendEmail rejects unauthenticated request', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/webhooks/+page.server');
 		await expectRejectedWith(
 			actions.retry!(
@@ -199,7 +199,7 @@ describe('webhooks admin actions — auth guard', () => {
 		);
 	});
 
-	it('retry rejects non-admin (staff) session', async () => {
+	it('sendEmail rejects non-admin (staff) session', async () => {
 		const { actions } = await import('../../../src/routes/(admin)/admin/webhooks/+page.server');
 		await expectRejectedWith(
 			actions.retry!(

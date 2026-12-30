@@ -281,9 +281,9 @@ describe('Liste d’attente', () => {
 describe('Emails', () => {
 	it('applies a filter at once, and offers the whole list when nothing is found', async () => {
 		goTo('/admin/emails?status=failed');
-		render(Emails, { data: { emails: [], filters: { status: 'failed', type: '' } } as never });
-		expect(value('Filtrer par Statut')).toBe('failed');
-		await change('Filtrer par Type', 'event_reminder');
+		render(Emails, { data: { emails: [], total: 0, filters: { status: 'failed', type: '' } } as never });
+		expect(value('Statut')).toBe('failed');
+		await change('Type', 'event_reminder');
 		expect(shown()).toBe('/admin/emails?status=failed&type=event_reminder');
 		await fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
 		expect(shown()).toBe('/admin/emails');

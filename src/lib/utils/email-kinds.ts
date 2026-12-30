@@ -30,3 +30,16 @@ export const isEmailKind = (type: unknown): type is EmailKind => typeof type ===
 
 /** The name of a kind; that of any email for one that the app no longer sends. */
 export const emailKindFr = (type: unknown): string => (isEmailKind(type) ? EMAIL_KINDS[type] : 'Email');
+
+/** What became of an email of the queue. */
+export const EMAIL_STATES = {
+	pending: 'En attente',
+	sending: 'Envoi en cours',
+	sent: 'Envoyé',
+	failed: 'Non parti',
+	settled: 'Réglé',
+} as const;
+
+export type EmailState = keyof typeof EMAIL_STATES;
+
+export const isEmailState = (status: string): status is EmailState => Object.hasOwn(EMAIL_STATES, status);

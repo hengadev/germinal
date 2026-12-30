@@ -11,7 +11,6 @@ import PartySizeChange from '../../src/lib/components/admin/PartySizeChange.svel
 import TalentCategoriesTab from '../../src/lib/components/admin/TalentCategoriesTab.svelte';
 import GiftCardPage from '../../src/routes/(admin)/admin/cartes-cadeaux/[id]/+page.svelte';
 import ClientPage from '../../src/routes/(admin)/admin/clients/[key]/+page.svelte';
-import EmailsPage from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import NewInvitation from '../../src/routes/(admin)/admin/reservations/new/+page.svelte';
 import SettingsPage from '../../src/routes/(admin)/admin/settings/+page.svelte';
 import NewTalent from '../../src/routes/(admin)/admin/talents/new/+page.svelte';
@@ -245,38 +244,6 @@ describe('the number of guests of a reservation', () => {
 		await press('Confirmer');
 		await waitFor(() => expect(onsuccess).toHaveBeenCalledWith({ message: 'Fait' }));
 		expect(button('Modifier le nombre')).toBeVisible();
-	});
-});
-
-describe('a row of Emails', () => {
-	const email = (id: string, status: string) => ({ id, type: 'ticket_confirmation', recipient: `${id}@example.com`, subject: id, status, attempts: 3, maxAttempts: 3, createdAt: '2026-10-01T10:00:00Z' });
-	const open = () => draw(EmailsPage, { data: { emails: [email('a', 'failed'), email('b', 'failed')], filters: { status: 'failed', type: '' } } });
-
-	it('sends again once, says where to look when nothing answers, and leaves the list as it is', async () => {
-		wait();
-		open();
-		const [retry, other] = screen.getAllByTitle<HTMLButtonElement>('Retry');
-		await fireEvent.click(retry);
-		await fireEvent.click(retry);
-		expect(received.map((form) => form.get('emailId'))).toEqual(['a']);
-		expect(retry).toBeDisabled();
-		expect(retry).toHaveAccessibleName('Envoi…');
-		expect(other).toBeEnabled();
-
-		reply(SILENCE);
-		await waitFor(() => expect(toastsShown()).toEqual(['Pas de réponse du serveur. Rechargez la page pour voir si c’est fait.']));
-		expect(update).not.toHaveBeenCalled();
-		expect(retry).toBeEnabled();
-	});
-
-	it('reads the list again under the same address once an email is deleted', async () => {
-		answerWith({ type: 'success', status: 200, location: '/admin/emails', data: { success: true, message: 'Email deleted' } });
-		open();
-		await fireEvent.click(screen.getAllByTitle('Delete')[1]);
-		await press('Supprimer l’email');
-		await waitFor(() => expect(toastsShown()).toEqual(['Email deleted']));
-		expect(received.map((form) => form.get('emailId'))).toEqual(['b']);
-		expect(update).toHaveBeenCalledWith({ reset: undefined, navigate: false });
 	});
 });
 

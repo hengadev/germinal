@@ -3,36 +3,26 @@
 	 * « Emails non partis »: each is sent again, sent to a corrected address, or closed. The server
 	 * says which of the three may be done (`failed-emails.ts`): what would be wrong is not offered.
 	 */
-	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { CircleAlert } from '@lucide/svelte';
-	import FieldRefusal from '#lib/components/admin/FieldRefusal.svelte';
+	import CorrectAddress, { fieldsOf } from '#lib/components/admin/CorrectAddress.svelte';
 	import Question from '#lib/components/admin/Question.svelte';
 	import RowAction from '#lib/components/admin/RowAction.svelte';
-	import SendButton from '#lib/components/admin/SendButton.svelte';
-	import SendProblem from '#lib/components/admin/SendProblem.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
 	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
-	import Modal from '#lib/components/ui/Modal.svelte';
-	import { rowButton } from '#lib/actions/focus-back.ts';
-	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { sending } from '#lib/utils/sending.svelte.ts';
-	import { tick } from 'svelte';
 	import type { PageData } from './$types';
 
 	type Email = PageData['emails'][number];
 
 	let { emails, button }: { emails: Email[]; button: string } = $props();
 
-	const toast = getToastContext();
-	const uid = $props.id();
 	let question = $state<Question>();
+	let correction = $state<CorrectAddress>();
 
 	/** The row may no longer say what is true. */
 	const readAgain = () => void refreshAll();
 	const named = (email: Email) => `${email.name}${email.to ? ` à ${email.to}` : ''}`;
-	const fieldsOf = (email: Email) => ({ id: email.id, version: String(email.version), shown: email.to ?? '' });
 
 	function askAgain(email: Email, from: EventTarget | null) {
 		question?.ask(
@@ -66,46 +56,6 @@
 			from
 		);
 	}
-
-	let correcting = $state.raw<Email | null>(null);
-	let isOpen = $state(false);
-	/** What was typed for each email, for a window closed by accident. */
-	let typed = $state<Record<string, { was: string | null; address: string; onReservation: boolean }>>({});
-	let goBack = () => {};
-
-	function openCorrection(email: Email, from: HTMLElement) {
-		// Not over an address that has changed since.
-		if (typed[email.id]?.was !== email.to) typed[email.id] = { was: email.to, address: email.to ?? '', onReservation: false };
-		correcting = email;
-		correct.clear();
-		from.focus({ preventScroll: true });
-		goBack = rowButton(from);
-		isOpen = true;
-	}
-
-	const correct = sending({
-		says: 'once',
-		done: ({ message }) => {
-			isOpen = false;
-			delete typed[correcting!.id];
-			toast.success('Succès', message ?? '');
-		},
-		after: async () => {
-			await tick();
-			if (!isOpen) goBack();
-		},
-		failed: (problem, answer) => {
-			// Refused for the address: said under it. For anything else, the row has changed.
-			if (!answer || answer.field) return;
-			isOpen = false;
-			toast.error(answer.unknown ? 'Peut-être parti' : 'Email non envoyé', problem.text);
-			readAgain();
-			return true;
-		}
-	});
-
-	const WINDOW_BUTTON =
-		'inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none disabled:opacity-50';
 </script>
 
 {#snippet why(email: Email)}
@@ -146,7 +96,7 @@
 			type="button"
 			data-asks="email-address"
 			aria-label="Corriger l’adresse et renvoyer : {named(email)}"
-			onclick={(event) => openCorrection(email, event.currentTarget)}
+			onclick={(event) => correction?.ask(email, event.currentTarget)}
 			class={button}
 		>
 			Corriger l’adresse et renvoyer
@@ -239,53 +189,4 @@
 
 <Question bind:this={question} />
 
-<Modal
-	bind:isOpen
-	title="Corriger l’adresse et renvoyer"
-	description={correcting ? [`« ${correcting.name} »`, correcting.about].filter(Boolean).join(' · ') : undefined}
-	held={correct.busy}
->
-	{#if correcting && typed[correcting.id]}
-		<form method="POST" action="?/correctEmail" class="text-left" novalidate use:enhance={correct.enhance}>
-			{#each Object.entries(fieldsOf(correcting)) as [name, value] (name)}
-				<input type="hidden" {name} {value} />
-			{/each}
-			<label for="{uid}-address" class="mb-1 block text-sm font-medium text-foreground">Adresse email</label>
-			<input
-				id="{uid}-address"
-				name="address"
-				type="email"
-				autocomplete="off"
-				autocapitalize="none"
-				spellcheck="false"
-				bind:value={typed[correcting.id].address}
-				aria-describedby="{uid}-address-refusal"
-				class="min-h-11 w-full rounded-lg border border-border-input bg-background px-3 text-base text-foreground lg:text-sm"
-			/>
-			<FieldRefusal send={correct} name="address" of="{uid}-address">
-				{#if correcting.opensTicket}Cet email ouvre le billet : seule la bonne personne doit le recevoir.{/if}
-			</FieldRefusal>
-			{#if correcting.correction === 'reservation'}
-				<label class="mt-2 flex min-h-11 items-center gap-3 text-sm text-foreground">
-					<input type="checkbox" name="onReservation" value="yes" bind:checked={typed[correcting.id].onReservation} class="size-5 shrink-0" />
-					Corriger aussi la réservation
-				</label>
-				<p class="text-xs text-foreground-alt">Sinon, les prochains emails partiront encore à l’adresse de la réservation.</p>
-			{:else if correcting.correction === 'waitlist'}
-				<p class="mt-2 text-xs text-foreground-alt">L’adresse est corrigée aussi dans la liste d’attente.</p>
-			{/if}
-			<SendProblem problem={correct.problem?.field ? null : correct.problem} place="mt-3 min-h-10" />
-			<div class="mt-3 flex flex-wrap justify-end gap-2">
-				<button
-					type="button"
-					onclick={() => (isOpen = false)}
-					disabled={correct.busy}
-					class="{WINDOW_BUTTON} border border-border-input text-foreground hover:bg-muted"
-				>
-					Annuler
-				</button>
-				<SendButton busy={correct.busy} doing="Envoi…" class="{WINDOW_BUTTON} bg-foreground text-background hover:opacity-90">Renvoyer</SendButton>
-			</div>
-		</form>
-	{/if}
-</Modal>
+<CorrectAddress bind:this={correction} />

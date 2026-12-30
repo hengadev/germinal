@@ -107,6 +107,7 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'reservation.ticket_sent': 'reservations',
 	'email.sent_again': 'reservations',
 	'email.settled': 'reservations',
+	'email.deleted': 'reservations',
 	'reservation.invite': 'reservations',
 	'reservation.remove': 'reservations',
 	'guest.notes.update': 'reservations',
@@ -742,6 +743,8 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 			const about = text(meta.reservationId) ? [{ text: ' · ' }, subjectOf(line, names).part] : [];
 			return [{ text: `Email « ${emailKindFr(meta.kind)} » ${done}` }, ...about];
 		}
+		case 'email.deleted':
+			return [{ text: `Email « ${emailKindFr(meta.kind)} » supprimé de la liste des emails` }];
 		case 'settings.update':
 			return [{ text: setting(line) }];
 		case 'staff_role.create':

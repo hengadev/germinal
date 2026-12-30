@@ -107,7 +107,7 @@ describe('the other lists', () => {
 		['Clients', () => import('../../src/routes/(admin)/admin/clients/+page.svelte'), { guests: [], total: 0, page: 1, pageCount: 1, search: '', sort: 'last-visit', tag: 'Presse', tags: ['Presse'], erased: false }, 'Filtres (1)'],
 		['Cartes cadeaux', () => import('../../src/routes/(admin)/admin/cartes-cadeaux/+page.svelte'), { cards: [], search: '', status: 'used_up', issued: false }, 'Filtres (1)'],
 		['Liste d’attente', () => import('../../src/routes/(admin)/admin/waitlist/+page.svelte'), { lines: [], seatings: [], filters: { session: '', notified: 'pending' } }, 'Filtres (1)'],
-		['Emails', () => import('../../src/routes/(admin)/admin/emails/+page.svelte'), { emails: [], filters: { status: '', type: '' } }, 'Filtres'],
+		['Emails', () => import('../../src/routes/(admin)/admin/emails/+page.svelte'), { emails: [], total: 0, filters: { status: '', type: '' } }, 'Filtres'],
 		['Événements', () => import('../../src/routes/(admin)/admin/events/+page.svelte'), { events: [], servedKinds: {}, completeness: {}, filter: 'draft', sort: 'modified' }, 'Filtres (1)'],
 	];
 
