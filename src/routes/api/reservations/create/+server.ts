@@ -1,6 +1,6 @@
 import { logger } from '#lib/server/logger.ts';
 import { createReservationSchema } from '#lib/server/validators/reservations.ts';
-import { createReservation, DietaryConsentRequiredError, GiftCardUnusableError, SeatingNotBookableError } from '#lib/server/services/reservations.ts';
+import { createReservation, DietaryConsentRequiredError, PromoCodeUnusableError, GiftCardUnusableError, SeatingNotBookableError } from '#lib/server/services/reservations.ts';
 import { ExtraSoldOutError } from '#lib/server/services/event-extras.ts';
 import { checkRateLimit } from '#lib/server/rate-limit.ts';
 import { validateCsrfToken } from '#lib/server/csrf.ts';
@@ -139,6 +139,14 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 			return Response.json(
 				{ error: messages[error.reason] ?? 'This gift card cannot be used', code: 'GIFT_CARD_UNUSABLE', reason: error.reason },
 			{ status: 400 }
+			);
+		}
+
+		// A promo code refused at the last step (issue 071): its reason, for the page to say in words.
+		if (error instanceof PromoCodeUnusableError) {
+			return Response.json(
+				{ error: error.message, code: 'PROMO_CODE_UNUSABLE', reason: error.reason },
+				{ status: 400 }
 			);
 		}
 

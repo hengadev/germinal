@@ -200,6 +200,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/invalid promotion code/i);
+		expect(result.reason).toBe('invalid');
 	});
 
 	it('wrong event — code belongs to a different event', async () => {
@@ -215,6 +216,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/not valid for this event/i);
+		expect(result.reason).toBe('other_event');
 	});
 
 	it('inactive promo code — returns invalid', async () => {

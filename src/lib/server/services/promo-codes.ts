@@ -28,6 +28,15 @@ export type PromoCodeForAdmin = {
 	};
 };
 
+/** Why a promo code cannot be used for a session, in words the page can translate. */
+export type PromoCodeRefusalReason =
+	| 'invalid'
+	| 'other_event'
+	| 'inactive'
+	| 'expired'
+	| 'used_up'
+	| 'not_found';
+
 export type ValidatePromoCodeResult =
 	| {
 			valid: true;
@@ -36,7 +45,7 @@ export type ValidatePromoCodeResult =
 			discountValue: number;
 			currency: string | null;
 	  }
-	| { valid: false; error: string };
+	| { valid: false; error: string; reason: PromoCodeRefusalReason };
 
 /** Why an Admin's request about a code was not done, in the words the page shows. */
 export class PromoCodeRefused extends Error {
@@ -196,7 +205,7 @@ export async function validatePromoCode(
 	});
 
 	if (!session) {
-		return { valid: false, error: 'Session not found' };
+		return { valid: false, error: 'Session not found', reason: 'not_found' };
 	}
 
 	// Look up promo code with its coupon
@@ -206,27 +215,27 @@ export async function validatePromoCode(
 	});
 
 	if (!promoCode) {
-		return { valid: false, error: 'Invalid promotion code' };
+		return { valid: false, error: 'Invalid promotion code', reason: 'invalid' };
 	}
 
 	// Check promo code belongs to this event (via coupon)
 	if (promoCode.coupon.eventId !== session.eventId) {
-		return { valid: false, error: 'Promotion code is not valid for this event' };
+		return { valid: false, error: 'Promotion code is not valid for this event', reason: 'other_event' };
 	}
 
 	// Check active status
 	if (!promoCode.active || !promoCode.coupon.active) {
-		return { valid: false, error: 'Promotion code is no longer active' };
+		return { valid: false, error: 'Promotion code is no longer active', reason: 'inactive' };
 	}
 
 	const now = new Date();
 
 	// Check expiry
 	if (promoCode.expiresAt && promoCode.expiresAt < now) {
-		return { valid: false, error: 'Promotion code has expired' };
+		return { valid: false, error: 'Promotion code has expired', reason: 'expired' };
 	}
 	if (promoCode.coupon.expiresAt && promoCode.coupon.expiresAt < now) {
-		return { valid: false, error: 'Promotion code has expired' };
+		return { valid: false, error: 'Promotion code has expired', reason: 'expired' };
 	}
 
 	// Check redemption limits
@@ -234,13 +243,13 @@ export async function validatePromoCode(
 		promoCode.maxRedemptions !== null &&
 		promoCode.redemptionCount >= promoCode.maxRedemptions
 	) {
-		return { valid: false, error: 'Promotion code has reached its usage limit' };
+		return { valid: false, error: 'Promotion code has reached its usage limit', reason: 'used_up' };
 	}
 	if (
 		promoCode.coupon.maxRedemptions !== null &&
 		promoCode.coupon.redemptionCount >= promoCode.coupon.maxRedemptions
 	) {
-		return { valid: false, error: 'Promotion code has reached its usage limit' };
+		return { valid: false, error: 'Promotion code has reached its usage limit', reason: 'used_up' };
 	}
 
 	return {

@@ -418,7 +418,15 @@
       "validationError": "Impossible de valider le code. Veuillez réessayer.",
       "removeAria": "Retirer le code promotionnel",
       "discountOff": "{value}% de réduction",
-      "appliedLabel": "Code"
+      "appliedLabel": "Code",
+      "refused": {
+        "invalid": "Ce code n’existe pas.",
+        "other_event": "Ce code n’est pas valable pour cet événement.",
+        "inactive": "Ce code n’est plus actif.",
+        "expired": "Ce code a expiré.",
+        "used_up": "Ce code a déjà été utilisé autant de fois que possible.",
+        "not_found": "Cette séance n’existe plus."
+      }
     },
     "giftCard": {
       "label": "Carte cadeau",
@@ -481,7 +489,9 @@
     "success": {
       "title": "Paiement réussi !",
       "description": "Vos billets ont été confirmés. Un email de confirmation a été envoyé à {email}.",
-      "browseMore": "Voir d'autres événements"
+      "browseMore": "Voir d'autres événements",
+      "titleFree": "Réservation confirmée !",
+      "descriptionFree": "Vous allez recevoir un email de confirmation à {email}."
     },
     "paymentFailed": {
       "title": "Paiement échoué",
