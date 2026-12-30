@@ -90,3 +90,53 @@ export function waitlistEmail(person: Person, seating: WaitlistSeating): Paramet
 		metadata: { waitlistEntryId: person.id },
 	};
 }
+
+/**
+ * The email to someone whose request ran out without a place, in French then in English, as
+ * `waitlistEmail` is: the Waitlist does not keep the language they were reading.
+ */
+export function endedEmail(
+	person: { email: string },
+	seating: { event: WaitlistSeating['event']; startTime: Date }
+): Parameters<typeof queueEmail>[0] {
+	const url = `${env.PUBLIC_URL}/events/${seating.event.id}`;
+	const line = (lang: 'fr' | 'en') => {
+		const french = lang === 'fr';
+		const title = (french ? seating.event.titleFr || seating.event.titleEn : seating.event.titleEn || seating.event.titleFr) ?? '';
+		const day = formatSeatingDate(seating.startTime, seating.event.timeZone, lang);
+		const hour = formatSeatingTime(seating.startTime, seating.event.timeZone, lang);
+		const when = `${day} ${french ? 'à' : 'at'} ${french ? hour.replace(':', ' h ') : hour}`;
+		return french
+			? {
+				subject: 'Votre demande de place a pris fin',
+				text: `Aucune place ne s’est libérée pour ${title}, ${when}. Votre demande a pris fin. Vous pouvez en faire une nouvelle sur la page de l’événement : ${url}.`,
+			}
+			: {
+				subject: 'Your request for a place has ended',
+				text: `No place was freed up for ${title}, ${when}. Your request has ended. You can make a new one on the event page: ${url}.`,
+			};
+	};
+	const [fr, en] = [line('fr'), line('en')];
+	const part = (words: typeof fr, lang: 'fr' | 'en') => `
+  <div lang="${lang}" style="border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
+    <p style="margin: 0;">${escapeHtml(words.text)}</p>
+  </div>`;
+
+	return {
+		type: 'waitlist_ended',
+		recipient: person.email,
+		subject: `${fr.subject} / ${en.subject}`,
+		textBody: `${fr.text}\n\n---\n\n${en.text}`,
+		htmlBody: `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(fr.subject)}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; font-size: 16px; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">${part(fr, 'fr')}${part(en, 'en')}
+  <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">Germinal</p>
+</body>
+</html>`,
+	};
+}

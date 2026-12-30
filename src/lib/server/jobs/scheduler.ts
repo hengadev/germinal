@@ -8,6 +8,7 @@ import { sendEventReminders } from './send-event-reminders';
 import { cleanupOrphanedMedia } from './cleanup-orphaned-media';
 import { purgePersonalData } from './purge-personal-data';
 import { expireClosedWaitlists } from './expire-closed-waitlists';
+import { tellEndedWaitlists } from './tell-ended-waitlists';
 import { cleanupEmptyDrafts } from './cleanup-empty-drafts';
 import { sendThankYouEmails } from './send-thank-you-emails';
 
@@ -54,6 +55,7 @@ export async function initJobScheduler() {
 		'cleanup-orphaned-media',
 		'purge-personal-data',
 		'expire-closed-waitlists',
+		'tell-ended-waitlists',
 		'cleanup-empty-drafts',
 		'send-thank-you-emails',
 	];
@@ -102,6 +104,11 @@ export async function initJobScheduler() {
 		return { ...(await expireClosedWaitlists()) };
 	});
 
+	await boss.work('tell-ended-waitlists', async () => {
+		logger.info('[Job] Running tell-ended-waitlists');
+		return { ...(await tellEndedWaitlists()) };
+	});
+
 	await boss.work('cleanup-empty-drafts', async () => {
 		logger.info('[Job] Running cleanup-empty-drafts');
 		const result = await cleanupEmptyDrafts();
@@ -129,6 +136,8 @@ export async function initJobScheduler() {
 	await boss.schedule('purge-personal-data', '0 4 * * *');
 	// Every 5 minutes: a Seating's Waitlist stops when its Booking Window closes (035)
 	await boss.schedule('expire-closed-waitlists', '*/5 * * * *');
+	// Hourly: a request that ran out without a place is told once (076)
+	await boss.schedule('tell-ended-waitlists', '0 * * * *');
 	// Hourly: empty Drafts left alone for a day disappear (015, ADR 0010)
 	await boss.schedule('cleanup-empty-drafts', '0 * * * *');
 	// Hourly: the morning after a Day, the Thank-you email goes out (054)

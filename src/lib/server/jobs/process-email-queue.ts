@@ -146,8 +146,8 @@ export async function queueEmail(data: {
 	textBody: string;
 	htmlBody: string;
 	metadata?: Record<string, unknown>;
-}) {
-	await db.insert(emailQueue).values({
+}, executor: Pick<typeof db, 'insert'> = db) {
+	await executor.insert(emailQueue).values({
 		type: data.type,
 		recipient: data.recipient,
 		subject: data.subject,
