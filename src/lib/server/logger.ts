@@ -33,6 +33,8 @@ export const logger = pino({
 	timestamp: pino.stdTimeFunctions.isoTime,
 	serializers: {
 		error: (err) => {
+			// Several callers have the sentence alone: it is the reason.
+			if (typeof err === 'string') return { message: redactSensitiveData(err) };
 			const redacted = redactError(err);
 			return {
 				type: redacted.name,
