@@ -117,7 +117,7 @@
 			</EnglishVersion>
 
 			<!-- Notes internes (issue 039): only Admins ever see them. A past Event has
-			     them at the end of its page (PastNotes.svelte). -->
+			     them further down (PastNotes.svelte). -->
 			{#if !portfolioOnly}
 			<div>
 				<label for="internalNotes" class="block text-sm font-medium text-foreground-alt mb-2">

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The Internal Notes (issue 039) of a past Event, at the end of its page.
+	// The Internal Notes (issue 039) of a past Event, in its tab « Textes ».
 	// Saved with `updateEvent`, which only touches the fields posted here.
 	import { enhance } from '$app/forms';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';

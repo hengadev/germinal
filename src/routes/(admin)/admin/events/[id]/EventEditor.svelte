@@ -59,7 +59,6 @@
 	import Brief from './Brief.svelte';
 	import Tasks from './Tasks.svelte';
 	import PastNotes from './PastNotes.svelte';
-	import { formatDay } from '#lib/utils/french-dates.ts';
 	import Reservations from './Reservations.svelte';
 	import PromoCodes from './PromoCodes.svelte';
 
@@ -104,12 +103,12 @@
 	// « Portfolio » comes last: it is filled in after the Event.
 	//
 	// A Portfolio-only Event (issue 078) — past, and never a Reservation, or
-	// created as « Il a déjà eu lieu » — has one page in place of the tabs:
-	// its photos beside its texts, then its Days with their Menus, then what
-	// is optional. The other tabs are not even mounted, so they are never
+	// created as « Il a déjà eu lieu » — has three tabs of its own: its texts,
+	// its Days with their Menus, and its photos.
+	// The other tabs are not even mounted, so they are never
 	// saved or marked modified, and their saved data is left untouched.
 	// Decided once, as the editor opens: a date typed there never swaps the
-	// page under the Admin's hands.
+	// tabs under the Admin's hands.
 	const portfolioOnly = untrack(() =>
 		isPortfolioOnly(
 			{
@@ -120,7 +119,7 @@
 			new Date()
 		)
 	);
-	// The parts of that page, in the order they are saved.
+	// What those tabs hold, in the order it is saved.
 	const PAST_PARTS = [
 		{ id: 'essentiel', title: 'Titre' },
 		{ id: 'lieu', title: 'Lieu' },
@@ -137,6 +136,15 @@
 				...OPERATIONAL_TABS,
 				...EDITOR_TABS.filter((tab) => tab.id === 'portfolio'),
 			];
+
+	// The tabs on screen. Those of a past Event each hold several parts, and
+	// an address or a missing point may name a part: it opens the tab it is in.
+	const PAST_TABS = [
+		{ id: 'textes', title: 'Textes', parts: ['essentiel', 'lieu', 'programme', 'recap', 'notes'] },
+		{ id: 'dates', title: 'Dates et menus', parts: ['dates-seances', 'tarifs'] },
+		{ id: 'photos', title: 'Photos', parts: ['portfolio'] },
+	];
+	const strip = portfolioOnly ? PAST_TABS : tabs.map((tab) => ({ ...tab, parts: [tab.id] }));
 
 	// Base classes of bits-components/TabsList + TabsTrigger, with the editor's overrides.
 	const TAB_LIST_CLASS = cn(
@@ -157,7 +165,7 @@
 	// The open tab lives in the page address (issue 011): the hash names
 	// the tab ('#tarifs' opens « Menus & tarifs »); an unknown or missing
 	// hash opens Essentiel.
-	const activeTab = $derived(tabIndexFromHash(openTab.hash, tabs));
+	const activeTab = $derived(tabIndexFromHash(openTab.hash, strip));
 	let tabEls: HTMLButtonElement[] = $state([]);
 
 	// Follow the address hash in: when the editor opens, when the app moves
@@ -177,7 +185,7 @@
 
 	// Arrow keys / Home / End move between tabs (WAI-ARIA tabs pattern)
 	function handleTabKeydown(keyEvent: KeyboardEvent) {
-		const last = tabs.length - 1;
+		const last = strip.length - 1;
 		const target =
 			keyEvent.key === 'ArrowRight' ? (activeTab === last ? 0 : activeTab + 1)
 			: keyEvent.key === 'ArrowLeft' ? (activeTab === 0 ? last : activeTab - 1)
@@ -186,31 +194,21 @@
 			: null;
 		if (target === null) return;
 		keyEvent.preventDefault();
-		selectTab(tabs[target].id);
+		selectTab(strip[target].id);
 		tabEls[target]?.focus();
 	}
 
-	const panelIndex = (id: string) => tabs.findIndex((tab) => tab.id === id);
+	const panelIndex = (id: string) => strip.findIndex((tab) => tab.id === id || tab.parts.includes(id));
 
 	// Opening a tab — a click, the arrow keys, an « À vérifier » item —
 	// replaces the address hash: no navigation, no new history entry, no
 	// load re-run. Only the hash moves, so the leave guard never sees it.
 	function selectTab(id: string) {
-		if (panelIndex(id) === -1 && id !== 'recap') return; // not one of this editor's tabs
-		if (portfolioOnly) {
-			showPart(id);
-			return;
-		}
-		openTab.hash = `#${id}`;
-		goto(`#${id}`, { shallow: true, replace: true });
-	}
-
-	/** On the page of a past Event: bring a part into view, unfolded. */
-	function showPart(id: string) {
-		const part = document.getElementById(`panel-${id}`);
-		const folded = part?.closest('details');
-		if (folded) folded.open = true;
-		part?.scrollIntoView({ block: 'start' });
+		const tab = strip[panelIndex(id)];
+		if (!tab) return; // not one of this editor's tabs
+		openTab.hash = `#${tab.id}`;
+		goto(`#${tab.id}`, { shallow: true, replace: true });
+		if (tab.id !== id) void tick().then(() => document.getElementById(`panel-${id}`)?.scrollIntoView({ block: 'nearest' }));
 	}
 
 	// The Time Zone picked in Lieu; the Seatings follow the saved zone.
@@ -286,9 +284,14 @@
 	/** The « À vérifier » item being gone to, once the list has closed. */
 	let goingTo: EventWarning | null = null;
 
+	// The Recap of a past Event is in « Textes », apart from the photos it is kept with.
+	const partOfWarning = (warning: EventWarning) =>
+		portfolioOnly && warning.code.startsWith('missing-recap') ? 'recap' : warning.tab;
+	const partOfUnit = (unitId: string) => (portfolioOnly && unitId === 'portfolio:recap' ? 'recap' : tabOfUnit(unitId));
+
 	/** Open an item's tab and, where it names one, its field. */
 	async function goToWarning(warning: EventWarning) {
-		selectTab(portfolioOnly && warning.code.startsWith('missing-recap') ? 'recap' : warning.tab);
+		selectTab(partOfWarning(warning));
 		if (!warning.field) return;
 		await tick();
 		if (warning.tab === 'tarifs') pricingTab?.reveal(warning.field);
@@ -495,15 +498,15 @@
 	}
 
 	const UNSAVED_STATES = new Set(['dirty', 'saving', 'invalid', 'failed']);
-	function tabModified(tabId: string): boolean {
-		return Object.entries(saveState.tabs).some(([unitId, state]) => tabOfUnit(unitId) === tabId && UNSAVED_STATES.has(state));
+	function tabModified(parts: readonly string[]): boolean {
+		return Object.entries(saveState.tabs).some(([unitId, state]) => parts.includes(partOfUnit(unitId)) && UNSAVED_STATES.has(state));
 	}
 	// A refused or failed save (issue 017): the tab holds changes the
 	// server would not take. A failure is the more pressing of the two.
-	function tabErrorOf(tabId: string): 'invalid' | 'failed' | null {
+	function tabErrorOf(parts: readonly string[]): 'invalid' | 'failed' | null {
 		let error: 'invalid' | 'failed' | null = null;
 		for (const [unitId, state] of Object.entries(saveState.tabs)) {
-			if (tabOfUnit(unitId) !== tabId) continue;
+			if (!parts.includes(partOfUnit(unitId))) continue;
 			if (state === 'failed') return 'failed';
 			if (state === 'invalid') error = 'invalid';
 		}
@@ -639,7 +642,10 @@
 	// The header's one save status; « il y a 2 min » follows the clock.
 	let now = $state(Date.now());
 	const unsavedLabel = $derived(
-		saveState.dirtyCount > 1 && !portfolioOnly ? `${saveState.dirtyCount} onglets modifiés, non enregistrés` : 'Modifications non enregistrées'
+		// Short beside « Événement passé »: on a second line, it would push the tabs down.
+		portfolioOnly ? 'Non enregistré'
+		: saveState.dirtyCount > 1 ? `${saveState.dirtyCount} onglets modifiés, non enregistrés`
+		: 'Modifications non enregistrées'
 	);
 	// A published Event's bar announces its own count (issue 020).
 	const saveAnnouncement = $derived(
@@ -733,19 +739,6 @@
 	let publicationOpen = $state(false);
 	let publishAfterList = false;
 	const bookedDays = $derived(confirmedByDay(data.schedule ?? [], data.sessions ?? []));
-
-	/** « samedi 14 mars 2026 », « 3 jours, du 14 mars 2026 au 16 mars 2026 ». */
-	const pastDays = $derived.by(() => {
-		const days = [...new Set((seatingsTab?.pickedMeals() ?? data.days ?? []).map((day) => day.date))].sort();
-		const full = { day: 'numeric', month: 'long', year: 'numeric' } as const;
-		if (days.length === 0) return 'Aucune date';
-		if (days.length === 1) return formatDay(days[0], { weekday: 'long', ...full });
-		return `${days.length} jours, du ${formatDay(days[0], full)} au ${formatDay(days.at(-1)!, full)}`;
-	});
-	function goToDays() {
-		showPart('dates-seances');
-		seatingsTab?.focusDays();
-	}
 
 	const headerTitle = $derived(event.titleFr || event.titleEn || 'Sans titre');
 </script>
@@ -866,7 +859,7 @@
 									{:else}
 										Rien n’oblige à les compléter avant de publier : la décision vous reste.
 									{/if}
-									{portfolioOnly ? 'Chaque point mène à ce qu’il faut compléter.' : 'Chaque point ouvre l’onglet qui le corrige.'}
+									Chaque point ouvre l’onglet qui le corrige.
 								</p>
 								<ul class="divide-y divide-border-card">
 									{#each warnings as warning, i (i)}
@@ -884,7 +877,7 @@
 													{#if warning.detail}· {warning.detail}{/if}
 												</span>
 												<span class="flex items-center gap-1 text-xs text-foreground-alt group-hover:text-foreground whitespace-nowrap">
-													{tabs.find((tab) => tab.id === warning.tab)?.title}
+													{strip[panelIndex(partOfWarning(warning))]?.title}
 													<ChevronRight size={14} aria-hidden="true" />
 												</span>
 											</button>
@@ -984,14 +977,15 @@
 		</div>
 	{/if}
 
-	{#if !portfolioOnly}
 	<!-- Hand-rolled tabs: bits-ui unmounts inactive panels, which would drop
 	     what was typed in them. `relative`: the marks' texts for screen readers
 	     are out of the flow, and would widen the page of a phone up to the last
 	     tab instead of scrolling with the strip. -->
 	<div {@attach followsTab(() => tabEls[activeTab])} class="relative overflow-x-auto w-full mb-2 md:mb-4 lg:mb-6">
 		<div role="tablist" aria-label="Sections de l’événement" class={TAB_LIST_CLASS}>
-			{#each tabs as tab, i (tab.id)}
+			{#each strip as tab, i (tab.id)}
+				{@const missing = portfolioOnly ? warnings.filter((warning) => tab.parts.includes(partOfWarning(warning))).length : (missingByTab.get(tab.id) ?? 0)}
+				{@const error = tabErrorOf(tab.parts)}
 				<button
 					bind:this={tabEls[i]}
 					type="button"
@@ -1006,14 +1000,13 @@
 					class={TAB_TRIGGER_CLASS}
 				>
 					{tab.title}
-					{#if tabModified(tab.id)}
+					{#if tabModified(tab.parts)}
 						<!-- Unsaved changes (issue 016): a shape, not only a colour, and
 						     part of the tab's name for screen readers. -->
 						<span aria-hidden="true" class="ml-1.5 inline-block size-1.5 rounded-full bg-current" title="Modifications non enregistrées"></span>
 						<span class="sr-only">(modifications non enregistrées)</span>
 					{/if}
-					{#if (missingByTab.get(tab.id) ?? 0) > 0}
-						{@const missing = missingByTab.get(tab.id) ?? 0}
+					{#if missing > 0}
 						<!-- Missing for publishing (issue 021): a hollow ring, where
 						     « modifié » is a filled dot — told apart by shape, not
 						     colour — and named for screen readers. -->
@@ -1024,8 +1017,7 @@
 						></span>
 						<span class="sr-only">({missing === 1 ? '1 point à vérifier' : `${missing} points à vérifier`})</span>
 					{/if}
-					{#if tabErrorOf(tab.id)}
-						{@const error = tabErrorOf(tab.id)}
+					{#if error}
 						<!-- A refused or failed save (issue 017): an ✕ — a third shape,
 						     beside the filled dot and the hollow ring, not colour
 						     alone — named for screen readers like the others. -->
@@ -1042,7 +1034,6 @@
 			{/each}
 		</div>
 	</div>
-	{/if}
 
 	{#snippet panel(id: string, content: import('svelte').Snippet, guarded = true)}
 		<div
@@ -1092,48 +1083,33 @@
 	{/snippet}
 	{#snippet recap()}<Portfolio bind:this={recapPart} {event} part="recap" />{/snippet}
 	{#snippet notes()}<PastNotes bind:this={notesPart} {event} />{/snippet}
-	{#snippet fold(title: string, content: import('svelte').Snippet)}
-		<details class="group border-b border-border-card">
-			<summary class="flex min-h-12 items-center gap-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-medium text-foreground select-none">
-				<ChevronRight size={16} aria-hidden="true" class="text-foreground-alt transition-transform group-open:rotate-90" />
-				{title}
-			</summary>
-			<div class="pb-6 sm:pl-6">{@render content()}</div>
-		</details>
-	{/snippet}
-	{#snippet credits()}{@render part('programme', programme)}{/snippet}
-	{#snippet lastNotes()}{@render part('notes', notes)}{/snippet}
 
-	{#if portfolioOnly}
-		<!-- The page of a past Event: photos beside texts, as on its public page. -->
-		<div class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 pt-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-start">
-			{@render part('portfolio', photosPart)}
+	<!-- The tabs of a past Event. -->
+	{#snippet pastTexts()}
+		<div class="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-2 items-start">
 			<div class="space-y-8">
 				{@render part('essentiel', essentiel)}
-				<div>
-					<p class="text-sm font-medium text-foreground-alt mb-1">Dates</p>
-					<p class="flex flex-wrap items-center gap-x-3 text-foreground">
-						<span class="first-letter:uppercase">{pastDays}</span>
-						<button type="button" onclick={goToDays} class="min-h-11 text-sm font-medium underline underline-offset-4 decoration-foreground/30 hover:decoration-foreground cursor-pointer">
-							{pastDays === 'Aucune date' ? 'Choisir les dates' : 'Modifier'}
-						</button>
-					</p>
-				</div>
 				{@render part('lieu', lieu)}
-				{@render part('portfolio', recap, 'recap')}
+				{@render part('programme', programme)}
 			</div>
-			<section class="lg:col-span-2 space-y-4 border-t border-border-card pt-8" aria-labelledby="past-days-title">
-				<div class="flex flex-wrap items-start justify-between gap-3">
-					<h2 id="past-days-title" class="text-lg font-semibold text-foreground">Dates et menus</h2>
-					{@render part('tarifs', pricing)}
-				</div>
-				{@render part('dates-seances', seatings)}
-			</section>
-			<div class="lg:col-span-2 border-t border-border-card">
-				{@render fold('Générique', credits)}
-				{@render fold('Notes internes', lastNotes)}
+			<div class="space-y-8">
+				{@render part('portfolio', recap, 'recap')}
+				{@render part('notes', notes)}
 			</div>
 		</div>
+	{/snippet}
+	{#snippet pastDates()}
+		<div class="space-y-4">
+			{@render part('tarifs', pricing)}
+			{@render part('dates-seances', seatings)}
+		</div>
+	{/snippet}
+	{#snippet pastPhotos()}{@render part('portfolio', photosPart)}{/snippet}
+
+	{#if portfolioOnly}
+		{@render panel('textes', pastTexts, false)}
+		{@render panel('dates', pastDates, false)}
+		{@render panel('photos', pastPhotos, false)}
 	{:else}
 	{@render panel('essentiel', essentiel)}
 	{@render panel('lieu', lieu)}
@@ -1188,7 +1164,7 @@
 							<li>
 								<button
 									type="button"
-									onclick={() => selectTab(tab.id)}
+									onclick={() => selectTab(tab.id === 'portfolio' && tabErrorOf(['recap']) ? 'recap' : tab.id)}
 									class="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200 transition-colors cursor-pointer"
 								>« {tab.title} »</button>
 								non enregistré{tab.message ? ` : ${tab.message}` : ''}

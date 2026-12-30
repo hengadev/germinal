@@ -489,10 +489,6 @@
 		programme.reinfer();
 	}
 
-	export function focusDays() {
-		schedule?.focusDays();
-	}
-
 	/** The meals picked, saved or not: « Menus & tarifs » follows them. */
 	export function pickedMeals(): { date: string; kind: Kind }[] {
 		return days.flatMap((day) => day.kinds.map((kind) => ({ date: day.date, kind })));

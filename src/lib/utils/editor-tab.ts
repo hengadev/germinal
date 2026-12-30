@@ -11,11 +11,12 @@
 /**
  * The index of the tab the address `hash` opens. An unknown or missing
  * hash opens the first tab (Essentiel); so does a tab this editor does
- * not hold, such as an operational tab on a new Event.
+ * not hold, such as an operational tab on a new Event. A tab made of
+ * several `parts` (a past Event's) also opens from the name of one.
  */
-export function tabIndexFromHash(hash: string, tabs: readonly { id: string }[]): number {
+export function tabIndexFromHash(hash: string, tabs: readonly { id: string; parts?: readonly string[] }[]): number {
 	const id = hash.replace(/^#/, '');
-	const index = tabs.findIndex((tab) => tab.id === id);
+	const index = tabs.findIndex((tab) => tab.id === id || tab.parts?.includes(id));
 	return index === -1 ? 0 : index;
 }
 
