@@ -145,7 +145,7 @@ async function seedReservation(email: string, seatingId?: string, note?: string)
 	return row;
 }
 
-describe('eraseGuest and gift cards (issue 072)', () => {
+describe('eraseGuest and gift cards', () => {
 	it('empties the buyer side only, keeping the code, amounts and Stripe reference', async () => {
 		const card = await seedCard('GERM-AAAA-0001', { buyer: 'jeanne@example.com' });
 		const result = await eraseGuest('jeanne@example.com', NOW);
@@ -208,7 +208,7 @@ describe('eraseGuest and gift cards (issue 072)', () => {
 	});
 });
 
-describe('purge of gift card personal fields (issue 072)', () => {
+describe('purge of gift card personal fields', () => {
 	it('empties a card expired 366 days ago and keeps one expired 364 days ago', async () => {
 		const old = await seedCard('GERM-BBBB-0001', {
 			buyer: 'old@example.com',
@@ -233,7 +233,7 @@ describe('purge of gift card personal fields (issue 072)', () => {
 	});
 });
 
-describe('correcting the email of a Reservation moves its note (issue 072)', () => {
+describe('correcting the email of a Reservation moves its note', () => {
 	const shown = (email: string) => ({
 		firstName: 'Jeanne',
 		lastName: 'Example',
