@@ -1,10 +1,11 @@
 /**
  * The payment block of the Ticket: what was paid on site and what is left.
  */
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/svelte';
 import { waitLocale, locale } from 'svelte-i18n';
 import { setupI18n } from '../../src/lib/i18n/index.ts';
+import { page } from './app-state.ts';
 import Ticket from '../../src/routes/(public)/tickets/[token]/+page.svelte';
 
 const event = { id: 'e', titleEn: 'Embers', titleFr: 'Braises', timeZone: 'Europe/Paris' };
@@ -91,5 +92,32 @@ describe.each(['fr', 'en'] as const)('the payment on the Ticket (%s)', (lang) =>
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).not.toContain(w.paid);
 		expect(rows.join()).not.toContain(w.settled);
+	});
+});
+
+describe.each([
+	['fr', 'Paiement réussi !', 'Réservation confirmée !'],
+	['en', 'Payment Successful!', 'Booking confirmed!'],
+] as const)('back from the booking (%s)', (lang, paid, confirmed) => {
+	beforeAll(async () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		setupI18n();
+		await waitLocale();
+		page.url = new URL('http://localhost/tickets/t?success=true');
+	});
+	afterAll(() => {
+		page.url = new URL('http://localhost/');
+	});
+	afterEach(cleanup);
+
+	it('nothing paid online: speaks of the booking, not of a payment', async () => {
+		await lines(lang);
+		expect(screen.getByText(confirmed)).toBeInTheDocument();
+		expect(screen.queryByText(paid)).toBeNull();
+	});
+
+	it('paid with a gift card: the payment went through', async () => {
+		await lines(lang, { giftCardAmount: 7000 });
+		expect(screen.getByText(paid)).toBeInTheDocument();
 	});
 });

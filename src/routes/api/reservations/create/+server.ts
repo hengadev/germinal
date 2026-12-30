@@ -142,7 +142,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress, locals }
 			);
 		}
 
-		// A promo code refused at the last step (issue 071): its reason, for the page to say in words.
+		// A promo code refused at the last step: its reason, for the page to say in words.
 		if (error instanceof PromoCodeUnusableError) {
 			return Response.json(
 				{ error: error.message, code: 'PROMO_CODE_UNUSABLE', reason: error.reason },

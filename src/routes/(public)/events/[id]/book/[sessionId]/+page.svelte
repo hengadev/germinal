@@ -142,7 +142,7 @@
 		}
 	}
 
-	// The sentence for a promo code the server refused, in the language of the page (issue 071).
+	// The sentence for a promo code the server refused, in the language of the page.
 	function promoRefusalMessage(reason: string | undefined): string | null {
 		return reason ? $t(`booking.promoCode.refused.${reason}`) : null;
 	}
@@ -248,7 +248,9 @@
 			const result = await response.json();
 
 			if (!response.ok) {
-				throw new Error((promoRefusalMessage(result.reason) ?? result.error) || $t('booking.createError'));
+				// A gift card gives a reason too, of its own kind.
+				const refusedCode = result.code === 'PROMO_CODE_UNUSABLE' ? promoRefusalMessage(result.reason) : null;
+				throw new Error(refusedCode || result.error || $t('booking.createError'));
 			}
 
 			// Redirect to Stripe's hosted checkout page to pay the Deposit —
