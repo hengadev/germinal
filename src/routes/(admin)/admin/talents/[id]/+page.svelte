@@ -107,14 +107,14 @@
 </script>
 
 <svelte:head>
-	<title>Modifier le Talent | Tableau de bord Admin</title>
+	<title>Modifier le talent | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="px-4 py-8 lg:py-12">
 		<BackLink href="/admin/talents" />
 		<div class="flex items-start gap-3 mb-8">
 			<div>
-				<h1 class="text-3xl lg:text-4xl font-bold mb-2">Modifier le Talent</h1>
+				<h1 class="text-3xl lg:text-4xl font-bold mb-2">Modifier le talent</h1>
 				<p class="text-muted-foreground">
 					Modification de « {data.talent.firstName} {data.talent.lastName} »
 				</p>
@@ -130,10 +130,10 @@
 				onkeyup={({ key, target }) => key === 'Tab' && (target as Element).scrollIntoView({ block: 'nearest' })}
 				class="space-y-6 max-lg:[&_:is(input,textarea,select,button,summary):not([type=submit])]:scroll-mb-24"
 			>
-				<!-- Photo de Profil Section -->
+				<!-- Photo de profil Section -->
 				<div class="form-section">
 					<label class="block text-sm font-medium text-foreground-alt mb-2">
-						Photo de Profil
+						Photo de profil
 					</label>
 					<p class="text-xs text-muted-foreground mb-3">
 						{existingProfileMedia.length > 0 ? 'Remplacez ou supprimez la photo de profil actuelle' : 'Ajoutez une photo de profil pour ce talent'}
@@ -246,7 +246,7 @@
 				<!-- Category Selection -->
 				<div>
 					<label for="categoryId" class="block text-sm font-medium text-foreground-alt mb-2">
-						Catégorie (Optionnel)
+						Catégorie (optionnel)
 					</label>
 					<div class="relative">
 						<Tag
@@ -273,7 +273,7 @@
 
 				<!-- Location -->
 				<div class="space-y-4">
-					<h2 class="text-sm font-medium text-foreground-alt">Emplacement (Optionnel)</h2>
+					<h2 class="text-sm font-medium text-foreground-alt">Emplacement (optionnel)</h2>
 					<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div>
 							<label for="city" class="block text-sm font-medium text-foreground-alt mb-2">
@@ -309,7 +309,7 @@
 				<!-- Quote (French) -->
 				<div>
 					<label for="quoteFr" class="block text-sm font-medium text-foreground-alt mb-2">
-						Citation personnelle (Optionnel)
+						Citation personnelle (optionnel)
 					</label>
 					<textarea
 						id="quoteFr"
@@ -324,7 +324,7 @@
 				<!-- Specializations (French) -->
 				<div>
 					<label class="block text-sm font-medium text-foreground-alt mb-2">
-						Spécialisations (Optionnel)
+						Spécialisations (optionnel)
 					</label>
 					<p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -353,7 +353,7 @@
 								onclick={() => specializationsFr = [...specializationsFr, ""]}
 								class="text-sm text-foreground-alt hover:text-foreground font-medium"
 							>
-								+ Ajouter une Spécialisation
+								+ Ajouter une spécialisation
 							</button>
 						{/if}
 					</div>
@@ -411,7 +411,7 @@
 					<!-- Quote (English) -->
 					<div>
 						<label for="quoteEn" class="block text-sm font-medium text-foreground-alt mb-2">
-							Citation Personnelle (anglais) (Optionnel)
+							Citation personnelle (anglais) (optionnel)
 						</label>
 						<textarea
 							id="quoteEn"
@@ -426,7 +426,7 @@
 					<!-- Specializations (English) -->
 					<div>
 						<label class="block text-sm font-medium text-foreground-alt mb-2">
-							Spécialisations (anglais) (Optionnel)
+							Spécialisations (anglais) (optionnel)
 						</label>
 						<p class="text-xs text-muted-foreground mb-3">Ajoutez jusqu'à 5 spécialisations</p>
 
@@ -455,7 +455,7 @@
 									onclick={() => specializationsEn = [...specializationsEn, ""]}
 									class="text-sm text-foreground-alt hover:text-foreground font-medium"
 								>
-									+ Ajouter une Spécialisation
+									+ Ajouter une spécialisation
 								</button>
 							{/if}
 						</div>
@@ -583,7 +583,7 @@
 							doing={mediaSending.busy ? mediaSending.doing : 'Enregistrement…'}
 							class="w-full lg:w-auto lg:flex-1 px-6 py-3 bg-foreground text-background rounded-lg hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 transition-colors font-medium"
 						>
-							Mettre à jour le Talent
+							Mettre à jour le talent
 						</SendButton>
 						<!-- On a phone, over the form: under a button that stays at the bottom of the screen, there is no room. -->
 						<SendProblem

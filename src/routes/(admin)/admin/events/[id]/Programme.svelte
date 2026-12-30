@@ -123,7 +123,7 @@
     <form method="POST" action="?/updateEvent" use:enhance={save.enhance} class="space-y-6">
         <!-- Collaborators -->
         <div>
-            <p class="block text-sm font-medium text-foreground-alt mb-2">Collaborateurs (Optionnel)</p>
+            <p class="block text-sm font-medium text-foreground-alt mb-2">Collaborateurs (optionnel)</p>
             <p class="text-xs text-muted-foreground mb-3">Ajouter des talents ou partenaires collaborants</p>
 
             <div class="space-y-2">
@@ -169,7 +169,7 @@
                     onclick={() => collaborators.push({ key: nextKey++, other: false, talentId: '', name: '', role: '', roleEn: '' })}
                     class={ADD}
                 >
-                    + Ajouter un Collaborateur
+                    + Ajouter un collaborateur
                 </button>
             </div>
 
@@ -178,7 +178,7 @@
 
         <!-- Timings -->
         <div>
-            <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'Événement (Optionnel)</p>
+            <p class="block text-sm font-medium text-foreground-alt mb-2">Horaires de l'événement (optionnel)</p>
             <p class="text-xs text-muted-foreground mb-3">Ajouter des informations de planning pour différentes sessions</p>
 
             <div class="space-y-2">
@@ -205,7 +205,7 @@
                 {/each}
 
                 <button type="button" onclick={() => timings.push({ key: nextKey++, label: '', time: '', labelEn: '' })} class={ADD}>
-                    + Ajouter un Horaire
+                    + Ajouter un horaire
                 </button>
             </div>
 

@@ -62,7 +62,7 @@ async function adminPanel(guestReach: GuestReach, { collected, door }: { collect
 		refundable: 6500, policyType: 'manual', policyTextFr: null, suggestedAmount: null, suggestedReasonFr: '', germinalAmount: 6500, germinalReasonFr: 'Tout est rendu.',
 	};
 	render(WithToasts, { component: Booking, data: { ...AROUND_A_BOOKING, reservation: { ...CLIENT_NAME, ...reservation }, party, cancellation, refundOwed: null } });
-	await fireEvent.click(screen.getByRole('button', { name: 'Annuler la Réservation' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Annuler la réservation' }));
 }
 
 describe.each(WAYS)('a guest told by %s', (reach, cancelling, refunding) => {

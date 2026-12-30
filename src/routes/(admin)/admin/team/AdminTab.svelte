@@ -86,7 +86,7 @@
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-2xl font-semibold">Comptes Admin</h2>
+            <h2 class="text-2xl font-semibold">Comptes admin</h2>
             <p class="text-muted-foreground">Gérer les comptes et accès du back-office</p>
         </div>
         <button

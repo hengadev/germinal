@@ -47,8 +47,8 @@ afterEach(() => {
 });
 
 describe.each([
-	['a new Talent', openNew, 'Ajouter le Talent', 'profileMediaId'],
-	['a Talent', () => openTalent(), 'Mettre à jour le Talent', 'newMediaId'],
+	['a new Talent', openNew, 'Ajouter le talent', 'profileMediaId'],
+	['a Talent', () => openTalent(), 'Mettre à jour le talent', 'newMediaId'],
 ])('the form of %s', (_, open, name, field) => {
 	it('waits for the photo, then saves it', async () => {
 		open();
@@ -116,7 +116,7 @@ describe('a photo of a Talent taken away', () => {
 		await started();
 		await fireEvent.click(button('Retirer a.jpg'));
 		expect(FakeUpload.sent[0].aborted).toBe(true);
-		expect(button('Mettre à jour le Talent')).toBeEnabled();
+		expect(button('Mettre à jour le talent')).toBeEnabled();
 	});
 
 	it('is not saved, once it has replaced the former one', async () => {

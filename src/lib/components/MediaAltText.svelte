@@ -14,7 +14,7 @@
 
 	const FIELDS = [
 		{ key: 'altFr', label: 'Description de la photo, lue aux personnes aveugles', placeholder: 'Décrire l’image' },
-		{ key: 'altEn', label: 'Texte alternatif (EN)', placeholder: 'Describe the image' }
+		{ key: 'altEn', label: 'Description de la photo (anglais)', placeholder: 'Describe the image' }
 	] as const;
 
 	const stored = (of: Media) => ({ altFr: of.altFr ?? '', altEn: of.altEn ?? '' });

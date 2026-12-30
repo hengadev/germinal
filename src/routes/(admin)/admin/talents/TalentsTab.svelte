@@ -62,7 +62,7 @@
     const askDelete = (talent: Talent, from: EventTarget | null) =>
         question?.ask(
             {
-                title: 'Supprimer le Talent',
+                title: 'Supprimer le talent',
                 text: `Êtes-vous sûr de vouloir supprimer « ${talent.firstName} ${talent.lastName} » ? Cette action ne peut pas être annulée.`,
                 confirm: 'Supprimer le talent',
                 doing: 'Suppression…',
@@ -84,7 +84,7 @@
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
         >
             <Plus size={18} />
-            <span>Ajouter un Talent</span>
+            <span>Ajouter un talent</span>
         </a>
     </div>
 {:else}

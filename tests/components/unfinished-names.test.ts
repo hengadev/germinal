@@ -101,7 +101,7 @@ describe('the event editor, with a name or a line half written', () => {
 	it('would save a Collaborator named by hand and without a role', async () => {
 		draw();
 		const programme = panel('programme');
-		await fireEvent.click(programme.getByRole('button', { name: '+ Ajouter un Collaborateur', hidden: true }));
+		await fireEvent.click(programme.getByRole('button', { name: '+ Ajouter un collaborateur', hidden: true }));
 		await fireEvent.change(programme.getByRole('combobox', { name: 'Collaborateur 1', hidden: true }), {
 			target: { value: 'other' },
 		});

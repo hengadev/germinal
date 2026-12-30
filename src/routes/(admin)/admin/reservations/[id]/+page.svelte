@@ -336,7 +336,7 @@
 
 			<!-- Event Information -->
 			<div class="bg-background rounded-lg border border-border-card p-6">
-				<h2 class="text-lg font-semibold text-foreground mb-4">Informations sur l'Événement</h2>
+				<h2 class="text-lg font-semibold text-foreground mb-4">Informations sur l'événement</h2>
 				<div class="space-y-4">
 					<div>
 						<div class="text-sm text-muted-foreground mb-1">Événement</div>
@@ -373,7 +373,7 @@
 
 			<!-- Payment Information -->
 			<div class="bg-background rounded-lg border border-border-card p-6">
-				<h2 class="text-lg font-semibold text-foreground mb-4">Informations de Paiement</h2>
+				<h2 class="text-lg font-semibold text-foreground mb-4">Informations de paiement</h2>
 				{#if data.reservation.isComp}
 					<div class="mb-4 flex items-center gap-3 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 rounded-lg px-4 py-3">
 						<Gift size={20} />
@@ -703,7 +703,7 @@
 								class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								<XCircle size={18} />
-								Annuler la Réservation
+								Annuler la réservation
 							</button>
 						{:else if cancellation}
 							<form

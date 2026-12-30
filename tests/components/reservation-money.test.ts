@@ -44,7 +44,7 @@ const lines = () => [...screen.getByText('Total', { selector: 'dt' }).closest('d
 const due = () => screen.queryByText(/^Solde non réglé/);
 const settleButton = () => screen.queryByRole('button', { name: /comme réglé$/ });
 
-describe('« Informations de Paiement »', () => {
+describe('« Informations de paiement »', () => {
 	it('says the total, what was paid and what is left, and the button names the amount', () => {
 		show();
 		expect(lines()).toEqual(['Total 200,00 €', 'Acompte payé 67,00 €', 'Reste à régler sur place 133,00 €']);

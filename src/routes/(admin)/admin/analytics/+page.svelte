@@ -80,7 +80,7 @@
 </script>
 
 <svelte:head>
-	<title>Analytiques des Paiements | Tableau de bord Admin</title>
+	<title>Analytiques des paiements | Tableau de bord Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">

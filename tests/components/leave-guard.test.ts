@@ -269,7 +269,7 @@ describe('the page of a talent', () => {
 		await fireEvent.input(bio(), { target: { value: 'Autre' } });
 		// A textarea gives back its own ends of line.
 		await fireEvent.input(bio(), { target: { value: 'Une ligne.\nUne autre.' } });
-		await fireEvent.click(screen.getAllByRole('button', { name: '+ Ajouter une Spécialisation' })[0]);
+		await fireEvent.click(screen.getAllByRole('button', { name: '+ Ajouter une spécialisation' })[0]);
 		expect(await leave('/admin/bilan')).toBe(true);
 	});
 
@@ -277,13 +277,13 @@ describe('the page of a talent', () => {
 		open();
 		await fireEvent.input(bio(), { target: { value: 'Nouvelle biographie.' } });
 		answerWith({ type: 'failure', location: '/', status: 400, data: { error: 'Non' } });
-		await press('Mettre à jour le Talent');
+		await press('Mettre à jour le talent');
 		await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Non'));
 		expect(await leave('/admin/bilan')).toBe(false);
 		await press('Rester');
 
 		answerWith({ type: 'success', location: '/', status: 200, data: {} });
-		await press('Mettre à jour le Talent');
+		await press('Mettre à jour le talent');
 		await waitFor(() => expect(goto).toHaveBeenLastCalledWith('/admin/talents', { replace: true }));
 		expect(await leave('/admin/talents')).toBe(true);
 	});
