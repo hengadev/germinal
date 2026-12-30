@@ -35,7 +35,7 @@ describe('the Staff of an Event on a phone', () => {
 		const card = await open();
 
 		expect(screen.queryByRole('table')).toBeNull();
-		expect(card.getAllByRole('term').map((term) => term.textContent!.trim())).toEqual(['Rôle', 'Assigné le']);
+		expect(card.getAllByRole('term').map((term) => term.textContent!.trim())).toEqual(['Rôle', 'Ajouté le']);
 		expect(card.getByRole('combobox', { name: `Rôle de ${name}` })).toHaveValue('porte');
 		expect(card.getByText(/^\+ /)).toBeInTheDocument();
 		expect(card.getByText(person.user.email)).toBeInTheDocument();

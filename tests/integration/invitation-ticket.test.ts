@@ -240,7 +240,7 @@ describe('an invitation is refused, with the reason in French', () => {
 		['with nowhere to send the Ticket', {}, nowhere],
 		['with a landline alone', { phone: LANDLINE }, nowhere],
 		['with an address that is not one, even next to a mobile', { email: 'alice', phone: MOBILE }, nowhere],
-		['without a name', { firstName: ' ', lastName: '', email: EMAIL }, 'Il faut le prénom ou le nom de l’invité.'],
+		['without a name', { firstName: ' ', lastName: '', email: EMAIL }, 'Il faut le prénom ou le nom du client.'],
 		['without a Seating', { sessionId: '', email: EMAIL }, 'Choisissez une séance.'],
 	])('%s', async (_what, typed, error) => {
 		expect(await invite(typed)).toMatchObject({ status: 400, data: { error } });

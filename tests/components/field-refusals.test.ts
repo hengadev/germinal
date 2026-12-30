@@ -182,8 +182,8 @@ describe('a talent and an invitation', () => {
 	it('an invitation refused for its address says it under the address', async () => {
 		refusal('Il faut un email valide pour envoyer le billet.', 'email');
 		render(WithToasts, { component: NewInvitation, data: { sessions: [{ id: 's1', label: 'Dîner', availableCapacity: 4, priceAmount: null, currency: 'EUR' }], textMessages: false } });
-		const email = field(/^Email de l'invité/);
-		await type(/^Email de l'invité/, 'ana');
+		const email = field(/^Email du client/);
+		await type(/^Email du client/, 'ana');
 		const button = screen.getByRole<HTMLButtonElement>('button', { name: /Créer l'invitation/ });
 		button.form!.noValidate = true;
 		await fireEvent.click(button);
@@ -191,7 +191,7 @@ describe('a talent and an invitation', () => {
 		await waitFor(() => expect(email).toHaveFocus());
 		expect(email).toHaveAttribute('aria-invalid', 'true');
 		expect(email).toHaveAccessibleDescription(/Il faut un email valide pour envoyer le billet\./);
-		await type(/^Email de l'invité/, 'ana@example.com');
+		await type(/^Email du client/, 'ana@example.com');
 		expect(email).toHaveAttribute('aria-describedby', 'email-refusal');
 		expect(email).not.toHaveAttribute('aria-invalid');
 	});

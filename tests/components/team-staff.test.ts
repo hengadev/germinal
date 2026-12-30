@@ -17,7 +17,7 @@ const create = () => fireEvent.click(screen.getByRole('button', { name: 'Créer 
 /** The form as the admin has filled it, the phone number aside. */
 async function openForm(textMessages: boolean) {
 	render(WithToasts, { component: StaffTab, textMessages });
-	await fireEvent.click(screen.getByRole('button', { name: 'Ajouter un membre du staff' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Ajouter un membre du Staff' }));
 	await type(/^Prénom/, 'Rose');
 	await type(/^Nom/, 'Martel');
 	await type(/^Adresse email/, 'rose@example.com');

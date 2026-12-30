@@ -65,7 +65,7 @@ describe('elsewhere', () => {
 		const archived = { id: 'bar', name: 'Bar', permissions: [], archivedAt: '2026-12-01T10:00:00Z', assignmentCount: 0 };
 		render(WithToasts, { component: RolesTab, roles: [archived] });
 		await fireEvent.click(screen.getByRole('button', { name: 'Nouveau rôle' }));
-		expect(outline()[0]).toBe('2 Rôles du staff');
+		expect(outline()[0]).toBe('2 Rôles du Staff');
 		expect(outline()).toHaveLength(3);
 		expect(skipped(outline())).toEqual([]);
 	});

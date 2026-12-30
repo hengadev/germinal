@@ -171,7 +171,7 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 	async function setPrice(name: RegExp, value: string) {
 		await press(day(name, 'tarifs'));
 		await press(panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true }));
-		const price = panel('tarifs').getByLabelText(/^Prix par convive/);
+		const price = panel('tarifs').getByLabelText(/^Prix par personne/);
 		await fireEvent.focusIn(price);
 		await fireEvent.input(price, { target: { value } });
 	}
@@ -536,22 +536,22 @@ describe('« Menus & tarifs » of an Event, as its days change', () => {
 		openKept(original);
 		await press(panel('tarifs').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
 		await press(panel('dates-seances').getByRole('tab', { name: /^Déjeuner/, hidden: true }));
-		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		expect(panel('tarifs').queryByLabelText(/^Prix par personne/)).toBeNull();
 		const served = panel('dates-seances').getByRole('switch', { name: 'Déjeuner servi chaque jour', hidden: true });
 
 		await press(served);
-		expect(panel('tarifs').getByLabelText(/^Prix par convive/)).toHaveValue('');
+		expect(panel('tarifs').getByLabelText(/^Prix par personne/)).toHaveValue('');
 		expect(Object.keys(prices())).toHaveLength(4);
 		expect(await ask()).toHaveTextContent('2 déjeuners ajoutés : sans prix, donc pas réservables');
 
 		await press(served);
-		expect(panel('tarifs').queryByLabelText(/^Prix par convive/)).toBeNull();
+		expect(panel('tarifs').queryByLabelText(/^Prix par personne/)).toBeNull();
 		expect(Object.keys(prices())).toHaveLength(2);
 	});
 
 	const venueCapacity = () => document.getElementById('venue-capacity')!;
 	const dinner = () => panel('tarifs').getByRole('tab', { name: /^Dîner/, hidden: true });
-	const price = () => panel('tarifs').getByLabelText<HTMLInputElement>(/^Prix par convive/);
+	const price = () => panel('tarifs').getByLabelText<HTMLInputElement>(/^Prix par personne/);
 	const places = () => received.findLast((sent) => sent.has('venueCapacity'))?.get('venueCapacity');
 
 	/** One key in a field that has the cursor, and nothing more. */

@@ -17,7 +17,7 @@ const draw = (depositType: string, depositValue: number, reservations: ReturnTyp
 
 /** Said in the table of a computer and on the cards of a phone. */
 const column = () => screen.queryAllByText('Reste à régler').length;
-const total = () => screen.queryByText(/Reste à encaisser sur place/);
+const total = () => screen.queryByText(/Reste à régler \(réservations confirmées\)/);
 const oneSeating = () => fireEvent.change(screen.getByLabelText('Filtrer par Séance'), { target: { value: 's1' } });
 const PAID = [booking('a', 'Alice Fontaine', 0), booking('b', 'Bruno Petit', 0)];
 
@@ -38,7 +38,7 @@ describe('the name of a client', () => {
 	it('leads a card that says every column, with no email and a total of five figures', () => {
 		draw('percent', 30, [booking('a', 'Alice Fontaine', 1000000, { totalAmount: 1250000, guestEmail: '' })]);
 		const card = screen.getByRole('article', { name: 'Alice Fontaine' });
-		expect([...card.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['Session', 'Total', 'Reste à régler', 'Tickets', 'Paiement', 'Date']);
+		expect([...card.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['Séance', 'Total', 'Reste à régler', 'Personnes', 'Paiement', 'Date']);
 		expect(card.textContent!.replace(/\s/g, ' ')).toContain('12 500,00 €');
 	});
 });
