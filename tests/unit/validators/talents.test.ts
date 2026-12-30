@@ -4,6 +4,8 @@ import { createTalentSchema } from '../../../src/lib/server/validators/talents';
 import { safeSocialLinks } from '../../../src/lib/utils/social-links';
 
 const UNSAFE = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>x</script>', '/relative/path', 'instagram.com/someone'];
+// A bare address is accepted in the admin form, and saved as https; the API still asks for the full one.
+const REFUSED_IN_FORM = UNSAFE.filter((value) => value !== 'instagram.com/someone');
 const SAFE = ['https://instagram.com/someone', 'http://example.com'];
 
 const base = {
@@ -87,7 +89,7 @@ async function editAction(fields: Record<string, string>) {
 describe('admin Talent form actions', () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it.each(UNSAFE)('create and edit reject the social link %j like the API', async (value) => {
+	it.each(REFUSED_IN_FORM)('create and edit reject the social link %j like the API', async (value) => {
 		const created = (await createAction({ instagram: value })) as any;
 		const edited = (await editAction({ website: value })) as any;
 
@@ -107,6 +109,12 @@ describe('admin Talent form actions', () => {
 	it('name the input at fault, a social link too', async () => {
 		expect(((await createAction({ bioFr: '' })) as any).data.field).toBe('bioFr');
 		expect(((await editAction({ website: UNSAFE[0] })) as any).data.field).toBe('website');
+	});
+
+	it("create saves a bare address as https", async () => {
+		await createAction({ instagram: "instagram.com/ada" });
+		const saved = createTalent.mock.calls[0][0] as Record<string, unknown>;
+		expect(JSON.parse(saved.socialLinks as string)).toEqual({ instagram: "https://instagram.com/ada" });
 	});
 
 	it('create saves what the API accepts', async () => {

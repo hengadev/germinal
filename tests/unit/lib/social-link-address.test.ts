@@ -32,4 +32,9 @@ describe('normalizeSocialLink', () => {
 	it('refuses a handle on a network with no profile page', () => {
 		expect(normalizeSocialLink('website', '@camille')).toBe('@camille');
 	});
+
+	it('refuses a path that is not an address', () => {
+		expect(normalizeSocialLink('website', '/relative/path')).toBe('/relative/path');
+		expect(normalizeSocialLink('website', 'my site.com')).toBe('my site.com');
+	});
 });
