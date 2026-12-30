@@ -136,7 +136,7 @@ export async function initJobScheduler() {
 	await boss.schedule('purge-personal-data', '0 4 * * *');
 	// Every 5 minutes: a Seating's Waitlist stops when its Booking Window closes (035)
 	await boss.schedule('expire-closed-waitlists', '*/5 * * * *');
-	// Hourly: a request that ran out without a place is told once (076)
+	// Hourly: a request that ran out without a place is told once
 	await boss.schedule('tell-ended-waitlists', '0 * * * *');
 	// Hourly: empty Drafts left alone for a day disappear (015, ADR 0010)
 	await boss.schedule('cleanup-empty-drafts', '0 * * * *');

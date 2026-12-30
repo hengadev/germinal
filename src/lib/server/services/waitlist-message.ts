@@ -109,24 +109,28 @@ export function endedEmail(
 		return french
 			? {
 				subject: 'Votre demande de place a pris fin',
-				text: `Aucune place ne s’est libérée pour ${title}, ${when}. Votre demande a pris fin. Vous pouvez en faire une nouvelle sur la page de l’événement : ${url}.`,
+				text: `Nous n’avons pas pu vous proposer de place pour ${title}, ${when}. Votre demande a pris fin.`,
+				again: 'Vous pouvez en faire une nouvelle sur la page de l’événement :',
 			}
 			: {
 				subject: 'Your request for a place has ended',
-				text: `No place was freed up for ${title}, ${when}. Your request has ended. You can make a new one on the event page: ${url}.`,
+				text: `We could not offer you a place for ${title}, ${when}. Your request has ended.`,
+				again: 'You can make a new one on the event page:',
 			};
 	};
-	const [fr, en] = [line('fr'), line('en')];
+	const both = [line('fr'), line('en')];
+	const [fr, en] = both;
 	const part = (words: typeof fr, lang: 'fr' | 'en') => `
   <div lang="${lang}" style="border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0;">${escapeHtml(words.text)}</p>
+    <p style="margin: 0 0 16px 0;">${escapeHtml(words.text)}</p>
+    <p style="margin: 0;">${escapeHtml(words.again)}<br><a href="${url}" style="color: #1a1a1a;">${url}</a></p>
   </div>`;
 
 	return {
 		type: 'waitlist_ended',
 		recipient: person.email,
 		subject: `${fr.subject} / ${en.subject}`,
-		textBody: `${fr.text}\n\n---\n\n${en.text}`,
+		textBody: both.map((words) => `${words.text}\n${words.again} ${url}`).join('\n\n---\n\n'),
 		htmlBody: `<!DOCTYPE html>
 <html lang="fr">
 <head>

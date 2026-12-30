@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { emailQueue, events, eventSessions, waitlist } from '../../src/lib/server/db/schema';
+import { emailQueue, events, eventSessions, reservations, waitlist } from '../../src/lib/server/db/schema';
 import { closeTestDatabase, getTestDatabase, seedServiceForSession, setupTestDatabase, TEST_DATABASE_URL } from '../fixtures/database';
 
 const testDb = getTestDatabase();
@@ -34,6 +34,7 @@ vi.mock('../../src/lib/server/db', () => ({
 	getQueryStats: vi.fn(),
 }));
 
+import { joinWaitlist } from '../../src/lib/server/services/waitlist';
 import { tellEndedWaitlistEntries } from '../../src/lib/server/services/waitlist-ended';
 
 afterAll(closeTestDatabase);
@@ -100,7 +101,7 @@ describe('tell-ended-waitlists', () => {
 		const emails = await queued();
 		expect(emails).toHaveLength(1);
 		expect(emails[0]).toMatchObject({ type: 'waitlist_ended', recipient: 'ada@example.com' });
-		expect(emails[0].textBody).toContain('Aucune place ne s’est libérée pour Table d’hiver');
+		expect(emails[0].textBody).toContain('Nous n’avons pas pu vous proposer de place pour Table d’hiver');
 		expect(emails[0].textBody).toContain('Votre demande a pris fin.');
 		const [row] = await testDb.select().from(waitlist).where(eq(waitlist.id, entry.id));
 		expect(row.endedToldAt).toEqual(NOW);
@@ -137,5 +138,43 @@ describe('tell-ended-waitlists', () => {
 
 		expect(await tellEndedWaitlistEntries(NOW)).toEqual({ told: 0 });
 		expect(await queued()).toHaveLength(0);
+	});
+
+	it('does nothing for a guest who has booked since, or asked again', async () => {
+		const seating = await seat();
+		await ran(seating.id, 'Fay', 2);
+		await testDb.insert(reservations).values({
+			eventSessionId: seating.id,
+			guestEmail: ' Fay@Example.com',
+			guestName: 'Fay',
+			quantity: 2,
+			totalAmount: 0,
+			depositAmount: 0,
+			balanceAmount: 0,
+			status: 'confirmed',
+			accessToken: 'fay-token',
+			expiresAt: NOW,
+		});
+		await ran(seating.id, 'Gil', 2);
+		await ran(seating.id, 'Gil', -100);
+
+		expect(await tellEndedWaitlistEntries(NOW)).toEqual({ told: 0 });
+		expect(await queued()).toHaveLength(0);
+	});
+
+	it('does nothing where no new request can be made', async () => {
+		const seating = await seat();
+		await ran(seating.id, 'Hal', 2);
+		await testDb.update(eventSessions).set({ allowWaitlist: false }).where(eq(eventSessions.id, seating.id));
+
+		expect(await tellEndedWaitlistEntries(NOW)).toEqual({ told: 0 });
+	});
+
+	it('lets a guest whose request has ended ask again', async () => {
+		const seating = await seat();
+		await testDb.insert(waitlist).values({ eventSessionId: seating.id, name: 'Ida', email: 'ida@example.com', expiresAt: new Date(Date.now() - HOUR) });
+
+		await expect(joinWaitlist({ sessionId: seating.id, email: 'ida@example.com', firstName: 'Ida', quantity: 2 })).resolves.toBeDefined();
+		await expect(joinWaitlist({ sessionId: seating.id, email: 'ida@example.com', firstName: 'Ida', quantity: 2 })).rejects.toThrow('already');
 	});
 });

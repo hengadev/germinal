@@ -1,7 +1,7 @@
 import { tellEndedWaitlistEntries } from '../services/waitlist-ended';
 import { jobLogger } from '../logger';
 
-/** Hourly: the guests whose 7-day request ended without a place are told (issue 076). */
+/** Hourly: the guests whose 7-day request ended without a place are told. */
 export async function tellEndedWaitlists() {
 	const result = await tellEndedWaitlistEntries();
 	if (result.told > 0) {
