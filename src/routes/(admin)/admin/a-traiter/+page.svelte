@@ -149,14 +149,15 @@
 											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
 										</td>
 										<td class="px-4 py-3">{alert.guestName}</td>
-										<td class="px-4 py-3">{alert.eventTitle}</td>
+										<td class="px-4 py-3 min-w-40">{alert.eventTitle}</td>
 										<td class="px-4 py-3 whitespace-nowrap">{dateTime(alert.seatingStart, alert.timeZone)}</td>
-										<td class="px-4 py-3 min-w-64 max-w-md">
-											<span class="line-clamp-2">{alert.detail}</span>
+										<td class="px-4 py-3 min-w-52 max-w-md">
+											{alert.detail}
 											{@render afterDetail(alert)}
 										</td>
 										<td class="px-4 py-3 text-right">
-											<div class="flex justify-end gap-2 text-left">
+											<!-- Those of a dispute are long: side by side, they leave no room for the name of the Event. -->
+											<div class="flex justify-end gap-2 text-left {alert.kind === 'dispute_open' ? 'flex-wrap 2xl:flex-nowrap' : ''}">
 												{@render buttons(alert)}
 											</div>
 										</td>
