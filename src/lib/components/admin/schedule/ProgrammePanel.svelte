@@ -5,7 +5,7 @@
 	// « Exception » band naming the Days. One meal shows at a time behind
 	// tabs, each tab keeping its meal's summary line in view.
 	import { untrack, type Snippet } from 'svelte';
-	import { ArrowLeft, RotateCcw, Trash2 } from '@lucide/svelte';
+	import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw, Trash2 } from '@lucide/svelte';
 	import MealFields from './MealFields.svelte';
 	import {
 		FACET_FIELDS,
@@ -31,6 +31,7 @@
 		onnewmenu,
 		onnewdrinkscard,
 		menusOnly = false,
+		sheet = false,
 	}: {
 		programme: Programme;
 		selected?: string[];
@@ -47,6 +48,8 @@
 		onnewdrinkscard?: (use: (key: string) => void) => void;
 		/** Menus-only mode (issue 082): the price per guest stays hidden. */
 		menusOnly?: boolean;
+		/** In the sheet of a phone: arrows lead from one Day to the next. */
+		sheet?: boolean;
 	} = $props();
 
 	const facet = $derived(programme.facet);
@@ -68,6 +71,9 @@
 			if (!programme.plan[open].served) open = KINDS.find((kind) => programme.plan[kind].served) ?? open;
 		});
 	});
+
+	/** The Day before or after the one shown, in the sheet of a phone. */
+	const beside = (step: number) => (dates.length === 1 ? programme.days[programme.days.indexOf(dates[0]) + step] : undefined);
 
 	const view = (kind: Kind) => (exception ? programme.selection(dates, kind) : null);
 
@@ -119,36 +125,57 @@
 	}
 </script>
 
-{#if exception}
-	<header class="px-3 sm:px-5 pt-4 pb-4 bg-amber-50 dark:bg-amber-950 border-b border-amber-200 dark:border-amber-800 rounded-t-lg">
+{#snippet step(by: number, name: string)}
+	<button
+		type="button"
+		aria-label={name}
+		disabled={!beside(by)}
+		onclick={() => (selected = [beside(by)!])}
+		class="grid size-11 shrink-0 place-items-center rounded-full cursor-pointer hover:bg-muted disabled:invisible"
+	>
+		{#if by < 0}<ChevronLeft size={20} aria-hidden="true" />{:else}<ChevronRight size={20} aria-hidden="true" />{/if}
+	</button>
+{/snippet}
+
+{#if exception && sheet}
+	<header class="flex items-center gap-1">
+		{@render step(-1, 'Jour précédent')}
+		<div class="min-w-0 flex-1 text-center">
+			<h2 class="text-xl first-letter:uppercase">{dates.length === 1 ? frDay(dates[0], 'long') : `${dates.length} jours`}</h2>
+			<p class="text-sm text-muted-foreground">{differs ? 'Exception au programme type' : 'Suit le programme type'}</p>
+		</div>
+		{@render step(1, 'Jour suivant')}
+	</header>
+{:else if exception}
+	<header class="px-3 sm:px-6 pt-5 pb-4">
 		<button
 			type="button"
 			onclick={() => (selected = [])}
-			class="-ml-1 mb-2 inline-flex items-center gap-1 px-1 py-0.5 text-sm text-amber-900/80 dark:text-amber-200/80 hover:text-amber-950 dark:hover:text-amber-200 rounded cursor-pointer"
+			class="-ml-1 mb-2 inline-flex items-center gap-1 px-1 py-0.5 text-sm text-foreground-alt hover:text-foreground rounded cursor-pointer"
 		>
 			<ArrowLeft size={14} aria-hidden="true" /> Programme type
 		</button>
-		<h2 class="text-lg font-semibold text-amber-950 dark:text-amber-200 first-letter:uppercase">
+		<h2 class="text-xl text-foreground first-letter:uppercase">
 			Exception — {dates.length === 1 ? frDay(dates[0], 'long') : `${dates.length} jours`}
 		</h2>
 		{#if dates.length > 1}
-			<p class="text-sm text-amber-900 dark:text-amber-200 first-letter:uppercase">
+			<p class="text-sm text-foreground-alt first-letter:uppercase">
 				{dates.slice(0, 5).map((d) => frDay(d)).join(', ')}{dates.length > 5 ? `… (+${dates.length - 5})` : ''}
 			</p>
 		{/if}
-		<p class="mt-1 text-sm text-amber-900/80 dark:text-amber-200/80">
+		<p class="mt-1 text-sm text-muted-foreground">
 			Ce que vous changez ici ne vaut que pour {dates.length > 1 ? 'ces jours' : 'ce jour'} ; le reste suit le programme type.
 		</p>
 	</header>
 {:else}
-	<header class="px-3 sm:px-5 pt-5 pb-4 border-b border-border-card">
-		<h2 class="text-lg font-semibold text-foreground">Programme type</h2>
+	<header class="px-4 sm:px-6 pt-5 pb-3">
+		<h2 class="text-xl text-foreground">Programme type</h2>
 		<p class="text-sm text-muted-foreground">
 			{#if programme.days.length === 0}
 				Ce qui se passe chaque jour. {programme.canEditDays ? 'Choisissez les jours sur le calendrier.' : ''}
 			{:else}
 				S’applique à chaque jour — {allDays}{#if custom.length > 0}, sauf
-					<span class="text-amber-700 dark:text-amber-300">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>.{:else if !allDays.endsWith('.')}.{/if}
+					<span class="text-foreground">{custom.length} exception{custom.length > 1 ? 's' : ''}</span>.{:else if !allDays.endsWith('.')}.{/if}
 				Touchez un jour pour l’en écarter.
 			{/if}
 		</p>
@@ -158,8 +185,8 @@
 	</header>
 {/if}
 
-<div class="px-3 pt-3">
-	<div class="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="tablist" aria-label="Repas">
+<div class={sheet ? 'pt-3' : 'px-3 sm:px-5 pt-1'}>
+	<div class="grid grid-cols-2 gap-1 rounded-[1.75rem] {sheet ? 'bg-muted' : 'bg-background'} p-1" role="tablist" aria-label="Repas">
 		{#each KINDS as kind (kind)}
 			{@const active = open === kind}
 			{@const m = marks(kind)}
@@ -170,20 +197,20 @@
 				aria-selected={active}
 				aria-controls="{idPrefix}-meal"
 				onclick={() => (open = kind)}
-				class="min-w-0 rounded-md border px-3 py-2 text-left transition-colors cursor-pointer {active
-					? 'bg-background border-border-card'
-					: 'border-transparent hover:bg-background/60'}"
+				class="min-w-0 rounded-[1.5rem] px-4 py-2 text-left transition-colors cursor-pointer {active
+					? 'bg-foreground text-background'
+					: 'text-foreground-alt hover:bg-accent'}"
 			>
 				<span class="flex flex-wrap items-center justify-between gap-x-2">
-					<span class="text-sm font-semibold {active ? 'text-foreground' : 'text-foreground-alt'}">{MEAL[kind]}</span>
+					<span class="text-base font-medium">{MEAL[kind]}</span>
 					{#if m.differs || m.count > 0}
-						<span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-							<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+						<span class="inline-flex items-center gap-1 text-xs font-medium">
+							<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
 							{m.differs ? 'personnalisé' : `${m.count} exception${m.count > 1 ? 's' : ''}`}
 						</span>
 					{/if}
 				</span>
-				<span class="block truncate text-xs tabular-nums text-foreground-alt">{summary(kind)}</span>
+				<span class="block truncate text-xs tabular-nums opacity-85">{summary(kind)}</span>
 			</button>
 		{/each}
 	</div>
@@ -193,7 +220,7 @@
 	id="{idPrefix}-meal"
 	role="tabpanel"
 	aria-labelledby="{idPrefix}-tab-{open}"
-	class="px-3 sm:px-5 py-5"
+	class={sheet ? 'py-4' : 'px-4 sm:px-6 py-5'}
 	onfocusin={(e) => programme.holdFollowers(e.target!)}
 	onfocusout={leftField}
 >
@@ -225,12 +252,12 @@
 </div>
 
 {#if exception && (differs || programme.canEditDays)}
-	<footer class="flex flex-wrap gap-1 px-3 py-3 border-t border-border-card">
+	<footer class="flex flex-wrap gap-1 {sheet ? 'justify-center pb-2' : 'px-3 pb-4'}">
 		{#if differs}
 			<button
 				type="button"
 				onclick={() => dates.forEach((date) => programme.reset(date))}
-				class="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg cursor-pointer"
+				class="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-foreground-alt hover:text-foreground hover:bg-accent rounded-lg cursor-pointer"
 			>
 				<RotateCcw size={14} aria-hidden="true" /> Annuler l’exception
 			</button>

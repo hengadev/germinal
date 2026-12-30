@@ -895,7 +895,7 @@
 
 		<button type="button" onclick={openDrinks} class="inline-flex items-center gap-2 h-9 px-3 text-sm rounded-lg border border-border-input bg-background text-foreground hover:bg-muted cursor-pointer" title={drinkCards.map(drinkCardLabel).join(' · ') || undefined}>
 			{#if drinkCards.length === 0}
-				<Plus size={14} aria-hidden="true" /> Créer une carte des boissons
+				<Plus size={14} aria-hidden="true" /> Carte des boissons
 			{:else}
 				<GlassWater size={14} class="text-foreground-alt" aria-hidden="true" />
 				Boissons <span class="text-foreground-alt tabular-nums">· {drinkCards.length}</span>

@@ -219,8 +219,8 @@
 
 {#snippet mark(field: Field)}
 	{#if base && overridden(field)}
-		<span class="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-			<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+		<span class="ml-1.5 inline-flex items-center gap-1 text-xs font-medium text-foreground">
+			<span class="size-1.5 rounded-full bg-foreground" aria-hidden="true"></span>
 			personnalisé
 		</span>
 		{#if onreset}
@@ -271,7 +271,7 @@
 						<span class="inline-flex items-center rounded-lg border bg-background focus-within:ring-2 focus-within:ring-foreground {openStart === start
 							? 'border-foreground'
 							: infoDiffers(start)
-								? 'border-amber-400'
+								? 'border-foreground'
 								: 'border-border-input'}">
 							<input
 								id="{idPrefix}-start-{start}"
@@ -339,13 +339,13 @@
 					{@const start = openStart}
 					{@const info = infoAt(value, start)}
 					{@const titled = !!(info.titleFr || info.titleEn)}
-					<div id="{idPrefix}-info" class="mt-3 rounded-lg border border-border-card bg-muted/40 p-3 space-y-3">
+					<div id="{idPrefix}-info" class="mt-3 rounded-lg bg-background p-3 space-y-3">
 						<div class="flex items-start justify-between gap-2">
 							<p class="text-sm font-semibold text-foreground">
 								Séance de {frClock(start)}
 								{#if infoDiffers(start)}
-									<span class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-										<span class="size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>personnalisée
+									<span class="ml-1 inline-flex items-center gap-1 text-xs font-medium text-foreground">
+										<span class="size-1.5 rounded-full bg-foreground" aria-hidden="true"></span>personnalisée
 									</span>
 									<button
 										type="button"

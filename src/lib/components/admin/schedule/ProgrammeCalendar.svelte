@@ -20,12 +20,15 @@
 		selected = $bindable([]),
 		editable = true,
 		reserved = {},
+		label,
 	}: {
 		programme: Programme;
 		selected?: string[];
 		editable?: boolean;
 		/** Confirmed Reservations to come, by Day: the limits, known before editing. */
 		reserved?: Record<string, number>;
+		/** A word or two in a Day, where there is room: what is served. */
+		label?: (date: string) => string;
 	} = $props();
 
 	const booked = (date: string) => {
@@ -199,17 +202,20 @@
 		const isDay = inEvent(date);
 		if (preview?.dates.includes(date)) {
 			return preview.adding
-				? 'border-2 border-dashed border-foreground bg-muted text-foreground'
+				? 'border-2 border-dashed border-foreground bg-accent text-foreground'
 				: 'border-2 border-dashed border-red-400 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300';
 		}
 		if (!isDay) {
-			if (!editable || programme.isTooLate(date)) return 'border border-transparent text-muted-foreground/60 cursor-default';
+			if (!editable || programme.isTooLate(date)) return 'border border-transparent bg-background/50 text-muted-foreground/60 cursor-default';
 			return period?.first === date
 				? 'border-2 border-foreground text-foreground'
-				: 'border border-transparent text-foreground-alt hover:border-border-input hover:border-dashed';
+				: 'border border-transparent bg-background text-foreground hover:border-foreground/50';
 		}
-		const ring = selected.includes(date) ? 'ring-2 ring-amber-500 ring-offset-2 ring-offset-background' : '';
-		return `border border-foreground bg-foreground text-background hover:bg-foreground/85 ${ring}`;
+		const ring = selected.includes(date) ? 'ring-2 ring-foreground ring-offset-2 ring-offset-muted' : '';
+		// An exception is a ring of ink around white, where the other Days are full.
+		return programme.isCustom(date)
+			? `border-2 border-foreground bg-background text-foreground hover:bg-accent ${ring}`
+			: `border border-foreground bg-foreground text-background hover:bg-foreground/85 ${ring}`;
 	}
 </script>
 
@@ -217,13 +223,13 @@
 
 <div class="select-none">
 	<!-- Month and the period tool -->
-	<div class="flex max-sm:flex-col items-center justify-between gap-2 pb-3">
-		<div class="flex max-sm:w-full max-sm:justify-between items-center gap-1">
-			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="p-2 max-sm:p-3 rounded-md hover:bg-muted cursor-pointer">
+	<div class="flex items-center justify-between gap-1 pb-3">
+		<div class="flex max-sm:flex-1 max-sm:justify-between items-center gap-1 sm:gap-2">
+			<button type="button" onclick={() => shift(-1)} aria-label="Mois précédent" class="grid size-11 place-items-center rounded-full sm:bg-background hover:bg-accent cursor-pointer">
 				<ChevronLeft size={18} />
 			</button>
-			<h3 class="min-w-32 text-center text-sm font-semibold" aria-live="polite">{capital(frMonth(year, month))}</h3>
-			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="p-2 max-sm:p-3 rounded-md hover:bg-muted cursor-pointer">
+			<h3 class="min-w-36 text-center font-serif text-[1.3rem] leading-tight whitespace-nowrap sm:min-w-44 sm:text-[1.45rem] lg:text-[1.75rem]" aria-live="polite">{capital(frMonth(year, month))}</h3>
+			<button type="button" onclick={() => shift(1)} aria-label="Mois suivant" class="grid size-11 place-items-center rounded-full sm:bg-background hover:bg-accent cursor-pointer">
 				<ChevronRight size={18} />
 			</button>
 		</div>
@@ -232,18 +238,20 @@
 				type="button"
 				aria-pressed={period !== null}
 				onclick={() => (period = period ? null : { weekdays: [0, 1, 2, 3, 4, 5, 6], first: null })}
-				class="inline-flex max-sm:min-h-11 max-sm:w-full items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors cursor-pointer {period
-					? 'bg-foreground text-background border-foreground'
-					: 'border-border-input hover:bg-muted'}"
+				aria-label="Ajouter une période"
+				title="Ajouter une période"
+				class="inline-flex h-11 max-sm:w-11 items-center justify-center gap-2 sm:px-5 text-sm font-medium rounded-full transition-colors cursor-pointer {period
+					? 'bg-foreground text-background'
+					: 'bg-background hover:bg-accent'}"
 			>
-				<CalendarRange size={16} aria-hidden="true" />
-				Ajouter une période
+				<CalendarRange size={18} strokeWidth={1.5} aria-hidden="true" />
+				<span class="max-sm:hidden">Ajouter une période</span>
 			</button>
 		{/if}
 	</div>
 
 	{#if period}
-		<div class="mb-3 rounded-lg bg-muted px-3 py-2.5 text-sm space-y-2" aria-live="polite">
+		<div class="mb-3 rounded-lg bg-background px-4 py-3 text-sm space-y-2" aria-live="polite">
 			<p class="text-foreground">
 				{period.first ? `Du ${frDay(period.first)} — touchez maintenant le dernier jour.` : 'Touchez le premier jour de la période.'}
 			</p>
@@ -277,7 +285,7 @@
 				type="button"
 				onclick={() => selectWeekday(weekday.day)}
 				title="Sélectionner tous les {weekday.long}s"
-				class="py-1.5 text-xs font-medium text-foreground-alt rounded-md hover:bg-muted hover:text-foreground capitalize cursor-pointer"
+				class="py-1.5 text-xs font-medium text-foreground-alt rounded-md hover:bg-accent hover:text-foreground cursor-pointer"
 			>
 				<span class="sm:hidden">{weekday.long.slice(0, 2)}</span><span class="hidden sm:inline">{weekday.long.slice(0, 3)}.</span>
 			</button>
@@ -288,6 +296,7 @@
 				<span aria-hidden="true"></span>
 			{:else}
 				{@const isDay = inEvent(date)}
+				{@const words = isDay ? (label?.(date) ?? '') : ''}
 				<div
 					role="button"
 					data-date={date}
@@ -310,17 +319,18 @@
 						} else if ((e.key === 'Delete' || e.key === 'Backspace') && isDay && editable) remove([date]);
 						else void move(date, e);
 					}}
-					class="group relative h-11 sm:h-12 rounded-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-1 {cellClass(date)}"
+					class="group relative h-11 {label ? 'sm:h-16 xl:h-[4.6rem]' : 'sm:h-13'} rounded-[0.95rem] sm:rounded-[1.15rem] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-1 {cellClass(date)}"
 				>
-					<span class="absolute inset-0 flex items-center justify-center {reserved[date] ? 'pb-3' : ''} text-sm font-semibold tabular-nums {date === today ? 'underline underline-offset-2' : ''}">
+					<span class="absolute inset-0 flex items-center justify-center {reserved[date] ? 'pb-3' : ''} {label ? 'sm:items-start sm:justify-start sm:px-2.5 sm:pt-2' : ''} font-serif text-xl leading-none tabular-nums {date === today ? 'underline underline-offset-4' : ''}">
 						{Number(date.slice(8))}
 					</span>
+					{#if words}
+						<!-- On a phone it does not fit: the list under the calendar says it. -->
+						<span aria-hidden="true" class="max-sm:hidden absolute inset-x-2.5 bottom-2 truncate text-xs leading-tight">{words}</span>
+					{/if}
 					{#if reserved[date]}
 						<!-- Said in full in the cell's name. On a phone the word does not fit: it is under the calendar. -->
 						<span aria-hidden="true" class="absolute bottom-1 inset-x-0 text-center whitespace-nowrap text-xs leading-none tabular-nums">{reserved[date]}<span class="max-sm:hidden">&nbsp;rés.</span></span>
-					{/if}
-					{#if isDay && programme.isCustom(date)}
-						<span class="absolute {reserved[date] ? 'top-1 left-1.5' : 'bottom-1.5 left-1/2 -translate-x-1/2'} size-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 					{/if}
 					{#if isDay && editable}
 						<button

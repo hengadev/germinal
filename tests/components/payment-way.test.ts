@@ -59,7 +59,7 @@ describe('each stored rule', () => {
 	])('%s: the line, and only the buttons that fit', (_, rule, said, payment) => {
 		draw(rule);
 		expect(line()).toBe(said);
-		expect(buttons()).toEqual(['Créer un menu', 'Créer une carte des boissons', ...payment]);
+		expect(buttons()).toEqual(['Créer un menu', 'Carte des boissons', ...payment]);
 		expect(posted().deposit).toEqual(rule);
 	});
 

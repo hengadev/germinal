@@ -121,4 +121,49 @@ describe('the page of a past Event', () => {
 		open({ ...past(DATES), hasReservations: true });
 		expect(screen.getByRole('tablist', { name: 'Sections de l’événement' })).toBeVisible();
 	});
+
+	it('writes the Menu of each Day in it, and lists what every Day served', async () => {
+		location.hash = '#dates';
+		open(past(DATES));
+		expect(day(/^mardi 10 mars/)).toHaveTextContent('Hiver');
+		const served = () => calendar().getAllByRole('listitem').map((row) => row.textContent!.replace(/\s+/g, ' ').trim());
+		expect(served()).toEqual(DATES.map((_, i) => `${['mar.', 'mer.', 'jeu.'][i]} ${10 + i} mars Dîner 19 h 30, Menu d’hiver`));
+		await fireEvent.click(day(/^mercredi 11 mars/));
+		await fireEvent.change(within(document.querySelector('#panel-dates-seances aside')!).getByLabelText(/^Menu/), { target: { value: 'fish' } });
+		expect(day(/^mercredi 11 mars/)).toHaveTextContent('La mer');
+		expect(served()[1]).toBe('mer. 11 mars Dîner 19 h 30, Menu de la mer Exception');
+	});
+
+	it('opens a Day in a sheet on a phone, and goes from one Day to the next', async () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		location.hash = '#dates';
+		open(past(DATES));
+		await fireEvent.click(within(calendar().getAllByRole('listitem')[0]).getByRole('button'));
+		const sheet = await screen.findByRole('dialog', { name: 'Déjeuner et dîner de ce jour' });
+		const title = () => within(sheet).getByRole('heading', { level: 2 }).textContent!.trim();
+		expect(title()).toBe('mardi 10 mars');
+		expect(within(sheet).getByText('Suit le programme type')).toBeInTheDocument();
+		expect(within(sheet).getByRole('button', { name: 'Jour précédent' })).toBeDisabled();
+		await fireEvent.click(within(sheet).getByRole('button', { name: 'Jour suivant' }));
+		expect(title()).toBe('mercredi 11 mars');
+		await fireEvent.change(within(sheet).getByLabelText(/^Menu/), { target: { value: 'fish' } });
+		expect(within(sheet).getByText('Exception au programme type')).toBeInTheDocument();
+		expect(menusSent()).toEqual({ 'dinner-2026-03-10': 'winter', 'dinner-2026-03-11': 'fish', 'dinner-2026-03-12': 'winter' });
+		await fireEvent.click(within(sheet).getByRole('button', { name: 'Terminé' }));
+		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Déjeuner et dîner de ce jour' })).toBeNull());
+		// Out of sight, it leaves no Day chosen on the calendar.
+		await waitFor(() => expect(calendar().queryByRole('button', { pressed: true, name: /mars/ })).toBeNull());
+	});
+
+	it('shows beside the title the photo that opens its page of the site', () => {
+		const photo = (id: string, isCover: boolean) => ({ id, url: `/media/${id}.jpg`, type: 'image', role: 'event_photo', isCover, altFr: '', altEn: '' });
+		const { unmount } = open(past(DATES, { media: [photo('table', false), photo('salle', true), { ...photo('affiche', false), role: 'visual' }] }));
+		const title = screen.getByRole('heading', { level: 1, name: 'Dîner d’hiver' });
+		expect(title.previousElementSibling).toHaveAttribute('src', '/media/salle.jpg');
+		// On a phone the line is for the title: the photos are in their tab.
+		expect(title.previousElementSibling).toHaveClass('max-lg:hidden');
+		unmount();
+		open(past(DATES));
+		expect(screen.getByRole('heading', { level: 1, name: 'Dîner d’hiver' }).previousElementSibling!.querySelector('img')).toBeNull();
+	});
 });
