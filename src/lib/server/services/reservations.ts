@@ -12,7 +12,7 @@ import { env } from '../env';
 import type { CreateReservationInput, CreateCompReservationInput, DoorPaid, Reservation, ReservationWithDetails } from '#lib/types/reservations.ts';
 import type { TicketDelivery } from './ticket-notifications';
 import { ticketWays } from './ticket-ways';
-import { validatePromoCode, incrementRedemption } from './promo-codes';
+import { validatePromoCode, incrementRedemption, type PromoCodeRefusalReason } from './promo-codes';
 import { FULL_PAYMENT_DEPOSIT, depositRuleOf, priceReservation, type PromoDiscount } from '#lib/utils/pricing.ts';
 import { seatingTitle } from '#lib/utils/seating-title.ts';
 import { getSeatingPrice } from './service-pricing';
@@ -76,6 +76,14 @@ export class GiftCardUnusableError extends Error {
 	constructor(public readonly reason: GiftCardUnusableReason | 'currency') {
 		super(`Gift card unusable: ${reason}`);
 		this.name = 'GiftCardUnusableError';
+	}
+}
+
+/** Thrown when the promo code of a booking is refused at the last step. */
+export class PromoCodeUnusableError extends Error {
+	constructor(public readonly reason: PromoCodeRefusalReason) {
+		super(`Invalid promotion code: ${reason}`);
+		this.name = 'PromoCodeUnusableError';
 	}
 }
 
@@ -249,7 +257,7 @@ export async function createReservation(input: CreateReservationInput): Promise<
 		if (input.promoCode) {
 			const promoResult = await validatePromoCode(input.promoCode, input.sessionId);
 			if (!promoResult.valid) {
-				throw new Error(`Invalid promotion code: ${promoResult.error}`);
+				throw new PromoCodeUnusableError(promoResult.reason);
 			}
 			discount = { discountType: promoResult.discountType, discountValue: promoResult.discountValue };
 			promotionCodeId = promoResult.promotionCodeId;

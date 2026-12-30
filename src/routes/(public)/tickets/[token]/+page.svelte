@@ -311,9 +311,11 @@ END:VCALENDAR`;
 				<div class="flex items-start gap-3">
 					<CheckCircle2 size={28} class="text-green-600 flex-shrink-0 mt-0.5" />
 					<div>
-						<h2 class="text-lg font-serif text-green-900 mb-0.5">{$t('tickets.success.title')}</h2>
+						<h2 class="text-lg font-serif text-green-900 mb-0.5">{hasPayment ? $t('tickets.success.title') : $t('tickets.success.titleFree')}</h2>
 						<p class="text-sm text-green-700">
-							{$t('tickets.success.description', { values: { email: data.reservation.guestEmail } })}
+							{hasPayment
+								? $t('tickets.success.description', { values: { email: data.reservation.guestEmail } })
+								: $t('tickets.success.descriptionFree', { values: { email: data.reservation.guestEmail } })}
 						</p>
 					</div>
 				</div>

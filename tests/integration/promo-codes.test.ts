@@ -200,6 +200,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/invalid promotion code/i);
+		expect(result.reason).toBe('invalid');
 	});
 
 	it('wrong event — code belongs to a different event', async () => {
@@ -215,6 +216,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/not valid for this event/i);
+		expect(result.reason).toBe('other_event');
 	});
 
 	it('inactive promo code — returns invalid', async () => {
@@ -229,6 +231,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/no longer active/i);
+		expect(result.reason).toBe('inactive');
 	});
 
 	it('inactive coupon — returns invalid even if promo code is active', async () => {
@@ -243,6 +246,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/no longer active/i);
+		expect(result.reason).toBe('inactive');
 	});
 
 	it('expired promo code — returns invalid', async () => {
@@ -259,6 +263,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/expired/i);
+		expect(result.reason).toBe('expired');
 	});
 
 	it('expired coupon — returns invalid even if promo code has no expiry', async () => {
@@ -275,6 +280,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/expired/i);
+		expect(result.reason).toBe('expired');
 	});
 
 	it('promo code redemption limit reached — returns invalid', async () => {
@@ -292,6 +298,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/usage limit/i);
+		expect(result.reason).toBe('used_up');
 	});
 
 	it('coupon redemption limit reached — returns invalid even if promo code has room', async () => {
@@ -312,6 +319,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/usage limit/i);
+		expect(result.reason).toBe('used_up');
 	});
 
 	it('session not found — returns invalid', async () => {
@@ -321,6 +329,7 @@ describe('validatePromoCode', () => {
 		expect(result.valid).toBe(false);
 		if (result.valid) return;
 		expect(result.error).toMatch(/session not found/i);
+		expect(result.reason).toBe('not_found');
 	});
 });
 

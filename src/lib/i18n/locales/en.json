@@ -418,7 +418,15 @@
       "validationError": "Unable to validate code. Please try again.",
       "removeAria": "Remove promo code",
       "discountOff": "{value}% off",
-      "appliedLabel": "Code"
+      "appliedLabel": "Code",
+      "refused": {
+        "invalid": "This code does not exist.",
+        "other_event": "This code is not valid for this event.",
+        "inactive": "This code is no longer active.",
+        "expired": "This code has expired.",
+        "used_up": "This code has already been used as many times as possible.",
+        "not_found": "This session no longer exists."
+      }
     },
     "giftCard": {
       "label": "Gift card",
@@ -481,7 +489,9 @@
     "success": {
       "title": "Payment Successful!",
       "description": "Your tickets have been confirmed. A confirmation email has been sent to {email}.",
-      "browseMore": "Browse More Events"
+      "browseMore": "Browse More Events",
+      "titleFree": "Booking confirmed!",
+      "descriptionFree": "You will receive a confirmation email at {email}."
     },
     "paymentFailed": {
       "title": "Payment Failed",

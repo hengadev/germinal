@@ -30,7 +30,7 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const result = await validatePromoCode(code, sessionId);
 
 	if (!result.valid) {
-		return Response.json({ valid: false, error: result.error });
+		return Response.json({ valid: false, error: result.error, reason: result.reason });
 	}
 
 	return Response.json({

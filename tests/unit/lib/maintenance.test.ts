@@ -149,6 +149,17 @@ describe('isMaintenanceBypassPath — paths reachable during maintenance', () =>
 	});
 });
 
+describe('isMaintenanceBypassPath — the open routes by their id', () => {
+	it('keeps the newsletter unsubscribe and confirmation pages open', () => {
+		expect(isMaintenanceBypassPath('/unsubscribe', '/(public)/unsubscribe')).toBe(true);
+		expect(isMaintenanceBypassPath('/newsletter/confirm', '/(public)/newsletter/confirm')).toBe(true);
+	});
+
+	it('keeps any other public page closed', () => {
+		expect(isMaintenanceBypassPath('/events', '/(public)/events')).toBe(false);
+	});
+});
+
 describe('maintenanceResponse — what the public gets during maintenance', () => {
 	const page = () =>
 		new Response('<script nonce="abc">dark()</script><link href="./_app/immutable/assets/0.css" rel="stylesheet">', {

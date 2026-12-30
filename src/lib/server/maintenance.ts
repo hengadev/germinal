@@ -57,19 +57,22 @@ const MAINTENANCE_BYPASS_PATHS = new Set(['/maintenance', '/api/health', '/metri
 
 /**
  * The guests keep their ticket: its page (with its cancellation, which gives the money back),
- * the calendar file that the ticket email links to, and « Retrouver mon billet ». Routes and
- * not addresses, since they hold a token: any other address stays closed, so does every new page.
+ * the calendar file that the ticket email links to, and « Retrouver mon billet ». The newsletter
+ * unsubscribe and confirmation pages stay open too, so a guest can still leave or confirm. Routes
+ * and not addresses, since they hold a token: any other address stays closed, so does every new page.
  */
-const TICKET_ROUTES = new Set([
+const OPEN_ROUTES = new Set([
 	'/(public)/tickets/[token]',
 	'/api/reservations/[token]/cancel',
 	'/api/events/[id]/sessions/[sessionId]/calendar.ics',
 	'/(public)/find-ticket',
-	'/api/tickets/find'
+	'/api/tickets/find',
+	'/(public)/unsubscribe',
+	'/(public)/newsletter/confirm'
 ]);
 
 export function isMaintenanceBypassPath(pathname: string, routeId: string | null = null): boolean {
-	return MAINTENANCE_BYPASS_PATHS.has(pathname) || (routeId !== null && TICKET_ROUTES.has(routeId));
+	return MAINTENANCE_BYPASS_PATHS.has(pathname) || (routeId !== null && OPEN_ROUTES.has(routeId));
 }
 
 /** When crawlers may try again, in seconds. */

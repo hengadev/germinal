@@ -63,6 +63,8 @@ const OPEN = new Set([
 	'/api/tickets/find',
 	'/api/reservations/[token]/cancel',
 	'/api/events/[id]/sessions/[sessionId]/calendar.ics',
+	'/(public)/unsubscribe',
+	'/(public)/newsletter/confirm',
 	'/maintenance',
 	'/api/health',
 	'/metrics',

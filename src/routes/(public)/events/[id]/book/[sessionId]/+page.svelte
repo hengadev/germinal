@@ -133,13 +133,18 @@
 					discountValue: result.discountValue,
 				};
 			} else {
-				promoCodeError = result.error ?? $t('booking.promoCode.invalidCode');
+				promoCodeError = promoRefusalMessage(result.reason) ?? result.error ?? $t('booking.promoCode.invalidCode');
 			}
 		} catch {
 			promoCodeError = $t('booking.promoCode.validationError');
 		} finally {
 			promoCodeApplying = false;
 		}
+	}
+
+	// The sentence for a promo code the server refused, in the language of the page.
+	function promoRefusalMessage(reason: string | undefined): string | null {
+		return reason ? $t(`booking.promoCode.refused.${reason}`) : null;
 	}
 
 	function removePromoCode() {
@@ -243,7 +248,9 @@
 			const result = await response.json();
 
 			if (!response.ok) {
-				throw new Error(result.error || $t('booking.createError'));
+				// A gift card gives a reason too, of its own kind.
+				const refusedCode = result.code === 'PROMO_CODE_UNUSABLE' ? promoRefusalMessage(result.reason) : null;
+				throw new Error(refusedCode || result.error || $t('booking.createError'));
 			}
 
 			// Redirect to Stripe's hosted checkout page to pay the Deposit —
