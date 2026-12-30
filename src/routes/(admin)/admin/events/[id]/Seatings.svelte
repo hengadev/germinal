@@ -126,6 +126,9 @@
 
 	const findService = (date: string, kind: Kind) => services.find((service) => service.date === date && service.kind === kind);
 	const byStart = (a: { start: string }, b: { start: string }) => a.start.localeCompare(b.start);
+	// Two Seatings of a meal may start together (a table apart, on an older Event): one line for
+	// their time, which says and changes the last one. The other keeps what it has.
+	const shownAt = (service: DraftSeatingService) => new Map(service.seatings.map((seating) => [seating.start, seating]));
 
 	const infoOf = (seating: DraftSeating): SeatingInfo => ({
 		titleFr: seating.titleFr,
@@ -159,7 +162,7 @@
 			return {
 				...EMPTY_MEAL,
 				served,
-				starts: service.seatings.map((seating) => seating.start).filter(Boolean).sort(),
+				starts: [...shownAt(service).keys()].filter(Boolean).sort(),
 				duration: service.duration,
 				capacity: own ? own.capacity : null,
 				published: first?.published ?? true,
@@ -193,7 +196,7 @@
 				}
 			} else if (field === 'seatings') {
 				const infos = value as Record<string, SeatingInfo>;
-				for (const seating of service.seatings) applyInfo(seating, infos[seating.start] ?? BLANK_INFO);
+				for (const [start, seating] of shownAt(service)) applyInfo(seating, infos[start] ?? BLANK_INFO);
 			} else if (field === 'starts') {
 				const target = new Set(value as string[]);
 				const blocked = service.seatings.filter((seating) => !target.has(seating.start) && seating.reservationCount > 0);
@@ -207,7 +210,7 @@
 		},
 		renameStart(date, kind, from, to) {
 			const service = findService(date, kind);
-			const seating = service?.seatings.find((s) => s.start === from);
+			const seating = service && shownAt(service).get(from);
 			if (!service || !seating) return;
 			seating.start = to;
 			// Custom ends are no longer edited: the Seating takes the duration.

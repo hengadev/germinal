@@ -146,6 +146,36 @@ describe('a time closed to bookings', () => {
 	});
 });
 
+// The server warns of it and never refuses it: an older Event may have a table apart at the hour of the others.
+describe('two times of a meal that start together', () => {
+	const together = () => {
+		const data = page(['2099-12-26']);
+		const titled = (id: string, titleFr: string) => ({ ...seating(), id, titleFr: titleFr as never });
+		data.schedule[0].seatings = [titled('s1', 'Grande table'), titled('s2', 'Table du chef')];
+		return data;
+	};
+	const hours = () => tab().getAllByLabelText(/^Séance de \d/).map((input) => (input as HTMLInputElement).value);
+	const sent = () => JSON.parse(field('services').value)[0].seatings.map((one: { id: string; start: string; titleFr: string }) => [one.id, one.start, one.titleFr]);
+
+	it('open like the others, on one line, and what is typed there changes one of them', async () => {
+		open(together());
+		expect(hours()).toEqual(['19:00']);
+		await fireEvent.click(button('Titre, description et badge de la séance de 19 h 00'));
+		await fireEvent.input(tab().getByDisplayValue('Table du chef'), { target: { value: 'Table ronde' } });
+		expect(sent()).toEqual([['s1', '19:00', 'Grande table'], ['s2', '19:00', 'Table ronde']]);
+	});
+
+	it('are told apart once the hour of one is changed: the day has both', async () => {
+		open(together());
+		const hour = tab().getByLabelText('Séance de 19 h 00');
+		await fireEvent.input(hour, { target: { value: '20:30' } });
+		await fireEvent.blur(hour);
+		expect(hours()).toEqual(['20:30']);
+		expect(tab().getByText(/19\sh\s00 · 20\sh\s30/)).toBeInTheDocument();
+		expect(sent()).toEqual([['s1', '19:00', 'Grande table'], ['s2', '20:30', 'Table du chef']]);
+	});
+});
+
 describe('the first date of an Event', () => {
 	const cell = (n: number) => button(new RegExp(`^\\S+ ${n} décembre(?! .*Retirer)`));
 	const dialog = () => screen.getByRole('dialog', { name: 'Que servez-vous ?', hidden: true });
