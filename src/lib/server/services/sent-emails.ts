@@ -3,7 +3,7 @@
  * body, which weighs 50 KB and opens a Ticket: one is read alone, when an Admin asks for it. Nor
  * does it give the page what the queue knows of an email, where the codes of gift cards are.
  */
-import { and, count, desc, eq, inArray, lt, not } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, lt, not, or } from 'drizzle-orm';
 import { isEmailState, type EmailKind, type EmailState, emailKindFr } from '#lib/utils/email-kinds.ts';
 import { db } from '../db';
 import { emailQueue, reservations } from '../db/schema';
@@ -54,11 +54,18 @@ type Listed = Pick<typeof emailQueue.$inferSelect, keyof typeof LISTED>;
 
 /** An Admin is sending it at this moment. */
 const beingSent = (now: Date) =>
-	and(eq(emailQueue.status, 'sending'), not(lt(emailQueue.lastAttemptAt, new Date(now.getTime() - SENDING_LASTS_MS))));
+	and(eq(emailQueue.status, 'sending'), isNotNull(emailQueue.lastAttemptAt), gte(emailQueue.lastAttemptAt, new Date(now.getTime() - SENDING_LASTS_MS)));
+
+/** The state that a row shows: a sending that was cut is one of those that did not leave. */
+function inState(state: EmailState, now: Date) {
+	if (state === 'sending') return beingSent(now);
+	if (state === 'failed') return or(eq(emailQueue.status, 'failed'), and(eq(emailQueue.status, 'sending'), not(beingSent(now)!)));
+	return eq(emailQueue.status, state);
+}
 
 export async function sentEmails(filters: { state: EmailState | ''; kind: EmailKind | '' }, now = new Date()): Promise<{ emails: SentEmail[]; total: number }> {
 	const chosen = and(
-		filters.state ? eq(emailQueue.status, filters.state) : undefined,
+		filters.state ? inState(filters.state, now) : undefined,
 		filters.kind ? eq(emailQueue.type, filters.kind) : undefined
 	);
 	const rows: Listed[] = await db.select(LISTED).from(emailQueue).where(chosen).orderBy(desc(emailQueue.createdAt)).limit(EMAILS_SHOWN);

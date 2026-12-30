@@ -139,6 +139,9 @@ describe('the list', () => {
 		const now = await queued('thank_you', null, { status: 'sending', sentAt: null, attempts: 4 });
 		expect(await one(cut.id)).toMatchObject({ state: 'failed', mayHaveLeft: true });
 		expect(await one(now.id)).toMatchObject({ state: 'sending', mayHaveLeft: false, again: null });
+		// Each filter finds what shows its state.
+		const found = async (state: 'failed' | 'sending') => (await sentEmails({ state, kind: '' })).emails.map(({ id }) => id);
+		expect([await found('failed'), await found('sending')]).toEqual([[cut.id], [now.id]]);
 	});
 
 	it('filters by state and by kind', async () => {
