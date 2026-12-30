@@ -516,8 +516,8 @@
 </article>
 
 <style>
-	/* A dot between two things to know. */
-	.note + .note::before {
+	/* A dot after each thing to know but the last: a line that wraps never starts with one. */
+	.note:not(:last-child)::after {
 		content: '·';
 		margin-inline: 0.4em;
 		font-weight: 400;
