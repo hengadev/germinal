@@ -12,9 +12,16 @@ env:
   NODE_VERSION: '22'
 
 jobs:
+  # The tests run in parts, each on its own machine: together they are every
+  # test. A part that fails does not stop the others, so one run says it all.
   test:
-    name: Test
+    name: Test (${{ matrix.part }}/4)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
 
     steps:
       - name: Checkout repository
@@ -38,7 +45,7 @@ jobs:
         run: pnpm build
 
       - name: Run tests
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.part }}/4
 
   # Proves the database layer on every PR before it reaches a real database:
   # apply every migration to an empty Postgres 16 (the same scripts/migrate.js
@@ -46,8 +53,13 @@ jobs:
   # schema drift (regenerating migrations from the current schema must produce
   # no diff), then run the integration tests against that migrated database.
   migrations:
-    name: Migrations & integration tests
+    name: Migrations & integration tests (${{ matrix.part }}/4)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
 
     services:
       postgres:
@@ -105,7 +117,7 @@ jobs:
           echo "No schema drift: committed migrations match the current schema."
 
       - name: Run integration tests
-        run: pnpm test:integration
+        run: pnpm test:integration --shard=${{ matrix.part }}/4
 
   # Proves the zero-account onboarding path on every PR: copy .env.example,
   # bring up the dev containers, migrate, seed, build — the same path a
