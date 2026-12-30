@@ -110,7 +110,7 @@
 	<title>{data.talent.firstName} {data.talent.lastName} · Germinal Admin</title>
 </svelte:head>
 
-<div class="px-4 py-8 lg:py-12">
+<div class="px-4 sm:px-6 lg:px-8 py-4 lg:py-8">
 		<BackLink href="/admin/talents" />
 		<div class="flex items-start gap-3 mb-8">
 			<div>

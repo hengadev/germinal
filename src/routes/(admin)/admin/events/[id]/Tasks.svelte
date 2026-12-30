@@ -369,7 +369,7 @@
             <p class="text-sm text-muted-foreground">À faire</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">
-            <p class="text-2xl font-bold text-blue-600 dark:text-blue-300">{unread ? '—' : taskSummary.inProgress}</p>
+            <p class="text-2xl font-bold text-yellow-700 dark:text-yellow-300">{unread ? '—' : taskSummary.inProgress}</p>
             <p class="text-sm text-muted-foreground">En cours</p>
         </div>
         <div class="bg-background border border-border-card rounded-lg p-4">

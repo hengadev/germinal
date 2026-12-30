@@ -295,7 +295,7 @@
 		<div class="flex gap-1.5">
 			<div class="relative min-w-0 flex-1" role="search">
 				<label for="arrivees-search" class="sr-only">
-					{fields.contact ? 'Rechercher par nom, e-mail ou téléphone' : 'Rechercher par nom'}
+					{fields.contact ? 'Rechercher par nom, email ou téléphone' : 'Rechercher par nom'}
 				</label>
 				<Search
 					size={20}
@@ -306,7 +306,7 @@
 					id="arrivees-search"
 					type="search"
 					bind:value={eventView.query}
-					placeholder={fields.contact ? 'Nom, e-mail ou téléphone' : 'Nom'}
+					placeholder={fields.contact ? 'Nom, email ou téléphone' : 'Nom'}
 					autocomplete="off"
 					enterkeyhint="search"
 					class="h-12 w-full rounded-lg border border-border-input bg-background pr-3 pl-10 text-base text-foreground focus:ring-2 focus:ring-foreground focus:outline-none"
