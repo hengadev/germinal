@@ -1026,7 +1026,7 @@
 		<PracticalInfo bind:this={practicalTab} {event} dietaryRoles={data.dietaryRoles} />
 	{/snippet}
 	{#snippet apresEvenement()}
-		<AfterEvent bind:this={afterEventTab} {event} />
+		<AfterEvent bind:this={afterEventTab} {event} days={data.days} />
 	{/snippet}
 	{#snippet portfolio()}
 		<Portfolio bind:this={portfolioTab} {event} lastSeatingStart={data.lastSeatingStart ?? null} warnings={portfolioWarnings} onAltChange={handleAltChange} />

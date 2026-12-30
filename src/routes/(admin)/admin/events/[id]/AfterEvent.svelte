@@ -10,8 +10,25 @@
 	import SendButton from '#lib/components/admin/SendButton.svelte';
 	import { tabSaving, type EditorEvent } from './editor-forms';
 	import EnglishVersion from '#lib/components/admin/EnglishVersion.svelte';
+	import { thankYouLeaveLine } from '#lib/utils/thank-you-window.ts';
+	import { DEFAULT_EVENT_TIME_ZONE } from '#lib/utils/event-time.ts';
 
-	let { event }: { event: EditorEvent } = $props();
+	let {
+		event,
+		days = [],
+	}: {
+		event: EditorEvent;
+		/** The Event's Days, to say when the Thank-you leaves. */
+		days?: { date: string }[];
+	} = $props();
+
+	const leave = $derived(
+		thankYouLeaveLine(
+			days.map((day) => day.date),
+			event?.timeZone ?? DEFAULT_EVENT_TIME_ZONE,
+			new Date()
+		)
+	);
 
 	const toast = getToastContext();
 	let previewFr = $state<string | null>(null);
@@ -81,6 +98,7 @@
 				role="switch"
 				value="true"
 				bind:checked={thankYouEnabled}
+				disabled={leave?.late && !thankYouEnabled}
 				class="mt-0.5 w-5 h-5 border-border-input rounded focus:ring-foreground"
 			/>
 			<div>
@@ -90,6 +108,9 @@
 				<p class="text-xs text-muted-foreground">
 					Écrivez le message dans au moins une langue. Tous les clients venus le reçoivent, même sans être abonnés à la newsletter.
 				</p>
+				{#if leave}
+					<p class="text-xs text-foreground-alt mt-2">{leave.text}</p>
+				{/if}
 			</div>
 		</div>
 
