@@ -1,292 +1,174 @@
 <script lang="ts">
-	import { dateTime, PARIS, shortDate, wholeHours } from '#lib/utils/french-dates.ts';
-	import { CreditCard, AlertTriangle, CheckCircle2, Clock, XCircle, ExternalLink, RotateCcw, User, Mail, Ticket, Calendar, RefreshCw } from '@lucide/svelte';
+	import { refreshAll } from '$app/navigation';
+	import { CheckCircle2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import { formatCurrency } from '#lib/utils/currency.ts';
+	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import Question from '#lib/components/admin/Question.svelte';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
+	import { formatCurrency } from '#lib/utils/currency.ts';
+	import { dateTime, PARIS, wholeHours } from '#lib/utils/french-dates.ts';
+
+	type Payment = PageData['payments'][number];
 
 	let { data }: { data: PageData } = $props();
 
-	// Get status badge
-	function getStatusBadge(status: string) {
-		switch (status) {
-			case 'succeeded':
-				return { text: 'Payé', class: 'bg-green-50 text-green-700', icon: CheckCircle2 };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700', icon: Clock };
-			case 'failed':
-				return { text: 'Échoué', class: 'bg-red-50 text-red-700', icon: XCircle };
-			default:
-				return { text: status, class: 'bg-muted text-foreground-alt', icon: null };
-		}
-	}
+	const STATES: Record<string, { text: string; look: string }> = {
+		succeeded: { text: 'Payé', look: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300' },
+		pending: { text: 'En attente', look: 'bg-yellow-50 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300' },
+		failed: { text: 'Échoué', look: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' },
+		refunded: { text: 'Remboursé', look: 'bg-muted text-foreground-alt' }
+	};
+	const RESERVATION: Record<string, string> = { pending: 'En attente de paiement', confirmed: 'Confirmée', cancelled: 'Annulée', expired: 'Expirée' };
 
-	// Paris time, whatever the computer.
-	const formatDateTime = (dateString: string) => dateTime(dateString, PARIS);
-	const formatDate = (dateString: string) => shortDate(dateString, PARIS);
+	/** What the app itself writes, in English, when nobody has paid in time. */
+	const WHY: Record<string, string> = { 'Reservation expired': 'La réservation a expiré avant le paiement.' };
+	const why = ({ lastError }: Payment) => lastError && (WHY[lastError] ?? lastError);
+
+	const amount = (payment: Payment) => formatCurrency(payment.amount, payment.currency, 'fr-FR');
+	const when = (payment: Payment) => dateTime(payment.createdAt, PARIS);
 
 	let question = $state<Question>();
 
-	const askRetry = (payment: PageData['payments'][number], from: EventTarget | null) =>
+	/** What Stripe's answer does, for the Reservation as it is now. */
+	const WHAT_FOLLOWS = {
+		confirm: 'La réservation sera confirmée comme si Stripe venait de répondre.',
+		refund: 'La réservation n’attend plus ce paiement : il sera remboursé en entier, et le client prévenu.',
+		note: 'La réservation est déjà confirmée : le paiement sera noté comme reçu.'
+	};
+
+	const askRetry = (payment: Payment, from: EventTarget | null) =>
+		payment.next &&
 		question?.ask(
 			{
-				title: 'Relancer le traitement de ce paiement ?',
-				text: `Paiement ${payment.stripePaymentIntentId}. S’il est réussi chez Stripe, sa réservation est confirmée : cela ne s’annule pas d’ici.`,
-				confirm: 'Relancer le traitement',
-				doing: 'Enregistrement…',
+				title: 'Traiter ce paiement de nouveau ?',
+				text: [
+					`${amount(payment)}${payment.reservation ? `, ${payment.reservation.guestName}` : ''}.`,
+					WHAT_FOLLOWS[payment.next],
+					'Si Stripe n’a pas reçu l’argent, rien ne change.'
+				].join(' '),
+				confirm: 'Traiter de nouveau',
+				doing: 'Demande à Stripe…',
 				says: 'once',
 				plain: true,
 				action: '?/retry',
-				fields: { paymentId: payment.id }
+				fields: { paymentId: payment.id, next: payment.next },
+				// The row may no longer say what is true.
+				failed: () => void refreshAll()
 			},
 			from
 		);
 </script>
 
 <svelte:head>
-	<title>Surveillance des Webhooks | Tableau de bord Admin</title>
+	<title>Journal technique des paiements | Tableau de bord Admin</title>
 </svelte:head>
 
-<div class="container mx-auto px-4 py-8 lg:py-12">
-	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-2">Surveillance des Webhooks</h1>
-		<p class="text-muted-foreground">Surveiller les paiements avec des webhooks non traités</p>
+{#snippet state(payment: Payment)}
+	{@const { text, look } = STATES[payment.status] ?? { text: payment.status, look: 'bg-muted text-foreground-alt' }}
+	<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium {look}">{text}</span>
+{/snippet}
+
+{#snippet meal(payment: Payment)}
+	{#if payment.reservation}
+		<p class="text-foreground-alt">{payment.reservation.eventTitle} · {wholeHours(payment.reservation.sessionTitle)}</p>
+		<p class="text-foreground-alt">Réservation : {RESERVATION[payment.reservation.status] ?? payment.reservation.status}</p>
+	{/if}
+{/snippet}
+
+{#snippet retry(payment: Payment)}
+	{#if payment.next}
+		<button
+			type="button"
+			data-asks="retry-webhook"
+			aria-label="Traiter de nouveau : {payment.stripePaymentIntentId}"
+			onclick={(event) => askRetry(payment, event.currentTarget)}
+			class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border-input px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted lg:min-h-9 lg:whitespace-nowrap"
+		>
+			Traiter de nouveau
+		</button>
+	{:else}
+		<p class="text-sm text-foreground-alt">Rien à faire d’ici</p>
+	{/if}
+{/snippet}
+
+<div class="container mx-auto px-4 py-4 lg:py-12">
+	<BackLink href="/admin/settings" />
+	<div class="mb-6 lg:mb-8">
+		<h1 class="mb-2 text-3xl font-bold lg:text-4xl">Journal technique des paiements</h1>
+		<p class="max-w-prose text-sm text-foreground-alt lg:text-base">
+			Les paiements pour lesquels Stripe n’a pas encore répondu à l’application. Un client qui n’a pas fini de payer, ou qui a renoncé, y est
+			aussi.
+		</p>
 	</div>
 
 	{#if data.payments.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<CheckCircle2 size={48} class="mx-auto mb-4 text-green-300" />
-			<h2 class="text-xl font-semibold text-foreground mb-2">
-				Tous les webhooks ont été traités
-			</h2>
-			<p class="text-muted-foreground">
-				Aucun paiement avec des webhooks non traités n'a été trouvé. Tout est à jour !
-			</p>
+		<div class="rounded-lg border border-border-card bg-background p-12 text-center">
+			<CheckCircle2 size={48} class="mx-auto mb-4 text-green-700 dark:text-green-300" aria-hidden="true" />
+			<h2 class="text-xl font-semibold text-foreground">Stripe a répondu pour tous les paiements</h2>
 		</div>
 	{:else}
-		<!-- Info banner -->
-		<div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg mb-6 flex items-start gap-3">
-			<AlertTriangle size={20} class="flex-shrink-0 mt-0.5" />
-			<div>
-				<p class="font-medium mb-1">Paiements avec des webhooks non traités</p>
-				<p class="text-sm">
-					Ces paiements n'ont pas encore eu leurs webhooks Stripe traités. Cela peut être dû à des échecs de livraison de webhooks ou à des problèmes de synchronisation.
-					Utilisez l'action de réessai pour traiter manuellement le webhook.
-				</p>
-			</div>
-		</div>
+		<p class="mb-4 text-sm text-foreground-alt">{data.payments.length} paiement{data.payments.length > 1 ? 's' : ''}</p>
 
-		<!-- Results count -->
-		<div class="mb-6 text-sm text-muted-foreground">
-			Affichage de {data.payments.length} paiements avec des webhooks non traités
-		</div>
-
-		<!-- Table view for desktop -->
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
-			<table class="w-full">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Paiement
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Réservation
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Montant
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Statut
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Créé
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Erreur
-						</th>
-						<th class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Actions
-						</th>
+		<SlidingBox label="Paiements" class="hidden rounded-lg border border-border-card bg-background lg:block">
+			<table class="w-full text-sm">
+				<thead class="border-b border-border-card bg-muted">
+					<tr class="text-left text-xs font-semibold tracking-wider text-foreground-alt uppercase">
+						<th class="px-3 py-3 xl:px-4">Paiement</th>
+						<th class="px-3 py-3 xl:px-4">Réservation</th>
+						<th class="px-3 py-3 xl:px-4">Statut</th>
+						<th class="w-px px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
 					{#each data.payments as payment (payment.id)}
-						{@const statusBadge = getStatusBadge(payment.status)}
-						<tr class="hover:bg-muted transition-colors">
-							<td class="px-6 py-4">
-								<div class="flex items-center gap-3">
-									<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
-										<CreditCard size={18} class="text-muted-foreground" />
-									</div>
-									<div>
-										<div class="font-medium text-foreground font-mono text-sm">
-											{payment.stripePaymentIntentId}
-										</div>
-										<div class="text-xs text-muted-foreground">
-											ID: {payment.id.substring(0, 8)}
-										</div>
-									</div>
-								</div>
+						<tr class="align-top">
+							<td class="max-w-56 min-w-36 px-3 py-3 xl:px-4">
+								<p class="font-semibold text-foreground">{amount(payment)}</p>
+								<p class="text-foreground-alt">{when(payment)}</p>
+								<p class="font-mono text-xs break-all text-foreground-alt">{payment.stripePaymentIntentId}</p>
 							</td>
-							<td class="px-6 py-4">
+							<td class="max-w-64 min-w-40 px-3 py-3 break-words xl:px-4">
 								{#if payment.reservation}
-									<div class="text-sm">
-										<div class="flex items-center gap-2">
-											<User size={14} class="text-muted-foreground" />
-											<span class="font-medium text-foreground">{payment.reservation.guestName}</span>
-										</div>
-										<div class="flex items-center gap-2 text-muted-foreground">
-											<Mail size={12} />
-											<span class="text-xs">{payment.reservation.guestEmail}</span>
-										</div>
-										<div class="text-muted-foreground text-xs mt-1">
-											{payment.reservation.eventTitle}
-										</div>
-										<div class="text-muted-foreground text-xs">
-											{wholeHours(payment.reservation.sessionTitle ?? '')}
-										</div>
-									</div>
+									<a href="/admin/reservations/{payment.reservation.id}" class="font-medium text-foreground underline underline-offset-2">
+										{payment.reservation.guestName}
+									</a>
 								{:else}
-									<div class="text-sm text-muted-foreground">No reservation</div>
+									—
 								{/if}
+								{@render meal(payment)}
 							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm font-semibold text-foreground">
-									{formatCurrency(payment.amount, payment.currency, 'fr-FR')}
-								</div>
+							<td class="max-w-64 px-3 py-3 break-words xl:px-4">
+								{@render state(payment)}
+								{#if payment.lastError}<p class="mt-1 text-foreground-alt">{why(payment)}</p>{/if}
 							</td>
-							<td class="px-6 py-4">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {statusBadge.class} rounded-full">
-									{#if statusBadge.icon}
-										<svelte:component this={statusBadge.icon} size={12} />
-									{/if}
-									{statusBadge.text}
-								</span>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground-alt">
-									{formatDateTime(payment.createdAt)}
-								</div>
-							</td>
-							<td class="px-6 py-4">
-								{#if payment.lastError}
-									<div class="text-sm text-red-600 truncate max-w-xs" title={payment.lastError}>
-										{payment.lastError}
-									</div>
-								{:else}
-									<div class="text-sm text-muted-foreground">-</div>
-								{/if}
-							</td>
-							<td class="px-6 py-4">
-								<div class="flex items-center justify-end gap-2">
-									{#if payment.reservation}
-										<a
-											href="/admin/reservations/{payment.reservation.id}"
-											class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-											title="View Reservation"
-										>
-											<ExternalLink size={18} />
-										</a>
-									{/if}
-									<button
-										type="button"
-										data-asks="retry-webhook"
-										onclick={(event) => askRetry(payment, event.currentTarget)}
-										title="Retry Webhook"
-										class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-									>
-										<RefreshCw size={18} />
-									</button>
-								</div>
-							</td>
+							<td class="px-3 py-3 text-right xl:px-4">{@render retry(payment)}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
 
-		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
+		<div class="space-y-3 lg:hidden">
 			{#each data.payments as payment (payment.id)}
-				{@const statusBadge = getStatusBadge(payment.status)}
-				<div class="bg-background rounded-lg border border-border-card p-4">
-					<div class="flex items-start gap-3 mb-3">
-						<div class="w-10 h-10 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
-							<CreditCard size={18} class="text-muted-foreground" />
-						</div>
-						<div class="flex-1 min-w-0">
-							<div class="flex items-start justify-between gap-2 mb-1">
-								<h2 class="font-mono text-sm font-semibold text-foreground truncate">
-									{payment.stripePaymentIntentId}
-								</h2>
-								<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full flex-shrink-0">
-									{#if statusBadge.icon}
-										<svelte:component this={statusBadge.icon} size={10} />
-									{/if}
-									{statusBadge.text}
-								</span>
-							</div>
-							<p class="text-xs text-muted-foreground">ID: {payment.id.substring(0, 8)}</p>
-						</div>
-					</div>
-
-					<div class="grid grid-cols-2 gap-3 mb-3">
-						<div>
-							<div class="text-xs text-muted-foreground">Amount</div>
-							<div class="text-sm font-semibold text-foreground">
-								{formatCurrency(payment.amount, payment.currency, 'fr-FR')}
-							</div>
-						</div>
-						<div>
-							<div class="text-xs text-muted-foreground">Created</div>
-							<div class="text-sm text-foreground">{formatDate(payment.createdAt)}</div>
-						</div>
-					</div>
-
-					{#if payment.reservation}
-						<div class="mb-3 pb-3 border-b border-border-card">
-							<div class="text-xs text-muted-foreground mb-1">Guest</div>
-							<div class="text-sm font-medium text-foreground">{payment.reservation.guestName}</div>
-							<div class="text-xs text-muted-foreground">{payment.reservation.guestEmail}</div>
-							<div class="text-xs text-muted-foreground mt-1">
-								{payment.reservation.eventTitle}
-							</div>
-						</div>
-					{/if}
-
-					{#if payment.lastError}
-						<div class="mb-3">
-							<div class="text-xs text-muted-foreground">Error</div>
-							<div class="text-sm text-red-600 truncate">{payment.lastError}</div>
-						</div>
-					{/if}
-
-					<div class="flex items-center justify-between pt-3 border-t border-border-card">
-						<div class="text-xs text-muted-foreground">
-							{formatDateTime(payment.createdAt)}
-						</div>
-						<div class="flex items-center gap-2">
-							{#if payment.reservation}
-								<a
-									href="/admin/reservations/{payment.reservation.id}"
-									class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-									title="View Reservation"
-								>
-									<ExternalLink size={16} />
-								</a>
-							{/if}
-							<button
-								type="button"
-								data-asks="retry-webhook"
-								onclick={(event) => askRetry(payment, event.currentTarget)}
-								title="Retry Webhook"
-								class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-							>
-								<RefreshCw size={16} />
-							</button>
-						</div>
-					</div>
-				</div>
+				{#snippet under()}
+					<div class="mb-2 text-sm">{@render meal(payment)}</div>
+					{@render state(payment)}
+				{/snippet}
+				{#snippet stripeId()}<span class="font-mono text-xs font-normal break-all">{payment.stripePaymentIntentId}</span>{/snippet}
+				{#snippet actions()}{@render retry(payment)}{/snippet}
+				<ValuesCard
+					title={payment.reservation?.guestName ?? 'Sans réservation'}
+					href={payment.reservation ? `/admin/reservations/${payment.reservation.id}` : undefined}
+					{under}
+					values={[
+						{ name: 'Montant', value: amount(payment) },
+						{ name: 'Date', value: when(payment) },
+						...(payment.lastError ? [{ name: 'Erreur', value: why(payment), wide: true }] : []),
+						{ name: 'Identifiant Stripe', value: stripeId, wide: true }
+					]}
+					{actions}
+				/>
 			{/each}
 		</div>
 	{/if}

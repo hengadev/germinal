@@ -15,6 +15,7 @@ import {
 	Contact,
 	Gift,
 	Inbox,
+	ListOrdered,
 	Mic,
 	type LucideIcon
 } from '@lucide/svelte';
@@ -48,6 +49,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
 		items: [
 			{ href: '/admin/events', label: 'Événements', icon: Calendar },
 			{ href: '/admin/reservations', label: 'Réservations', icon: Ticket },
+			{ href: '/admin/waitlist', label: 'Liste d’attente', icon: ListOrdered },
 			{ href: '/admin/clients', label: 'Clients', icon: Contact },
 			{ href: '/admin/talents', label: 'Talents', icon: Mic },
 			{ href: '/admin/cartes-cadeaux', label: 'Cartes cadeaux', icon: Gift }
@@ -74,7 +76,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
  * is in the ☰ menu, under the same headings as the sidebar. */
 export const ADMIN_MOBILE_BAR = ['/admin', '/admin/events', '/admin/reservations', '/admin/clients', '/admin/demandes'];
 
+/** Reached from Paramètres, and nowhere in the menu. */
+const FROM_SETTINGS = ['/admin/emails', '/admin/webhooks'];
+
 export function isAdminNavActive(href: string, currentPath: string): boolean {
+	if (href === '/admin/settings' && FROM_SETTINGS.some((page) => currentPath.startsWith(page))) return true;
 	if (href === '/admin') return currentPath === '/admin' || currentPath === '/admin/';
 	return currentPath.startsWith(href);
 }

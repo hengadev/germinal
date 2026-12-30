@@ -1,13 +1,22 @@
 <script lang="ts">
-	import { dateTime, PARIS } from '#lib/utils/french-dates.ts';
-	import { Mail, CheckCircle2, Clock, XCircle, AlertCircle, Search, RotateCcw, Trash2, Eye, Calendar, Send, AlertTriangle } from '@lucide/svelte';
+	import { refreshAll } from '$app/navigation';
+	import { Mail, Pencil, RotateCcw, Ticket, Trash2 } from '@lucide/svelte';
 	import type { PageData } from './$types';
-	import Question from '#lib/components/admin/Question.svelte';
-	import RowAction from '#lib/components/admin/RowAction.svelte';
-	import { holdTab } from '#lib/actions/hold-tab.ts';
-	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import BackLink from '#lib/components/admin/BackLink.svelte';
+	import CorrectAddress, { fieldsOf } from '#lib/components/admin/CorrectAddress.svelte';
 	import ListFilters from '#lib/components/admin/ListFilters.svelte';
+	import NoResult from '#lib/components/admin/NoResult.svelte';
+	import Question from '#lib/components/admin/Question.svelte';
+	import RowActions from '#lib/components/admin/RowActions.svelte';
+	import type { RowActionItem } from '#lib/components/admin/row-actions.ts';
+	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
+	import ValuesCard from '#lib/components/admin/ValuesCard.svelte';
+	import { EMAIL_KINDS, EMAIL_STATES } from '#lib/utils/email-kinds.ts';
+	import { dateTime, PARIS, plain } from '#lib/utils/french-dates.ts';
 	import { listAddress } from '#lib/utils/list-address.svelte.ts';
+	import SeeEmail from './SeeEmail.svelte';
+
+	type Email = PageData['emails'][number];
 
 	let { data }: { data: PageData } = $props();
 
@@ -19,16 +28,66 @@
 	const selectClass =
 		'w-full min-h-11 lg:min-h-0 px-4 py-2.5 border border-border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm';
 
-	// Modal state for viewing email content
-	let viewingEmail = $state<typeof data.emails[0] | null>(null);
-
 	let question = $state<Question>();
+	let correction = $state<CorrectAddress>();
+	let viewer = $state<SeeEmail>();
 
-	const askDelete = (email: typeof data.emails[0], from: EventTarget | null) =>
+	const at = (day: string) => dateTime(day, PARIS);
+	const named = (email: Email) => plain(`${email.name} à ${email.recipient}, ${at(email.createdAt)}`);
+
+	const LOOKS = {
+		sent: 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300',
+		pending: 'bg-yellow-50 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300',
+		sending: 'bg-yellow-50 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300',
+		failed: 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
+		settled: 'bg-muted text-foreground-alt'
+	};
+	const stateOf = (email: Email) => (email.mayHaveLeft ? 'Peut-être parti' : EMAIL_STATES[email.state]);
+
+	/** What became of it, and when. */
+	function when(email: Email): string {
+		const tries = email.tries > 0 ? `${email.tries} essai${email.tries > 1 ? 's' : ''}` : '';
+		const day =
+			email.state === 'sent' ? email.sentAt && `Le ${at(email.sentAt)}` : email.lastAttemptAt && `Dernier essai le ${at(email.lastAttemptAt)}`;
+		return [day, tries].filter(Boolean).join('\u00a0· ');
+	}
+
+	const see = (email: Email, from: HTMLElement) =>
+		viewer?.see({ id: email.id, subject: email.subject, under: `${email.name} · à\u00a0${email.recipient} · ${stateOf(email)}` }, from);
+
+	function askAgain({ again, name }: Email, from: HTMLElement) {
+		if (!again) return;
+		question?.ask(
+			{
+				title: 'Renvoyer cet email ?',
+				text: again.mayHaveLeft
+					? `« ${name} » est peut-être déjà arrivé à ${again.to} : il arriverait alors deux fois.`
+					: `« ${name} » part à ${again.to}.`,
+				confirm: 'Renvoyer',
+				doing: 'Envoi…',
+				says: 'once',
+				plain: true,
+				action: '?/sendEmail',
+				fields: fieldsOf(again),
+				// The row may no longer say what is true.
+				failed: () => void refreshAll()
+			},
+			from
+		);
+	}
+
+	const askDelete = (email: Email, from: HTMLElement) =>
 		question?.ask(
 			{
 				title: 'Supprimer cet email ?',
-				text: `« ${email.subject} », pour ${email.recipient}. S’il n’est pas encore parti, il ne partira pas. Cette suppression est définitive.`,
+				text: [
+					`« ${email.subject} », pour ${email.recipient}.`,
+					email.state === 'pending' && 'Il n’est pas encore parti : il ne partira pas.',
+					email.again && 'Il quitte aussi « Emails non partis », sans être renvoyé.',
+					'Cette suppression est définitive.'
+				]
+					.filter(Boolean)
+					.join(' '),
 				confirm: 'Supprimer l’email',
 				doing: 'Suppression…',
 				action: '?/delete',
@@ -49,58 +108,70 @@
 			from
 		);
 
-	// Get status badge
-	function getStatusBadge(status: string) {
-		switch (status) {
-			case 'sent':
-				return { text: 'Envoyé', class: 'bg-green-50 text-green-700', icon: CheckCircle2 };
-			case 'pending':
-				return { text: 'En attente', class: 'bg-yellow-50 text-yellow-700', icon: Clock };
-			case 'failed':
-				return { text: 'Échoué', class: 'bg-red-50 text-red-700', icon: XCircle };
-			default:
-				return { text: status, class: 'bg-muted text-foreground-alt', icon: null };
+	function actionsOf(email: Email): RowActionItem[] {
+		const { again } = email;
+		const actions: RowActionItem[] = [];
+		if (email.reservation) actions.push({ label: 'Ouvrir la réservation', icon: Ticket, href: email.reservation });
+		if (again) {
+			actions.push({ label: 'Renvoyer', icon: RotateCcw, refused: again.blocked ?? undefined, run: (from) => askAgain(email, from) });
+			if (again.correction) actions.push({ label: 'Corriger l’adresse et renvoyer', icon: Pencil, run: (from) => correction?.ask(again, from) });
 		}
-	}
-
-	// Get type badge
-	function getTypeBadge(type: string) {
-		switch (type) {
-			case 'ticket_confirmation':
-				return { text: 'Confirmation de Billet', class: 'bg-blue-50 text-blue-700', icon: Mail };
-			case 'contact_notification':
-				return { text: 'Notification de Contact', class: 'bg-purple-50 text-purple-700', icon: Send };
-			case 'event_reminder':
-				return { text: 'Rappel d\'Événement', class: 'bg-orange-50 text-orange-700', icon: Calendar };
-			case 'dispute_alert':
-				return { text: 'Alerte Litige', class: 'bg-red-50 text-red-700', icon: AlertTriangle };
-			default:
-				return { text: type, class: 'bg-muted text-foreground-alt', icon: Mail };
-		}
-	}
-
-	// Paris time, whatever the computer.
-	const formatDateTime = (dateString: string | undefined) => (dateString ? dateTime(dateString, PARIS) : '-');
-
-	// View email content
-	function viewEmail(email: typeof data.emails[0]) {
-		viewingEmail = email;
-	}
-
-	// Close modal
-	function closeModal() {
-		viewingEmail = null;
+		actions.push({
+			label: 'Supprimer',
+			said: `Supprimer : ${named(email)}`,
+			icon: Trash2,
+			danger: true,
+			refused: email.state === 'sending' ? 'Il est en cours d’envoi.' : undefined,
+			run: (from) => askDelete(email, from)
+		});
+		return actions;
 	}
 </script>
 
 <svelte:head>
-	<title>File d'Attente Email | Tableau de bord Admin</title>
+	<title>Emails envoyés | Tableau de bord Admin</title>
 </svelte:head>
 
+{#snippet state(email: Email)}
+	<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium {LOOKS[email.state]}">{stateOf(email)}</span>
+{/snippet}
+
+{#snippet more(email: Email)}
+	{#if when(email)}<p class="text-foreground-alt">{when(email)}</p>{/if}
+	{#if email.why}<p class="text-foreground">{email.why}</p>{/if}
+	{#if email.again?.blocked}
+		<p class="text-foreground-alt">{email.again.blocked}</p>
+	{:else if email.state === 'failed' && !email.again}
+		<p class="text-foreground-alt">Ne sert plus</p>
+	{/if}
+{/snippet}
+
+{#snippet address(email: Email)}
+	{email.recipient}
+	{#if email.again?.to && email.again.to.toLowerCase() !== email.recipient.toLowerCase()}
+		<span class="block font-normal text-foreground-alt">Corrigée depuis : {email.again.to}</span>
+	{/if}
+{/snippet}
+
+{#snippet buttons(email: Email, card: boolean)}
+	<button
+		type="button"
+		data-asks="see-email"
+		aria-label="Voir l’email : {named(email)}"
+		onclick={(event) => see(email, event.currentTarget)}
+		class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border-input px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-muted {card ? '' : 'lg:min-h-9'}"
+	>
+		Voir l’email
+	</button>
+	<!-- On a card too: « Voir l’email » is written, and one line of buttons is enough. -->
+	<RowActions name={named(email)} list="emails" actions={actionsOf(email)} />
+{/snippet}
+
 <div class="container mx-auto px-4 py-4 lg:py-12">
+	<BackLink href="/admin/settings" />
 	<div class="mb-4 lg:mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-2">File d'Attente Email</h1>
-		<p class="text-muted-foreground text-sm lg:text-base">Suivi de l’envoi des emails</p>
+		<h1 class="mb-2 text-3xl font-bold lg:text-4xl">Emails envoyés</h1>
+		<p class="text-sm text-foreground-alt lg:text-base">Ce que l’application a écrit aux clients et à l’équipe, et ce que chaque email est devenu.</p>
 	</div>
 
 	<ListFilters
@@ -111,315 +182,112 @@
 	>
 		{#snippet fields(id)}
 			<div class="min-w-0 lg:flex-1">
-				<label for="{id}-status" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Statut</label>
+				<label for="{id}-status" class="mb-1 block text-sm font-medium text-foreground-alt">Statut</label>
 				<select id="{id}-status" value={data.filters.status} onchange={(event) => list.choose({ status: event.currentTarget.value })} class={selectClass}>
-					<option value="">Tous les Statuts</option>
-					<option value="pending">En attente</option>
-					<option value="sent">Envoyé</option>
-					<option value="failed">Échoué</option>
+					<option value="">Tous les statuts</option>
+					{#each Object.entries(EMAIL_STATES) as [value, label] (value)}
+						<option {value}>{label}</option>
+					{/each}
 				</select>
 			</div>
 			<div class="min-w-0 lg:flex-1">
-				<label for="{id}-type" class="block text-sm font-medium text-foreground-alt mb-1">Filtrer par Type</label>
+				<label for="{id}-type" class="mb-1 block text-sm font-medium text-foreground-alt">Type</label>
 				<select id="{id}-type" value={data.filters.type} onchange={(event) => list.choose({ type: event.currentTarget.value })} class={selectClass}>
-					<option value="">Tous les Types</option>
-					<option value="ticket_confirmation">Confirmation de Billet</option>
-					<option value="contact_notification">Notification de Contact</option>
-					<option value="event_reminder">Rappel d'Événement</option>
-					<option value="dispute_alert">Alerte Litige</option>
+					<option value="">Tous les types</option>
+					{#each Object.entries(EMAIL_KINDS) as [value, label] (value)}
+						<option {value}>{label}</option>
+					{/each}
 				</select>
 			</div>
 		{/snippet}
 		{#snippet summary()}
-			<span>Affichage de {data.emails.length} emails</span>
+			<span>
+				{#if data.total > data.emails.length}
+					Les {data.emails.length} derniers emails sur {data.total}
+				{:else}
+					{data.total} email{data.total > 1 ? 's' : ''}
+				{/if}
+			</span>
 		{/snippet}
 	</ListFilters>
 
 	{#if data.emails.length === 0 && filtered}
 		<NoResult onreset={showAll} />
 	{:else if data.emails.length === 0}
-		<div class="bg-background rounded-lg border border-border-card p-12 text-center">
-			<Mail size={48} class="mx-auto mb-4 text-muted-foreground" />
-			<h2 class="text-xl font-semibold text-foreground mb-2">
-				Aucun email trouvé
-			</h2>
-			<p class="text-muted-foreground">Aucun email dans la file d'attente</p>
+		<div class="rounded-lg border border-border-card bg-background p-12 text-center">
+			<Mail size={48} class="mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
+			<h2 class="text-xl font-semibold text-foreground">Aucun email pour le moment</h2>
 		</div>
 	{:else}
-		<!-- Table view for desktop -->
-		<div class="bg-background rounded-lg border border-border-card overflow-hidden hidden lg:block">
-			<table class="w-full">
-				<thead class="bg-muted border-b border-border-card">
-					<tr>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Type
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Destinataire
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Sujet
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Statut
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Tentatives
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Créé
-						</th>
-						<th class="px-6 py-4 text-left text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Envoyé
-						</th>
-						<th class="px-6 py-4 text-right text-xs font-semibold text-foreground-alt uppercase tracking-wider">
-							Actions
-						</th>
+		<SlidingBox label="Emails" class="hidden rounded-lg border border-border-card bg-background lg:block">
+			<table class="w-full text-sm">
+				<thead class="border-b border-border-card bg-muted">
+					<tr class="text-left text-xs font-semibold tracking-wider text-foreground-alt uppercase">
+						<th class="px-3 py-3 xl:px-4">Email</th>
+						<th class="px-3 py-3 xl:px-4">Pour</th>
+						<th class="px-3 py-3 xl:px-4">Statut</th>
+						<th class="w-px px-3 py-3 xl:px-4"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-border-card">
 					{#each data.emails as email (email.id)}
-						{@const statusBadge = getStatusBadge(email.status)}
-						{@const typeBadge = getTypeBadge(email.type)}
-						<tr class="hover:bg-muted transition-colors">
-							<td class="px-6 py-4">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {typeBadge.class} rounded-full">
-									{typeBadge.text}
-								</span>
+						<tr class="align-top">
+							<td class="max-w-64 min-w-36 px-3 py-3 break-words xl:px-4">
+								<p class="font-semibold text-foreground">{email.name}</p>
+								<p class="text-foreground-alt">{email.subject}</p>
 							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground">{email.recipient}</div>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground truncate max-w-xs" title={email.subject}>
-									{email.subject}
+							<td class="max-w-48 px-3 py-3 break-words text-foreground xl:max-w-64 xl:px-4">{@render address(email)}</td>
+							<td class="min-w-40 px-3 py-3 xl:px-4">
+								{@render state(email)}
+								<div class="mt-1 space-y-1">
+									{@render more(email)}
+									<p class="text-foreground-alt">Écrit le {at(email.createdAt)}</p>
 								</div>
 							</td>
-							<td class="px-6 py-4">
-								<span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium {statusBadge.class} rounded-full">
-									{#if statusBadge.icon}
-										<svelte:component this={statusBadge.icon} size={12} />
-									{/if}
-									{statusBadge.text}
-								</span>
-								{#if email.lastError}
-									<div class="text-xs text-red-600 mt-1 truncate max-w-xs" title={email.lastError}>
-										{email.lastError}
-									</div>
-								{/if}
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground">
-									{email.attempts} / {email.maxAttempts}
-								</div>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground-alt">
-									{formatDateTime(email.createdAt)}
-								</div>
-							</td>
-							<td class="px-6 py-4">
-								<div class="text-sm text-foreground-alt">
-									{formatDateTime(email.sentAt)}
-								</div>
-							</td>
-							<td class="px-6 py-4">
-								<div class="flex items-center justify-end gap-2">
-									<button
-										onclick={() => viewEmail(email)}
-										class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-										title="View Content"
-									>
-										<Eye size={18} />
-									</button>
-									{#if email.status === 'failed'}
-										<RowAction
-											action="?/retry"
-											fields={{ emailId: email.id }}
-											says="once"
-											doing="Envoi…"
-											iconOnly
-											title="Retry"
-											class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-										>
-											<RotateCcw size={18} />
-										</RowAction>
-									{/if}
-									<button
-										type="button"
-										data-asks="delete-email"
-										onclick={(event) => askDelete(email, event.currentTarget)}
-										title="Delete"
-										class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-									>
-										<Trash2 size={18} />
-									</button>
-								</div>
+							<td class="px-3 py-3 xl:px-4">
+								<div class="flex items-center justify-end gap-1">{@render buttons(email, false)}</div>
 							</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</SlidingBox>
 
-		<!-- Card view for mobile -->
-		<div class="lg:hidden space-y-4">
+		<div class="space-y-3 lg:hidden">
 			{#each data.emails as email (email.id)}
-				{@const statusBadge = getStatusBadge(email.status)}
-				{@const typeBadge = getTypeBadge(email.type)}
-				<div class="bg-background rounded-lg border border-border-card p-4">
-					<div class="flex items-start justify-between mb-3">
-						<div>
-							<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {typeBadge.class} rounded-full">
-								{typeBadge.text}
-							</span>
-						</div>
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium {statusBadge.class} rounded-full">
-							{#if statusBadge.icon}
-								<svelte:component this={statusBadge.icon} size={10} />
-							{/if}
-							{statusBadge.text}
-						</span>
-					</div>
-
-					<div class="space-y-2 mb-3">
-						<div>
-							<div class="text-xs text-muted-foreground">Destinataire</div>
-							<div class="text-sm font-medium text-foreground">{email.recipient}</div>
-						</div>
-						<div>
-							<div class="text-xs text-muted-foreground">Sujet</div>
-							<div class="text-sm text-foreground truncate">{email.subject}</div>
-						</div>
-						<div>
-							<div class="text-xs text-muted-foreground">Tentatives</div>
-							<div class="text-sm text-foreground">{email.attempts} / {email.maxAttempts}</div>
-						</div>
-						{#if email.lastError}
-							<div>
-								<div class="text-xs text-muted-foreground">Erreur</div>
-								<div class="text-sm text-red-600 truncate">{email.lastError}</div>
-							</div>
-						{/if}
-					</div>
-
-					<div class="flex items-center justify-between pt-3 border-t border-border-card">
-						<div class="text-xs text-muted-foreground">
-							{formatDateTime(email.createdAt)}
-						</div>
-						<div class="flex items-center gap-2">
-							<button
-								onclick={() => viewEmail(email)}
-								class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-								title="View Content"
-							>
-								<Eye size={16} />
-							</button>
-							{#if email.status === 'failed'}
-								<RowAction
-									action="?/retry"
-									fields={{ emailId: email.id }}
-									says="once"
-									doing="Envoi…"
-									iconOnly
-									title="Retry"
-									class="p-2 text-foreground-alt hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-								>
-									<RotateCcw size={16} />
-								</RowAction>
-							{/if}
-							<button
-								type="button"
-								data-asks="delete-email"
-								onclick={(event) => askDelete(email, event.currentTarget)}
-								title="Delete"
-								class="p-2 text-foreground-alt hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-							>
-								<Trash2 size={16} />
-							</button>
-						</div>
-					</div>
-				</div>
+				{#snippet under()}
+					<p class="mb-2 text-sm break-words text-foreground-alt">{email.subject}</p>
+					{@render state(email)}
+					<div class="mt-1 space-y-1 text-sm">{@render more(email)}</div>
+				{/snippet}
+				{#snippet to()}{@render address(email)}{/snippet}
+				{#snippet actions()}{@render buttons(email, true)}{/snippet}
+				<ValuesCard
+					title={email.name}
+					{under}
+					values={[
+						{ name: 'Pour', value: to, wide: true },
+						{ name: 'Écrit le', value: at(email.createdAt), wide: true }
+					]}
+					{actions}
+				/>
 			{/each}
 		</div>
-	{/if}
 
-	<!-- Bulk Actions -->
-	{#if data.emails.length > 0}
-		<div class="mt-6 bg-background rounded-lg border border-border-card p-4">
-			<h2 class="text-sm font-semibold text-foreground mb-3">Actions Groupées</h2>
+		<div class="mt-6">
 			<button
 				type="button"
+				data-asks="delete-old-emails"
 				onclick={(event) => askDeleteOld(event.currentTarget)}
-				class="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-50 transition-colors font-medium text-sm inline-flex items-center gap-2"
+				class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-input px-4 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
 			>
-				<Trash2 size={16} />
-				Supprimer les Anciens Emails Envoyés (30+ jours)
+				<Trash2 size={16} aria-hidden="true" />
+				Supprimer les emails envoyés il y a plus de 30 jours
 			</button>
 		</div>
 	{/if}
 </div>
 
 <Question bind:this={question} />
-
-<!-- Email Content Modal -->
-{#if viewingEmail}
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50" onclick={closeModal}>
-		<div
-			class="bg-background rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden outline-none"
-			onclick={(e) => e.stopPropagation()}
-			{@attach holdTab}
-			{@attach (node: HTMLElement) => node.focus()}
-			role="dialog"
-			aria-modal="true"
-			aria-label="Contenu de l'Email"
-			tabindex="-1"
-		>
-			<div class="flex items-center justify-between p-6 border-b border-border-card">
-				<h2 class="text-xl font-semibold text-foreground">Contenu de l'Email</h2>
-				<button
-					onclick={closeModal}
-					class="p-2 text-foreground-alt hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-				>
-					<XCircle size={24} />
-				</button>
-			</div>
-			<div class="p-6 overflow-y-auto max-h-[calc(90vh-100px)]">
-				<div class="space-y-4">
-					<div>
-						<div class="text-sm font-medium text-foreground-alt">Type</div>
-						<div class="text-foreground">{viewingEmail.type}</div>
-					</div>
-					<div>
-						<div class="text-sm font-medium text-foreground-alt">Destinataire</div>
-						<div class="text-foreground">{viewingEmail.recipient}</div>
-					</div>
-					<div>
-						<div class="text-sm font-medium text-foreground-alt">Sujet</div>
-						<div class="text-foreground">{viewingEmail.subject}</div>
-					</div>
-					<div>
-						<div class="text-sm font-medium text-foreground-alt">Statut</div>
-						<div class="text-foreground capitalize">{viewingEmail.status}</div>
-					</div>
-					{#if viewingEmail.lastError}
-						<div>
-							<div class="text-sm font-medium text-foreground-alt">Dernière Erreur</div>
-							<div class="text-red-600">{viewingEmail.lastError}</div>
-						</div>
-					{/if}
-					<div>
-						<div class="text-sm font-medium text-foreground-alt mb-2">Aperçu HTML</div>
-						<div class="bg-muted rounded-lg p-4 border border-border-card">
-							<iframe class="w-full h-64 border-0" title="Aperçu de l’email" tabindex="-1" srcdoc={viewingEmail.htmlBody}></iframe>
-						</div>
-					</div>
-					<div>
-						<div class="text-sm font-medium text-foreground-alt mb-2">Contenu Texte</div>
-						<pre class="bg-foreground text-muted-foreground rounded-lg p-4 overflow-x-auto text-sm">{viewingEmail.textBody}</pre>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
-{/if}
+<CorrectAddress bind:this={correction} />
+<SeeEmail bind:this={viewer} />

@@ -23,7 +23,7 @@ describe('the card of an alert of À traiter', () => {
 	};
 
 	it('says the Guest, the amount, the Event, the date and the reason, and opens the Reservation', () => {
-		render(ToDo, { data: { alerts: [alert] } as never });
+		render(ToDo, { data: { alerts: [alert], emails: [] } as never });
 		const card = screen.getByRole('article', { name: LONG });
 		expect(within(card).getByRole('heading', { level: 3 })).toHaveTextContent(LONG);
 		expect(pairs(card)).toEqual([

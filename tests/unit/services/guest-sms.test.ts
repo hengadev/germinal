@@ -260,12 +260,14 @@ describe('sendWaitlistNotificationSMS', () => {
 			event: { id: 'e1', ...event },
 			sessionStartTime: startTime,
 			timeZone,
+			kind: 'dinner',
+			free: 1,
 		});
-		expect(sentMessage()).toBe(`Germinal : bonjour Alice Martin, des places se libèrent. Elles ne sont pas gardées, réservez vite.
-Places are available again, book soon.
+		expect(sentMessage()).toBe(`Germinal : bonjour Alice Martin. Une place s'est libérée. Elle est au premier qui réserve.
+A place is free. First to book gets it.
 
 La Grande Nuit
-lundi 1 juin à 19:00
+Diner, lundi 1 juin à 19:00
 
 http://localhost:5173/events/e1`);
 	});

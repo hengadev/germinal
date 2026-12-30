@@ -21,6 +21,9 @@
 
 	let creating = $state(false);
 
+	const emailsToHandle = $derived(data.moneyAlerts?.emails ?? 0);
+	const reservationsToHandle = $derived((data.moneyAlerts?.total ?? 0) - emailsToHandle);
+
 	function timeAgo(dateStr: string): string {
 		const diff = Date.now() - new Date(dateStr).getTime();
 		const minutes = Math.floor(diff / 60000);
@@ -66,14 +69,19 @@
 						<AlertTriangle size={18} class="shrink-0 text-red-700 dark:text-red-400" />
 						<p class="text-sm font-medium text-foreground">
 							{#if data.moneyAlerts}
-								{data.moneyAlerts.total}
-								{data.moneyAlerts.total > 1 ? 'réservations à traiter' : 'réservation à traiter'}
-								— dont {Object.entries(data.moneyAlerts.byKind)
-									.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
-									.map(([k, n]) => alertKindLabels[k](n ?? 0))
-									.join(', ')}
+								{#if reservationsToHandle > 0}
+									{reservationsToHandle}
+									{reservationsToHandle > 1 ? 'réservations à traiter' : 'réservation à traiter'}
+									— dont {Object.entries(data.moneyAlerts.byKind)
+										.filter(([k, n]) => (n ?? 0) > 0 && alertKindLabels[k])
+										.map(([k, n]) => alertKindLabels[k](n ?? 0))
+										.join(', ')}{emailsToHandle > 0 ? ' ; ' : ''}
+								{/if}
+								{#if emailsToHandle > 0}
+									{emailsToHandle} {emailsToHandle > 1 ? 'emails non partis' : 'email non parti'}
+								{/if}
 							{:else}
-								Impossible de vérifier les réservations à traiter.
+								Impossible de vérifier ce qu’il y a à traiter.
 							{/if}
 						</p>
 					</div>

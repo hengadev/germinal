@@ -6,6 +6,7 @@
  * go with the data they come from. A line may be years old: whatever its `metadata` lacks
  * is left out of the sentence, never shown as « undefined ».
  */
+import { emailKindFr } from './email-kinds.ts';
 import { formatCurrency } from './currency.ts';
 import { VISIBILITY_LABELS, type Visibility } from './event-access.ts';
 import { hourOf, PARIS, shortDate } from './french-dates.ts';
@@ -104,6 +105,9 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'reservation.change_extras': 'reservations',
 	'reservation.details_corrected': 'reservations',
 	'reservation.ticket_sent': 'reservations',
+	'email.sent_again': 'reservations',
+	'email.settled': 'reservations',
+	'email.deleted': 'reservations',
 	'reservation.invite': 'reservations',
 	'reservation.remove': 'reservations',
 	'guest.notes.update': 'reservations',
@@ -114,6 +118,7 @@ export const TYPE_OF_ACTION: Record<string, JournalType> = {
 	'reservation.refund_given_otherwise': 'argent',
 	'reservation.refund_dropped': 'argent',
 	'reservation.refunded_by_stripe': 'argent',
+	'payment.read_again': 'argent',
 	'reservation.balance_settled': 'argent',
 	'reservation.balance_settled_undo': 'argent',
 	'reservation.balance_gift_card_redeemed': 'argent',
@@ -293,6 +298,8 @@ const labelled = (label: string, subject: Subject, more = ''): Part[] => [
 
 const CORRECTED: Record<string, string> = { name: 'nom', email: 'email', phone: 'téléphone', allergy: 'allergies' };
 const WAYS: Record<string, string> = { email: 'email', sms: 'SMS' };
+/** What Stripe's answer did of a payment that an Admin asked about again. */
+const READ_AGAIN: Record<string, string> = { refunded: 'remboursé, il est arrivé trop tard', noted: 'noté comme reçu' };
 const DEMANDE_STATUS: Record<string, string> = {
 	new: 'Nouvelle',
 	discussing: 'En discussion',
@@ -366,6 +373,8 @@ function aboutReservation(line: JournalLine, names: JournalNames): Part[] | null
 			const ways = texts(meta.ways).flatMap((way) => (WAYS[way] ? [WAYS[way]] : []));
 			return noted(subject, `billet renvoyé${ways.length ? ` par ${ways.join(' et ')}` : ''}`);
 		}
+		case 'payment.read_again':
+			return noted(subject, `paiement relu chez Stripe : ${READ_AGAIN[text(meta.outcome) ?? ''] ?? 'réservation confirmée'}`);
 		case 'reservation.invite':
 			return labelled('Nouvelle invitation (offerte)', subject, more(amount(meta.quantity) > 0 && people(amount(meta.quantity))));
 		case 'comp.create':
@@ -727,6 +736,17 @@ function aboutTheRest(line: JournalLine, names: JournalNames): Part[] | null {
 			const changes = [from && to && from !== to ? `${from} → ${to}` : null, note].filter(Boolean);
 			return [demande(), { text: ` : ${changes.join(', ') || 'note modifiée'}` }];
 		}
+		case 'email.sent_again':
+		case 'email.settled': {
+			const done =
+				line.action === 'email.settled'
+					? 'retiré de la liste des emails non partis, sans être renvoyé'
+					: `renvoyé${meta.corrected === true ? ' à une adresse corrigée' : ''}`;
+			const about = text(meta.reservationId) ? [{ text: ' · ' }, subjectOf(line, names).part] : [];
+			return [{ text: `Email « ${emailKindFr(meta.kind)} » ${done}` }, ...about];
+		}
+		case 'email.deleted':
+			return [{ text: `Email « ${emailKindFr(meta.kind)} » supprimé de la liste des emails` }];
 		case 'settings.update':
 			return [{ text: setting(line) }];
 		case 'staff_role.create':

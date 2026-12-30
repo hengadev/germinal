@@ -422,12 +422,17 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			totals: { ...eventAttendance.totals, noShows }
 		};
 
+		// Who waits for one of its Seatings, said next to it.
+		const { waitedAmong } = await import('#lib/server/services/waitlist-lines.ts');
+		const waited = await waitedAmong(sessionIds);
+
 		// The Event's money, per currency (issue 057).
 		const money = await getEventMoney(id);
 
 		return {
 			event,
 			attendance,
+			waited,
 			over,
 			money,
 			promoCodes,

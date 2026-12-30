@@ -19,6 +19,7 @@
 		saved = '',
 		refusal,
 		ondone,
+		onrefused,
 		onlyRead = false,
 		...button
 	}: {
@@ -32,6 +33,8 @@
 		saved?: string;
 		refusal?: string;
 		ondone?: () => void;
+		/** The server refused: the row may no longer say what is true. */
+		onrefused?: () => void;
 		/** The page has words of its own for its `form`: it is read again without it. */
 		onlyRead?: boolean;
 		iconOnly?: boolean;
@@ -53,6 +56,9 @@
 			toast.success(told, message ?? (typeof success === 'string' ? success : saved));
 			ondone?.();
 			return !onlyRead;
+		},
+		failed: (_problem, answer) => {
+			if (answer) onrefused?.();
 		},
 		after: () => (onlyRead ? refreshAll() : undefined)
 	});

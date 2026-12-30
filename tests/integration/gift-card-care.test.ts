@@ -313,7 +313,7 @@ describe('sending the card again', () => {
 
 	it('keeps the old address and writes nothing in the Journal when the email does not leave', async () => {
 		const held = await card();
-		brevo.send.mockRejectedValue(new Error('Brevo answered 401: unauthorized'));
+		brevo.send.mockRejectedValue(Object.assign(new Error('Brevo answered 401: unauthorized'), { status: 401 }));
 		expect(await svc.resendGiftCardEmail(held.id, 'autre@example.com', ACTOR)).toEqual({
 			ok: false,
 			error: 'L’email n’est pas parti.'
@@ -324,6 +324,13 @@ describe('sending the card again', () => {
 		expect((await emails()).map((row) => row.status)).toEqual(['failed']);
 		expect(log.error).toHaveBeenCalled();
 		expect(JSON.stringify(log.error.mock.calls)).not.toContain(held.code);
+
+		// Without an answer, nobody knows.
+		brevo.send.mockRejectedValue(new Error('Brevo unreachable: The operation was aborted due to timeout'));
+		expect(await svc.resendGiftCardEmail(held.id, 'autre@example.com', ACTOR)).toEqual({
+			ok: false,
+			error: 'Le service d’envoi n’a pas répondu : l’email est peut-être parti.'
+		});
 	});
 
 	it('refuses a bad address, a cancelled card and an expired one, saying why', async () => {

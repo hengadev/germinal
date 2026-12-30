@@ -1,19 +1,18 @@
-import { formatSeatingDateTime } from '#lib/utils/event-time.ts';
 import { db } from '../db';
 import { logger } from '#lib/server/logger.ts';
 import { incrementWaitlistSignup } from '../metrics';
-import { waitlist, eventSessions, events } from '../db/schema';
-import { eq, and, gt, sql, inArray } from 'drizzle-orm';
-import { getSessionById } from './event-sessions';
-import { queueEmail } from '../jobs/process-email-queue';
-import { env } from '../env';
-import { escapeHtml } from '#lib/utils/html.ts';
-import { seatingTitle } from '#lib/utils/seating-title.ts';
-import { formatCurrency } from '#lib/utils/currency.ts';
-import { loadSeatingAccess } from './event-access';
+import { waitlist, eventDays, eventServices, eventSessions, events } from '../db/schema';
+import { eq, and, asc, count, gt, sql, inArray } from 'drizzle-orm';
+import { queueEmail, sendEmailNow } from '../jobs/process-email-queue';
+import { mayHaveLeft } from '../may-have-left';
+import { loadSeatingAccess, toAccessEvent, toAccessSeating } from './event-access';
+import { waitlistEmail, type WaitlistSeating } from './waitlist-message';
+import { markTold, waitsAgain } from './waitlist-told';
 import { ANONYMOUS, waitlistAccess, type WaitlistRefusal } from '#lib/utils/event-access.ts';
 import { bookingClosesAt, DEFAULT_BOOKING_WINDOW } from '#lib/utils/booking-window.ts';
 import { nameColumns } from '#lib/utils/person-name.ts';
+import { resolveSeatingPrice } from '#lib/utils/seating-price.ts';
+import { whoFits } from '#lib/utils/waitlist-words.ts';
 
 /** A waitlist entry's name columns: first and last name, and the full name
  * the previous app version still reads (waitlist.name). */
@@ -124,222 +123,199 @@ export async function expireClosedWaitlistEntries(now: Date = new Date()): Promi
 	return { expired: expired.length };
 }
 
-/**
- * Notify waitlist entries when capacity becomes available
- * Called after reservations are cancelled or expire
- */
-export async function notifyWaitlist(sessionId: string, availableCapacity: number) {
-	// Nobody is invited to book a Seating Event access would refuse.
-	if (!(await waitlistDecision(sessionId)).allowed) {
-		return { notified: 0 };
-	}
+type Entry = typeof waitlist.$inferSelect;
 
-	// Get unnotified, non-expired waitlist entries
-	const entries = await db.query.waitlist.findMany({
-		where: and(
-			eq(waitlist.eventSessionId, sessionId),
-			eq(waitlist.notified, false),
-			gt(waitlist.expiresAt, new Date())
-		),
-		orderBy: [waitlist.createdAt], // First come, first served
-		with: {
-			eventSession: true,
-		},
-	});
+/** Whoever is in the line of a Seating: not told, and their request still runs. */
+const waits = (now = new Date()) => and(eq(waitlist.notified, false), gt(waitlist.expiresAt, now));
 
-	let remaining = availableCapacity;
-	const toNotify: typeof entries = [];
+/** The order of the line. Two requests of the same instant keep one order. */
+const FIRST_COME = [asc(waitlist.createdAt), asc(waitlist.id)];
 
-	for (const entry of entries) {
-		if (remaining >= entry.quantity) {
-			toNotify.push(entry);
-			remaining -= entry.quantity;
-		}
-		if (remaining === 0) break;
-	}
-
-	if (toNotify.length === 0) {
-		return { notified: 0 };
-	}
-
-	const session = await getSessionById(sessionId);
-
-	// Send notification emails and track successful notifications
-	let notifiedCount = 0;
-	for (const entry of toNotify) {
-		try {
-			// Use optimistic locking: only update if still not notified
-			// This prevents race conditions when multiple reservations expire simultaneously
-			const [updated] = await db.update(waitlist)
-				.set({
-					notified: true,
-					notifiedAt: new Date(),
-				})
-				.where(and(
-					eq(waitlist.id, entry.id),
-					eq(waitlist.notified, false) // Only update if still false
-				))
-				.returning();
-
-			// Only send notification if we successfully marked it as notified
-			if (updated) {
-				await sendWaitlistNotification(entry, session);
-				notifiedCount++;
-			}
-		} catch (error) {
-			logger.error({ err: error, waitlistEntryId: entry.id }, 'Failed to notify waitlist entry');
-		}
-	}
-
-	return { notified: notifiedCount };
-}
-
-/** A Seating with its Event's id and Time Zone (ADR 0006: times on the Event's clock). */
-type SessionWithEvent = typeof eventSessions.$inferSelect & {
-	event: { id: string; timeZone: string; titleEn: string | null; titleFr: string | null };
+/** A Seating as the Waitlist needs it. */
+export type SeatingWaitedFor = WaitlistSeating & {
+	id: string;
+	titleEn: string | null;
+	titleFr: string | null;
+	totalCapacity: number | null;
+	/** The places that a booking can still take: one held by a payment under way is not. Null without a limit. */
+	free: number | null;
+	/** Why nobody can be told of it now, as Event access decides (issue 030). */
+	refusal: WaitlistRefusal | null;
 };
 
-/** Unit price from the Seating's Service (issue 022); null when not set. */
-type UnitPrice = { amount: number; currency: string } | null;
+/** The Seatings of these ids, with what decides on telling whoever waits for them. */
+export async function seatingsWaitedFor(ids: string[]): Promise<SeatingWaitedFor[]> {
+	if (ids.length === 0) return [];
+	const rows = await db
+		.select({ seating: eventSessions, event: events, kind: eventServices.kind, servicePriceAmount: eventServices.priceAmount })
+		.from(eventSessions)
+		.innerJoin(eventServices, eq(eventSessions.serviceId, eventServices.id))
+		.innerJoin(eventDays, eq(eventServices.dayId, eventDays.id))
+		.innerJoin(events, eq(eventDays.eventId, events.id))
+		.where(inArray(eventSessions.id, ids));
 
-function formatUnitPrice(price: UnitPrice): string {
-	return price ? formatCurrency(price.amount, price.currency) : 'Price to be announced';
+	const now = new Date();
+	return rows.map(({ seating, event, kind, servicePriceAmount }: typeof rows[number]): SeatingWaitedFor => {
+		const price = resolveSeatingPrice({
+			servicePriceAmount,
+			eventCurrency: event.currency,
+			legacyPriceAmount: seating.legacyPriceAmount,
+			legacyCurrency: seating.legacyCurrency,
+		});
+		const access = toAccessSeating(seating, price);
+		const decision = waitlistAccess({ event: toAccessEvent(event), seating: access, viewer: ANONYMOUS, now });
+		return {
+			id: seating.id,
+			titleEn: seating.titleEn,
+			titleFr: seating.titleFr,
+			event: { id: event.id, timeZone: event.timeZone, titleEn: event.titleEn, titleFr: event.titleFr },
+			kind,
+			startTime: seating.startTime,
+			price,
+			totalCapacity: seating.totalCapacity,
+			free: seating.availableCapacity === null ? null : Math.max(0, seating.availableCapacity),
+			refusal: decision.allowed ? null : decision.reason,
+		};
+	});
+}
+
+/** How many requests wait for each of these Seatings; none for a Seating that nobody waits for. */
+export async function countWaiting(seatingIds: string[]): Promise<Map<string, number>> {
+	if (seatingIds.length === 0) return new Map();
+	const rows: { seatingId: string; waiting: number }[] = await db
+		.select({ seatingId: waitlist.eventSessionId, waiting: count() })
+		.from(waitlist)
+		.where(and(inArray(waitlist.eventSessionId, seatingIds), waits()))
+		.groupBy(waitlist.eventSessionId);
+	return new Map(rows.map((row) => [row.seatingId, row.waiting]));
 }
 
 /**
- * Generate waitlist notification email
+ * What became of the message to one person. `queued`: an email of the queue, which says later
+ * what became of it (`settleWaitlistEmail`). `unknown`: no answer came, it may have left.
  */
-function generateWaitlistTextTemplate(entry: typeof waitlist.$inferSelect, session: SessionWithEvent, price: UnitPrice): string {
-	return `
-Good news, ${entry.name}!
+type Outcome = 'left' | 'queued' | 'unknown' | 'refused';
 
-Tickets are now available for:
+/**
+ * Write to someone who is already marked « on its way », then note what became of it. By text for
+ * who asked for it; by email when no text can reach them, since they all gave an address.
+ */
+async function tell(entry: Entry, seating: SeatingWaitedFor, atOnce: boolean): Promise<Outcome> {
+	const outcomes: Outcome[] = [];
+	const byEmail = async (): Promise<Outcome> => {
+		try {
+			const email = waitlistEmail(entry, seating);
+			// Refused in the end, this email must not put back in the line someone a text may have reached.
+			if (outcomes.includes('unknown')) email.metadata = { ...email.metadata, textMayHaveLeft: true };
+			await (atOnce ? sendEmailNow(email) : queueEmail(email));
+			return atOnce ? 'left' : 'queued';
+		} catch (err) {
+			logger.error({ err, waitlistEntryId: entry.id }, '[Waitlist] Failed to send an email');
+			return atOnce && mayHaveLeft(err) ? 'unknown' : 'refused';
+		}
+	};
+	const byText = async (phone: string): Promise<Outcome> => {
+		try {
+			const { sendWaitlistNotificationSMS } = await import('./sms');
+			const left = await sendWaitlistNotificationSMS({
+				phone,
+				name: entry.name,
+				event: seating.event,
+				kind: seating.kind,
+				sessionStartTime: seating.startTime,
+				timeZone: seating.event.timeZone,
+				free: seating.free,
+			});
+			return left ? 'left' : 'refused';
+		} catch (err) {
+			logger.error({ err, waitlistEntryId: entry.id }, '[Waitlist] Failed to send a text');
+			return mayHaveLeft(err) ? 'unknown' : 'refused';
+		}
+	};
 
-${seatingTitle(session, 'en', { timeZone: session.event.timeZone })}
-${formatSeatingDateTime(session.startTime, session.event.timeZone, 'en')}
-${formatUnitPrice(price)} per ticket
+	if (entry.phone && entry.notificationPreference !== 'email') outcomes.push(await byText(entry.phone));
+	if (entry.notificationPreference !== 'sms' || !outcomes.length || outcomes[0] === 'refused') outcomes.push(await byEmail());
+	const outcome = (['left', 'queued', 'unknown'] as const).find((one) => outcomes.includes(one)) ?? 'refused';
 
-You requested ${entry.quantity} ticket(s). Please book soon as availability is limited.
-
-Book now: ${env.PUBLIC_URL}/events/${session.event.id}
-
-This link is valid for 24 hours.
-  `.trim();
-}
-
-function generateWaitlistHtmlTemplate(entry: typeof waitlist.$inferSelect, session: SessionWithEvent, price: UnitPrice): string {
-	return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tickets Available!</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background-color: #f8f9fa; border-radius: 8px; padding: 24px; margin-bottom: 24px;">
-    <h2 style="margin: 0 0 8px 0; color: #1a1a1a; font-size: 24px;">🎉 Good news!</h2>
-    <p style="margin: 0; color: #6c757d; font-size: 14px;">Tickets are now available</p>
-  </div>
-
-  <div style="background-color: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Hi ${escapeHtml(entry.name)},</p>
-    <p style="margin: 0 0 16px 0; font-size: 16px;">Tickets for <strong>${escapeHtml(seatingTitle(session, 'en', { timeZone: session.event.timeZone }))}</strong> are now available!</p>
-
-    <h3 style="margin: 24px 0 12px 0; color: #495057; font-size: 16px; font-weight: 600;">Event Details</h3>
-    <table style="width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 8px 0; color: #212529;"><strong>${escapeHtml(seatingTitle(session, 'en', { timeZone: session.event.timeZone }))}</strong></td>
-      </tr>
-      <tr>
-        <td style="padding: 8px 0; color: #6c757d;">
-          ${formatSeatingDateTime(session.startTime, session.event.timeZone, 'en')}
-        </td>
-      </tr>
-      <tr>
-        <td style="padding: 8px 0; color: #6c757d;">
-          ${formatUnitPrice(price)} per ticket
-        </td>
-      </tr>
-    </table>
-
-    <p style="margin: 24px 0 16px 0; font-size: 14px;">
-      You requested <strong>${entry.quantity} ticket(s)</strong>. Please book soon as availability is limited.
-    </p>
-
-    <div style="margin-top: 24px; text-align: center;">
-      <a href="${env.PUBLIC_URL}/events/${session.event.id}"
-         style="display: inline-block; background-color: #007bff; color: white; text-decoration: none; padding: 12px 32px; border-radius: 6px; font-weight: 600;">
-        Book Your Tickets
-      </a>
-    </div>
-
-    <p style="margin: 24px 0 0 0; font-size: 14px; color: #6c757d; text-align: center;">
-      This link is valid for 24 hours.
-    </p>
-  </div>
-
-  <div style="border-top: 1px solid #e9ecef; padding-top: 16px;">
-    <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">
-      This is an automated notification from Germinal.
-    </p>
-  </div>
-</body>
-</html>
-  `.trim();
+	try {
+		if (outcome === 'left') await markTold(entry.id);
+		if (outcome === 'refused') await waitsAgain(entry.id);
+	} catch (err) {
+		// They stay « on its way »: better one person not told than one told twice.
+		logger.error({ err, waitlistEntryId: entry.id }, '[Waitlist] Failed to note what became of a message');
+	}
+	return outcome;
 }
 
 /**
- * Send waitlist notification email
+ * Choose among whoever waits for a Seating, and mark them « on its way » before anything leaves:
+ * two Admins, or two bookings cancelled at once, wait for each other here and never take the
+ * same person.
  */
-async function sendWaitlistNotificationEmail(
-	entry: typeof waitlist.$inferSelect & { eventSession: typeof eventSessions.$inferSelect },
-	session: SessionWithEvent
-) {
-	const { getSeatingPrice } = await import('./service-pricing');
-	const price = await getSeatingPrice(db, session.id);
-	const textBody = generateWaitlistTextTemplate(entry, session, price);
-	const htmlBody = generateWaitlistHtmlTemplate(entry, session, price);
-
-	await queueEmail({
-		type: 'contact_notification',
-		recipient: entry.email,
-		subject: `Tickets Available for ${seatingTitle(session, 'en', { timeZone: session.event.timeZone })}`,
-		textBody,
-		htmlBody,
-		metadata: {
-			waitlistEntryId: entry.id,
-			sessionId: session.id,
-		},
+async function take(seatingId: string, choose: (waiting: Entry[]) => Entry[]): Promise<Entry[]> {
+	return db.transaction(async (tx: typeof db) => {
+		const waiting = await tx
+			.select()
+			.from(waitlist)
+			.where(and(eq(waitlist.eventSessionId, seatingId), waits()))
+			.orderBy(...FIRST_COME)
+			.for('update');
+		const chosen = choose(waiting);
+		if (chosen.length > 0) {
+			await tx.update(waitlist).set({ notified: true, notifiedAt: null }).where(inArray(waitlist.id, chosen.map((entry) => entry.id)));
+		}
+		return chosen;
 	});
 }
 
 /**
- * Send waitlist notification (both email and SMS based on preference)
+ * Tell the first in line that places are free again. Called after a Reservation is cancelled or
+ * expires, with the places it gave back: of these, only those that are really free are offered.
  */
-export async function sendWaitlistNotification(
-	entry: typeof waitlist.$inferSelect & { eventSession: typeof eventSessions.$inferSelect },
-	session: SessionWithEvent
-) {
-	// Send email if user prefers email or both
-	if (entry.notificationPreference !== 'sms') {
-		await sendWaitlistNotificationEmail(entry, session);
-	}
+export async function notifyWaitlist(sessionId: string, availableCapacity: number) {
+	const [seating] = await seatingsWaitedFor([sessionId]);
+	// Nobody is invited to book a Seating Event access would refuse.
+	if (!seating || seating.refusal) return { notified: 0 };
 
-	// Send SMS if user prefers SMS or both, and has a phone number
-	if (entry.phone && entry.notificationPreference !== 'email') {
-		try {
-			const { sendWaitlistNotificationSMS } = await import('./sms');
-			await sendWaitlistNotificationSMS({
-				phone: entry.phone,
-				name: entry.name,
-				event: session.event,
-				sessionStartTime: session.startTime,
-				timeZone: session.event.timeZone,
-			});
-		} catch (error) {
-			logger.error({ err: error }, 'Failed to send waitlist notification SMS');
-			// Don't throw - email might have been sent
-		}
-	}
+	const offered = Math.min(availableCapacity, seating.free ?? Infinity);
+	const entries = await take(sessionId, (waiting) => whoFits(waiting, offered));
+	const outcomes = await Promise.all(entries.map((entry) => tell(entry, seating, false)));
+	return { notified: outcomes.filter((outcome) => outcome === 'left' || outcome === 'queued').length };
+}
+
+/** What an Admin's click did, by name: the page says it. */
+export type Telling =
+	| { refusal: WaitlistRefusal | 'gone' | 'no-room' }
+	| { refusal?: undefined; told: string[]; unknown: string[]; refused: string[] };
+
+async function tellAtOnce(entries: Entry[], seating: SeatingWaitedFor): Promise<Telling> {
+	const outcomes = await Promise.all(entries.map((entry) => tell(entry, seating, true)));
+	const those = (outcome: Outcome) => entries.filter((_, i) => outcomes[i] === outcome).map((entry) => entry.name);
+	return { told: those('left'), unknown: those('unknown'), refused: those('refused') };
+}
+
+/**
+ * « Prévenir les prochains »: `named` are those the question named. Whoever was told meanwhile, or
+ * no longer fits, is left out, and nobody comes in their place without having been named.
+ */
+export async function tellNext(seatingId: string, named: string[]): Promise<Telling> {
+	const [seating] = await seatingsWaitedFor([seatingId]);
+	if (!seating) return { refusal: 'gone' };
+	if (seating.refusal) return { refusal: seating.refusal };
+	if (seating.free === 0) return { refusal: 'no-room' };
+
+	const entries = await take(seatingId, (waiting) => whoFits(waiting, seating.free).filter(({ id }) => named.includes(id)));
+	return entries.length > 0 ? tellAtOnce(entries, seating) : { refusal: 'gone' };
+}
+
+/** Write to one person of the list. `evenFull`: an Admin was told that there is no room for them, and said yes. */
+export async function tellOne(entryId: string, { evenFull = false } = {}): Promise<Telling> {
+	const entry = await db.query.waitlist.findFirst({ where: eq(waitlist.id, entryId) });
+	const [seating] = entry ? await seatingsWaitedFor([entry.eventSessionId]) : [];
+	if (!entry || !seating) return { refusal: 'gone' };
+	if (seating.refusal) return { refusal: seating.refusal };
+	if (!evenFull && whoFits([entry], seating.free).length === 0) return { refusal: 'no-room' };
+
+	const entries = await take(entry.eventSessionId, (waiting) => waiting.filter(({ id }) => id === entryId));
+	return entries.length > 0 ? tellAtOnce(entries, seating) : { refusal: 'gone' };
 }

@@ -7,6 +7,8 @@ import { formatCurrency } from '#lib/utils/currency.ts';
 import { LINK_LASTS } from '#lib/utils/password-links.ts';
 import { refundArrival } from '#lib/utils/deposit-refund.ts';
 import { textablePhone } from '#lib/utils/phone.ts';
+import { freedWords, mealName } from '#lib/utils/waitlist-words.ts';
+import type { ServiceKind } from '#lib/utils/event-time.ts';
 import type { RefundedReservationState } from '#lib/types/reservations.ts';
 import type { NotifiedEvent } from './staff-notifications';
 
@@ -220,26 +222,32 @@ Your ticket: ${ticketUrl}`
 }
 
 /**
- * Send waitlist notification SMS. In both languages: the Waitlist does not
- * keep the one the Guest was reading.
+ * Tell a Guest of the Waitlist. In both languages: the Waitlist does not keep
+ * the one the Guest was reading. False when no text could leave.
  */
 export async function sendWaitlistNotificationSMS(options: {
 	phone: string;
 	name: string;
 	event: { id: string; titleEn?: string | null; titleFr?: string | null };
+	/** The meal: « Dîner » or « Déjeuner ». */
+	kind: ServiceKind;
 	sessionStartTime: Date;
 	/** The Event's Time Zone. */
 	timeZone: string;
-}): Promise<void> {
-	await sendText(
+	/** Places free as it leaves: what the text says of them is true. Null without a limit. */
+	free: number | null;
+}): Promise<boolean> {
+	const { event, sessionStartTime: start, timeZone } = options;
+	const words = freedWords(options.free);
+	return sendText(
 		options.phone,
-		`Germinal : bonjour ${options.name}, des places se libèrent. Elles ne sont pas gardées, réservez vite.
-Places are available again, book soon.
+		`Germinal : bonjour ${options.name}. ${words.fr}
+${words.en}
 
-${eventTitleOf(options.event, 'fr')}
-${dateAndTime(options.sessionStartTime, options.timeZone, 'fr')}
+${eventTitleOf(event, 'fr')}
+${mealName(options.kind, 'fr')}, ${dateAndTime(start, timeZone, 'fr')}
 
-${env.PUBLIC_URL}/events/${options.event.id}`
+${env.PUBLIC_URL}/events/${event.id}`
 	);
 }
 

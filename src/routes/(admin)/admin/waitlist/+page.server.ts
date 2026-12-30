@@ -2,268 +2,134 @@ import { env } from '#lib/server/env.ts';
 import { fail } from '@sveltejs/kit';
 import { requireAdmin } from '#lib/server/auth-guards.ts';
 import type { PageServerLoad, Actions } from './$types';
-import { adminSeatingTitle, hasOwnTitle } from '#lib/utils/seating-title.ts';
-import { adminEventTitle } from '#lib/utils/event-text.ts';
+import type { Telling } from '#lib/server/services/waitlist.ts';
 import { oneOf } from '#lib/utils/one-of.ts';
+import { plain } from '#lib/utils/french-dates.ts';
+import { namesFr, REFUSAL_FR, type WaitingLine } from '#lib/utils/waitlist-line.ts';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	requireAdmin(locals);
+	const status = oneOf(url.searchParams.get('notified'), ['pending', 'notified']);
 	if (env.USE_MOCK_DATA) {
-		// Mock mode - return empty array
-		return {
-			waitlistEntries: [],
-			sessions: [],
-			filters: { session: '', notified: '' }
-		};
+		return { lines: [] as WaitingLine[], seatings: [], filters: { session: '', notified: status } };
 	}
 
-	// Database mode - use actual database
-	const { db } = await import('#lib/server/db/index.ts');
-	const { waitlist, eventSessions } = await import('#lib/server/db/schema.ts');
-	const { desc, eq, and, isNull } = await import('drizzle-orm');
-
-	// Get all sessions for filter dropdown
-	const allSessions = await db.query.eventSessions.findMany({
-		orderBy: [desc(eventSessions.startTime)],
-		columns: {
-			id: true,
-			titleEn: true,
-			titleFr: true,
-			startTime: true
-		},
-		with: {
-			event: {
-				columns: {
-					titleEn: true,
-					titleFr: true,
-					timeZone: true
-				}
-			}
-		}
-	});
+	const { waitingLines } = await import('#lib/server/services/waitlist-lines.ts');
+	const asked = url.searchParams.get('session') ?? '';
+	const all = await waitingLines(UUID.test(asked) ? asked : undefined);
 
 	// A Seating that is gone, or a value written by hand, is not a filter.
-	const sessionFilter = oneOf(url.searchParams.get('session'), allSessions.map((s: typeof allSessions[number]) => s.id));
-	const notifiedFilter = oneOf(url.searchParams.get('notified'), ['pending', 'notified']);
-
-	// Build query conditions
-	const conditions = [];
-
-	if (sessionFilter) {
-		conditions.push(eq(waitlist.eventSessionId, sessionFilter));
-	}
-
-	if (notifiedFilter) {
-		conditions.push(eq(waitlist.notified, notifiedFilter === 'notified'));
-	}
-
-	const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-	const allEntries = await db.query.waitlist.findMany({
-		where: whereClause,
-		orderBy: [desc(waitlist.createdAt)],
-		with: {
-			eventSession: {
-				columns: {
-					id: true,
-					titleEn: true,
-					titleFr: true,
-					startTime: true,
-					eventId: true
-				},
-				with: {
-					event: {
-						columns: {
-							id: true,
-							titleEn: true,
-							titleFr: true,
-							timeZone: true
-						}
-					}
-				}
-			}
-		}
+	const session = oneOf(asked, all.map((line) => line.id));
+	const kept = (line: WaitingLine) => ({
+		...line,
+		people: line.people.filter(({ state }) => !status || (status === 'pending' ? state === 'waits' : state === 'told' || state === 'sending'))
 	});
 
 	return {
-		waitlistEntries: allEntries.map((entry: typeof allEntries[number]) => ({
-			id: entry.id,
-			name: entry.name,
-			email: entry.email,
-			phone: entry.phone,
-			quantity: entry.quantity,
-			notificationPreference: entry.notificationPreference,
-			notified: entry.notified,
-			notifiedAt: entry.notifiedAt?.toISOString(),
-			expiresAt: entry.expiresAt.toISOString(),
-			createdAt: entry.createdAt.toISOString(),
-			session: {
-				id: entry.eventSession.id,
-				title: adminSeatingTitle(entry.eventSession, { timeZone: entry.eventSession.event.timeZone }),
-				titled: hasOwnTitle(entry.eventSession),
-				startTime: entry.eventSession.startTime.toISOString(),
-				timeZone: entry.eventSession.event.timeZone,
-				eventTitle: adminEventTitle(entry.eventSession.event),
-				eventId: entry.eventSession.eventId
-			}
-		})),
-		sessions: allSessions.map((s: typeof allSessions[number]) => ({
-			id: s.id,
-			title: `${adminEventTitle(s.event)} — ${adminSeatingTitle(s, { timeZone: s.event.timeZone })}`,
-			startTime: s.startTime.toISOString()
-		})),
-		filters: {
-			session: sessionFilter,
-			notified: notifiedFilter
-		}
+		lines: all
+			.filter((line) => !session || line.id === session)
+			.map(kept)
+			.filter((line) => line.people.length > 0),
+		seatings: all.map((line) => ({ id: line.id, title: plain(`${line.event} · ${line.day} · ${line.meal}`) })),
+		filters: { session, notified: status }
 	};
 };
 
+const entryIds = async (request: Request) =>
+	(await request.formData()).getAll('entryIds').map(String).filter((id) => UUID.test(id));
+
+const these = (names: string[], one: string, several: string) => (names.length > 1 ? several : one);
+
+/** Whom the message did not reach, or may not have reached, and what becomes of them. */
+function missed({ unknown, refused }: { unknown: string[]; refused: string[] }): string {
+	return [
+		refused.length &&
+			`Le message n’est pas parti pour ${namesFr(refused)}. ${these(refused, 'Cette personne attend toujours.', 'Ces personnes attendent toujours.')}`,
+		unknown.length &&
+			`Pas de réponse pour ${namesFr(unknown)} : le message est peut-être parti. ${these(unknown, 'Cette personne ne sera pas prévenue une deuxième fois.', 'Ces personnes ne seront pas prévenues une deuxième fois.')}`
+	]
+		.filter(Boolean)
+		.join(' ');
+}
+
+/** What an Admin reads of what their click did. */
+function answer(telling: Telling, gone: string) {
+	if (telling.refusal === 'gone') return fail(409, { error: gone });
+	if (telling.refusal === 'no-room') {
+		return fail(409, { error: 'Il n’y a plus assez de places libres : personne n’a été prévenu.' });
+	}
+	if (telling.refusal) return fail(409, { error: REFUSAL_FR[telling.refusal] });
+
+	const { told } = telling;
+	if (told.length === 0) return fail(502, { error: missed(telling) });
+	return {
+		success: true,
+		message: told.length > 1 ? `${told.length} personnes prévenues` : '1 personne prévenue',
+		missed: missed(telling)
+	};
+}
+
 export const actions: Actions = {
-	notify: async ({ request, locals }) => {
+	/** « Prévenir les prochains »: those the question named. */
+	notifyNext: async ({ request, locals }) => {
 		requireAdmin(locals);
-		if (env.USE_MOCK_DATA) {
-			return { success: true, message: 'Waitlist entries notified (mock)' };
-		}
-
 		const formData = await request.formData();
-		const entryIds = formData.getAll('entryIds') as string[];
+		const session = String(formData.get('session') ?? '');
+		const named = formData.getAll('entryIds').map(String).filter((id) => UUID.test(id));
+		if (!UUID.test(session) || named.length === 0) return fail(400, { error: 'Personne n’est choisi.' });
 
-		if (!entryIds || entryIds.length === 0) {
-			return fail(400, { error: 'No entries selected' });
-		}
-
-		try {
-			const { db } = await import('#lib/server/db/index.ts');
-			const { waitlist } = await import('#lib/server/db/schema.ts');
-			const { inArray, eq, and } = await import('drizzle-orm');
-
-			// Get entries with their sessions
-			const entries = await db.query.waitlist.findMany({
-				where: inArray(waitlist.id, entryIds),
-				with: {
-					eventSession: {
-						with: {
-							event: true
-						}
-					}
-				}
-			});
-
-			// Group by session and notify
-			const notifications: Record<string, number> = {};
-
-			for (const entry of entries) {
-				if (entry.notified) continue; // Skip already notified
-
-				// Mark as notified (optimistic locking)
-				const [updated] = await db.update(waitlist)
-					.set({
-						notified: true,
-						notifiedAt: new Date()
-					})
-					.where(and(
-						eq(waitlist.id, entry.id),
-						eq(waitlist.notified, false)
-					))
-					.returning();
-
-				if (updated) {
-					const sessionId = entry.eventSessionId;
-					notifications[sessionId] = (notifications[sessionId] || 0) + 1;
-
-					// Send notification
-					const { sendWaitlistNotification } = await import('#lib/server/services/waitlist.ts');
-					await sendWaitlistNotification(entry, entry.eventSession);
-				}
-			}
-
-			const totalNotified = Object.values(notifications).reduce((a, b) => a + b, 0);
-			return { success: true, message: `${totalNotified} waitlist entries notified successfully` };
-		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to notify waitlist' });
-		}
+		const { tellNext } = await import('#lib/server/services/waitlist.ts');
+		return answer(await tellNext(session, named), 'Personne n’a été prévenu : la liste a changé entre-temps.');
 	},
 
+	/** One person of the list. */
+	notify: async ({ request, locals }) => {
+		requireAdmin(locals);
+		const formData = await request.formData();
+		const id = String(formData.get('entryId') ?? '');
+		if (!UUID.test(id)) return fail(400, { error: 'Personne n’est choisi.' });
+
+		const { tellOne } = await import('#lib/server/services/waitlist.ts');
+		const telling = await tellOne(id, { evenFull: formData.get('evenFull') === 'yes' });
+		return answer(telling, 'Cette personne n’attend plus : elle a été prévenue ou retirée entre-temps.');
+	},
+
+	/** Told in another way, by phone for example. */
 	markNotified: async ({ request, locals }) => {
 		requireAdmin(locals);
-		if (env.USE_MOCK_DATA) {
-			return { success: true, message: 'Entries marked as notified (mock)' };
-		}
+		const ids = await entryIds(request);
+		if (ids.length === 0) return fail(400, { error: 'Personne n’est choisi.' });
 
-		const formData = await request.formData();
-		const entryIds = formData.getAll('entryIds') as string[];
-
-		if (!entryIds || entryIds.length === 0) {
-			return fail(400, { error: 'No entries selected' });
-		}
-
-		try {
-			const { db } = await import('#lib/server/db/index.ts');
-			const { waitlist } = await import('#lib/server/db/schema.ts');
-			const { inArray } = await import('drizzle-orm');
-
-			await db.update(waitlist)
-				.set({
-					notified: true,
-					notifiedAt: new Date()
-				})
-				.where(inArray(waitlist.id, entryIds));
-
-			return { success: true, message: 'Entries marked as notified' };
-		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to mark entries' });
-		}
+		const { db } = await import('#lib/server/db/index.ts');
+		const { waitlist } = await import('#lib/server/db/schema.ts');
+		const { and, inArray, isNull } = await import('drizzle-orm');
+		// The date of whoever was told already stays.
+		await db.update(waitlist)
+			.set({ notified: true, notifiedAt: new Date() })
+			.where(and(inArray(waitlist.id, ids), isNull(waitlist.notifiedAt)));
+		return { success: true, message: 'Marquée comme prévenue' };
 	},
 
 	delete: async ({ request, locals }) => {
 		requireAdmin(locals);
-		if (env.USE_MOCK_DATA) {
-			return { success: true, message: 'Entries deleted (mock)' };
-		}
+		const ids = await entryIds(request);
+		if (ids.length === 0) return fail(400, { error: 'Personne n’est choisi.' });
 
-		const formData = await request.formData();
-		const entryIds = formData.getAll('entryIds') as string[];
-
-		if (!entryIds || entryIds.length === 0) {
-			return fail(400, { error: 'No entries selected' });
-		}
-
-		try {
-			const { db } = await import('#lib/server/db/index.ts');
-			const { waitlist } = await import('#lib/server/db/schema.ts');
-			const { inArray } = await import('drizzle-orm');
-
-			await db.delete(waitlist)
-				.where(inArray(waitlist.id, entryIds));
-
-			return { success: true, message: 'Entries deleted successfully' };
-		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to delete entries' });
-		}
+		const { db } = await import('#lib/server/db/index.ts');
+		const { waitlist } = await import('#lib/server/db/schema.ts');
+		const { inArray } = await import('drizzle-orm');
+		await db.delete(waitlist).where(inArray(waitlist.id, ids));
+		return { success: true, message: 'Demande supprimée' };
 	},
 
 	deleteExpired: async ({ locals }) => {
 		requireAdmin(locals);
-		if (env.USE_MOCK_DATA) {
-			return { success: true, message: 'Expired entries deleted (mock)' };
-		}
-
-		try {
-			const { db } = await import('#lib/server/db/index.ts');
-			const { waitlist } = await import('#lib/server/db/schema.ts');
-			const { and, lt, eq } = await import('drizzle-orm');
-
-			// Delete expired entries that are already notified
-			const result = await db.delete(waitlist)
-				.where(and(
-					eq(waitlist.notified, true),
-					lt(waitlist.expiresAt, new Date())
-				));
-
-			return { success: true, message: 'Expired entries deleted' };
-		} catch (err) {
-			return fail(400, { error: err instanceof Error ? err.message : 'Failed to delete expired entries' });
-		}
+		const { db } = await import('#lib/server/db/index.ts');
+		const { waitlist } = await import('#lib/server/db/schema.ts');
+		const { and, lt, eq } = await import('drizzle-orm');
+		await db.delete(waitlist).where(and(eq(waitlist.notified, true), lt(waitlist.expiresAt, new Date())));
+		return { success: true, message: 'Demandes supprimées' };
 	},
 };

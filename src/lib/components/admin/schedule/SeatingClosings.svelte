@@ -1,7 +1,8 @@
 <script lang="ts">
-	// Under the times of a meal: which are closed to bookings, « Rouvrir », and « Fermer aux
-	// réservations » once the Days are named (or there is only one).
+	// Under the times of a meal: who waits for them, which are closed to bookings, « Rouvrir »,
+	// and « Fermer aux réservations » once the Days are named (or there is only one).
 	import SendButton from '#lib/components/admin/SendButton.svelte';
+	import WaitingLink from '#lib/components/admin/WaitingLink.svelte';
 	import { plain } from '#lib/utils/french-dates.ts';
 	import { frClock, frDay, type Kind } from './programme.svelte';
 	import { closedSentence, getSeatingClosing } from './seating-closing.svelte.ts';
@@ -15,7 +16,7 @@
 	const scope = $derived(dates.length || (closing?.days().length ?? 0));
 	// Across a whole programme there would be a button for every Day.
 	const offers = $derived(dates.length > 0 || scope === 1);
-	const shown = $derived(rows.filter((row) => row.closedAt || (offers && !row.ended)));
+	const shown = $derived(rows.filter((row) => row.closedAt || row.waiting > 0 || (offers && !row.ended)));
 
 	const BUTTON =
 		'min-h-11 lg:min-h-9 px-3 py-1.5 text-sm font-medium rounded-lg border border-border-input hover:bg-muted cursor-pointer';
@@ -32,7 +33,10 @@
 						<span class="block text-foreground-alt">{closedSentence(row.closedAt, row.closedBy)}</span>
 					{/if}
 				</p>
-				{#if closing}
+				{#if row.waiting > 0}
+					<span class="text-sm"><WaitingLink seatingId={row.id} waiting={row.waiting} /></span>
+				{/if}
+				{#if closing && (row.closedAt || (offers && !row.ended))}
 					{@const form = row.closedAt ? 'reopen' : 'close'}
 					<SendButton
 						form={closing.forms[form].id}

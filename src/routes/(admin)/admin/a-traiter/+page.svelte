@@ -2,6 +2,7 @@
 	import { dateTime } from '#lib/utils/french-dates.ts';
 	import { AlertTriangle, CircleAlert } from '@lucide/svelte';
 	import type { PageData } from './$types';
+	import FailedEmails from './FailedEmails.svelte';
 	import GivenOtherwise from '#lib/components/admin/GivenOtherwise.svelte';
 	import RefusedClosed from '#lib/components/admin/RefusedClosed.svelte';
 	import SlidingBox from '#lib/components/admin/SlidingBox.svelte';
@@ -99,16 +100,16 @@
 {/snippet}
 
 <svelte:head>
-	<title>À traiter | Germinal Admin</title>
+	<title>À traiter : argent et emails | Germinal Admin</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8 lg:py-12">
 	<div class="mb-8">
-		<h1 class="text-3xl lg:text-4xl font-bold mb-1">À traiter</h1>
-		<p class="text-muted-foreground">Réservations dont l'argent attend une décision</p>
+		<h1 class="text-3xl lg:text-4xl font-bold mb-1">À traiter : argent et emails</h1>
+		<p class="text-muted-foreground">Les réservations dont l’argent attend une décision, et les emails qui ne sont pas partis</p>
 	</div>
 
-	{#if data.alerts.length === 0}
+	{#if data.alerts.length === 0 && data.emails.length === 0}
 		<div class="bg-background rounded-lg border border-border-card p-8 text-center">
 			<p class="text-muted-foreground">Rien à traiter.</p>
 		</div>
@@ -120,9 +121,9 @@
 					<div class="mb-3">
 						<h2 class="text-lg font-semibold text-foreground flex items-center gap-2">
 							{#if group.kind === 'refund_failed' || group.kind === 'gift_card_lost' || group.kind === 'dispute_open'}
-								<AlertTriangle size={17} class="text-red-600" />
+								<AlertTriangle size={17} class="shrink-0 text-red-700 dark:text-red-300" />
 							{:else}
-								<CircleAlert size={17} class="text-amber-500" />
+								<CircleAlert size={17} class="shrink-0 text-amber-700 dark:text-amber-300" />
 							{/if}
 							{group.title}
 							<span class="text-sm font-normal text-muted-foreground">({alerts.length})</span>
@@ -143,7 +144,7 @@
 							</thead>
 							<tbody>
 								{#each alerts as alert (alert.reservationId)}
-									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-400' : ''}">
+									<tr class="border-b border-border-card last:border-b-0 {alert.kind === 'refund_failed' ? 'text-red-700 dark:text-red-300' : ''}">
 										<td class="px-4 py-3 font-semibold whitespace-nowrap">
 											{formatCurrency(alert.amount, alert.currency, 'fr-FR')}
 										</td>
@@ -199,9 +200,11 @@
 
 		<!-- Safety net for kinds the page doesn't describe yet (later issues). -->
 		{#each data.alerts.filter((alert) => !knownKinds.has(alert.kind)) as alert (alert.reservationId)}
-			<p class="text-sm text-muted-foreground">
+			<p class="text-sm text-foreground-alt">
 				<a href={alert.href} class="underline">{alert.guestName}</a> — {alert.detail}
 			</p>
 		{/each}
 	{/if}
+	<!-- Outside the condition: a question that closes gives its answer after the last row has gone. -->
+	<FailedEmails emails={data.emails} button={BUTTON} />
 </div>

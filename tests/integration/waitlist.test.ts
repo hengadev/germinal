@@ -17,10 +17,11 @@ const testDb = getTestDatabase();
 // ---------------------------------------------------------------------------
 
 const queueEmailMock = vi.fn().mockResolvedValue(undefined);
-const sendWaitlistNotificationSMSMock = vi.fn().mockResolvedValue(undefined);
+const sendWaitlistNotificationSMSMock = vi.fn().mockResolvedValue(true);
 
 vi.mock('../../src/lib/server/jobs/process-email-queue', () => ({
 	queueEmail: queueEmailMock,
+	sendEmailNow: vi.fn(),
 }));
 
 vi.mock('../../src/lib/server/services/sms', () => ({
@@ -236,7 +237,7 @@ describe('notifyWaitlist', () => {
 
 	it('no entries — returns { notified: 0 } without sending anything', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		const { notifyWaitlist } = await import('../../src/lib/server/services/waitlist');
 		const result = await notifyWaitlist(session.id, 5);
@@ -247,7 +248,7 @@ describe('notifyWaitlist', () => {
 
 	it('happy path — notifies entries that fit within available capacity', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'a@example.com', { quantity: 2 });
 		await seedWaitlistEntry(session.id, 'b@example.com', { quantity: 1 });
@@ -266,7 +267,8 @@ describe('notifyWaitlist', () => {
 			.from(waitlist)
 			.where(eq(waitlist.email, 'a@example.com'));
 		expect(entryA.notified).toBe(true);
-		expect(entryA.notifiedAt).toBeInstanceOf(Date);
+		// Their email is in the queue: the date comes once it has left.
+		expect(entryA.notifiedAt).toBeNull();
 
 		const [entryB] = await testDb
 			.select()
@@ -284,7 +286,7 @@ describe('notifyWaitlist', () => {
 
 	it('first-come-first-served — earlier entries get priority', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		// Insert in order; first entry gets the single available slot
 		const past = new Date(Date.now() - 10_000);
@@ -309,7 +311,7 @@ describe('notifyWaitlist', () => {
 
 	it('already notified — skips entries that were already notified', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'alreadydone@example.com', {
 			notified: true,
@@ -327,7 +329,7 @@ describe('notifyWaitlist', () => {
 
 	it('expired entries — skips entries whose expiresAt is in the past', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'expired@example.com', {
 			expiresAt: new Date(Date.now() - 1000),
@@ -351,7 +353,7 @@ describe('notifyWaitlist', () => {
 
 	it('sms preference — sends SMS instead of email', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'smsonly@example.com', {
 			phone: '+33612345678',
@@ -369,12 +371,37 @@ describe('notifyWaitlist', () => {
 			event: expect.objectContaining({ id: event.id, titleFr: 'Événement Test Liste', titleEn: 'Waitlist Test Event' }),
 			sessionStartTime: session.startTime,
 			timeZone: event.timeZone,
+			kind: 'dinner',
+			free: 10,
 		});
+		expect((await testDb.select().from(waitlist))[0].notifiedAt).toBeInstanceOf(Date);
+	});
+
+	it('offers no more places than are free, whatever a cancellation gave back', async () => {
+		const event = await seedEvent();
+		const full = await seedSession(event.id, { availableCapacity: 0 });
+		await seedWaitlistEntry(full.id, 'a@example.com');
+
+		const { notifyWaitlist } = await import('../../src/lib/server/services/waitlist');
+		expect(await notifyWaitlist(full.id, 2)).toEqual({ notified: 0 });
+		expect(queueEmailMock).not.toHaveBeenCalled();
+	});
+
+	it('tells one person each when two bookings are cancelled at once', async () => {
+		const event = await seedEvent();
+		const session = await seedSession(event.id, { availableCapacity: 2 });
+		await seedWaitlistEntry(session.id, 'a@example.com');
+		await seedWaitlistEntry(session.id, 'b@example.com');
+
+		const { notifyWaitlist } = await import('../../src/lib/server/services/waitlist');
+		await Promise.all([notifyWaitlist(session.id, 1), notifyWaitlist(session.id, 1)]);
+
+		expect(queueEmailMock.mock.calls.map(([email]) => email.recipient).sort()).toEqual(['a@example.com', 'b@example.com']);
 	});
 
 	it('both preference — sends email and SMS when phone is provided', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'both@example.com', {
 			phone: '+33612345678',
@@ -390,7 +417,7 @@ describe('notifyWaitlist', () => {
 
 	it('idempotency — second call does not double-notify the same entry', async () => {
 		const event = await seedEvent();
-		const session = await seedSession(event.id);
+		const session = await seedSession(event.id, { availableCapacity: 10 });
 
 		await seedWaitlistEntry(session.id, 'idempotent@example.com', { quantity: 1 });
 

@@ -10,15 +10,15 @@ import type { ActionResult } from '$app/forms';
 import EmailsPage from '../../src/routes/(admin)/admin/emails/+page.svelte';
 import StaffTab from '../../src/routes/(admin)/admin/team/StaffTab.svelte';
 import { accept, answerWith, received, refuse, update } from './app-forms.ts';
+import { sentEmail, sentEmails } from './sent-email.ts';
 import WithToasts from './WithToasts.svelte';
 import { toastsShown } from './toasts.ts';
 
-const email = (id: string) => ({ id, type: 'ticket_confirmation', recipient: `${id}@example.com`, subject: `Billet ${id}`, status: 'sent', attempts: 1, maxAttempts: 3, createdAt: '2026-10-01T10:00:00Z' });
-const emails = (...ids: string[]) => ({ data: { emails: ids.map(email), filters: { status: '', type: '' } } });
+const emails = (...ids: string[]) => sentEmails(...ids.map((id) => sentEmail(id)));
 const open = (...ids: string[]) => render(WithToasts, { component: EmailsPage, ...emails(...ids) });
 
 /** The buttons of the table: the cards of a phone are drawn too. */
-const rows = () => within(screen.getByRole('table')).getAllByTitle('Delete');
+const rows = () => within(screen.getByRole('table')).getAllByRole('button', { name: /^Supprimer : / });
 const asked = () => within(screen.getByRole('dialog'));
 const press = (name: string) => fireEvent.click(asked().getByRole('button', { name }));
 const closed = () => expect(screen.queryByRole('dialog')).toBeNull();

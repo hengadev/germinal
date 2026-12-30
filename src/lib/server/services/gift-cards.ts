@@ -7,6 +7,7 @@
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { giftCardLedger, giftCards, reservations, users } from '../db/schema';
+import { mayHaveLeft, PERHAPS_LEFT_FR } from '../may-have-left';
 import { recordAuditLog, recordAuditLogIn } from './audit-log';
 import { logger } from '#lib/server/logger.ts';
 import { env } from '#lib/server/env.ts';
@@ -474,7 +475,7 @@ export async function resendGiftCardEmail(
 				{ reason: err instanceof Error ? err.message : String(err), giftCardId: card.id },
 				'Failed to send a gift card email again'
 			);
-			return { ok: false, error: 'L’email n’est pas parti.' };
+			return { ok: false, error: mayHaveLeft(err) ? PERHAPS_LEFT_FR : 'L’email n’est pas parti.' };
 		}
 
 		const changed = address !== holder.email;

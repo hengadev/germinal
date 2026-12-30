@@ -5,6 +5,9 @@ import { env, isBrevoConfigured } from '../env';
 import { emailLogger } from '../logger';
 import { getCachedSiteSettings } from '../services/site-settings';
 import { sendBrevoEmail } from '../services/brevo';
+import { settleWaitlistEmail } from '../services/waitlist-told';
+import { mayHaveLeft } from '../may-have-left';
+import type { EmailKind } from '#lib/utils/email-kinds.ts';
 
 /**
  * Calculate the next retry time based on exponential backoff
@@ -40,6 +43,12 @@ async function handToBrevo(
 		textContent: email.textBody,
 		htmlContent: email.htmlBody,
 	});
+}
+
+/** Hands an email that the queue keeps to Brevo, now, and throws when it is not taken. The caller
+ * has marked it as its own before, and notes what became of it. */
+export async function sendKeptEmail(email: Parameters<typeof handToBrevo>[1]): Promise<void> {
+	await handToBrevo(await senderEmail(), email);
 }
 
 /**
@@ -92,6 +101,7 @@ export async function processEmailQueue() {
 					lastAttemptAt: new Date(),
 				})
 				.where(eq(emailQueue.id, email.id));
+			await settleWaitlistEmail(email.metadata, 'left');
 
 			emailLogger.info({ emailId: email.id, type: email.type, recipient: email.recipient }, '[Email Queue] Email sent successfully');
 			sentCount++;
@@ -110,6 +120,7 @@ export async function processEmailQueue() {
 				.where(eq(emailQueue.id, email.id));
 
 			const isFinalFailure = newStatus === 'failed';
+			if (isFinalFailure) await settleWaitlistEmail(email.metadata, mayHaveLeft(error) ? 'unknown' : 'refused');
 			emailLogger.error({
 				emailId: email.id,
 				type: email.type,
@@ -129,7 +140,7 @@ export async function processEmailQueue() {
  * Queue an email for sending (with automatic retry)
  */
 export async function queueEmail(data: {
-	type: 'ticket_confirmation' | 'contact_notification' | 'event_reminder' | 'admin_invite' | 'staff_invite' | 'staff_password_reset' | 'admin_password_reset' | 'account_address_changed' | 'dispute_alert' | 'reservation_cancelled' | 'reservation_modified' | 'reservation_refunded' | 'staff_assignment' | 'task_assignment' | 'thank_you' | 'newsletter_confirmation' | 'gift_card' | 'gift_card_receipt';
+	type: EmailKind;
 	recipient: string;
 	subject: string;
 	textBody: string;

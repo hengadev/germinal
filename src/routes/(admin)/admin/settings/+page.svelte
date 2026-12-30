@@ -1,6 +1,6 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
-    import { Image, Video, Mail, AlertTriangle, Gift, Loader2 } from '@lucide/svelte';
+    import { Image, Video, Mail, AlertTriangle, ChevronRight, CreditCard, Gift, Loader2 } from '@lucide/svelte';
     import { tick } from 'svelte';
     import { getToastContext } from '#lib/components/toast/state.svelte.ts';
     import RowAction from '#lib/components/admin/RowAction.svelte';
@@ -17,6 +17,12 @@
     import type { PageData } from './$types';
 
     let { data }: { data: PageData } = $props();
+
+    /** Two pages that are not in the menu. */
+    const FOLLOW_UP = [
+        { href: '/admin/emails', label: 'Emails envoyés', text: 'Chaque email de l’application, ce qu’il est devenu et ce qu’il dit.', icon: Mail },
+        { href: '/admin/webhooks', label: 'Journal technique des paiements', text: 'Les paiements pour lesquels Stripe n’a pas encore répondu.', icon: CreditCard }
+    ];
 
     const toast = getToastContext();
 
@@ -405,6 +411,24 @@
                     </div>
                 </form>
             </div>
+
+            <section aria-labelledby="follow-up" class="bg-background rounded-lg border border-border-card p-6">
+                <h2 id="follow-up" class="font-semibold">Suivi technique</h2>
+                <ul class="mt-2 divide-y divide-border-card">
+                    {#each FOLLOW_UP as { href, label, text, icon: Icon } (href)}
+                        <li>
+                            <a {href} class="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted">
+                                <Icon size={20} class="shrink-0 text-foreground-alt" aria-hidden="true" />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-medium text-foreground">{label}</span>
+                                    <span class="block text-xs text-foreground-alt">{text}</span>
+                                </span>
+                                <ChevronRight size={16} class="shrink-0 text-foreground-alt" aria-hidden="true" />
+                            </a>
+                        </li>
+                    {/each}
+                </ul>
+            </section>
         </div>
     </div>
 </div>
