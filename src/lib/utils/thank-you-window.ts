@@ -8,7 +8,8 @@
  * Guests. All instants are wall-clock times on the Event's clock, DST
  * included.
  */
-import { wallClockToInstant } from './event-time';
+import { dayOf, wallClockToInstant } from './event-time';
+import { formatDay } from './french-dates';
 
 /** Hour, on the Event's clock, from which the morning's Thank-yous go out. */
 export const THANK_YOU_SEND_HOUR = 10;
@@ -46,4 +47,42 @@ export function isInThankYouSendWindow(day: string, timeZone: string, now: Date)
 	const instant = now.getTime();
 	const { start, end } = thankYouSendWindow(day, timeZone);
 	return instant >= start.getTime() && instant < end.getTime();
+}
+
+export interface ThankYouLeaveLine {
+	/** The window of the last Day is over: the Thank-you can no longer go out. */
+	late: boolean;
+	text: string;
+}
+
+/**
+ * What the « Après l’événement » tab says about when the Thank-you leaves,
+ * for Days `days` (`YYYY-MM-DD`) on the Event's clock. Null without a Day,
+ * and while the last Day's window is open (nothing is left to say).
+ */
+export function thankYouLeaveLine(
+	days: readonly string[],
+	timeZone: string,
+	now: Date
+): ThankYouLeaveLine | null {
+	if (days.length === 0) return null;
+	const sorted = [...days].sort();
+	const last = sorted[sorted.length - 1];
+	const month = { day: 'numeric', month: 'long' } as const;
+
+	if (now.getTime() >= thankYouSendWindow(last, timeZone).end.getTime()) {
+		return {
+			late: true,
+			text: `Trop tard pour l’envoi : l’événement s’est terminé le ${formatDay(last, month)}.`,
+		};
+	}
+
+	// The first Day whose morning has not come yet: its Thank-yous leave then.
+	const next = sorted.find((day) => now.getTime() < thankYouSendWindow(day, timeZone).start.getTime());
+	if (!next) return null;
+	const leaves = dayOf(thankYouSendWindow(next, timeZone).start, timeZone);
+	return {
+		late: false,
+		text: `Partira le ${formatDay(leaves, month)} à ${THANK_YOU_SEND_HOUR} h, aux clients venus.`,
+	};
 }
