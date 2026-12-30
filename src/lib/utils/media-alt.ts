@@ -50,13 +50,13 @@ export function parseAltText(input: {
 		const raw = input[key];
 		if (raw === undefined) continue;
 		if (raw !== null && typeof raw !== 'string') {
-			return { ok: false, error: 'Texte alternatif invalide.' };
+			return { ok: false, error: 'Description invalide.' };
 		}
 		const text = raw?.trim() ?? '';
 		if (text.length > MAX_ALT_TEXT_LENGTH) {
 			return {
 				ok: false,
-				error: `Texte alternatif trop long (${MAX_ALT_TEXT_LENGTH} caractères maximum).`,
+				error: `Description trop longue (${MAX_ALT_TEXT_LENGTH} caractères maximum).`,
 			};
 		}
 		value[key] = text === '' ? null : text;

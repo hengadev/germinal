@@ -74,8 +74,19 @@ describe('eventWarnings', () => {
 			...COMPLETE,
 			services: [{ serviceId: 's1', date: '2027-03-12', kind: 'lunch', menuId: null, priceAmount: null }],
 		}).filter((warning) => warning.code === 'service-without-price');
-		expect(warning.message).toContain('déjeuner du vendredi 12 mars 2027');
+		expect(warning.message).toContain('Déjeuner du vendredi 12 mars 2027');
 		expect(warning.message).toContain('n’a pas de prix');
+	});
+
+	it('says in one line what several days of the same meal miss', () => {
+		const lunches = ['2027-03-12', '2027-03-13', '2027-03-14'].map((date, i) => ({ serviceId: `l${i}`, date, kind: 'lunch' as const, menuId: null, priceAmount: null }));
+		const dinner = { serviceId: 'd', date: '2027-03-12', kind: 'dinner' as const, menuId: 'm', priceAmount: null };
+		const said = eventWarnings({ ...COMPLETE, services: [...lunches, dinner] }).filter((w) => w.code.startsWith('service-without'));
+		expect(said.map((w) => w.message)).toEqual([
+			'Déjeuner sans prix, 3 jours : ses séances ne peuvent pas être réservées.',
+			'Dîner du vendredi 12 mars 2027 n’a pas de prix : ses séances ne peuvent pas être réservées.',
+			'Déjeuner sans menu, 3 jours.',
+		]);
 	});
 
 	it('sends each item to the tab that fixes it', () => {

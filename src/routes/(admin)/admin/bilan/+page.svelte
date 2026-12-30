@@ -249,8 +249,8 @@
 		<div class="px-6 py-4 border-b border-border-card">
 			<h2 class="text-base font-semibold text-foreground">Moyennes</h2>
 			<p class="text-sm text-muted-foreground">
-				Taux de no-show et walk-ins par service et jour de la semaine, pondérés par les personnes.
-				Une case reste vide sous 3 séances. Les événements sans aucune arrivée n’y sont pas.
+				No-show et walk-ins, par repas et par jour de la semaine.
+				Il faut 3 séances pour calculer une moyenne. Les événements sans aucune arrivée n’y sont pas.
 			</p>
 		</div>
 		<div class="hidden lg:block">

@@ -163,8 +163,8 @@
 				Cet événement est dans le Portfolio : sa page publique présente le projet — récap, photos de
 				l’événement, générique, dates et lieu — à la place du texte d’annonce, des séances et des tarifs.
 			{:else}
-				Une fois l’événement dans le Portfolio (à cocher dans « Essentiel », une fois sa dernière séance
-				commencée), sa page publique présente ce récap et ces photos à la place de l’annonce.
+				Une fois l’événement dans le Portfolio (à cocher dans le menu Publication, à côté du titre, une fois
+				sa dernière séance commencée), sa page publique présente ce récap et ces photos à la place de l’annonce.
 			{/if}
 		</p>
 
@@ -214,7 +214,7 @@
 						rows="7"
 						class="w-full px-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-y"
 					></textarea>
-					<p class="text-xs text-muted-foreground mt-2">Une langue manquante retombe sur l’autre.</p>
+					<p class="text-xs text-muted-foreground mt-2">Si une langue est vide, l’autre est affichée.</p>
 				</div>
 			</EnglishVersion>
 

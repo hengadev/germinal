@@ -146,8 +146,8 @@
                         <a
                             href={item.href}
                             class="relative flex items-center text-sm font-medium transition-all duration-200 rounded-lg {isCollapsed
-                                ? 'justify-center px-3 py-3'
-                                : 'gap-3 px-3 py-2'} {active
+                                ? 'justify-center px-3 py-3 [@media(max-height:800px)]:py-2'
+                                : 'gap-3 px-3 py-2 [@media(max-height:800px)]:py-1.5'} {active
                                 ? 'bg-foreground text-background hover:bg-foreground/85'
                                 : 'text-foreground-alt hover:text-foreground hover:bg-surface-hover'}"
                             aria-current={active ? "page" : undefined}

@@ -595,6 +595,9 @@
 			for (const form of rootEl?.querySelectorAll('form') ?? []) clearFieldErrors(form);
 		} finally {
 			discarding = false;
+			// The button pressed is gone with the bar: the keyboard goes back to the open tab.
+			await tick();
+			if (document.activeElement === document.body) tabEls[activeTab]?.focus();
 		}
 	}
 

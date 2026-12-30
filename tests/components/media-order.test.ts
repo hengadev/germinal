@@ -99,11 +99,11 @@ describe('the text of a photo', () => {
 		await write('Une table dressée');
 		await waitFor(() => expect(screen.getByText(said)).toBeVisible());
 		expect(french()).toHaveValue('Une table dressée');
-		expect(screen.queryByText('Texte alternatif enregistré')).toBeNull();
+		expect(screen.queryByText('Description enregistrée')).toBeNull();
 
 		server.mockImplementation(async () => reply(200, { altEn: 'A laid table' }));
 		await fireEvent.click(button(/Réessayer/));
-		await waitFor(() => expect(screen.getByText('Texte alternatif enregistré')).toBeVisible());
+		await waitFor(() => expect(screen.getByText('Description enregistrée')).toBeVisible());
 		expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull();
 		expect(screen.getByLabelText('Description de la photo (anglais)')).toHaveValue('A laid table');
 		expect(onAltChange).toHaveBeenLastCalledWith('a', { altFr: 'Une table dressée', altEn: 'A laid table' });

@@ -61,7 +61,7 @@
 		<div class="hidden lg:contents">{@render fields(`${uid}-bar`)}</div>
 	</div>
 	<div class="mt-1 flex items-center justify-between gap-3 text-sm text-muted-foreground lg:mt-3">
-		<div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+		<div aria-live="polite" class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
 			{@render summary()}
 		</div>
 		<ResetFilters shown={filtered} {onreset} />

@@ -143,7 +143,7 @@
 					class="w-full px-4 py-3 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent resize-y"
 				></textarea>
 				<p class="text-xs text-muted-foreground mt-2">
-					Une langue vide retombe sur l'autre ; l’email part dans la langue de réservation du client.
+					Si une langue est vide, l’autre est envoyée. L’email part dans la langue de réservation du client.
 				</p>
 			</div>
 		</EnglishVersion>

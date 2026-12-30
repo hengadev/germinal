@@ -190,6 +190,12 @@
 		transform: translateY(100%);
 		transition: transform 300ms, box-shadow 300ms;
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.overlay,
+		.drawer {
+			transition: none;
+		}
+	}
 	.drawer.visible {
 		pointer-events: auto;
 		box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);

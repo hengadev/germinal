@@ -221,7 +221,7 @@
             </div>
 
             <div>
-                <label for="admissionInfoFr" class="block text-sm font-medium text-foreground-alt mb-2">Informations d'admission</label>
+                <label for="admissionInfoFr" class="block text-sm font-medium text-foreground-alt mb-2">Conditions d'entrée</label>
                 <input id="admissionInfoFr" name="admissionInfoFr" type="text" bind:value={admissionInfoFr} placeholder="ex: Gratuit, 25 €, membres seulement" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
             </div>
 
@@ -232,7 +232,7 @@
                 </div>
 
                 <div>
-                    <label for="admissionInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">Informations d'admission (anglais)</label>
+                    <label for="admissionInfoEn" class="block text-sm font-medium text-foreground-alt mb-2">Conditions d'entrée (anglais)</label>
                     <input id="admissionInfoEn" name="admissionInfoEn" type="text" bind:value={admissionInfoEn} placeholder="ex: Free, €25, members only" class="w-full px-4 py-2.5 border border-border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground focus:border-transparent text-sm" />
                 </div>
 

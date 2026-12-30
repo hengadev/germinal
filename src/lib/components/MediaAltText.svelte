@@ -86,14 +86,14 @@
 			{#if send.busy}
 				Enregistrement…
 			{:else if send.problem}{:else if justSaved}
-				Texte alternatif enregistré
+				Description enregistrée
 			{:else if !typed.altFr.trim() || !typed.altEn.trim()}
-				Texte alternatif manquant
+				Description manquante
 			{/if}
 		</p>
 		{#if send.problem}
 			<SendProblem problem={send.problem} place="" />
-			<button type="button" class="alt-retry" aria-label="Réessayer d’enregistrer le texte alternatif" onclick={save}>
+			<button type="button" class="alt-retry" aria-label="Réessayer d’enregistrer la description" onclick={save}>
 				Réessayer
 			</button>
 		{/if}

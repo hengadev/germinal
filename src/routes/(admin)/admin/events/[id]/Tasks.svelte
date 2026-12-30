@@ -382,7 +382,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-foreground">Tâches de l'événement</h2>
         <button
-            onclick={() => showCreateForm = !showCreateForm}
+            onclick={() => showCreateForm = true}
             class="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-lg hover:opacity-90 transition-colors"
             disabled={processing}
         >
@@ -392,11 +392,8 @@
     </div>
 
     <!-- Create Task Form -->
-    {#if showCreateForm}
-        <div class="bg-background border border-border-card rounded-lg p-6">
-            <h3 class="text-md font-semibold mb-4">Créer une nouvelle tâche</h3>
-
-            <form class="space-y-4" onsubmit={submit(createTask)}>
+    <Modal bind:isOpen={showCreateForm} title="Ajouter une tâche" description="Pour préparer cet événement">
+            <form class="space-y-4 pt-6" onsubmit={submit(createTask)}>
                 <div>
                     <label for="task-title" class="block text-sm font-medium text-foreground mb-2">
                         Titre *
@@ -496,8 +493,7 @@
                 </div>
                 <SendProblem problem={create.problem} />
             </form>
-        </div>
-    {/if}
+    </Modal>
 
     <!-- Tasks List -->
     {#if loading}

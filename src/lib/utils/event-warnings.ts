@@ -3,7 +3,7 @@ import {
 	DEFAULT_BOOKING_WINDOW,
 	type BookingWindow,
 } from './booking-window';
-import { dateTime, longDay } from './french-dates.ts';
+import { capital, dateTime, longDay } from './french-dates.ts';
 import {
 	DEFAULT_EVENT_TIME_ZONE,
 	wallClockToInstant,
@@ -170,7 +170,7 @@ function kindLabel(kind: ServiceKind): string {
 
 /** `le déjeuner du jeudi 16 juillet 2026` — how a Service is named. */
 function serviceLabel(service: WarningService): string {
-	return `${kindLabel(service.kind)} du ${longDay(service.date)}`;
+	return `${capital(kindLabel(service.kind))} du ${longDay(service.date)}`;
 }
 
 /**
@@ -193,21 +193,30 @@ export function eventWarnings(input: EventWarningsInput): EventWarning[] {
 		});
 	}
 
-	for (const service of services) {
-		if (service.priceAmount === null) {
-			warnings.push({
-				code: 'service-without-price',
-				message: `${serviceLabel(service)} n’a pas de prix : ses séances ne peuvent pas être réservées.`,
-				tab: 'tarifs',
-			});
-		}
-		if (service.menuId === null) {
-			warnings.push({
-				code: 'service-without-menu',
-				message: `${serviceLabel(service)} n’a pas de menu.`,
-				tab: 'tarifs',
-			});
-		}
+	// Six days of lunch without a price are one thing to do, not six lines.
+	const without = (what: 'priceAmount' | 'menuId') => {
+		const missing = services.filter((service) => service[what] === null);
+		const sameKind = (service: WarningService) => missing.filter((other) => other.kind === service.kind);
+		return missing
+			.filter((service) => sameKind(service)[0] === service)
+			.map((service) => ({ service, days: sameKind(service).length }));
+	};
+	for (const { service, days } of without('priceAmount')) {
+		warnings.push({
+			code: 'service-without-price',
+			message:
+				days > 1
+					? `${capital(kindLabel(service.kind))} sans prix, ${days} jours : ses séances ne peuvent pas être réservées.`
+					: `${serviceLabel(service)} n’a pas de prix : ses séances ne peuvent pas être réservées.`,
+			tab: 'tarifs',
+		});
+	}
+	for (const { service, days } of without('menuId')) {
+		warnings.push({
+			code: 'service-without-menu',
+			message: days > 1 ? `${capital(kindLabel(service.kind))} sans menu, ${days} jours.` : `${serviceLabel(service)} n’a pas de menu.`,
+			tab: 'tarifs',
+		});
 	}
 
 	const nameless: [EventWarningCode, string, string, readonly WarningNamed[]][] = [
