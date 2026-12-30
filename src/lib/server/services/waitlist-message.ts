@@ -90,3 +90,57 @@ export function waitlistEmail(person: Person, seating: WaitlistSeating): Paramet
 		metadata: { waitlistEntryId: person.id },
 	};
 }
+
+/**
+ * The email to someone whose request ran out without a place, in French then in English, as
+ * `waitlistEmail` is: the Waitlist does not keep the language they were reading.
+ */
+export function endedEmail(
+	person: { email: string },
+	seating: { event: WaitlistSeating['event']; startTime: Date }
+): Parameters<typeof queueEmail>[0] {
+	const url = `${env.PUBLIC_URL}/events/${seating.event.id}`;
+	const line = (lang: 'fr' | 'en') => {
+		const french = lang === 'fr';
+		const title = (french ? seating.event.titleFr || seating.event.titleEn : seating.event.titleEn || seating.event.titleFr) ?? '';
+		const day = formatSeatingDate(seating.startTime, seating.event.timeZone, lang);
+		const hour = formatSeatingTime(seating.startTime, seating.event.timeZone, lang);
+		const when = `${day} ${french ? 'à' : 'at'} ${french ? hour.replace(':', ' h ') : hour}`;
+		return french
+			? {
+				subject: 'Votre demande de place a pris fin',
+				text: `Nous n’avons pas pu vous proposer de place pour ${title}, ${when}. Votre demande a pris fin.`,
+				again: 'Vous pouvez en faire une nouvelle sur la page de l’événement :',
+			}
+			: {
+				subject: 'Your request for a place has ended',
+				text: `We could not offer you a place for ${title}, ${when}. Your request has ended.`,
+				again: 'You can make a new one on the event page:',
+			};
+	};
+	const both = [line('fr'), line('en')];
+	const [fr, en] = both;
+	const part = (words: typeof fr, lang: 'fr' | 'en') => `
+  <div lang="${lang}" style="border: 1px solid #e9ecef; border-radius: 8px; padding: 24px; margin-bottom: 16px;">
+    <p style="margin: 0 0 16px 0;">${escapeHtml(words.text)}</p>
+    <p style="margin: 0;">${escapeHtml(words.again)}<br><a href="${url}" style="color: #1a1a1a;">${url}</a></p>
+  </div>`;
+
+	return {
+		type: 'waitlist_ended',
+		recipient: person.email,
+		subject: `${fr.subject} / ${en.subject}`,
+		textBody: both.map((words) => `${words.text}\n${words.again} ${url}`).join('\n\n---\n\n'),
+		htmlBody: `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(fr.subject)}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; font-size: 16px; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">${part(fr, 'fr')}${part(en, 'en')}
+  <p style="margin: 0; color: #6c757d; font-size: 12px; text-align: center;">Germinal</p>
+</body>
+</html>`,
+	};
+}
