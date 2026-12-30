@@ -298,6 +298,8 @@ const labelled = (label: string, subject: Subject, more = ''): Part[] => [
 
 const CORRECTED: Record<string, string> = { name: 'nom', email: 'email', phone: 'téléphone', allergy: 'allergies' };
 const WAYS: Record<string, string> = { email: 'email', sms: 'SMS' };
+/** What Stripe's answer did of a payment that an Admin asked about again. */
+const READ_AGAIN: Record<string, string> = { refunded: 'remboursé, il est arrivé trop tard', noted: 'noté comme reçu' };
 const DEMANDE_STATUS: Record<string, string> = {
 	new: 'Nouvelle',
 	discussing: 'En discussion',
@@ -372,7 +374,7 @@ function aboutReservation(line: JournalLine, names: JournalNames): Part[] | null
 			return noted(subject, `billet renvoyé${ways.length ? ` par ${ways.join(' et ')}` : ''}`);
 		}
 		case 'payment.read_again':
-			return noted(subject, `paiement relu chez Stripe : ${meta.outcome === 'refunded' ? 'remboursé, il est arrivé trop tard' : 'réservation confirmée'}`);
+			return noted(subject, `paiement relu chez Stripe : ${READ_AGAIN[text(meta.outcome) ?? ''] ?? 'réservation confirmée'}`);
 		case 'reservation.invite':
 			return labelled('Nouvelle invitation (offerte)', subject, more(amount(meta.quantity) > 0 && people(amount(meta.quantity))));
 		case 'comp.create':

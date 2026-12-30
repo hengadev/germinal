@@ -124,6 +124,15 @@ describe('a payment that Stripe has received', () => {
 		expect(await now()).toMatchObject({ reservation: 'confirmed', payment: { status: 'succeeded', stripePaymentIntentId: 'pi_real' } });
 		expect(ticket).not.toHaveBeenCalled();
 		expect(refund).not.toHaveBeenCalled();
+		expect(await journal()).toEqual([{ action: 'payment.read_again', metadata: { outcome: 'noted' } }]);
+	});
+
+	it('is not noted over what has been given back', async () => {
+		const { now, read } = await paid('confirmed');
+		await testDb.update(payments).set({ status: 'refunded', refundedAmount: 5000 });
+		expect(await read()).toMatchObject({ ok: false });
+		expect(await now()).toMatchObject({ payment: { status: 'refunded', refundedAmount: 5000 } });
+		expect(await journal()).toEqual([]);
 	});
 
 	it('is read under its own id too', async () => {

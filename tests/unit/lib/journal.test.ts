@@ -207,6 +207,7 @@ describe('the sentence of a line of the Journal', () => {
 	it('says what became of a payment that Stripe was asked about again', () => {
 		expect(said(line('payment.read_again', { outcome: 'confirmed' }))).toContain('paiement relu chez Stripe : réservation confirmée');
 		expect(said(line('payment.read_again', { outcome: 'refunded' }))).toContain('remboursé, il est arrivé trop tard');
+		expect(said(line('payment.read_again', { outcome: 'noted' }))).toContain('noté comme reçu');
 	});
 
 	it('names a role, a demande, a gift card and a client, with their page', () => {

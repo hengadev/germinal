@@ -3,12 +3,12 @@
  * says goes through the function that its own message would have reached. So the Reservation is
  * confirmed once, its Ticket leaves, and a payment that came too late is given back.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { logger } from '#lib/server/logger.ts';
 import { db } from '../db';
 import { payments } from '../db/schema';
-import { recordAuditLog } from './audit-log';
+import { recordAuditLog, recordAuditLogIn } from './audit-log';
 import { handleCheckoutSuccess, handlePaymentSuccess, type PaymentOutcome } from './payments';
 
 /** What Stripe's answer would do of it, if the money was received. Null: nothing. */
@@ -68,7 +68,7 @@ export async function readPaymentAgain({
 		outcome = next === 'note' ? undefined : await paid();
 	} catch (err) {
 		logger.error({ err, paymentId }, '[Payments] Reading a payment again at Stripe failed');
-		return no('Stripe n’a pas pu répondre. Rechargez la page avant de réessayer.');
+		return no('Stripe n’a pas répondu, ou a refusé. Rechargez la page avant de réessayer.');
 	}
 
 	if (outcome) {
@@ -89,11 +89,23 @@ export async function readPaymentAgain({
 	}
 	if (next !== 'note') return no('Ce paiement vient d’être traité, ou il ne peut pas l’être d’ici. Rechargez la page.');
 
-	// Confirmed already: only what was received is noted, so that it can be refunded one day.
-	const noted = await db
-		.update(payments)
-		.set({ status: 'succeeded', webhookProcessedAt: new Date(), updatedAt: new Date(), ...(intentId ? { stripePaymentIntentId: intentId } : {}) })
-		.where(and(eq(payments.id, paymentId), isNull(payments.webhookProcessedAt)))
-		.returning({ id: payments.id });
-	return noted.length > 0 ? { ok: true, message: 'La réservation était déjà confirmée : le paiement est noté comme reçu.' } : no('Ce paiement a déjà été traité. Rien n’a changé.');
+	// Confirmed already: only what was received is noted, so that it can be refunded one day. Never
+	// over what has been given back.
+	const noted = await db.transaction(async (tx: typeof db) => {
+		const rows = await tx
+			.update(payments)
+			.set({ status: 'succeeded', webhookProcessedAt: new Date(), updatedAt: new Date(), ...(intentId ? { stripePaymentIntentId: intentId } : {}) })
+			.where(and(eq(payments.id, paymentId), isNull(payments.webhookProcessedAt), inArray(payments.status, ['pending', 'failed'])))
+			.returning({ id: payments.id });
+		if (rows.length === 0) return false;
+		await recordAuditLogIn(tx, {
+			adminId: actorId,
+			action: 'payment.read_again',
+			entityType: 'reservation',
+			entityId: payment.reservationId,
+			metadata: { outcome: 'noted' },
+		});
+		return true;
+	});
+	return noted ? { ok: true, message: 'La réservation était déjà confirmée : le paiement est noté comme reçu.' } : no('Ce paiement a déjà été traité. Rien n’a changé.');
 }
