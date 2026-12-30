@@ -124,7 +124,7 @@
 						</span>
 					{:else if party.balance}
 						<span class="inline-flex min-h-7 items-center rounded-md border border-foreground bg-background px-2.5 text-sm font-semibold tabular-nums">
-							Reste sur place {party.balance}
+							Reste à régler {party.balance}
 						</span>
 					{/if}
 				</div>

@@ -275,7 +275,7 @@ import {
 			</p>
 		{/if}
 		{#if listToCome}
-			<p class="text-sm text-foreground mt-2">La liste des invités s’ouvrira ici le jour même.</p>
+			<p class="text-sm text-foreground mt-2">La liste des clients s’ouvrira ici le jour même.</p>
 		{:else if endedOn}
 			<p class="text-sm text-foreground mt-2">Événement terminé le {endedOn}.</p>
 		{/if}
@@ -405,7 +405,7 @@ import {
 					/>
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
-						<p class="text-muted-foreground">Aucun jour en cours : les invités ne sont visibles que le jour J.</p>
+						<p class="text-muted-foreground">Aucun jour en cours : les clients ne sont visibles que le jour J.</p>
 					</div>
 				{/if}
 			</section>
@@ -425,7 +425,7 @@ import {
 					<NotesCuisine list={data.arrivees} timeZone={data.event.timeZone} {upToDate} {onshown} />
 				{:else}
 					<div class="bg-background border border-border-card rounded-lg p-8 text-center">
-						<p class="text-muted-foreground">Aucun jour en cours : les invités ne sont visibles que le jour J.</p>
+						<p class="text-muted-foreground">Aucun jour en cours : les clients ne sont visibles que le jour J.</p>
 					</div>
 				{/if}
 			</section>

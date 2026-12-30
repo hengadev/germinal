@@ -96,7 +96,7 @@ const SHEETS: [string, Open, RegExp][] = [
 		/^Enregistrer/,
 	],
 	[
-		'« Nouvelle réservation »',
+		'« Nouvelle invitation (offerte) »',
 		async () => {
 			draw(Invite, { timeZone, seatings: [{ ...seating, remaining: 20 }] });
 			flushSync(openInviteForm);
@@ -218,7 +218,7 @@ describe.each(SHEETS.filter(([name]) => /nombre|réservation »$|Rembourser/.tes
 
 describe.each([
 	['« Ajouter un walk-in »', SHEETS[0], 'clientId'],
-	['« Nouvelle réservation »', SHEETS[1], 'attempt'],
+	['« Nouvelle invitation (offerte) »', SHEETS[1], 'attempt'],
 ] as const)('%s, sent again', (_name, [, open, button], field) => {
 	it('says that it is the same party, and keeps what was typed', async () => {
 		noAnswer();

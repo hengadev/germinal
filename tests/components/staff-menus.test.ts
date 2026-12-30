@@ -81,7 +81,7 @@ async function menus(held: readonly StaffPermission[], { signsOut = true } = {})
 const APP = ['Actualiser', 'Mode sombre', 'Se déconnecter'];
 
 describe.each([
-	['Admin', ['Ajouter un walk-in', 'Offrir une invitation', 'Fermer aux réservations'], ['Fermer aux réservations', 'Ajouter un walk-in']],
+	['Admin', ['Ajouter un walk-in', 'Invité déjà sur place (offert)', 'Fermer aux réservations'], ['Fermer aux réservations', 'Ajouter un walk-in']],
 	['Responsable', ['Ajouter un walk-in'], ['Ajouter un walk-in']],
 	['Porte', ['Ajouter un walk-in'], ['Ajouter un walk-in']],
 	['Salle', null, []],
@@ -141,13 +141,13 @@ describe.each([
 	});
 });
 
-describe('« Nouvelle réservation », opened from another page', () => {
+describe('« Nouvelle invitation (offerte) », opened from another page', () => {
 	it('leaves the keyboard on the « + », which the sheet gives it back to', async () => {
 		preloadData.mockResolvedValue({ type: 'loaded' });
 		// SvelteKit leaves the focus on nothing once another page is open.
 		goto.mockImplementation(async () => (document.activeElement as HTMLElement).blur());
 		const { header } = drawLayout('/staff/taches');
-		const plus = header.getByRole('button', { name: 'Nouvelle réservation' });
+		const plus = header.getByRole('button', { name: 'Nouvelle invitation (offerte)' });
 		plus.focus();
 		await fireEvent.click(plus);
 		await waitFor(() => expect(inviteForm.open).toBe(true));

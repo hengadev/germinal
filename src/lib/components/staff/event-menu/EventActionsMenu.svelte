@@ -55,7 +55,7 @@
 				{#if comp}
 					<DropdownMenu.Item class={ITEM} onSelect={() => (chosen = () => openSpotForm('comp'))}>
 						<Gift class="size-4" aria-hidden="true" />
-						Offrir une invitation
+						Invité déjà sur place (offert)
 					</DropdownMenu.Item>
 				{/if}
 				{#if closeBookings}

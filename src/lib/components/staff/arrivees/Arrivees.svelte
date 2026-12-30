@@ -284,7 +284,7 @@
 				>{serviceBooked}{#if serviceCapacity !== null}&nbsp;/ {serviceCapacity}{/if}</span
 			>
 			{serviceBooked === 1 ? 'personne' : 'personnes'} · {totalParties}
-			{totalParties === 1 ? 'réservation' : 'réservations'}
+			{totalParties === 1 ? 'réservation attendue' : 'réservations attendues'}
 		</p>
 	{/if}
 	<!-- On a line of its own: next to the counts, it would wrap or not as they change. -->

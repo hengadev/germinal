@@ -8,7 +8,6 @@
 	import { onMount } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
 	import { fade } from 'svelte/transition';
-	import { CheckCircle2, Circle, Clock } from '@lucide/svelte';
 	import type { PageData } from './$types';
 	import { getToastContext } from '#lib/components/toast/state.svelte.ts';
 	import { motion, REVEAL, stagger } from '#lib/components/staff/motion.ts';
@@ -43,17 +42,6 @@
 
 	function titleOf(event: { titleFr: string | null; titleEn: string | null }): string {
 		return event.titleFr || event.titleEn || 'Événement sans titre';
-	}
-
-	function statusBadge(status: string) {
-		switch (status) {
-			case 'done':
-				return { class: 'bg-green-100 dark:bg-green-950 text-green-800 dark:text-green-300', icon: CheckCircle2 };
-			case 'in_progress':
-				return { class: 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300', icon: Clock };
-			default:
-				return { class: 'bg-muted text-foreground-alt', icon: Circle };
-		}
 	}
 
 	type Undo = { taskId: string; status: string; stamp: string };
@@ -161,7 +149,6 @@
 					</h2>
 					<div class="bg-background border border-border-card rounded-lg divide-y divide-border-card">
 							{#each group.tasks as task, i (task.id)}
-								{@const badge = statusBadge(task.status)}
 								<!-- A task marked done fades out of the « À faire » list
 							     (issue 033). -->
 								<div
@@ -187,12 +174,6 @@
 									{#if task.description}
 										<p class="text-sm text-foreground-alt mt-1 whitespace-pre-line">{task.description}</p>
 									{/if}
-									<div class="flex items-center gap-2 mt-2">
-										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium {badge.class}">
-											<svelte:component this={badge.icon} size={12} />
-											{TASK_STATUS_LABELS[task.status] ?? task.status}
-										</span>
-									</div>
 								</div>
 								<form
 									method="POST"

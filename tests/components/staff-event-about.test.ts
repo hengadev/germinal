@@ -47,7 +47,7 @@ describe('the head of the Event page', () => {
 			'https://www.google.com/maps/search/?api=1&query=La%20Halle%2C%2012%20rue%20des%20Lilas%2C%2075011%20Paris'
 		);
 		expect(map).toHaveAttribute('rel', 'noopener noreferrer');
-		expect(read()).toContain('La liste des invités s’ouvrira ici le jour même.');
+		expect(read()).toContain('La liste des clients s’ouvrira ici le jour même.');
 		expect(screen.queryByRole('link', { name: /à faire/ })).toBeNull();
 	});
 

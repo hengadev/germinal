@@ -152,7 +152,7 @@
 		{@attach holdTab}
 		role="dialog"
 		aria-modal="true"
-		aria-label="Nouvelle invitation"
+		aria-label="Nouvelle invitation (offerte)"
 		tabindex="-1"
 		class="back-office fixed inset-x-0 bottom-0 z-[60] mx-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border-card bg-background p-4 [@media(display-mode:standalone)]:pb-8 shadow-lg"
 		transition:fly={{ y: 320, duration: motion(250), easing: cubicOut }}
@@ -160,7 +160,7 @@
 		data-no-swipe
 	>
 		<header class="mb-3 flex items-center justify-between gap-3">
-			<h2 class="text-lg font-semibold text-foreground">Nouvelle invitation</h2>
+			<h2 class="text-lg font-semibold text-foreground">Nouvelle invitation (offerte)</h2>
 			<button
 				type="button"
 				onclick={close}
@@ -244,11 +244,11 @@
 				</div>
 
 				<div>
-					<span class={LABEL}>Nombre d’invités</span>
+					<span class={LABEL}>Nombre de personnes</span>
 					<div class="mt-1 flex items-center gap-3">
 						<button
 							type="button"
-							aria-label="Un invité de moins"
+							aria-label="Une personne de moins"
 							onclick={() => (quantity = Math.max(1, quantity - 1))}
 							class={BTN + ' size-11 border-border-input p-0 text-foreground'}
 						>
@@ -258,7 +258,7 @@
 							class="w-16 rounded-md border border-border-input bg-background py-2 text-center text-sm tabular-nums text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none" />
 						<button
 							type="button"
-							aria-label="Un invité de plus"
+							aria-label="Une personne de plus"
 							onclick={() => (quantity = quantity + 1)}
 							class={BTN + ' size-11 border-border-input p-0 text-foreground'}
 						>

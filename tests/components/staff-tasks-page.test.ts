@@ -142,3 +142,12 @@ describe('« Terminée »', () => {
 		expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
 	});
 });
+
+describe('the state of a task', () => {
+	it('is shown once, by the menu of states', () => {
+		open([task('Balayer', { status: 'in_progress' })]);
+
+		expect(screen.getByRole('combobox', { name: 'Statut de la tâche' })).toHaveValue('in_progress');
+		expect(screen.getAllByText('En cours')).toHaveLength(1);
+	});
+});

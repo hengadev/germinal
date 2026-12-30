@@ -170,7 +170,7 @@
 		{#if party.isComp}
 			<span class={PILL}><Gift size={14} aria-hidden="true" /> Offert</span>
 		{:else if party.balance}
-			<span class={PILL}>Reste sur place {party.balance}</span>
+			<span class={PILL}>Reste à régler {party.balance}</span>
 		{/if}
 		{#if party.dietaryDeclared}
 			<span class={PILL}><ChefHat size={14} class="shrink-0" aria-hidden="true" /> Régime déclaré&nbsp;: voir la cuisine.</span>
