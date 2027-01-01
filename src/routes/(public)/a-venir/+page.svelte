@@ -47,7 +47,7 @@
             <NewsletterSignup tone="ink" />
         </div>
     {:else}
-        <section class="mt-14 pb-28 lg:mt-16">
+        <section class="mt-14 lg:mt-16">
             <UpcomingProgramme events={data.events} schedules={data.schedules} />
         </section>
     {/if}

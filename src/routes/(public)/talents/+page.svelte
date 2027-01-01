@@ -72,8 +72,7 @@
             <h1 class="font-serif text-[60px] leading-[0.92] lg:text-[136px]">{$t("talents.title")}</h1>
             <div class="max-w-[25em] lg:pb-2.5">
                 <p class="font-mono text-xs font-medium tracking-[0.02em] text-foreground-alt lg:text-[13px]">
-                    {$t("talents.count", { values: { count: talents.length } })}{#if trades.length >= 2}
-                        · {$t("talents.trades", { values: { count: trades.length } })}{/if}
+                    {$t("talents.count", { values: { count: talents.length } })}{#if trades.length >= 2}{" · "}{$t("talents.trades", { values: { count: trades.length } })}{/if}
                 </p>
                 <p class="mt-1.5 text-foreground-alt lg:mt-2.5">{$t("talents.description")}</p>
             </div>
