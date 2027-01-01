@@ -13,6 +13,7 @@
 	import ProjectsGallery from '#lib/components/home/ProjectsGallery.svelte';
 	import TalentsFrise from '#lib/components/home/TalentsFrise.svelte';
 	import { datesOf, placeOf, titleOf } from '#lib/components/home/home.ts';
+	import { bandDishesOf, pageLang, projectMenusOf } from '#lib/utils/event-page.ts';
 	import { DISCIPLINES, POINTS } from '#lib/components/manifesto/manifesto.ts';
 	import Upcoming from '#lib/components/home/Upcoming.svelte';
 	import type { PageData } from './$types';
@@ -26,6 +27,11 @@
 	// The Portfolio, newest first, each with a cover.
 	const projects = $derived(data.events.filter((e) => e.isPortfolio && e.coverMedia && !e.isSpotlight));
 	const talents = $derived(data.talents);
+	// The band's dishes (issue 086): the Menus of the project, in the page's language.
+	const dishesOf = (eventId: string) => {
+		const menus = data.bandMenus[eventId];
+		return menus ? bandDishesOf(projectMenusOf(menus.menuServices, menus.menus, pageLang($locale))) : [];
+	};
 	// Without a Spotlight, the hero chosen in the admin's settings, else the
 	// latest project's photograph.
 	const heroMedia = $derived(spotlight ? null : (data.heroVideo ?? data.heroImage));
@@ -137,7 +143,7 @@
 <!-- The past projects: one or two as full-width bands (issue 084), three or more as panels that open. -->
 {#if projects.length && projects.length < 3}
 	{#each projects as project, i (project.id)}
-		<ProjectBand {project} index={i} />
+		<ProjectBand {project} index={i} dishes={dishesOf(project.id)} />
 	{/each}
 {:else if projects.length}
 	<section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="projects-title">
