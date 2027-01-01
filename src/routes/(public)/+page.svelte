@@ -173,13 +173,14 @@
 				<h3 class="font-serif text-4xl leading-tight lg:col-span-4 lg:text-5xl">{$t(`manifesto.${key}.title`)}</h3>
 				<div class="lg:col-span-5">
 					<p class="font-serif text-2xl leading-snug text-foreground-alt italic">{$t(`manifesto.${key}.tagline`)}</p>
-					<p class="mt-3 text-foreground-alt">{$t(`manifesto.${key}.body`)}</p>
+					<p class="mt-3 text-foreground-alt lg:text-lg">{$t(`manifesto.${key}.body`)}</p>
 				</div>
-				<p class="text-base leading-relaxed lg:col-span-3 lg:pt-1.5">
+				<!-- A list that looks like one: an em dash before each point. -->
+				<ul class="text-base lg:col-span-3 lg:pt-1.5">
 					{#each POINTS as point (point)}
-						<span class="block">— {$t(`manifesto.${key}.point${point}`)}</span>
+						<li class="flex gap-2.5 py-1"><span aria-hidden="true">—</span><span>{$t(`manifesto.${key}.point${point}`)}</span></li>
 					{/each}
-				</p>
+				</ul>
 			</div>
 		{/each}
 	</div>
