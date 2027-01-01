@@ -39,13 +39,18 @@
     "fullProgramme": "Tout le programme",
     "allProjects": "Tous les projets",
     "readManifesto": "Lire le manifeste",
-    "studioTitle": "Des soirées sur mesure.",
-    "studioBody": "Germinal est un studio culturel à Paris. Nous faisons des dîners, des expositions et des ateliers avec des chefs, des artisans et des artistes, et nous en imaginons pour d’autres, à la mesure de chaque projet.",
     "projectsTitle": "Ce que nous avons fait",
     "talentsTitle": "À notre table",
     "talentsBody": "Les chefs, les artisans et les artistes avec qui nous faisons nos soirées.",
     "allTalents": "Tous les talents",
-    "disciplinesTitle": "Ce que nous faisons"
+    "disciplinesTitle": "Ce que nous faisons",
+    "heroLabel": "Studio culturel · Paris",
+    "heroTitle": "Une table, un lieu, un moment.",
+    "seeProjects": "Voir les projets",
+    "studioLabel": "Le studio",
+    "studioLead": "Germinal est un studio culturel à Paris.",
+    "studioMiddle": "Nous faisons des dîners, des expositions et des ateliers avec des chefs, des artisans et des artistes,",
+    "studioEnd": "et nous en imaginons pour d’autres, à la mesure de chaque projet."
   },
   "aVenir": {
     "pageTitle": "À venir | Germinal",
@@ -360,10 +365,10 @@
     "newProjectCta": "Nous parler de votre projet",
     "closingLetter": {
       "title": "Écrivez-nous.",
-      "body": "Pour commencer, trois choses suffisent, et aucune n’a besoin d’être sûre :",
-      "place": "Un lieu, si vous l’avez.",
-      "date": "Une date, si vous la connaissez.",
-      "idea": "Une idée, même vague.",
+      "body": "Nous partons de vous. Pour commencer, une première idée suffit :",
+      "say": "Ce que vous voulez dire.",
+      "who": "À qui.",
+      "when": "Quand.",
       "orWrite": "ou directement à"
     }
   },
