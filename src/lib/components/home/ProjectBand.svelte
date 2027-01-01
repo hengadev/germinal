@@ -13,7 +13,8 @@
 	import type { EventWithMedia } from '#lib/types/events.ts';
 	import { datesOf, placeOf, titleOf } from './home.ts';
 
-	let { project, index }: { project: EventWithMedia; index: number } = $props();
+	// The dishes of the project's Menus (issue 086), picked by the page.
+	let { project, index, dishes = [] }: { project: EventWithMedia; index: number; dishes?: string[] } = $props();
 
 	const title = $derived(titleOf(project, $locale));
 	const dates = $derived(datesOf(project, $locale));
@@ -68,6 +69,14 @@
 							</div>
 						{/each}
 					</dl>
+				{/if}
+				{#if dishes.length}
+					<p class="mt-8 text-xs font-medium tracking-[0.15em] uppercase">{$t('home.onTheMenu')}</p>
+					<ul class="mt-3 mb-0 list-none border-b border-[var(--band-rule)] p-0">
+						{#each dishes as dish, d (d)}
+							<li class="border-t border-[var(--band-rule)] py-[13px] font-serif text-[25px] leading-[1.2] font-normal">{dish}</li>
+						{/each}
+					</ul>
 				{/if}
 				{#if photoCount}
 					<a href="/events/{project.id}" class="mt-7 inline-block underline decoration-[var(--band-rule)] underline-offset-4 hover:decoration-current">

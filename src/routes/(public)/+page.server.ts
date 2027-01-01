@@ -5,6 +5,7 @@ import { MOCK_EVENTS, MOCK_TALENTS, USE_MOCK_DATA } from '#lib/mock-data.ts';
 import { canBeSpotlight, isListed, isUpcoming } from '#lib/utils/event-access.ts';
 import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 import { withProjectCover } from '#lib/utils/event-photos.ts';
+import { menusOfEvent } from '#lib/server/services/event-menus.ts';
 import type { PageServerLoad } from './$types';
 import type { EventWithMedia } from '#lib/types/events.ts';
 import type { TalentWithMedia } from '#lib/types/talents.ts';
@@ -36,6 +37,7 @@ export const load: PageServerLoad = async () => {
             heroImage: null,
             heroVideo: null,
             upcoming: MOCK_EVENTS.filter((e) => isUpcoming(e, nextPublishedStart(e), now)).map((e) => withoutPracticalInfo(e)) as unknown as EventWithMedia[],
+            bandMenus: {},
         };
     }
 
@@ -49,8 +51,20 @@ export const load: PageServerLoad = async () => {
         getUpcomingEvents(),
     ]);
 
+    // The bands (issue 086): one or two projects, the same filter as the
+    // page; with three or more the gallery shows and no Menu is loaded.
+    const events = eventsResult.data as EventWithMedia[];
+    const projects = events.filter((e) => e.isPortfolio && e.coverMedia && !e.isSpotlight);
+    const bandMenus: Record<string, Pick<Awaited<ReturnType<typeof menusOfEvent>>, 'menuServices' | 'menus'>> = {};
+    if (projects.length && projects.length < 3) {
+        for (const project of projects) {
+            const { menuServices, menus } = await menusOfEvent(project.id);
+            bandMenus[project.id] = { menuServices, menus };
+        }
+    }
+
     return {
-        events: eventsResult.data as EventWithMedia[],
+        events,
         talents: talentsResult.data as TalentWithMedia[],
         heroImage: siteSettings?.heroImage ?? null,
         heroVideo: siteSettings?.heroVideo ?? null,
@@ -59,5 +73,7 @@ export const load: PageServerLoad = async () => {
         spotlightEvent: spotlightEvent as EventWithMedia | null,
         // « À venir » (issue 071): without Practical Info, soonest first.
         upcoming: upcoming as unknown as EventWithMedia[],
+        // The raw Menus of each band's project, in the page's language later.
+        bandMenus,
     };
 };

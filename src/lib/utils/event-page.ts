@@ -607,6 +607,23 @@ export function projectMenusOf(
 		}));
 }
 
+/** The dishes a project's band lists (issue 086): the first dish of each
+ * course of its Menus in order, then the second dishes, and so on, up to
+ * `max` names. Only the names; empty names are skipped. */
+export function bandDishesOf(menus: { courses: { dishes: { name: string }[] }[] }[], max = 4): string[] {
+	const rounds = Math.max(0, ...menus.flatMap((menu) => menu.courses.map((course) => course.dishes.length)));
+	const names: string[] = [];
+	for (let round = 0; round < rounds && names.length < max; round++) {
+		for (const menu of menus) {
+			for (const course of menu.courses) {
+				const name = course.dishes[round]?.name?.trim();
+				if (name && names.length < max) names.push(name);
+			}
+		}
+	}
+	return names;
+}
+
 /** The distinct Drinks cards a project's Services offered (issue 087), in
  * the order of their first Service — like `projectMenusOf`. */
 export function projectDrinksOf(
