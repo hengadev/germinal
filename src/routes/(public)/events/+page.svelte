@@ -35,8 +35,8 @@
 </svelte:head>
 
 <div class="bg-foreground pt-[72px] text-white">
-    <div class="mx-auto max-w-[1280px] px-6 pt-16 pb-0 md:px-12">
-        <header class="flex flex-wrap items-end justify-between gap-12">
+    <div class="mx-auto max-w-[1280px] px-5 pt-10 pb-0 md:px-12 md:pt-16">
+        <header class="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
             <h1 class="m-0 font-serif text-[64px] leading-[0.92] font-normal md:text-[136px]">{$t("events.title")}</h1>
             <div class="max-w-[25em] pb-2.5">
                 {#if projects.length}
@@ -54,7 +54,7 @@
             {/if}
         </div>
 
-        <section class="grid gap-20 border-t border-white py-28 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:pt-14">
+        <section class="mt-8 grid gap-10 border-t border-white pt-14 pb-20 md:mt-14 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:gap-20 md:pb-28">
             <div>
                 <p class="m-0 font-mono text-[13px] font-medium tracking-[0.02em] text-white/65">{$t("events.index.yours")}</p>
                 <h2 class="mt-3.5 mb-0 font-serif text-[48px] leading-none font-normal md:text-[76px]">{$t("events.index.yoursTitle")}</h2>

@@ -94,7 +94,7 @@
 			>
 				<span class="font-mono text-[13px] text-white/65">{yearOf(e)}</span>
 				<h2 class="font-serif text-4xl leading-[1.02] md:text-[60px]">{titleOf(e, $locale)}</h2>
-				<span class="text-white/65 md:text-right">{datesOf(e, $locale)}{placeOf(e, $locale) ? `, ${placeOf(e, $locale)}` : ''}</span>
+				<span class="text-white/65 md:text-right">{datesOf(e, $locale)}{#if placeOf(e, $locale)}<br />{placeOf(e, $locale)}{/if}</span>
 			</a>
 
 			{@render photographs(e)}
