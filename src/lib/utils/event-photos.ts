@@ -95,31 +95,35 @@ export function withProjectCover<E extends ListedEvent<RoledMedia>>(event: E): E
 	return { ...event, coverMedia: cover, coverVideo: null };
 }
 
-/** Where each row of a project's photographs goes, as ranks into the whole list (issue 089). */
+/** Where each photograph of a project's page goes, as ranks into the whole list (issue 089). */
 export interface ProjectPhotoRows {
 	/** The row before the Recap. */
 	first: number[];
-	/** The row after the card « La carte », empty without a card. */
-	afterCard: number[];
-	/** The closing part « Photographies », with every photograph left over. */
+	/** The row after the Recap, or after the card « La carte » when there is one. */
+	second: number[];
+	/** A last plain row before the closing card, when what is left fits in one. */
+	closing: number[];
+	/** The part « Photographies », when more is left than one row holds. */
 	gallery: number[];
 }
 
 /**
  * Deal a project's `count` photographs between the parts of its page: five
- * in the first row (three for a landscape cover), four after the card (three
- * for a landscape cover, none without a card), the rest in the gallery.
+ * in the first row and four in the second (three and three for a landscape
+ * cover); what is left makes one more plain row when it fits in one, else
+ * the part « Photographies ».
  */
-export function dealProjectPhotos(
-	count: number,
-	{ landscape, card }: { landscape: boolean; card: boolean }
-): ProjectPhotoRows {
+export function dealProjectPhotos(count: number, { landscape }: { landscape: boolean }): ProjectPhotoRows {
 	const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+	const row = landscape ? 3 : 4;
 	const firstEnd = Math.min(landscape ? 3 : 5, count);
-	const afterEnd = Math.min(firstEnd + (card ? (landscape ? 3 : 4) : 0), count);
+	const secondEnd = Math.min(firstEnd + row, count);
+	const left = range(secondEnd, count);
+	const fits = left.length <= row;
 	return {
 		first: range(0, firstEnd),
-		afterCard: range(firstEnd, afterEnd),
-		gallery: range(afterEnd, count),
+		second: range(firstEnd, secondEnd),
+		closing: fits ? left : [],
+		gallery: fits ? [] : left,
 	};
 }

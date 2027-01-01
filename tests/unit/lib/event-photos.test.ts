@@ -97,31 +97,43 @@ describe('project videos (issue 084)', () => {
 });
 
 describe('dealProjectPhotos', () => {
-	it('deals five, then four after the card, then the rest', () => {
-		const rows = dealProjectPhotos(30, { landscape: false, card: true });
+	it('deals five, then four, then the rest to the gallery', () => {
+		const rows = dealProjectPhotos(30, { landscape: false });
 		expect(rows.first).toEqual([0, 1, 2, 3, 4]);
-		expect(rows.afterCard).toEqual([5, 6, 7, 8]);
+		expect(rows.second).toEqual([5, 6, 7, 8]);
+		expect(rows.closing).toEqual([]);
 		expect(rows.gallery).toHaveLength(21);
 		expect(rows.gallery[0]).toBe(9);
 		expect(rows.gallery.at(-1)).toBe(29);
 	});
 
 	it('deals three and three for a landscape cover', () => {
-		const rows = dealProjectPhotos(20, { landscape: true, card: true });
+		const rows = dealProjectPhotos(20, { landscape: true });
 		expect(rows.first).toEqual([0, 1, 2]);
-		expect(rows.afterCard).toEqual([3, 4, 5]);
+		expect(rows.second).toEqual([3, 4, 5]);
 		expect(rows.gallery).toHaveLength(14);
 	});
 
-	it('keeps the photographs for the gallery when there is no card', () => {
-		const rows = dealProjectPhotos(12, { landscape: false, card: false });
-		expect(rows.afterCard).toEqual([]);
-		expect(rows.gallery).toEqual([5, 6, 7, 8, 9, 10, 11]);
+	it('sets what is left as one more row when it fits in one', () => {
+		// Thirteen photographs: five, four and four, no gallery.
+		expect(dealProjectPhotos(13, { landscape: false })).toEqual({
+			first: [0, 1, 2, 3, 4],
+			second: [5, 6, 7, 8],
+			closing: [9, 10, 11, 12],
+			gallery: [],
+		});
+		// Six landscape ones: three and three.
+		expect(dealProjectPhotos(6, { landscape: true })).toEqual({ first: [0, 1, 2], second: [3, 4, 5], closing: [], gallery: [] });
 	});
 
-	it('has no gallery when the photographs fit between the parts', () => {
-		expect(dealProjectPhotos(9, { landscape: false, card: true }).gallery).toEqual([]);
-		const few = dealProjectPhotos(3, { landscape: false, card: true });
-		expect(few).toEqual({ first: [0, 1, 2], afterCard: [], gallery: [] });
+	it('opens the gallery from one photograph more than a row', () => {
+		const rows = dealProjectPhotos(14, { landscape: false });
+		expect(rows.closing).toEqual([]);
+		expect(rows.gallery).toEqual([9, 10, 11, 12, 13]);
+	});
+
+	it('deals what there is when there are few', () => {
+		expect(dealProjectPhotos(3, { landscape: false })).toEqual({ first: [0, 1, 2], second: [], closing: [], gallery: [] });
+		expect(dealProjectPhotos(0, { landscape: false })).toEqual({ first: [], second: [], closing: [], gallery: [] });
 	});
 });

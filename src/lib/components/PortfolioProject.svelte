@@ -13,6 +13,7 @@
 	import { datesOf } from '#lib/components/home/home.ts';
 	import type { EventWithMedia } from '#lib/types/events.ts';
 	import PhotoViewer from './PhotoViewer.svelte';
+	import { naturalSize } from '#lib/actions/natural-size.ts';
 	import ProjectCard from './event-page/ProjectCard.svelte';
 
 	let {
@@ -61,9 +62,10 @@
 	// after the card « La carte », and the closing part « Photographies ».
 	const hasCard = $derived(view.menus.length > 0 || view.drinks.length > 0);
 	const hasStory = $derived(view.recap.length > 0);
-	const dealt = $derived(dealProjectPhotos(photos.length, { landscape, card: hasCard }));
+	const dealt = $derived(dealProjectPhotos(photos.length, { landscape }));
 	const firstPhotos = $derived(dealt.first.map((rank) => photos[rank]));
-	const afterPhotos = $derived(dealt.afterCard.map((rank) => photos[rank]));
+	const secondPhotos = $derived(dealt.second.map((rank) => photos[rank]));
+	const closingPhotos = $derived(dealt.closing.map((rank) => photos[rank]));
 	const parts = $derived(projectParts({ recap: hasStory, card: hasCard, gallery: dealt.gallery.length > 0 }));
 	const ratio = $derived(landscape ? 'aspect-[3/2]' : 'aspect-[4/5]');
 	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
@@ -91,12 +93,6 @@
 		return ratios[id] ?? 0.8;
 	}
 
-	function onPhotoLoad(id: string, el: HTMLImageElement | HTMLVideoElement) {
-		const w = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
-		const h = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
-		if (w > 0 && h > 0) ratios[id] = w / h;
-	}
-
 	$effect(() => {
 		const sync = () => {
 			const w = window.innerWidth;
@@ -121,13 +117,6 @@
 		sections.forEach((el) => observer.observe(el));
 		return () => observer.disconnect();
 	});
-
-	function onCoverLoad(e: Event) {
-		const img = e.currentTarget as HTMLImageElement | HTMLVideoElement;
-		const w = img instanceof HTMLVideoElement ? img.videoWidth : img.naturalWidth;
-		const h = img instanceof HTMLVideoElement ? img.videoHeight : img.naturalHeight;
-		landscape = w > h;
-	}
 </script>
 
 <svelte:head>
@@ -166,7 +155,9 @@
 				playsinline
 				class="block h-full w-full object-cover"
 				aria-label={mediaAlt(photo, $locale, view.title)}
-				onloadedmetadata={loadHandler ? onCoverLoad : undefined}
+				use:naturalSize={(width, height) => {
+					if (loadHandler) landscape = width > height;
+				}}
 			></video>
 			<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
 		{:else}
@@ -176,7 +167,9 @@
 				loading={i < 2 ? 'eager' : 'lazy'}
 				decoding="async"
 				class="block h-full w-full object-cover"
-				onload={loadHandler ? onCoverLoad : undefined}
+				use:naturalSize={(width, height) => {
+					if (loadHandler) landscape = width > height;
+				}}
 			/>
 		{/if}
 	</button>
@@ -276,11 +269,22 @@
 		</section>
 	{/if}
 
-	{#if afterPhotos.length}
+	{#if secondPhotos.length}
 		<section class="mx-auto mt-14 max-w-[1280px] px-5 lg:mt-24 lg:px-12">
 			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
-				{#each afterPhotos as photo, i (photo.id)}
-					{@render thumb(photo, dealt.afterCard[i], false)}
+				{#each secondPhotos as photo, i (photo.id)}
+					{@render thumb(photo, dealt.second[i], false)}
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	<!-- What is left: one more row when it fits in one, else the part below. -->
+	{#if closingPhotos.length}
+		<section class="mx-auto mt-2 max-w-[1280px] px-5 lg:px-12">
+			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
+				{#each closingPhotos as photo, i (photo.id)}
+					{@render thumb(photo, dealt.closing[i], false)}
 				{/each}
 			</div>
 		</section>
@@ -292,7 +296,7 @@
 			<p class="mt-4 font-mono text-sm text-muted-foreground">{$t('events.project.photographsHint', { values: { n: photos.length } })}</p>
 			<div class="mt-9 flex flex-col gap-2">
 				{#each galleryRows as row, r (r)}
-					<div class="flex gap-2">
+					<div class="flex items-start gap-2">
 						{#each row as rank (photos[rank].id)}
 							{@const photo = photos[rank]}
 							{@const r2 = ratioOf(photo.id)}
@@ -311,7 +315,7 @@
 										playsinline
 										class="block h-full w-full object-cover"
 										aria-label={mediaAlt(photo, $locale, view.title)}
-										onloadedmetadata={(e) => onPhotoLoad(photo.id, e.currentTarget as HTMLVideoElement)}
+										use:naturalSize={(width, height) => (ratios[photo.id] = width / height)}
 									></video>
 									<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
 								{:else}
@@ -321,7 +325,7 @@
 										loading="lazy"
 										decoding="async"
 										class="block h-full w-full object-cover"
-										onload={(e) => onPhotoLoad(photo.id, e.currentTarget as HTMLImageElement)}
+										use:naturalSize={(width, height) => (ratios[photo.id] = width / height)}
 									/>
 								{/if}
 							</button>
