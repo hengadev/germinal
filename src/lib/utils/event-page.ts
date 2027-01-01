@@ -234,6 +234,38 @@ function seatingStatus(t: Translate, state: SeatingState, s: PageSeating, zone: 
 	}
 }
 
+/** What the Event's booking comes to, from its Seatings' states (the announcement's summary). */
+export function bookingSummaryOf(seatings: { state: SeatingState; bookable: boolean }[]): BookingSummary {
+	const upcoming = seatings.filter((s) => s.state !== 'past');
+	const firstNotOpen = upcoming.find((s) => s.state === 'not-open');
+	return seatings.some((s) => s.bookable)
+		? 'open'
+		: firstNotOpen
+			? 'not-open'
+			: upcoming.some((s) => s.state === 'waitlist')
+				? 'waitlist'
+				: upcoming.length === 0
+					? 'past'
+					: upcoming.every((s) => s.state === 'full')
+						? 'full'
+						: upcoming.every((s) => s.state === 'closed')
+							? 'closed'
+							: 'unpriced';
+}
+
+/** The booking summary of a whole schedule, and when its first Seating not yet open opens for booking. */
+export function upcomingBookingOf(schedule: PageDay[]): { summary: BookingSummary; opensAt: Date | string | null } {
+	const seatings = schedule
+		.flatMap((day) => day.services)
+		.flatMap((service) => service.sessions)
+		.map((s) => {
+			const state = seatingStateOf(s);
+			return { state, bookable: state === 'open' || state === 'limited', opensAt: s.bookingOpensAt ?? null };
+		});
+	const notOpen = seatings.find((s) => s.state === 'not-open');
+	return { summary: bookingSummaryOf(seatings), opensAt: notOpen?.opensAt ?? null };
+}
+
 /** The announcement: Days → Services → Seatings and what they add up to. */
 export function eventPage(event: Localized, schedule: PageDay[], locale: string | null | undefined, t: Translate) {
 	const lang = pageLang(locale);
@@ -318,19 +350,7 @@ export function eventPage(event: Localized, schedule: PageDay[], locale: string 
 
 	const upcoming = seatings.filter((s) => s.state !== 'past');
 	const firstNotOpen = upcoming.find((s) => s.state === 'not-open');
-	const summary: BookingSummary = seatings.some((s) => s.bookable)
-		? 'open'
-		: firstNotOpen
-			? 'not-open'
-			: upcoming.some((s) => s.state === 'waitlist')
-				? 'waitlist'
-				: upcoming.length === 0
-					? 'past'
-					: upcoming.every((s) => s.state === 'full')
-						? 'full'
-						: upcoming.every((s) => s.state === 'closed')
-							? 'closed'
-							: 'unpriced';
+	const summary = bookingSummaryOf(seatings);
 	const summaryLabel = {
 		open: t('events.page.book'),
 		'not-open': firstNotOpen?.status ?? '',
