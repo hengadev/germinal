@@ -57,10 +57,18 @@
   "aVenir": {
     "pageTitle": "Coming up | Germinal",
     "title": "Coming up",
-    "intro": "The dinners, exhibitions and workshops we are preparing. Open one to discover it.",
-    "empty": "Nothing coming up for now. Our past projects are still there to discover, and we are preparing the next ones.",
+    "intro": "The dinners, exhibitions and workshops we are preparing.",
+    "countOne": "1 date · {span}",
+    "countMany": "{count} dates · {span}",
+    "bookingOpen": "Bookings open",
+    "fullWaitlist": "Full · waitlist open",
+    "empty": "The next dates are in the making.",
+    "emptyNote": "We announce them first in the letter. Meanwhile, past projects can be seen in pictures.",
     "emptyProjects": "See the projects",
-    "emptyContact": "Write to us"
+    "emptyContact": "Tell us about your project",
+    "endLabel": "Already past",
+    "endTitle": "What we have already done.",
+    "endText": "Past projects, told in pictures."
   },
   "events": {
     "pageTitle": "Projects | Germinal",

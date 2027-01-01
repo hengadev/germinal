@@ -57,10 +57,18 @@
   "aVenir": {
     "pageTitle": "À venir | Germinal",
     "title": "À venir",
-    "intro": "Les dîners, expositions et ateliers que nous préparons. Ouvrez-en un pour le découvrir.",
-    "empty": "Rien à venir pour le moment. Les projets passés restent à découvrir, et nous préparons les suivants.",
+    "intro": "Les dîners, expositions et ateliers que nous préparons.",
+    "countOne": "1 rendez-vous · {span}",
+    "countMany": "{count} rendez-vous · {span}",
+    "bookingOpen": "Réservations ouvertes",
+    "fullWaitlist": "Complet · liste d’attente ouverte",
+    "empty": "Les prochains rendez-vous se préparent.",
+    "emptyNote": "Nous les annonçons d’abord par la lettre. En attendant, les projets passés se regardent en images.",
     "emptyProjects": "Voir les projets",
-    "emptyContact": "Nous écrire"
+    "emptyContact": "Nous parler de votre projet",
+    "endLabel": "Déjà passés",
+    "endTitle": "Ce que nous avons déjà fait.",
+    "endText": "Les projets réalisés, racontés en images."
   },
   "events": {
     "pageTitle": "Projets | Germinal",
