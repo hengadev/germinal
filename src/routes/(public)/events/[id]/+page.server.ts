@@ -134,6 +134,10 @@ async function nextProjectOf(eventId: string) {
     id: next.id,
     titleEn: next.titleEn,
     titleFr: next.titleFr,
+    cover: projectCover(next),
+    startDate: next.startDate,
+    endDate: next.endDate,
+    timeZone: next.timeZone,
   };
 }
 

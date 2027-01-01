@@ -1,21 +1,19 @@
 <script lang="ts">
-	// A Portfolio Event's page (issue 045, ADR 0007): the Event shown as a
-	// project, once it took place. Its Event Photos stream beside a still
-	// column (PhotoColumnLayout) with the title, dates and city, the Recap
-	// (first paragraph as the lead), the credits and the next project. No
-	// announcement text, Seatings, prices or booking: those belonged to the
-	// Event before it happened. Its Menus and Drinks cards open as printed
-	// cards over the page.
+	// A Portfolio Event's page (issue 045, ADR 0007), set on board J3: white,
+	// everything centred. The title, the facts, the photographs, the Recap,
+	// the card « La carte », the rest of the photographs, the card to write
+	// and, under it, the next project. No announcement text, Seatings, prices
+	// or booking: those belonged to the Event before it happened.
 	import { t, locale } from 'svelte-i18n';
 	import { page } from '$app/state';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { localizedText } from '#lib/utils/event-text.ts';
 	import { projectPage, type PageMedium } from '#lib/utils/event-page.ts';
-	import PhotoColumnLayout from './PhotoColumnLayout.svelte';
-	import CardDialog from './event-page/CardDialog.svelte';
-	import MenuSheet from './event-page/MenuSheet.svelte';
-	import DrinksSheet from './event-page/DrinksSheet.svelte';
 	import { projectStream } from '#lib/utils/event-photos.ts';
+	import { datesOf } from '#lib/components/home/home.ts';
+	import type { EventWithMedia } from '#lib/types/events.ts';
+	import PhotoViewer from './PhotoViewer.svelte';
+	import ProjectCard from './event-page/ProjectCard.svelte';
 
 	let {
 		project,
@@ -28,7 +26,15 @@
 			eventPhotos: PageMedium[];
 			days: string[];
 			/** The project listed after this one on « Projets », if any. */
-			next?: { id: string; titleEn: string | null; titleFr: string | null } | null;
+			next?: {
+				id: string;
+				titleEn: string | null;
+				titleFr: string | null;
+				cover: PageMedium | null;
+				startDate: Date | string | null;
+				endDate: Date | string | null;
+				timeZone: string | null;
+			} | null;
 			[key: string]: unknown;
 		};
 		preview?: boolean;
@@ -37,18 +43,34 @@
 	const view = $derived(projectPage(project, $locale));
 	// The cover leads, then the videos, then the other photos (issue 084).
 	const photos = $derived(projectStream(project.cover, project.eventPhotos));
-	const next = $derived(project.next ? localizedText(project.next.titleEn, project.next.titleFr, $locale) : '');
+	const nextTitle = $derived(project.next ? localizedText(project.next.titleEn, project.next.titleFr, $locale) : '');
+	const nextDates = $derived(project.next ? datesOf(project.next as unknown as EventWithMedia, $locale) : '');
+	const datesLabel = $derived(project.days?.length > 1 ? 'events.project.dates' : 'events.project.date');
+	const venueName = $derived(view.venueLines[0] ?? '');
 
 	const ogTitle = $derived(view.title ? `${view.title} | Germinal` : 'Germinal');
 	const ogDescription = $derived((view.recap[0] ?? '').slice(0, 200));
 	const ogImage = $derived(project.cover?.type === 'image' ? project.cover.url : undefined);
 
-	/** The printed card open over the page, if any. */
-	let opened: 'menus' | 'drinks' | null = $state(null);
+	/** Whether the cover is wider than tall: read once it loads, portrait until then. */
+	let landscape = $state(false);
+	/** The full-screen viewer's photograph, if open. */
+	let open: number | null = $state(null);
 
-	const cardButton =
-		'inline-flex min-h-11 items-center border border-border-input px-5 font-serif text-lg transition-colors hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground';
-	const label = 'text-xxs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+	// The first row holds five photographs, three when the cover is landscape;
+	// the rest follow in rows of four, or three for a landscape cover.
+	const firstRow = $derived(landscape ? 3 : 5);
+	const ratio = $derived(landscape ? 'aspect-[3/2]' : 'aspect-[4/5]');
+	const firstPhotos = $derived(photos.slice(0, firstRow));
+	const restPhotos = $derived(photos.slice(firstRow));
+	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+
+	function onCoverLoad(e: Event) {
+		const img = e.currentTarget as HTMLImageElement | HTMLVideoElement;
+		const w = img instanceof HTMLVideoElement ? img.videoWidth : img.naturalWidth;
+		const h = img instanceof HTMLVideoElement ? img.videoHeight : img.naturalHeight;
+		landscape = w > h;
+	}
 </script>
 
 <svelte:head>
@@ -71,88 +93,143 @@
 	{/if}
 </svelte:head>
 
-{#snippet head()}
-	<a href="/events" class="{label} mb-6 inline-block hover:text-foreground">← {$t('events.project.backToProjects')}</a>
-	{#if preview}<p class="{label} mb-4">{$t('events.page.previewDraft')}</p>{/if}
-	<h1 class="font-serif text-[clamp(2.75rem,5vw,4.5rem)] leading-[0.98] text-balance lg:text-[clamp(2.75rem,3.8vw,4rem)]">{view.title}</h1>
-	{#if view.dates}<p class="mt-5">{view.dates}</p>{/if}
-	{#if view.city}<p class="text-foreground-alt">{view.city}</p>{/if}
-{/snippet}
-
-{#snippet nextProject()}
-	<a href="/events/{project.next?.id}" class="group block border-t border-foreground/80 pt-5">
-		<span class={label}>{$t('events.page.nextProject')}</span>
-		<span class="mt-2 block font-serif text-3xl underline-offset-8 group-hover:underline">{next}</span>
-	</a>
-{/snippet}
-
-<!-- On desktop the next project closes the photographs, not the text. -->
-{#snippet afterPhotos()}
-	{#if project.next}<div class="px-10 pt-16 pb-20">{@render nextProject()}</div>{/if}
-{/snippet}
-
-{#snippet body()}
-	<div class="flex flex-col gap-12 lg:flex-1 lg:gap-8">
-		{#if view.recap.length}
-			<div class="flex flex-col gap-4">
-				{#each view.recap as paragraph, i (i)}
-					<p class={i === 0 ? 'font-serif text-xl leading-snug text-pretty lg:text-lg' : 'leading-relaxed text-pretty text-foreground-alt'}>{paragraph}</p>
-				{/each}
-			</div>
+{#snippet thumb(photo: PageMedium, i: number, loadHandler: boolean)}
+	<button
+		type="button"
+		onclick={() => (open = i)}
+		aria-label={$t('events.page.viewer.open', { values: { index: i + 1 } })}
+		class="relative block w-full cursor-zoom-in overflow-hidden {ratio}"
+	>
+		{#if photo.type === 'video'}
+			<!-- A project video (issue 084): still on its first frame, never autoplaying; a discreet mark says it plays once chosen. -->
+			<video
+				src={`${photo.url}#t=0.1`}
+				preload="metadata"
+				muted
+				playsinline
+				class="block h-full w-full object-cover"
+				aria-label={mediaAlt(photo, $locale, view.title)}
+				onloadedmetadata={loadHandler ? onCoverLoad : undefined}
+			></video>
+			<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
+		{:else}
+			<img
+				src={photo.url}
+				alt={mediaAlt(photo, $locale, view.title)}
+				loading={i < 2 ? 'eager' : 'lazy'}
+				decoding="async"
+				class="block h-full w-full object-cover"
+				onload={loadHandler ? onCoverLoad : undefined}
+			/>
 		{/if}
+	</button>
+{/snippet}
 
-		{#if view.menus.length || view.drinks.length}
-			<!-- The Menus and Drinks cards (issues 083, 087) wait behind a
-			     button each, set as printed cards in a sheet over the page. -->
-			<div class="flex flex-wrap gap-2">
-				{#if view.menus.length}
-					<button type="button" onclick={() => (opened = 'menus')} class={cardButton}>
-						{$t(view.menus.length > 1 ? 'events.project.menus' : 'events.project.menu')}
-					</button>
-				{/if}
-				{#if view.drinks.length}
-					<button type="button" onclick={() => (opened = 'drinks')} class={cardButton}>
-						{$t(view.drinks.length > 1 ? 'events.project.drinksCards' : 'events.project.drinks')}
-					</button>
-				{/if}
-			</div>
-		{/if}
+<!-- Under the fixed top bar. -->
+<div class="bg-background pt-[72px] text-foreground">
+	<header class="mx-auto max-w-[1280px] px-6 pt-12 text-center lg:px-12">
+		<a href="/events" class="{label} mb-6 inline-block hover:text-foreground">← {$t('events.project.backToProjects')}</a>
+		{#if preview}<p class="{label} mb-4">{$t('events.page.previewDraft')}</p>{/if}
+		<h1 class="mx-auto max-w-[9em] font-serif text-[3.25rem] leading-[0.95] text-balance lg:text-[7.5rem]">{view.title}</h1>
+	</header>
 
-		<div class="flex flex-col gap-12 lg:mt-auto lg:gap-8">
-			<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t border-border-card pt-6 text-sm" aria-label={$t('events.project.credits')}>
-				{#each view.credits as credit, i (i)}
-					<dt class="text-muted-foreground">{credit.role}</dt>
-					<dd>
+	<section class="mx-auto max-w-[1280px] px-6 pt-11 pb-11 lg:px-12" aria-label={$t('events.project.credits')}>
+		<dl class="grid grid-cols-2 gap-x-5 gap-y-6 text-center lg:flex lg:flex-wrap lg:justify-center lg:gap-9 lg:[&>div]:max-w-[18rem] lg:[&>div]:min-w-[10rem] lg:[&>div]:flex-1">
+			{#if view.dates}
+				<div>
+					<dt class={label}>{$t(datesLabel)}</dt>
+					<dd class="mt-2 text-[17px] leading-snug">{view.dates}</dd>
+				</div>
+			{/if}
+			{#if view.venueLines.length}
+				<div>
+					<dt class={label}>{$t('events.project.place')}</dt>
+					<dd class="mt-2 text-[17px] leading-snug">{view.venueLines.join(', ')}</dd>
+				</div>
+			{/if}
+			{#each view.credits as credit, i (i)}
+				<div>
+					<dt class={label}>{credit.role}</dt>
+					<dd class="mt-2 text-[17px] leading-snug">
 						{#if credit.href}
 							<a href={credit.href} class="underline decoration-border-input-hover underline-offset-4 hover:decoration-foreground">{credit.name}</a>
 						{:else}{credit.name}{/if}
 					</dd>
-				{/each}
-				{#if view.curator}
-					<dt class="text-muted-foreground">{$t('events.project.curator')}</dt>
-					<dd>{view.curator}</dd>
-				{/if}
-				{#if view.venueLines.length}
-					<dt class="text-muted-foreground">{$t('events.project.venue')}</dt>
-					<dd>{view.venueLines.join(', ')}</dd>
-				{/if}
-			</dl>
+				</div>
+			{/each}
+			{#if view.curator}
+				<div>
+					<dt class={label}>{$t('events.project.curator')}</dt>
+					<dd class="mt-2 text-[17px] leading-snug">{view.curator}</dd>
+				</div>
+			{/if}
+		</dl>
+	</section>
 
-			{#if project.next}<div class="lg:hidden">{@render nextProject()}</div>{/if}
+	<div class="mx-auto max-w-[1280px] px-5 lg:px-12" aria-hidden="true"><div class="h-px bg-foreground"></div></div>
+
+	<section class="mx-auto max-w-[1280px] px-5 pt-8 lg:px-12">
+		<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}">
+			{#each firstPhotos as photo, i (photo.id)}
+				{@render thumb(photo, i, i === 0)}
+			{/each}
 		</div>
-	</div>
-{/snippet}
+	</section>
 
-<PhotoColumnLayout {photos} title={view.title} {head} {body} fill after={afterPhotos} />
+	{#if view.recap.length}
+		<section class="mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+			<p class="mx-auto max-w-[21em] font-serif text-[1.5625rem] leading-[1.22] text-balance lg:text-[2.375rem]">{view.recap[0]}</p>
+			<span class="mx-auto my-9 block h-px w-10 bg-foreground" aria-hidden="true"></span>
+			{#each view.recap.slice(1) as paragraph, i (i)}
+				<p class="mx-auto mt-5 max-w-[33em] text-[17px] leading-[1.6] text-pretty lg:text-[21px]">{paragraph}</p>
+			{/each}
+		</section>
+	{/if}
 
-<CardDialog open={opened === 'menus'} onclose={() => (opened = null)} label={$t(view.menus.length > 1 ? 'events.project.menus' : 'events.project.menu')}>
-	{#each view.menus as menu, i (i)}
-		<MenuSheet {menu} />
-	{/each}
-</CardDialog>
+	{#if view.menus.length || view.drinks.length}
+		<section class="px-3 pt-14 lg:px-12 lg:pt-24">
+			<ProjectCard
+				menus={view.menus}
+				drinks={view.drinks}
+				label={venueName ? `Germinal — ${venueName}` : 'Germinal'}
+			/>
+		</section>
+	{/if}
 
-<CardDialog open={opened === 'drinks'} onclose={() => (opened = null)} label={$t('events.drinks.title')}>
-	{#each view.drinks as drinkCard, i (i)}
-		<DrinksSheet drinks={drinkCard} heading="" />
-	{/each}
-</CardDialog>
+	{#if restPhotos.length}
+		<section class="mx-auto mt-14 max-w-[1280px] px-5 lg:mt-24 lg:px-12">
+			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
+				{#each restPhotos as photo, i (photo.id)}
+					{@render thumb(photo, firstRow + i, false)}
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	<section class="px-3 pt-14 lg:px-12 lg:pt-30" aria-label={$t('manifesto.closingLetter.title')}>
+		<div class="mx-auto box-border max-w-[1040px] border border-foreground p-1.5 lg:p-2.5">
+			<div class="border border-foreground px-[18px] pt-[34px] pb-10 text-center lg:px-16 lg:pt-16 lg:pb-[72px]">
+				<p class={label}>{$t('events.project.yours')}</p>
+				<h2 class="mx-auto mt-4 max-w-[12em] font-serif text-[34px] leading-[1.02] text-balance lg:text-[64px]">{$t('events.project.yoursText')}</h2>
+				<p class="mx-auto mt-4 max-w-[26em] text-muted-foreground">{$t('events.project.yoursHint')}</p>
+				<a href="/contact" class="mt-7 inline-flex min-h-11 items-center bg-foreground px-6 py-3.5 font-medium text-white transition-opacity hover:opacity-85">{$t('manifesto.newProjectCta')} →</a>
+			</div>
+		</div>
+	</section>
+</div>
+
+{#if project.next}
+	<a href="/events/{project.next.id}" aria-label="{$t('events.page.nextProject')} : {nextTitle}" class="group relative mt-14 block overflow-hidden bg-foreground text-white lg:mt-30">
+		{#if project.next.cover?.type === 'image'}
+			<img src={project.next.cover.url} alt="" class="absolute inset-0 h-full w-full object-cover opacity-[.42]" />
+		{/if}
+		<span class="relative block px-5 pt-16 pb-[68px] text-center lg:px-12 lg:pt-32 lg:pb-[136px]">
+			<span class="block text-xs font-medium uppercase tracking-[0.15em] text-white/65">{$t('events.page.nextProject')}</span>
+			<span class="mt-4 block font-serif text-[42px] leading-[0.98] text-balance lg:text-[104px]">{nextTitle}</span>
+			<span class="mt-4 block text-white/65">{nextDates}</span>
+			<span class="mt-8 inline-block border border-white px-6 py-3.5 font-medium group-hover:underline">{$t('events.project.seeProject')} →</span>
+		</span>
+	</a>
+{/if}
+
+<PhotoViewer {photos} bind:index={open} title={view.title} />
