@@ -11,15 +11,15 @@
 		label,
 	}: { menus: ProjectMenu[]; drinks: DrinksView[]; label: string } = $props();
 
-	const small = 'text-xxs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+	const small = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
 	const dish = 'font-serif text-[22px] leading-snug text-balance';
 	const both = $derived(menus.length > 0 && drinks.length > 0);
 </script>
 
-<div class="mx-auto box-border max-w-[1040px] border border-foreground p-2.5">
-	<div class="border border-foreground px-6 py-14 lg:px-16 lg:py-14">
+<div class="mx-auto box-border max-w-[1040px] border border-foreground p-1.5 lg:p-2.5">
+	<div class="border border-foreground px-[18px] py-9 lg:px-16 lg:pt-14 lg:pb-16">
 		<p class="text-center {small}">{label}</p>
-		<h2 class="mt-3.5 mb-11 text-center font-serif text-5xl leading-none lg:text-[60px]">{$t('events.project.theMenu')}</h2>
+		<h2 class="mt-3.5 mb-11 text-center font-serif text-[40px] leading-none lg:text-[60px]">{$t('events.project.theMenu')}</h2>
 		<div class="grid grid-cols-1 gap-12 {both ? 'lg:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)]' : 'mx-auto max-w-md'}">
 			{#if menus.length}
 				<div class="flex flex-col gap-12 text-center">
@@ -36,18 +36,18 @@
 											{/if}
 											<div class="flex flex-col gap-1">
 												<p class={dish}>{item.name}</p>
-												{#if item.description}<p class="text-xs leading-relaxed text-pretty text-muted-foreground">{item.description}</p>{/if}
+												{#if item.description}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{item.description}</p>{/if}
 											</div>
 										{/each}
 									</li>
 								{/each}
 							</ol>
-							{#if menu.note}<p class="text-xs leading-relaxed text-pretty text-muted-foreground">{menu.note}</p>{/if}
+							{#if menu.note}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{menu.note}</p>{/if}
 						</section>
 					{/each}
 				</div>
 			{/if}
-			{#if both}<span class="hidden bg-foreground lg:block" aria-hidden="true"></span>{/if}
+			{#if both}<span class="hidden bg-foreground/20 lg:block" aria-hidden="true"></span>{/if}
 			{#if drinks.length}
 				<div class="flex flex-col gap-12 text-center">
 					{#each drinks as card, k (k)}
@@ -60,13 +60,13 @@
 										{#each section.drinks as drink, d (d)}
 											<div class="flex flex-col gap-1">
 												<p class={dish}>{drink.name}</p>
-												{#if drink.description}<p class="text-xs leading-relaxed text-pretty text-muted-foreground">{drink.description}</p>{/if}
+												{#if drink.description}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{drink.description}</p>{/if}
 											</div>
 										{/each}
 									</li>
 								{/each}
 							</ol>
-							{#if card.note}<p class="text-xs leading-relaxed text-pretty text-muted-foreground">{card.note}</p>{/if}
+							{#if card.note}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{card.note}</p>{/if}
 						</section>
 					{/each}
 				</div>

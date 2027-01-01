@@ -63,7 +63,7 @@
 	const ratio = $derived(landscape ? 'aspect-[3/2]' : 'aspect-[4/5]');
 	const firstPhotos = $derived(photos.slice(0, firstRow));
 	const restPhotos = $derived(photos.slice(firstRow));
-	const label = 'text-xxs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
 
 	function onCoverLoad(e: Event) {
 		const img = e.currentTarget as HTMLImageElement | HTMLVideoElement;
@@ -125,7 +125,8 @@
 	</button>
 {/snippet}
 
-<div class="bg-background text-foreground">
+<!-- Under the fixed top bar. -->
+<div class="bg-background pt-[72px] text-foreground">
 	<header class="mx-auto max-w-[1280px] px-6 pt-12 text-center lg:px-12">
 		<a href="/events" class="{label} mb-6 inline-block hover:text-foreground">← {$t('events.project.backToProjects')}</a>
 		{#if preview}<p class="{label} mb-4">{$t('events.page.previewDraft')}</p>{/if}
@@ -133,7 +134,7 @@
 	</header>
 
 	<section class="mx-auto max-w-[1280px] px-6 pt-11 pb-11 lg:px-12" aria-label={$t('events.project.credits')}>
-		<dl class="grid grid-cols-2 gap-x-9 gap-y-9 text-center lg:flex lg:flex-wrap lg:justify-center">
+		<dl class="grid grid-cols-2 gap-x-5 gap-y-6 text-center lg:flex lg:flex-wrap lg:justify-center lg:gap-9 lg:[&>div]:max-w-[18rem] lg:[&>div]:min-w-[10rem] lg:[&>div]:flex-1">
 			{#if view.dates}
 				<div>
 					<dt class={label}>{$t(datesLabel)}</dt>
@@ -165,9 +166,9 @@
 		</dl>
 	</section>
 
-	<div class="mx-auto max-w-[1280px] px-12" aria-hidden="true"><div class="h-px bg-foreground"></div></div>
+	<div class="mx-auto max-w-[1280px] px-5 lg:px-12" aria-hidden="true"><div class="h-px bg-foreground"></div></div>
 
-	<section class="mx-auto max-w-[1280px] px-12 pt-8 lg:px-12">
+	<section class="mx-auto max-w-[1280px] px-5 pt-8 lg:px-12">
 		<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}">
 			{#each firstPhotos as photo, i (photo.id)}
 				{@render thumb(photo, i, i === 0)}
@@ -176,17 +177,17 @@
 	</section>
 
 	{#if view.recap.length}
-		<section class="mx-auto mt-24 max-w-[36rem] px-6 text-center">
-			<p class="font-serif text-[1.625rem] leading-[1.22] text-balance lg:text-[2.375rem]">{view.recap[0]}</p>
+		<section class="mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+			<p class="mx-auto max-w-[21em] font-serif text-[1.5625rem] leading-[1.22] text-balance lg:text-[2.375rem]">{view.recap[0]}</p>
 			<span class="mx-auto my-9 block h-px w-10 bg-foreground" aria-hidden="true"></span>
 			{#each view.recap.slice(1) as paragraph, i (i)}
-				<p class="mt-5 text-[21px] leading-[1.6] text-pretty first:mt-0">{paragraph}</p>
+				<p class="mx-auto mt-5 max-w-[33em] text-[17px] leading-[1.6] text-pretty lg:text-[21px]">{paragraph}</p>
 			{/each}
 		</section>
 	{/if}
 
 	{#if view.menus.length || view.drinks.length}
-		<section class="px-6 pt-24 lg:px-12">
+		<section class="px-3 pt-14 lg:px-12 lg:pt-24">
 			<ProjectCard
 				menus={view.menus}
 				drinks={view.drinks}
@@ -196,7 +197,7 @@
 	{/if}
 
 	{#if restPhotos.length}
-		<section class="mx-auto mt-24 max-w-[1280px] px-12 lg:px-12">
+		<section class="mx-auto mt-14 max-w-[1280px] px-5 lg:mt-24 lg:px-12">
 			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
 				{#each restPhotos as photo, i (photo.id)}
 					{@render thumb(photo, firstRow + i, false)}
@@ -205,28 +206,28 @@
 		</section>
 	{/if}
 
-	<section class="px-6 pt-24 lg:px-12">
-		<div class="mx-auto box-border max-w-[1040px] border border-foreground p-2.5">
-			<div class="border border-foreground px-6 py-16 text-center lg:px-16 lg:py-16">
+	<section class="px-3 pt-14 lg:px-12 lg:pt-30" aria-label={$t('manifesto.closingLetter.title')}>
+		<div class="mx-auto box-border max-w-[1040px] border border-foreground p-1.5 lg:p-2.5">
+			<div class="border border-foreground px-[18px] pt-[34px] pb-10 text-center lg:px-16 lg:pt-16 lg:pb-[72px]">
 				<p class={label}>{$t('events.project.yours')}</p>
-				<h2 class="mx-auto mt-4 max-w-[12em] font-serif text-[3.5rem] leading-[1.02] text-balance lg:text-[64px]">{$t('events.project.yoursText')}</h2>
+				<h2 class="mx-auto mt-4 max-w-[12em] font-serif text-[34px] leading-[1.02] text-balance lg:text-[64px]">{$t('events.project.yoursText')}</h2>
 				<p class="mx-auto mt-4 max-w-[26em] text-muted-foreground">{$t('events.project.yoursHint')}</p>
-				<a href="/contact" class="mt-7 inline-flex min-h-11 items-center bg-foreground px-6 py-3.5 font-medium text-background transition-opacity hover:opacity-85">{$t('manifesto.newProjectCta')} →</a>
+				<a href="/contact" class="mt-7 inline-flex min-h-11 items-center bg-foreground px-6 py-3.5 font-medium text-white transition-opacity hover:opacity-85">{$t('manifesto.newProjectCta')} →</a>
 			</div>
 		</div>
 	</section>
 </div>
 
 {#if project.next}
-	<a href="/events/{project.next.id}" aria-label="{$t('events.page.nextProject')} : {nextTitle}" class="group relative mt-30 block overflow-hidden bg-foreground text-background">
+	<a href="/events/{project.next.id}" aria-label="{$t('events.page.nextProject')} : {nextTitle}" class="group relative mt-14 block overflow-hidden bg-foreground text-white lg:mt-30">
 		{#if project.next.cover?.type === 'image'}
 			<img src={project.next.cover.url} alt="" class="absolute inset-0 h-full w-full object-cover opacity-[.42]" />
 		{/if}
-		<span class="relative block px-12 py-32 text-center">
-			<span class="block text-xxs font-medium uppercase tracking-[0.15em] text-background/65">{$t('events.page.nextProject')}</span>
-			<span class="mt-4 block font-serif text-5xl leading-[0.98] text-balance lg:text-[104px]">{nextTitle}</span>
-			<span class="mt-4 block text-background/65">{nextDates}</span>
-			<span class="mt-8 inline-block border border-background px-6 py-3.5 font-medium group-hover:underline">{$t('events.project.seeProject')} →</span>
+		<span class="relative block px-5 pt-16 pb-[68px] text-center lg:px-12 lg:pt-32 lg:pb-[136px]">
+			<span class="block text-xs font-medium uppercase tracking-[0.15em] text-white/65">{$t('events.page.nextProject')}</span>
+			<span class="mt-4 block font-serif text-[42px] leading-[0.98] text-balance lg:text-[104px]">{nextTitle}</span>
+			<span class="mt-4 block text-white/65">{nextDates}</span>
+			<span class="mt-8 inline-block border border-white px-6 py-3.5 font-medium group-hover:underline">{$t('events.project.seeProject')} →</span>
 		</span>
 	</a>
 {/if}
