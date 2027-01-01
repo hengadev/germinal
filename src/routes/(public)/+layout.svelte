@@ -7,6 +7,7 @@
     import { onMount } from 'svelte';
     import { browser } from '$app/env';
     import { refreshAll, onNavigate } from '$app/navigation';
+    import { page } from '$app/state';
 
     let { data, children }: { data: LayoutData; children: any } = $props();
 
@@ -60,7 +61,15 @@
         {@render children()}
     </main>
 
-    <footer class="bg-foreground text-white pt-[72px] pb-8 mt-12">
+    <!-- A page that ends on a dark band (a project, a page on black) meets
+         the footer without a white gap; a page on black gets a hairline. -->
+    <footer
+        class="bg-foreground text-white pt-[72px] pb-8 {page.data.darkPage
+            ? 'border-t border-white/20'
+            : page.data.project
+              ? ''
+              : 'mt-12'}"
+    >
         <div class="mx-auto max-w-[1280px] px-5 lg:px-12">
             <div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-9 lg:gap-16">
                 <div class="flex flex-col items-start gap-3">
