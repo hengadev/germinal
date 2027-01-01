@@ -93,7 +93,7 @@ The one deliberate exception to that flatness is the Threshold Rule (§4): a VIP
 This system explicitly rejects two things named in PRODUCT.md: the generic ticketing-platform look (thumbnail card grids, marketplace density, badges scattered everywhere) and the corporate SaaS aesthetic (startup-cream backgrounds, hero-metric sections, dashboard chrome bleeding into public pages). Germinal is a cultural brand being read, not a product being adopted.
 
 **Key Characteristics:**
-- Near-monochrome palette (ink / paper / grayscale surfaces) with two functional accents (amber, crimson) held in reserve, not decorative
+- Near-monochrome surfaces (ink / paper / grays) with two functional accents (amber, crimson) held in reserve; colour comes from the projects: their photographs in full colour, and one deep tint per project on the home page (see the Project-Colour Rule)
 - Serif-forward typography pairing a display serif (headlines) with a text serif (body) — no grotesque/geometric sans anywhere in the core voice
 - Flat by default: no shadows, no rounded corners, depth conveyed by whitespace and a single grayscale→color image treatment on hover
 
@@ -119,6 +119,8 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 
 ### Named Rules
 **The No-Warmth Rule.** Every neutral in this system is a true gray (near-zero saturation), never tinted warm or cool. Paper is `#ffffff`, not a cream or sand approximation — that warm-neutral drift is the default AI reads as "safe," and it is explicitly rejected here.
+
+**The Project-Colour Rule.** Surfaces stay black, white and gray so that very different projects fit side by side. Colour enters only through a project: its photographs, and its tint, a deep colour chosen in Admin › Portfolio and used as the background of its band on the home page (ink when none). The text on a tint is computed so it always reads: a warm off-white on a dark tint, ink on a light one, hairlines at 30% of the text colour. Never a bright tint, never a tint on anything but a project's own band.
 
 **The Reserve Rule.** Amber and crimson each serve exactly one functional purpose (urgency, error) and must never be introduced as decorative accents, section dividers, or badge-filling colors. Their rarity is what makes them legible as signals.
 
@@ -174,18 +176,31 @@ The resting system is flat by default: no box-shadows, no rounded corners on int
 - **Layout — the photographs are the page:** on desktop a still left column (4–5 of 12 columns, its own scroll when it runs long) holds the title, dates and venue, the price and « Réserver », the text and credits, the Menus and the booking list; the photographs stream down the right at full width and their own proportions, each with a small mono count (« 03 / 16 »). On phones: the head, the photographs, then the rest, with a fixed « Réserver » bar at the bottom while booking is open.
 - **Photographs:** full colour (grayscale is a listing treatment), no crop. Any photograph opens a full-screen viewer on paper: count, title, caption from its alt text, ← / → and swipe, Escape to close.
 - **Booking list:** Days in display type, each Service's price once (mono), the Deposit note under it, then Seatings as flat rows separated by hairlines, in time order: time (mono), optional title, the status in italic (« 9 places », « Il reste 3 places », « Complet — liste d'attente ouverte »), and the action. A VIP Seating is a Threshold Block. What is paid when, the Refund Policy and the dietary question close the list in small muted text.
-- **Project page:** the same layout, with the Recap (first paragraph as the lead), credits, venue and « Projet suivant » in the column, and the Event Photos as the stream.
+- **Project page:** its own page, not this layout: see below.
+
+### Project page (a Portfolio Event)
+White, everything centred, read top to bottom:
+- **Head:** « ← Tous les projets » (label), the title in display type (120px desktop, 52px phone, balanced), then the facts in one row of columns (two columns on phones): dates, place, one column per credit, the curator. A black hairline closes the head.
+- **« Sur cette page »:** only when the page has three parts (Le récit, La carte, Photographies): a bar of numbered links (mono numbers) between a black and a gray hairline, which sticks under the navigation, slides sideways on phones and marks the part in view.
+- **Photographs:** every Event Photo is on the page, full colour, each opening the full-screen viewer. They are dealt between the parts: a row of five before the Recap, a row of four after the Recap or the card, one more plain row when what is left fits in one, else a part « Photographies » (title, « N · chaque photo s'ouvre en grand » in mono) in rows of one height that fill the width, each photograph at its own proportions. A landscape cover makes the rows three wide at 3/2; otherwise 4/5.
+- **The Recap:** the first paragraph in display type (38px), a short black rule, the other paragraphs in body text (21px), in a narrow centred measure.
+- **« La carte »:** the Menus and Drinks cards set on the page in a Double Frame (below): two columns split by a hairline, course names as labels, dishes in display type, descriptions small and muted, no prices.
+- **The end, two separate parts, never side by side:** a Double Frame « Le vôtre » (« Ce que vous voulez dire, à qui, et quand. », the ink button to the contact page), then the next project as a full band over its darkened cover (« Projet suivant », title, dates, an outlined « Voir le projet → »), which meets the footer.
+
+### Double Frame
+Two 1px ink borders 10px apart (6px on phones) around centred content, 1040px wide at most: the printed-card gesture of the project page (« La carte », « Le vôtre »). Flat, no fill.
 
 ### « Projets » index
-A typographic list, one row per project: year (mono), title in display type, venue and city. On desktop the cover of the row under the pointer floats in the right column at the pointer's height, easing after it as the pointer moves or the page scrolls; the other titles step back to muted. Keyboard focus brings the cover to the focused row. On phones each row carries its cover, grayscale.
+A contact sheet on black, under the navigation's dark state. The title « Projets » very large, with the count and the span of years in mono. Per project: a header row under a white hairline (year in mono, title in display type, dates and place), ONE row of photographs in full colour (three at 3/2 for a landscape cover, four squares otherwise; on phones one large then two, or two by two; never more than four), each captioned « 01 / 13 » in mono, then the first sentence of the Recap in display italic, up to three credits and « Voir le projet → N photographies ». Upcoming Events keep a plain list above. The page closes on « Le vôtre » beside « La lettre » in its outlined tone.
 
 ### Home page
 Top to bottom:
-- **Hero:** one photograph, edge to edge and full height (`h-svh`), under a shade from 60% at the top (so the navigation reads) through 30% to 82% at the bottom (so the words read). With a Spotlight: its cover, « Prochainement » in italic over its title in display type, the dates (paper) and the place, and a paper « Réserver » button. Without one: the hero image or video chosen in Admin › Settings, else the latest project's cover with its title and year as an italic caption bottom right; the Manifesto's title as the h1, « Tous les projets » and « Lire le manifeste ». A hero video holds still under reduced motion.
-- **The studio, always:** its title in display type on the left, the paragraph and « Lire le manifeste » on the right.
-- **« Ce que nous avons fait »:** the Portfolio as panels side by side. One is always open (five times as wide, full colour, title, subtitle, place and year over a bottom gradient); the others are narrow, at 60% grayscale, with their title written up the edge. The pointer or keyboard focus opens a panel, and it stays open when the pointer leaves; focus draws a 2px paper ring inside the panel. On phones: a strip of 4:5 photographs to swipe. Hidden when there is no project.
-- **« À notre table »:** the Talents as a frieze, photographs of uneven heights standing on one line, grayscale except the current one, name and craft beneath; the current Talent's quote set large under the row. On phones: a strip to swipe.
-- **« Ce que nous faisons »:** the three disciplines as three ruled lines, the name in display type and its tagline in italic, each linking to its plate in the Manifesto.
+- **Hero:** one photograph in black and white, edge to edge and full height (`h-svh`), under a shade from 60% at the top through 30% to 82% at the bottom. With a Spotlight: « Prochainement » in italic over its title, the dates and the place, a paper « Découvrir » button. Without one: the label « Studio culturel · Paris », « Une table, un lieu, un moment. » on three lines in display type (116px), and at the bottom right a paper « Voir les projets → » button and « Lire le manifeste ». A hero video stays in colour.
+- **« À venir »**, when there are upcoming Events.
+- **« Le studio »:** a label, « Lire le manifeste → », and the studio's sentence set large in display type (66px desktop, 34px phone), its middle clause in gray (#767676).
+- **The projects:** with one or two, each is a full band (see the Project-Colour Rule): a mono line with its number, dates and place, the title (88px), the first sentence of the Recap in display italic, the rest of that paragraph, up to three credits as ruled rows, up to four dishes under « À la carte » when it has a Menu, « Voir les N photographies → », the cover large beside the text and a row of three or four photographs below. Odd bands put the text left, even ones right. From three projects: the Portfolio as panels side by side, one always open.
+- **« À notre table »:** the Talents as a frieze, when there are published Talents.
+- **« Ce que nous faisons »:** the three disciplines as three ruled rows read left to right: the name in display type, the tagline in display italic over its text, and four points, each after an em dash (a list looks like a list; no hairlines between points). Not links.
 - **« Écrivez-nous. »** (below).
 
 ### Manifesto
@@ -194,7 +209,13 @@ Top to bottom:
 - **« Écrivez-nous. »** (below).
 
 ### « Écrivez-nous. » (closing letter)
-Shared by the home page and the Manifesto. The title and a short paragraph on the left; on the right, what is needed to begin, as three lines in display type between hairlines (« Un lieu, si vous l’avez. »…), then the ink « Nous parler de votre projet » button (to the contact form with its subject chosen) and the email address, and the signature in italic. No rule above the section.
+Shared by the home page and the Manifesto. On the left: the title, « Nous partons de vous. Pour commencer, une première idée suffit : », three lines in display type between hairlines (« Ce que vous voulez dire. », « À qui. », « Quand. »), the ink « Nous parler de votre projet » button, the email address and the signature in italic. On the right: « La lettre » in its ink tone.
+
+### « La lettre » (newsletter box)
+A box: the label « La lettre », « Suivez nos actualités. » in display type, one sentence, the address field and a paper « S'inscrire » button on one line, the consent checkbox under it. Two tones: ink fill with paper text on a white page, a 25% white outline on a black page. Its error and thank-you sentences take a place kept for them: the box never changes height.
+
+### Contact
+White, left-aligned, very few things to click. « Écrivez-nous. » very large, « Nous partons de vous. Une première idée suffit. », then the form on seven columns: the message first, under its label in display type (« Ce que vous voulez dire, à qui, et quand. »), in a bordered area; name and e-mail side by side and the house or brand across, each a label over a field with only a bottom line; the ink « Envoyer → » button. No subject to pick, no asterisks: only the optional field says so. Aside, under a black hairline: « Directement », the address in display type, Instagram, « Germinal, Paris ». Each field keeps a line for its error and the result shows beside the button: nothing moves.
 
 ### Threshold Block
 An inverted block (ink background, paper text, flat) around one item behind a threshold — today a VIP Seating's row in the booking list. Its button is the threshold variant (see Buttons). See §4 for when it applies.
@@ -210,9 +231,12 @@ An inverted block (ink background, paper text, flat) around one item behind a th
 - **Icon:** GER / MI / NAL stacked in paper on an ink square, for the app, phone home screens and profile pictures. In browser tabs and bookmarks (16–32 px), where three lines can't be read, the capital G alone in the same lettering. The admin and staff sites use both turned over, ink on paper (the small G inside an ink keyline), so their tabs stand apart from the public site's. `docs/brand/logo-explorations/src/icons.mjs` writes them all to `static/`.
 
 ### Navigation
-- **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included.
+- **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included. A page on black (« Projets ») asks for the dark state through its page data (`darkPage: true`): an ink bar, paper logo and links, no border, at every scroll.
 - **Typography:** the logo, 24px tall (`h-6`); nav links in medium-weight body text; active link gets full ink weight (bold) rather than an underline or color accent.
 - **Mobile:** slide-in drawer; active item gets a filled `surface-hover` background block with rounded corners (`rounded-lg`) — the one place rounded corners are standard, scoped to the mobile drawer's list-item affordance.
+
+### Footer
+On ink, paper text: the logo, the tagline at 66%, the address and Instagram as underlined links; the columns « Explorer » and « Légal » (labels at 66%, links without underline, 18px); a hairline, then the copyright line in small text. A page that ends on a dark band (a project, a page on black) meets it without a white gap.
 
 ## 6. Do's and Don'ts
 
