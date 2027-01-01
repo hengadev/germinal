@@ -9,6 +9,7 @@
 	import { t, locale } from 'svelte-i18n';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import ClosingLetter from '#lib/components/ClosingLetter.svelte';
+	import ProjectBand from '#lib/components/home/ProjectBand.svelte';
 	import ProjectsGallery from '#lib/components/home/ProjectsGallery.svelte';
 	import TalentsFrise from '#lib/components/home/TalentsFrise.svelte';
 	import { datesOf, placeOf, titleOf } from '#lib/components/home/home.ts';
@@ -133,8 +134,12 @@
 	</p>
 </section>
 
-<!-- The past projects, as panels that open. -->
-{#if projects.length}
+<!-- The past projects: one or two as full-width bands (issue 084), three or more as panels that open. -->
+{#if projects.length && projects.length < 3}
+	{#each projects as project, i (project.id)}
+		<ProjectBand {project} index={i} />
+	{/each}
+{:else if projects.length}
 	<section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="projects-title">
 		<div class="flex items-baseline justify-between gap-6">
 			<h2 id="projects-title" class="font-serif text-4xl leading-tight lg:text-6xl">{$t('home.projectsTitle')}</h2>
