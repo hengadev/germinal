@@ -94,3 +94,32 @@ export function withProjectCover<E extends ListedEvent<RoledMedia>>(event: E): E
 	if (!cover) return event;
 	return { ...event, coverMedia: cover, coverVideo: null };
 }
+
+/** Where each row of a project's photographs goes, as ranks into the whole list (issue 089). */
+export interface ProjectPhotoRows {
+	/** The row before the Recap. */
+	first: number[];
+	/** The row after the card « La carte », empty without a card. */
+	afterCard: number[];
+	/** The closing part « Photographies », with every photograph left over. */
+	gallery: number[];
+}
+
+/**
+ * Deal a project's `count` photographs between the parts of its page: five
+ * in the first row (three for a landscape cover), four after the card (three
+ * for a landscape cover, none without a card), the rest in the gallery.
+ */
+export function dealProjectPhotos(
+	count: number,
+	{ landscape, card }: { landscape: boolean; card: boolean }
+): ProjectPhotoRows {
+	const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
+	const firstEnd = Math.min(landscape ? 3 : 5, count);
+	const afterEnd = Math.min(firstEnd + (card ? (landscape ? 3 : 4) : 0), count);
+	return {
+		first: range(0, firstEnd),
+		afterCard: range(firstEnd, afterEnd),
+		gallery: range(afterEnd, count),
+	};
+}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	dealProjectPhotos,
 	eventPhotoCover,
 	eventPhotosOf,
 	isEventPhoto,
@@ -92,5 +93,35 @@ describe('project videos (issue 084)', () => {
 		expect(projectStream(null, [photoC, videoA]).map((m) => m.id)).toEqual(['m1', 'p3']);
 		// No videos: unchanged.
 		expect(projectStream(photoD, [photoC, photoD]).map((m) => m.id)).toEqual(['p4', 'p3']);
+	});
+});
+
+describe('dealProjectPhotos', () => {
+	it('deals five, then four after the card, then the rest', () => {
+		const rows = dealProjectPhotos(30, { landscape: false, card: true });
+		expect(rows.first).toEqual([0, 1, 2, 3, 4]);
+		expect(rows.afterCard).toEqual([5, 6, 7, 8]);
+		expect(rows.gallery).toHaveLength(21);
+		expect(rows.gallery[0]).toBe(9);
+		expect(rows.gallery.at(-1)).toBe(29);
+	});
+
+	it('deals three and three for a landscape cover', () => {
+		const rows = dealProjectPhotos(20, { landscape: true, card: true });
+		expect(rows.first).toEqual([0, 1, 2]);
+		expect(rows.afterCard).toEqual([3, 4, 5]);
+		expect(rows.gallery).toHaveLength(14);
+	});
+
+	it('keeps the photographs for the gallery when there is no card', () => {
+		const rows = dealProjectPhotos(12, { landscape: false, card: false });
+		expect(rows.afterCard).toEqual([]);
+		expect(rows.gallery).toEqual([5, 6, 7, 8, 9, 10, 11]);
+	});
+
+	it('has no gallery when the photographs fit between the parts', () => {
+		expect(dealProjectPhotos(9, { landscape: false, card: true }).gallery).toEqual([]);
+		const few = dealProjectPhotos(3, { landscape: false, card: true });
+		expect(few).toEqual({ first: [0, 1, 2], afterCard: [], gallery: [] });
 	});
 });

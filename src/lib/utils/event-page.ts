@@ -654,3 +654,14 @@ export function projectPage(
 		credits: creditsOf(project.collaborators as string | null),
 	};
 }
+
+/** The parts of a project's page that « Sur cette page » lists (issue 089). */
+export type ProjectPart = 'story' | 'menu' | 'photographs';
+
+export function projectParts({ recap, card, gallery }: { recap: boolean; card: boolean; gallery: boolean }): ProjectPart[] {
+	const parts: ProjectPart[] = [];
+	if (recap) parts.push('story');
+	if (card) parts.push('menu');
+	if (gallery) parts.push('photographs');
+	return parts;
+}
