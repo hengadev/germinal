@@ -89,11 +89,10 @@
 			</div>
 
 			{#if cover}
-				<div class="min-w-0 flex-1 basis-full lg:basis-0 {textLeft ? 'lg:order-2 lg:flex-[7]' : 'lg:order-1 lg:flex-[7]'}">
+				<div class="min-w-0 flex-1 basis-full lg:basis-0 {textLeft ? 'lg:order-2 lg:flex-[7]' : 'lg:order-1 lg:flex-[7]'}" use:naturalSize={(width, height) => (landscape = width > height)}>
 					<img
 						src={cover.url}
 						alt={mediaAlt(cover, $locale, title)}
-						use:naturalSize={(width, height) => (landscape = width > height)}
 						class="block w-full object-cover {landscape ? 'aspect-[3/2]' : 'aspect-[4/5]'}"
 					/>
 				</div>

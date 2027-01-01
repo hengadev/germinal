@@ -46,14 +46,14 @@
 			<a
 				href="/events/{e.id}"
 				class="group block {count === 3 && i === 0 ? 'col-span-2 md:col-span-1' : ''}"
+				use:naturalSize={(width, height) => {
+					if (i === 0) landscape[e.id] = width > height;
+				}}
 			>
 				<img
 					src={photo.url}
 					alt={mediaAlt(photo, $locale, titleOf(e, $locale))}
 					loading="lazy"
-					use:naturalSize={(width, height) => {
-						if (i === 0) landscape[e.id] = width > height;
-					}}
 					class="block w-full object-cover {wide ? 'aspect-[3/2]' : 'aspect-square'} transition-opacity group-hover:opacity-80"
 				/>
 				<span class="mt-1.5 block {label}">{pad(i + 1)} / {pad(total)}</span>

@@ -145,6 +145,9 @@
 		onclick={() => (open = i)}
 		aria-label={$t('events.page.viewer.open', { values: { index: i + 1 } })}
 		class="relative block w-full cursor-zoom-in overflow-hidden {ratio}"
+		use:naturalSize={(width, height) => {
+			if (loadHandler) landscape = width > height;
+		}}
 	>
 		{#if photo.type === 'video'}
 			<!-- A project video (issue 084): still on its first frame, never autoplaying; a discreet mark says it plays once chosen. -->
@@ -155,9 +158,6 @@
 				playsinline
 				class="block h-full w-full object-cover"
 				aria-label={mediaAlt(photo, $locale, view.title)}
-				use:naturalSize={(width, height) => {
-					if (loadHandler) landscape = width > height;
-				}}
 			></video>
 			<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
 		{:else}
@@ -167,9 +167,6 @@
 				loading={i < 2 ? 'eager' : 'lazy'}
 				decoding="async"
 				class="block h-full w-full object-cover"
-				use:naturalSize={(width, height) => {
-					if (loadHandler) landscape = width > height;
-				}}
 			/>
 		{/if}
 	</button>
@@ -305,6 +302,7 @@
 								onclick={() => (open = rank)}
 								aria-label={$t('events.page.viewer.open', { values: { index: rank + 1 } })}
 								class="relative block min-w-0 cursor-zoom-in overflow-hidden"
+								use:naturalSize={(width, height) => (ratios[photo.id] = width / height)}
 								style="flex: {r2} 1 0%; aspect-ratio: {r2}"
 							>
 								{#if photo.type === 'video'}
@@ -315,7 +313,6 @@
 										playsinline
 										class="block h-full w-full object-cover"
 										aria-label={mediaAlt(photo, $locale, view.title)}
-										use:naturalSize={(width, height) => (ratios[photo.id] = width / height)}
 									></video>
 									<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
 								{:else}
@@ -325,7 +322,6 @@
 										loading="lazy"
 										decoding="async"
 										class="block h-full w-full object-cover"
-										use:naturalSize={(width, height) => (ratios[photo.id] = width / height)}
 									/>
 								{/if}
 							</button>
