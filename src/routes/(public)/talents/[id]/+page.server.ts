@@ -8,10 +8,10 @@ import { error } from '@sveltejs/kit';
 import { viewerOf } from '#lib/utils/event-access.ts';
 import { upcomingBookingOf } from '#lib/utils/event-page.ts';
 import type { TalentCredit } from '#lib/utils/talent-credits.ts';
+import type { PageServerLoad } from './$types';
 
 /** A credit, with the booking state of an Event to come (null for a past one). */
 type PageCredit = TalentCredit & { booking: ReturnType<typeof upcomingBookingOf> | null };
-import type { PageServerLoad } from './$types';
 
 // A Talent's page (issue 093, board F2): the Talent, the projects credited to
 // them (with the booking state of each Event to come), and the next published
@@ -70,7 +70,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
           roleFr: following.roleFr,
           roleEn: following.roleEn,
           city: following.city,
-          portraitUrl: following.profileMedia?.url ?? null,
+          portraitUrl: following.profileMedia?.type === 'image' ? following.profileMedia.url : null,
         }
       : null;
 

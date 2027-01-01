@@ -31,7 +31,7 @@
     const trade = $derived(
         data.talent.category ? localizedText(data.talent.category.displayNameEn, data.talent.category.displayNameFr, $locale) : role
     );
-    const portrait = $derived(data.talent.profileMedia?.url ?? null);
+    const portrait = $derived(data.talent.profileMedia?.type === 'image' ? data.talent.profileMedia.url : null);
     const heroLine = $derived([trade, data.talent.city].filter(Boolean).join(' · '));
     const paragraphs = $derived(paragraphsOf(bio));
 
