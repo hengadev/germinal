@@ -131,7 +131,7 @@
                         </div>
 
                         <Portrait
-                            class="order-2 lg:order-3"
+                            class="order-2 aspect-[3/2] lg:order-3"
                             src={talent.profileMedia?.type === "image" ? talent.profileMedia.url : null}
                             name={nameOf(talent)}
                         />
@@ -140,12 +140,12 @@
             {/each}
         </ol>
     </div>
-{/if}
 
-<ClosingAside
-    label={$t("talents.endingLabel")}
-    title={$t("talents.endingTitle")}
-    text={$t("talents.endingText")}
-    href="/events"
-    cta={$t("talents.seeProjects")}
-/>
+    <ClosingAside
+        label={$t("talents.endingLabel")}
+        title={$t("talents.endingTitle")}
+        text={$t("talents.endingText")}
+        href="/events"
+        cta={$t("talents.seeProjects")}
+    />
+{/if}

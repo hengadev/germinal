@@ -1,7 +1,7 @@
-import { db } from '../db';
+import { db } from '#lib/server/db/index.ts';
 import { or } from 'drizzle-orm';
-import { listedEventsCondition, upcomingEventsCondition } from './event-access';
-import { PUBLIC_EVENT_COLUMNS } from './events';
+import { listedEventsCondition, upcomingEventsCondition } from '#lib/server/services/event-access.ts';
+import { PUBLIC_EVENT_COLUMNS } from '#lib/server/services/events.ts';
 import { withoutPracticalInfo } from '#lib/utils/practical-info.ts';
 import { withProjectCover } from '#lib/utils/event-photos.ts';
 import { creditsByTalent, type TalentCredit } from '#lib/utils/talent-credits.ts';
