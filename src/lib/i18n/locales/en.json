@@ -76,7 +76,15 @@
       "menu": "The menu",
       "menus": "The menus",
       "drinks": "The drinks",
-      "drinksCards": "The drinks"
+      "drinksCards": "The drinks",
+      "date": "Date",
+      "dates": "Dates",
+      "place": "Place",
+      "theMenu": "The menu",
+      "yours": "Yours",
+      "yoursText": "What you want to say, to whom, and when.",
+      "yoursHint": "A first idea is enough to write to us.",
+      "seeProject": "See the project"
     },
     "page": {
       "book": "Book",

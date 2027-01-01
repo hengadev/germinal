@@ -76,7 +76,15 @@
       "menu": "Le menu",
       "menus": "Les menus",
       "drinks": "La carte des boissons",
-      "drinksCards": "Les cartes des boissons"
+      "drinksCards": "Les cartes des boissons",
+      "date": "Date",
+      "dates": "Dates",
+      "place": "Lieu",
+      "theMenu": "La carte",
+      "yours": "Le vôtre",
+      "yoursText": "Ce que vous voulez dire, à qui, et quand.",
+      "yoursHint": "Une première idée suffit pour nous écrire.",
+      "seeProject": "Voir le projet"
     },
     "page": {
       "book": "Réserver",
