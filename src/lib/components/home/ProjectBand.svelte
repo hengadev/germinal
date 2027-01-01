@@ -46,7 +46,7 @@
 	style="--band-bg: {colours.background}; --band-text: {colours.text}; --band-rule: {colours.rule};"
 	aria-labelledby="band-{project.id}-title"
 >
-	<div class="container mx-auto max-w-8xl px-4">
+	<div class="mx-auto w-full max-w-[1280px] px-5 lg:px-12">
 		<div class="flex justify-between gap-3 border-b border-[var(--band-rule)] pb-4 font-mono text-[12px] font-medium tracking-[0.02em] lg:text-[13px]">
 			<span>{number}{dates ? ` · ${dates}` : ''}</span>
 			{#if place}<span>{place}</span>{/if}
@@ -100,7 +100,7 @@
 		</div>
 
 		{#if others.length}
-			<div class="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] lg:gap-6" style="--cols: {others.length}">
+			<div class="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] lg:gap-6 [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1" style="--cols: {others.length}">
 				{#each others as photo (photo.id)}
 					<img src={photo.url} alt={mediaAlt(photo, $locale, title)} loading="lazy" class="block w-full object-cover {landscape ? 'aspect-[3/2]' : 'aspect-[4/5]'}" />
 				{/each}

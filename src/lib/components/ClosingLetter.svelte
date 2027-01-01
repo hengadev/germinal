@@ -9,7 +9,7 @@
 	const ITEMS = ['say', 'who', 'when'] as const;
 </script>
 
-<section class="container mx-auto max-w-8xl px-4 pt-32 pb-32 lg:pt-48 lg:pb-48" aria-labelledby="closing-title">
+<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 pb-20 lg:pt-32 lg:pb-24" aria-labelledby="closing-title">
 	<div class="grid gap-16 lg:grid-cols-12 lg:gap-24">
 		<div class="lg:col-span-7">
 			<h2 id="closing-title" class="font-serif text-5xl leading-none lg:text-[76px]">{$t('manifesto.closingLetter.title')}</h2>

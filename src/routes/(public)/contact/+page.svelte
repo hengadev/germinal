@@ -53,7 +53,7 @@
         <h1 class="font-serif text-[60px] md:text-[136px] leading-[0.92] text-foreground">
             {$t("contact.title")}
         </h1>
-        <p class="text-muted-foreground text-base md:text-lg max-w-[26em]">
+        <p class="text-foreground-alt text-base md:text-lg max-w-[26em]">
             {$t("contact.intro")}
         </p>
     </div>

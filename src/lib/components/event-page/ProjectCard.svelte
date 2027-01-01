@@ -42,7 +42,10 @@
 									</li>
 								{/each}
 							</ol>
-							{#if menu.note}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{menu.note}</p>{/if}
+							<!-- A Menu written as free lines keeps its lines, and reads as the menu itself when it has no Courses. -->
+							{#if menu.note}
+								<p class="whitespace-pre-line text-pretty {menu.courses.length ? 'text-[15px] leading-[1.45] text-muted-foreground' : 'text-[17px] leading-[1.7]'}">{menu.note}</p>
+							{/if}
 						</section>
 					{/each}
 				</div>
@@ -66,7 +69,7 @@
 									</li>
 								{/each}
 							</ol>
-							{#if card.note}<p class="text-[15px] leading-[1.45] text-pretty text-muted-foreground">{card.note}</p>{/if}
+							{#if card.note}<p class="whitespace-pre-line text-[15px] leading-[1.45] text-pretty text-muted-foreground">{card.note}</p>{/if}
 						</section>
 					{/each}
 				</div>

@@ -70,7 +70,7 @@
 		aria-hidden="true"
 	></div>
 
-	<div class="relative container mx-auto grid max-w-8xl gap-8 px-4 pb-10 lg:grid-cols-12 lg:items-end lg:pb-14">
+	<div class="relative mx-auto grid w-full max-w-[1280px] px-5 lg:px-12 gap-8 pb-10 lg:grid-cols-12 lg:items-end lg:pb-14">
 		<div class="lg:col-span-8">
 			{#if spotlight}
 				<h1 class="font-serif text-6xl leading-[0.98] lg:text-8xl">
@@ -112,7 +112,7 @@
 
 <!-- « À venir », right under the hero (issue 071). -->
 {#if upcoming.length}
-	<section class="container mx-auto max-w-8xl px-4 pt-24 lg:pt-32" aria-labelledby="upcoming-title">
+	<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 lg:pt-32" aria-labelledby="upcoming-title">
 		<div class="mb-10 flex items-baseline justify-between gap-6 lg:mb-14">
 			<h2 id="upcoming-title" class="font-serif text-4xl leading-tight lg:text-6xl">
 				{$t(spotlight ? 'home.alsoUpcomingTitle' : 'home.upcomingTitle')}
@@ -126,7 +126,7 @@
 {/if}
 
 <!-- The studio, always second. -->
-<section class="container mx-auto grid max-w-8xl gap-8 px-4 pt-32 lg:grid-cols-12 lg:gap-12 lg:pt-48" aria-labelledby="studio-title">
+<section class="mx-auto grid w-full max-w-[1280px] px-5 lg:px-12 gap-8 pt-32 lg:grid-cols-12 lg:gap-12 lg:pt-48" aria-labelledby="studio-title">
 	<div class="flex flex-wrap items-baseline justify-between gap-3 lg:col-span-12">
 		<h2 id="studio-title" class="text-xs font-medium tracking-[0.15em] uppercase">{$t('home.studioLabel')}</h2>
 		<a href="/manifesto" class="text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
@@ -146,7 +146,7 @@
 		<ProjectBand {project} index={i} dishes={dishesOf(project.id)} />
 	{/each}
 {:else if projects.length}
-	<section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="projects-title">
+	<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 lg:pt-32" aria-labelledby="projects-title">
 		<div class="flex items-baseline justify-between gap-6">
 			<h2 id="projects-title" class="font-serif text-4xl leading-tight lg:text-6xl">{$t('home.projectsTitle')}</h2>
 			<a href="/events" class="shrink-0 text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
@@ -161,7 +161,7 @@
 
 <!-- The Talents. -->
 {#if talents.length}
-	<section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="talents-title">
+	<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 lg:pt-32" aria-labelledby="talents-title">
 		<div class="flex items-baseline justify-between gap-6">
 			<h2 id="talents-title" class="font-serif text-4xl leading-tight lg:text-6xl">{$t('home.talentsTitle')}</h2>
 			<a href="/talents" class="shrink-0 text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
@@ -176,7 +176,7 @@
 {/if}
 
 <!-- The disciplines, three lines into the manifesto. -->
-<section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="disciplines-title">
+<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 lg:pt-32" aria-labelledby="disciplines-title">
 	<h2 id="disciplines-title" class="font-serif text-4xl leading-tight lg:text-[60px] lg:leading-[1.05]">{$t('home.disciplinesTitle')}</h2>
 	<div class="mt-12 border-b border-foreground/20 lg:mt-16">
 		{#each DISCIPLINES as { key } (key)}

@@ -239,7 +239,7 @@
 	{/if}
 
 	<section class="mx-auto max-w-[1280px] px-5 pt-8 lg:px-12">
-		<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}">
+		<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-5'} [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
 			{#each firstPhotos as photo, i (photo.id)}
 				{@render thumb(photo, i, i === 0)}
 			{/each}
@@ -268,7 +268,8 @@
 
 	{#if secondPhotos.length}
 		<section class="mx-auto mt-14 max-w-[1280px] px-5 lg:mt-24 lg:px-12">
-			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
+			<!-- A row that is not full spreads over the width rather than leaving a hole. -->
+			<div class="grid grid-cols-2 gap-2 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1" style="--cols: {secondPhotos.length}">
 				{#each secondPhotos as photo, i (photo.id)}
 					{@render thumb(photo, dealt.second[i], false)}
 				{/each}
@@ -279,7 +280,8 @@
 	<!-- What is left: one more row when it fits in one, else the part below. -->
 	{#if closingPhotos.length}
 		<section class="mx-auto mt-2 max-w-[1280px] px-5 lg:px-12">
-			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
+			<!-- A row that is not full spreads over the width rather than leaving a hole. -->
+			<div class="grid grid-cols-2 gap-2 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1" style="--cols: {closingPhotos.length}">
 				{#each closingPhotos as photo, i (photo.id)}
 					{@render thumb(photo, dealt.closing[i], false)}
 				{/each}
