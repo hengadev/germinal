@@ -12,7 +12,8 @@ export const contactSubmissionSchema = z.object({
   name: z.string()
     .min(1, 'Name is required')
     .max(255, 'Name must be less than 255 characters')
-    .regex(/^[a-zA-Z\s'-]+$/, 'Name contains invalid characters'),
+    // Letters of any alphabet, with their accents: « Éloïse », « José », « Nguyễn ».
+    .regex(/^[\p{L}\p{M}\s'’.-]+$/u, 'Name contains invalid characters'),
 
   email: z.string()
     .min(1, 'Email is required')

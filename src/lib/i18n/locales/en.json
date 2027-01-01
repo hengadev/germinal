@@ -274,32 +274,34 @@
   },
   "contact": {
     "pageTitle": "Contact | Germinal",
-    "title": "Get in touch.",
-    "description": "We are always looking for new talents, collaborators, and architectural projects. Reach out to start a conversation.",
-    "regarding": "What is this regarding?",
-    "filters": {
-      "collaboration": "Collaboration",
-      "newProject": "New Project",
-      "joinRoster": "Join Roster",
-      "other": "Other",
-      "privateEvent": "Private event"
-    },
+    "description": "Write to Germinal: what you want to say, to whom, and when. A first idea is enough.",
+    "title": "Write to us.",
+    "intro": "We start from you. A first idea is enough.",
     "form": {
-      "name": "Name",
-      "email": "Email",
-      "company": "Company/Organization (optional)",
-      "message": "Tell us about your project...",
-      "send": "Send Message",
-      "sending": "Sending...",
-      "occasion": "Occasion (optional)",
-      "preferredDates": "Preferred dates (optional)",
-      "guestCount": "Number of guests (optional)",
-      "budget": "Budget (optional)"
+      "messageLabel": "What you want to say, to whom, and when.",
+      "messagePlaceholder": "A launch, a collection, an anniversary, a thank-you. Your guests, the period, and a venue if you already have one.",
+      "name": "Your name",
+      "email": "Your e-mail",
+      "company": "Your house or your brand",
+      "optional": "(optional)",
+      "send": "Send →",
+      "sending": "Sending…",
+      "thanks": "Thank you. We will answer very soon.",
+      "errors": {
+        "required": "This field is required.",
+        "emailInvalid": "Invalid e-mail address.",
+        "messageShort": "Write at least 10 characters.",
+        "tooLong": "This field is too long.",
+        "invalid": "This field is not valid.",
+        "tooMany": "Too many messages sent. Please try again a little later.",
+        "failed": "The message could not be sent. Please try again shortly.",
+        "checkFields": "The message was not sent. Check the fields above."
+      }
     },
-    "sidebar": {
-      "generalInquiries": "general inquiries",
-      "pressMedia": "press & media",
-      "followUs": "Follow us"
+    "aside": {
+      "direct": "Directly",
+      "instagram": "Instagram, @Germinal.studio",
+      "location": "Germinal, Paris"
     }
   },
   "manifesto": {
