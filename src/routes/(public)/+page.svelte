@@ -11,8 +11,8 @@
 	import ClosingLetter from '#lib/components/ClosingLetter.svelte';
 	import ProjectsGallery from '#lib/components/home/ProjectsGallery.svelte';
 	import TalentsFrise from '#lib/components/home/TalentsFrise.svelte';
-	import { datesOf, placeOf, titleOf, yearOf } from '#lib/components/home/home.ts';
-	import { DISCIPLINES } from '#lib/components/manifesto/manifesto.ts';
+	import { datesOf, placeOf, titleOf } from '#lib/components/home/home.ts';
+	import { DISCIPLINES, POINTS } from '#lib/components/manifesto/manifesto.ts';
 	import Upcoming from '#lib/components/home/Upcoming.svelte';
 	import type { PageData } from './$types';
 
@@ -29,6 +29,8 @@
 	// latest project's photograph.
 	const heroMedia = $derived(spotlight ? null : (data.heroVideo ?? data.heroImage));
 	const cover = $derived(spotlight ?? (heroMedia ? null : projects[0]));
+	// The hero title, one line per clause: « Une table, / un lieu, / un moment. »
+	const heroLines = $derived($t('home.heroTitle').split(', '));
 
 	// The hero video holds still for visitors who ask for less motion.
 	let heroVideo: HTMLVideoElement | undefined = $state();
@@ -47,12 +49,12 @@
 	{#if !spotlight && data.heroVideo}
 		<video bind:this={heroVideo} src={data.heroVideo.url} class="absolute inset-0 h-full w-full object-cover" autoplay muted loop playsinline></video>
 	{:else if !spotlight && data.heroImage}
-		<img src={data.heroImage.url} alt={mediaAlt(data.heroImage, $locale, 'Germinal')} class="absolute inset-0 h-full w-full object-cover" />
+		<img src={data.heroImage.url} alt={mediaAlt(data.heroImage, $locale, 'Germinal')} class="absolute inset-0 h-full w-full object-cover grayscale" />
 	{:else if cover?.coverMedia}
 		<img
 			src={cover.coverMedia.url}
 			alt={mediaAlt(cover.coverMedia, $locale, titleOf(cover, $locale))}
-			class="absolute inset-0 h-full w-full object-cover"
+			class="absolute inset-0 h-full w-full object-cover grayscale"
 		/>
 	{/if}
 	<!-- Enough shade for the bar above and the words below to read. -->
@@ -79,22 +81,24 @@
 					</a>
 				</div>
 			{:else}
-				<h1 class="max-w-4xl font-serif text-6xl leading-[0.98] text-balance lg:text-8xl">{$t('manifesto.title')}</h1>
-				<div class="mt-8 flex flex-wrap items-center gap-6">
-					<a href="/events" class="group inline-flex items-center gap-3 bg-white px-6 py-3.5 text-foreground transition-colors hover:bg-white/85">
-						{$t('home.allProjects')}
-						<ArrowRight size={18} aria-hidden="true" class="transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
-					</a>
-					<a href="/manifesto" class="text-white/85 underline decoration-white/40 underline-offset-4 hover:text-white hover:decoration-white">
-						{$t('home.readManifesto')}
-					</a>
-				</div>
+				<p class="mb-5 text-xs font-medium tracking-[0.15em] uppercase">{$t('home.heroLabel')}</p>
+				<h1 class="max-w-4xl font-serif text-6xl leading-[0.98] lg:text-[116px]">
+					{#each heroLines as line, i (i)}
+						<span class="block">{line}{i < heroLines.length - 1 ? ',' : ''}</span>
+					{/each}
+				</h1>
 			{/if}
 		</div>
-		{#if cover && !spotlight}
-			<a href="/events/{cover.id}" class="text-sm text-white/75 italic hover:text-white lg:col-span-4 lg:text-right">
-				{titleOf(cover, $locale)}, {yearOf(cover)}
-			</a>
+		{#if !spotlight}
+			<div class="flex flex-wrap items-center gap-7 lg:col-span-4 lg:justify-end">
+				<a href="/events" class="group inline-flex items-center gap-3 bg-white px-6 py-3.5 text-foreground transition-colors hover:bg-white/85">
+					{$t('home.seeProjects')}
+					<ArrowRight size={18} aria-hidden="true" class="transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
+				</a>
+				<a href="/manifesto" class="text-white/85 underline decoration-white/40 underline-offset-4 hover:text-white hover:decoration-white">
+					{$t('home.readManifesto')}
+				</a>
+			</div>
 		{/if}
 	</div>
 </section>
@@ -116,13 +120,17 @@
 
 <!-- The studio, always second. -->
 <section class="container mx-auto grid max-w-8xl gap-8 px-4 pt-32 lg:grid-cols-12 lg:gap-12 lg:pt-48" aria-labelledby="studio-title">
-	<h2 id="studio-title" class="font-serif text-5xl leading-[1.02] text-balance lg:col-span-6 lg:text-7xl">{$t('home.studioTitle')}</h2>
-	<div class="lg:col-span-5 lg:col-start-8 lg:pt-3">
-		<p class="text-lg leading-relaxed text-foreground-alt lg:text-xl">{$t('home.studioBody')}</p>
-		<a href="/manifesto" class="mt-6 inline-block text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
-			{$t('home.readManifesto')}
+	<div class="flex flex-wrap items-baseline justify-between gap-3 lg:col-span-12">
+		<h2 id="studio-title" class="text-xs font-medium tracking-[0.15em] uppercase">{$t('home.studioLabel')}</h2>
+		<a href="/manifesto" class="text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
+			{$t('home.readManifesto')} →
 		</a>
 	</div>
+	<p class="font-serif text-[34px] leading-[1.14] text-balance lg:col-span-12 lg:text-[66px]">
+		{$t('home.studioLead')}
+		<span class="text-[#767676]">{$t('home.studioMiddle')}</span>
+		{$t('home.studioEnd')}
+	</p>
 </section>
 
 <!-- The past projects, as panels that open. -->
@@ -158,19 +166,24 @@
 
 <!-- The disciplines, three lines into the manifesto. -->
 <section class="container mx-auto max-w-8xl px-4 pt-32 lg:pt-48" aria-labelledby="disciplines-title">
-	<h2 id="disciplines-title" class="font-serif text-4xl leading-tight lg:text-6xl">{$t('home.disciplinesTitle')}</h2>
-	<ul class="mt-12 border-b border-border-input-hover lg:mt-16">
-		{#each DISCIPLINES as { key, anchor } (key)}
-			<li class="border-t border-border-input-hover">
-				<a href="/manifesto#{anchor}" class="group grid gap-2 py-8 lg:grid-cols-12 lg:items-baseline lg:gap-12 lg:py-10">
-					<span class="font-serif text-4xl leading-tight transition-transform duration-500 ease-out group-hover:translate-x-2 lg:col-span-7 lg:text-6xl motion-reduce:transition-none">
-						{$t(`manifesto.${key}.title`)}
-					</span>
-					<span class="font-serif text-xl text-foreground-alt italic lg:col-span-4 lg:col-start-9 lg:text-2xl">{$t(`manifesto.${key}.tagline`)}</span>
-				</a>
-			</li>
+	<h2 id="disciplines-title" class="font-serif text-4xl leading-tight lg:text-[60px] lg:leading-[1.05]">{$t('home.disciplinesTitle')}</h2>
+	<div class="mt-12 border-b border-foreground/20 lg:mt-16">
+		{#each DISCIPLINES as { key } (key)}
+			<div class="grid gap-6 border-t border-foreground/20 py-11 lg:grid-cols-12 lg:gap-12">
+				<h3 class="font-serif text-4xl leading-tight lg:col-span-4 lg:text-5xl">{$t(`manifesto.${key}.title`)}</h3>
+				<div class="lg:col-span-5">
+					<p class="font-serif text-2xl leading-snug text-foreground-alt italic">{$t(`manifesto.${key}.tagline`)}</p>
+					<p class="mt-3 text-foreground-alt lg:text-lg">{$t(`manifesto.${key}.body`)}</p>
+				</div>
+				<!-- A list that looks like one: an em dash before each point. -->
+				<ul class="text-base lg:col-span-3 lg:pt-1.5">
+					{#each POINTS as point (point)}
+						<li class="flex gap-2.5 py-1"><span aria-hidden="true">—</span><span>{$t(`manifesto.${key}.point${point}`)}</span></li>
+					{/each}
+				</ul>
+			</div>
 		{/each}
-	</ul>
+	</div>
 </section>
 
 <ClosingLetter />

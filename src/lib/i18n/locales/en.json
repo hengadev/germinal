@@ -39,13 +39,18 @@
     "fullProgramme": "Full programme",
     "allProjects": "All projects",
     "readManifesto": "Read the manifesto",
-    "studioTitle": "Evenings made to measure.",
-    "studioBody": "Germinal is a cultural studio in Paris. We make dinners, exhibitions and workshops with chefs, craftspeople and artists, and we imagine them for others, shaped to each project.",
     "projectsTitle": "What we have made",
     "talentsTitle": "At our table",
     "talentsBody": "The chefs, craftspeople and artists we make our evenings with.",
     "allTalents": "All talents",
-    "disciplinesTitle": "What we do"
+    "disciplinesTitle": "What we do",
+    "heroLabel": "Cultural studio · Paris",
+    "heroTitle": "A table, a place, a moment.",
+    "seeProjects": "See the projects",
+    "studioLabel": "The studio",
+    "studioLead": "Germinal is a cultural studio in Paris.",
+    "studioMiddle": "We make dinners, exhibitions and workshops with chefs, craftspeople and artists,",
+    "studioEnd": "and we imagine them for others, shaped to each project."
   },
   "aVenir": {
     "pageTitle": "Coming up | Germinal",
@@ -370,10 +375,10 @@
     "newProjectCta": "Tell us about your project",
     "closingLetter": {
       "title": "Write to us.",
-      "body": "Three things are enough to begin, and none of them needs to be certain:",
-      "place": "A place, if you have one.",
-      "date": "A date, if you know it.",
-      "idea": "An idea, however vague.",
+      "body": "We start from you. To begin, a first idea is enough:",
+      "say": "What you want to say.",
+      "who": "To whom.",
+      "when": "When.",
       "orWrite": "or write directly to"
     }
   },
