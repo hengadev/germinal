@@ -284,7 +284,7 @@
         "messageShort": "Écrivez au moins 10 caractères.",
         "tooLong": "Ce champ est trop long.",
         "invalid": "Ce champ n’est pas valide.",
-        "tooMany": "Trop de messages envoyés. Réessayez dans quelques minutes.",
+        "tooMany": "Trop de messages envoyés. Réessayez un peu plus tard.",
         "failed": "Le message n’a pas pu être envoyé. Réessayez dans un instant.",
         "checkFields": "Le message n’a pas été envoyé. Vérifiez les champs ci-dessus."
       }

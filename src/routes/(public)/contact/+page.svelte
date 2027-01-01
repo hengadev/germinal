@@ -1,5 +1,4 @@
 <script lang="ts">
-    import Instagram from "#lib/components/icons/Instagram.svelte";
     import { enhance } from "$app/forms";
     import type { ActionData } from "./$types";
     import { t } from "svelte-i18n";
@@ -40,7 +39,7 @@
         return "";
     }
 
-    const fieldClass = "w-full block bg-transparent border-0 border-b border-foreground px-0 py-1.5 h-10 text-base md:text-lg text-foreground focus:outline-none focus:ring-0 min-w-0";
+    const fieldClass = "w-full block bg-transparent border-0 border-b border-foreground px-0 py-1.5 h-10 text-base md:text-xl text-foreground rounded-none focus:outline-none focus-visible:border-b-2 min-w-0";
 </script>
 
 <svelte:head>
@@ -48,7 +47,8 @@
     <meta name="description" content={$t("contact.description")} />
 </svelte:head>
 
-<div class="container mx-auto px-4 md:px-12 pt-16 pb-24 md:pb-32 max-w-[1280px]">
+<!-- Under the fixed top bar (72 px). -->
+<div class="container mx-auto px-5 md:px-12 pt-[112px] md:pt-[136px] pb-24 md:pb-30 max-w-[1280px]">
     <div class="grid gap-3 md:gap-4" use:reveal={{ preset: "fade-down" }}>
         <h1 class="font-serif text-[60px] md:text-[136px] leading-[0.92] text-foreground">
             {$t("contact.title")}
@@ -94,10 +94,10 @@
                     required
                     placeholder={$t("contact.form.messagePlaceholder")}
                     value={getFormDataValue("message")}
-                    class="mt-3 md:mt-4 block w-full box-border border border-foreground rounded-none p-4 h-[232px] resize-none bg-transparent text-foreground text-base md:text-lg leading-relaxed focus:outline-none focus:ring-0 placeholder:text-muted-foreground"
+                    class="mt-3 md:mt-4 block w-full box-border border border-foreground rounded-none p-4 h-[232px] resize-none bg-transparent text-foreground text-base md:text-lg leading-relaxed focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground placeholder:text-muted-foreground"
                 ></textarea>
             </label>
-            <p class="min-h-5 text-sm text-red-500">{getFieldError("message")}</p>
+            <p class="min-h-5 text-sm text-destructive">{getFieldError("message")}</p>
 
             <div class="mt-6 md:mt-9 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
                 <div>
@@ -105,26 +105,26 @@
                         {$t("contact.form.name")}
                     </label>
                     <input type="text" id="name" name="name" required value={getFormDataValue("name")} class={fieldClass} />
-                    <p class="min-h-5 text-sm text-red-500">{getFieldError("name")}</p>
+                    <p class="min-h-5 text-sm text-destructive">{getFieldError("name")}</p>
                 </div>
                 <div>
                     <label for="email" class="block text-sm md:text-[15px] font-medium text-foreground">
                         {$t("contact.form.email")}
                     </label>
                     <input type="email" id="email" name="email" required value={getFormDataValue("email")} class={fieldClass} />
-                    <p class="min-h-5 text-sm text-red-500">{getFieldError("email")}</p>
+                    <p class="min-h-5 text-sm text-destructive">{getFieldError("email")}</p>
                 </div>
                 <div class="md:col-span-2">
                     <label for="company" class="block text-sm md:text-[15px] font-medium text-foreground">
                         {$t("contact.form.company")}
-                        <span class="font-serif italic font-normal text-muted-foreground">{$t("contact.form.optional")}</span>
+                        <span class="font-normal text-muted-foreground">{$t("contact.form.optional")}</span>
                     </label>
                     <input type="text" id="company" name="company" value={getFormDataValue("company")} class={fieldClass} />
-                    <p class="min-h-5 text-sm text-red-500">{getFieldError("company")}</p>
+                    <p class="min-h-5 text-sm text-destructive">{getFieldError("company")}</p>
                 </div>
             </div>
 
-            <div class="mt-8 md:mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div class="mt-6 md:mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <button
                     type="submit"
                     disabled={isSubmitting}
@@ -132,7 +132,8 @@
                 >
                     {isSubmitting ? $t("contact.form.sending") : $t("contact.form.send")}
                 </button>
-                <p class="min-h-5 text-sm md:text-base text-foreground-alt" role="status">
+                <!-- Beside the button on desktop, under it on a phone: room for two lines either way. -->
+                <p class="flex min-h-12 min-w-[16rem] flex-1 items-center text-sm md:text-base text-foreground-alt" role="status">
                     {#if outcome === "sent"}
                         {$t("contact.form.thanks")}
                     {:else if outcome === "tooMany"}
@@ -150,11 +151,10 @@
             <p class="uppercase text-muted-foreground text-xs font-medium tracking-[0.15em]">
                 {$t("contact.aside.direct")}
             </p>
-            <p class="mt-3 font-serif text-[30px] leading-tight text-foreground break-all">
+            <p class="mt-3 font-serif text-[26px] xl:text-[30px] leading-tight text-foreground [overflow-wrap:anywhere]">
                 <a href="mailto:contact@germinalstudio.co" class="underline-offset-4 hover:underline">contact@germinalstudio.co</a>
             </p>
-            <p class="mt-3 flex items-center gap-2 text-foreground-alt">
-                <Instagram class="w-4 h-4" />
+            <p class="mt-3 text-foreground-alt">
                 <a href="https://www.instagram.com/Germinal.studio/" target="_blank" rel="noopener noreferrer" class="underline-offset-4 hover:underline">
                     {$t("contact.aside.instagram")}
                 </a>

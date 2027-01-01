@@ -284,7 +284,7 @@
         "messageShort": "Write at least 10 characters.",
         "tooLong": "This field is too long.",
         "invalid": "This field is not valid.",
-        "tooMany": "Too many messages sent. Please try again in a few minutes.",
+        "tooMany": "Too many messages sent. Please try again a little later.",
         "failed": "The message could not be sent. Please try again shortly.",
         "checkFields": "The message was not sent. Check the fields above."
       }
