@@ -257,10 +257,24 @@
     "endingLabel": "Projects",
     "endingTitle": "What we have made together.",
     "endingText": "Each project brings its own team together.",
-    "basedIn": "Based in",
-    "specialization": "Specialization",
-    "category": "Category",
-    "gallery": "Gallery"
+    "page": {
+      "with": "with {names}",
+      "and": "and",
+      "withGerminal": "With Germinal",
+      "upcomingCount": "{count, plural, one {# upcoming date} other {# upcoming dates}}",
+      "upcoming": "Upcoming",
+      "past": "Already past",
+      "photographs": "Photographs",
+      "photographsCount": "{count, plural, one {# photograph} other {# photographs}}",
+      "trade": "Trade",
+      "city": "City",
+      "specialities": "Specialities",
+      "links": "Links",
+      "website": "Website",
+      "askTitle": "A project with {name}?",
+      "nextTalent": "Next talent",
+      "seePage": "See their page"
+    }
   },
   "spotlight": {
     "noEventTitle": "No Spotlight Event",
