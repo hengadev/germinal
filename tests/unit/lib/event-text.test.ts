@@ -49,6 +49,10 @@ describe('firstSentence', () => {
 		expect(firstSentence('')).toEqual({ first: '', rest: '' });
 	});
 
+	it('does not treat the ellipsis character as a mark', () => {
+		expect(firstSentence('Une pensée… la suite.')).toEqual({ first: 'Une pensée… la suite.', rest: '' });
+	});
+
 	it('does not split inside a word', () => {
 		expect(firstSentence('Version 1.5 du projet. Fin.')).toEqual({ first: 'Version 1.5 du projet.', rest: 'Fin.' });
 	});
