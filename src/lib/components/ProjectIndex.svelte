@@ -1,182 +1,126 @@
 <script lang="ts">
-	// « Projets »: a typographic index, one row per Event — those to come
-	// first, then the projects. On desktop the cover of the row under the
-	// pointer floats in the right column at the pointer's height, easing
-	// after it as the pointer moves or the page scrolls; keyboard focus
-	// brings it to the focused row. On phones each row carries its image.
+	// « Projets » as a contact sheet (board P3): the upcoming Events as a plain
+	// list, then the projects, newest first. Each project is a header row, one
+	// row of up to four photographs (the cover first), its first Recap sentence
+	// and up to three credits. Everything is on black.
 	import { t, locale } from 'svelte-i18n';
-	import { localizedText } from '#lib/utils/event-text.ts';
+	import { localizedText, firstSentence } from '#lib/utils/event-text.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
-	import { formatSeatingDate } from '#lib/utils/event-time.ts';
-	import { pageLang } from '#lib/utils/event-page.ts';
+	import { eventPhotosOf, projectStream } from '#lib/utils/event-photos.ts';
+	import { creditsOf, pageLang } from '#lib/utils/event-page.ts';
+	import { datesOf, placeOf, titleOf, yearOf } from '#lib/components/home/home.ts';
 	import type { EventWithMedia } from '#lib/types/events.ts';
 
 	let { events }: { events: EventWithMedia[] } = $props();
 
-	interface Row {
-		id: string;
-		title: string;
-		/** When it is coming up, or where it took place. */
-		detail: string;
-		year: string;
-		upcoming: boolean;
-		cover: EventWithMedia['coverMedia'];
-	}
+	const MAX_PHOTOS = 4;
+	const COLS = ['', 'md:grid-cols-1', 'md:grid-cols-2', 'md:grid-cols-3', 'md:grid-cols-4'];
 
-	const rows: Row[] = $derived.by(() => {
-		const lang = pageLang($locale);
-		const now = Date.now();
-		return events.map((e) => {
-			const start = e.startDate ? new Date(e.startDate) : null;
-			const end = e.endDate ? new Date(e.endDate) : start;
-			const upcoming = end !== null && end.getTime() > now;
-			return {
-				id: e.id,
-				title: localizedText(e.titleEn, e.titleFr, lang),
-				detail: upcoming && start
-					? formatSeatingDate(start, e.timeZone, lang, { day: 'numeric', month: 'long', year: 'numeric' })
-					: [localizedText(e.venueNameEn, e.venueNameFr, lang), localizedText(e.cityEn, e.cityFr, lang)].filter(Boolean).join(', '),
-				year: start ? String(start.getUTCFullYear()) : '',
-				upcoming,
-				cover: e.coverMedia ?? null,
-			};
-		});
-	});
-	// The soonest first among those to come; the projects stay newest first.
-	const upcoming = $derived(rows.filter((row) => row.upcoming).reverse());
-	const past = $derived(rows.filter((row) => !row.upcoming));
+	const now = Date.now();
+	const isUpcoming = (e: EventWithMedia) => {
+		const end = e.endDate ? new Date(e.endDate) : e.startDate ? new Date(e.startDate) : null;
+		return end !== null && end.getTime() > now;
+	};
+	const upcoming = $derived(events.filter(isUpcoming).reverse());
+	const past = $derived(events.filter((e) => !isUpcoming(e)));
 
-	const label = 'text-xxs font-medium uppercase tracking-[0.15em] text-muted-foreground';
-	// Only an image cover is shown; a video cover leaves its row without one.
-	const coverOf = (row: Row) => (row.cover?.type === 'image' ? row.cover : null);
+	/** The photographs of a project's row: its cover first, videos left out. */
+	const photosOf = (e: EventWithMedia) => projectStream(e.coverMedia, e.media).filter((m) => m.type !== 'video');
 
-	let column: HTMLElement | undefined = $state();
-	let frame: HTMLElement | undefined = $state();
-	let active: string | null = $state(null);
-	let y = $state(0);
-	let target = 0;
-	let pointer: { x: number; y: number } | null = null;
-	let raf = 0;
+	// Whether each project's cover is wider than tall, read once it has loaded.
+	// Until then a project is treated as portrait (four squares).
+	let landscape: Record<string, boolean> = $state({});
 
-	// The frame's top, so that its middle sits at `clientY`, kept inside the column.
-	function aim(clientY: number) {
-		if (!column || !frame) return;
-		const rect = column.getBoundingClientRect();
-		target = Math.min(Math.max(clientY - rect.top - frame.offsetHeight / 2, 0), rect.height - frame.offsetHeight);
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			y = target;
-			return;
-		}
-		if (!raf) raf = requestAnimationFrame(glide);
-	}
-
-	function glide() {
-		y += (target - y) * 0.16;
-		if (Math.abs(target - y) < 0.5) {
-			y = target;
-			raf = 0;
-			return;
-		}
-		raf = requestAnimationFrame(glide);
-	}
-
-	// The row under the pointer, which changes on scroll as much as on move.
-	function track() {
-		if (!pointer) return;
-		const row = document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-project]');
-		active = row?.dataset.project ?? null;
-		if (active) aim(pointer.y);
-	}
-
-	function onfocus(row: Row, event: FocusEvent) {
-		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-		active = row.id;
-		aim(rect.top + rect.height / 2);
-	}
-
-	$effect(() => () => cancelAnimationFrame(raf));
+	const pad = (n: number) => String(n).padStart(2, '0');
+	const label = 'font-mono text-[11px] font-medium tracking-[0.02em] text-white/65';
 </script>
 
-<svelte:window onscroll={track} />
-
-{#snippet item(row: Row)}
-	{@const cover = coverOf(row)}
-	<li data-project={row.id}>
-		<a
-			href="/events/{row.id}"
-			onfocus={(event) => onfocus(row, event)}
-			onblur={() => (active = null)}
-			class="grid grid-cols-[3.5rem_1fr] items-baseline gap-x-4 gap-y-3 border-t border-border-card py-6 lg:grid-cols-[4rem_1fr_auto] lg:py-7"
-		>
-			<span class="font-mono text-sm text-muted-foreground">{row.upcoming ? '' : row.year}</span>
-			<span
-				class="font-serif text-3xl leading-tight transition-colors duration-300 lg:text-5xl {active && active !== row.id
-					? 'lg:text-muted-foreground'
-					: ''}">{row.title}</span
+{#snippet photographs(e: EventWithMedia)}
+	{@const wide = landscape[e.id] === true}
+	{@const photos = photosOf(e).slice(0, wide ? 3 : MAX_PHOTOS)}
+	{@const total = eventPhotosOf(e.media).length}
+	{@const count = photos.length}
+	<div class="grid gap-x-[10px] gap-y-3 {count === 1 ? 'grid-cols-1' : 'grid-cols-2'} {COLS[count] ?? ''}">
+		{#each photos as photo, i (photo.id)}
+			<a
+				href="/events/{e.id}"
+				class="group block {count === 3 && i === 0 ? 'col-span-2 md:col-span-1' : ''}"
 			>
-			<span class="col-start-2 text-sm text-foreground-alt lg:col-start-3 lg:text-right">{row.detail}</span>
-			{#if cover}
 				<img
-					src={cover.url}
-					alt={mediaAlt(cover, $locale, row.title)}
+					src={photo.url}
+					alt={mediaAlt(photo, $locale, titleOf(e, $locale))}
 					loading="lazy"
-					class="col-span-2 aspect-[16/10] w-full object-cover grayscale lg:hidden"
+					onload={i === 0
+						? (event) => {
+								const img = event.currentTarget as HTMLImageElement;
+								landscape[e.id] = img.naturalWidth > img.naturalHeight;
+							}
+						: undefined}
+					class="block w-full object-cover {wide ? 'aspect-[3/2]' : 'aspect-square'} transition-opacity group-hover:opacity-80"
 				/>
-			{/if}
-		</a>
-	</li>
+				<span class="mt-1.5 block {label}">{pad(i + 1)} / {pad(total)}</span>
+			</a>
+		{/each}
+	</div>
 {/snippet}
 
-<div class="lg:grid lg:grid-cols-12 lg:gap-12">
-	<div
-		class="lg:col-span-7"
-		role="presentation"
-		onpointermove={(event) => {
-			if (event.pointerType !== 'mouse') return;
-			pointer = { x: event.clientX, y: event.clientY };
-			track();
-		}}
-		onpointerleave={() => {
-			pointer = null;
-			active = null;
-		}}
-	>
-		{#if upcoming.length}
-			<h2 class="{label} mb-4">{$t('events.page.comingUp')}</h2>
-			<ul class="mb-16 border-b border-border-card">
-				{#each upcoming as row (row.id)}{@render item(row)}{/each}
+<div class="text-white">
+	{#if upcoming.length}
+		<section class="mb-20">
+			<h2 class="{label} mb-4 uppercase">{$t('events.page.comingUp')}</h2>
+			<ul class="border-t border-white">
+				{#each upcoming as e (e.id)}
+					<li class="border-b border-white/25">
+						<a href="/events/{e.id}" class="grid gap-1 py-5 md:grid-cols-[96px_minmax(0,1fr)_auto] md:items-baseline md:gap-8">
+							<span class="font-mono text-[13px] text-white/65">{yearOf(e)}</span>
+							<span class="font-serif text-3xl leading-tight md:text-4xl">{titleOf(e, $locale)}</span>
+							<span class="text-white/65 md:text-right">{datesOf(e, $locale)}{placeOf(e, $locale) ? `, ${placeOf(e, $locale)}` : ''}</span>
+						</a>
+					</li>
+				{/each}
 			</ul>
-		{/if}
-		{#if past.length}
-			<h2 class="{label} mb-4">{$t('events.title')}</h2>
-			<ul class="border-b border-border-card">
-				{#each past as row (row.id)}{@render item(row)}{/each}
-			</ul>
-		{/if}
-	</div>
+		</section>
+	{/if}
 
-	<!-- The floating cover: every cover stacked, the active one shown. -->
-	<div bind:this={column} class="relative hidden lg:col-span-5 lg:block" aria-hidden="true">
-		<div
-			bind:this={frame}
-			class="absolute inset-x-0 mx-auto aspect-[4/5] w-full max-w-[26rem] transition-opacity duration-300 {active
-				? 'opacity-100'
-				: 'opacity-0'}"
-			style="transform: translateY({y}px)"
-		>
-			{#each rows as row (row.id)}
-				{@const cover = coverOf(row)}
-				{#if cover}
-					<img
-						src={cover.url}
-						alt=""
-						loading="lazy"
-						class="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 {active === row.id
-							? 'opacity-100'
-							: 'opacity-0'}"
-					/>
-				{/if}
-			{/each}
-		</div>
-	</div>
+	{#each past as e (e.id)}
+		{@const lang = pageLang($locale)}
+		{@const recap = firstSentence(localizedText(e.recapEn, e.recapFr, lang)).first}
+		{@const credits = creditsOf(e.collaborators).slice(0, 3)}
+		{@const total = eventPhotosOf(e.media).length}
+		<article class="mb-20">
+			<a
+				href="/events/{e.id}"
+				class="grid gap-2 border-t border-white py-6 md:grid-cols-[96px_minmax(0,1fr)_auto] md:items-baseline md:gap-8 md:py-7"
+			>
+				<span class="font-mono text-[13px] text-white/65">{yearOf(e)}</span>
+				<h2 class="font-serif text-4xl leading-[1.02] md:text-[60px]">{titleOf(e, $locale)}</h2>
+				<span class="text-white/65 md:text-right">{datesOf(e, $locale)}{#if placeOf(e, $locale)}<br />{placeOf(e, $locale)}{/if}</span>
+			</a>
+
+			{@render photographs(e)}
+
+			<div class="mt-7 grid gap-8 md:grid-cols-[96px_minmax(0,6fr)_minmax(0,5fr)] md:items-start">
+				<span class="hidden md:block"></span>
+				<p class="max-w-[22em] font-serif text-2xl italic leading-[1.3] md:text-[26px]">{recap}</p>
+				<div>
+					{#if credits.length}
+						<dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[18px] gap-y-2 text-base leading-[1.45]">
+							{#each credits as credit (credit.name)}
+								{#if credit.role}
+									<dt class="whitespace-nowrap pt-[3px] text-xs font-medium tracking-[0.15em] text-white/65 uppercase">{credit.role}</dt>
+									<dd class="m-0">{credit.name}</dd>
+								{:else}
+									<dd class="col-span-2 m-0">{credit.name}</dd>
+								{/if}
+							{/each}
+						</dl>
+					{/if}
+					<p class="mt-5 font-medium">
+						<a href="/events/{e.id}" class="underline-offset-4 hover:underline">{$t('events.index.seeProject')} →</a>
+						<span class="ml-2.5 {label}">{$t('events.index.photographs', { values: { count: total } })}</span>
+					</p>
+				</div>
+			</div>
+		</article>
+	{/each}
 </div>

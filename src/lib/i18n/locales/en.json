@@ -65,6 +65,15 @@
     "title": "Projects",
     "description": "The events we have imagined and brought to life, told in pictures. Open a project to discover it.",
     "noEvents": "No projects yet.",
+    "index": {
+      "countOne": "1 project",
+      "countMany": "{count} projects",
+      "seeProject": "See the project",
+      "photographs": "{count} photographs",
+      "yours": "Yours",
+      "yoursTitle": "What you want to say, to whom, and when.",
+      "firstIdea": "A first idea is enough to write to us."
+    },
     "lunch": "Lunch",
     "dinner": "Dinner",
     "perGuest": "per guest",
