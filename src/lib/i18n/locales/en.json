@@ -531,6 +531,9 @@
     "extras": "Extras"
   },
   "newsletterSignup": {
+    "label": "The letter",
+    "title": "Follow our news.",
+    "body": "Leave your address to receive our next projects and our next dates.",
     "previewTitle": "Newsletter — preview",
     "emailLabel": "Email address",
     "emailPlaceholder": "you@example.com",

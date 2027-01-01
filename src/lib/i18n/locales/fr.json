@@ -531,9 +531,12 @@
     "extras": "Suppléments"
   },
   "newsletterSignup": {
+    "label": "La lettre",
+    "title": "Suivez nos actualités.",
+    "body": "Laissez votre adresse pour recevoir nos prochains projets et nos prochains rendez-vous.",
     "previewTitle": "Lettre d'information — aperçu",
     "emailLabel": "Adresse e-mail",
-    "emailPlaceholder": "vous@exemple.com",
+    "emailPlaceholder": "vous@exemple.fr",
     "submit": "S'inscrire",
     "sending": "Envoi en cours…",
     "consent": "J'accepte de recevoir des e-mails sur les prochains événements de Germinal.",
