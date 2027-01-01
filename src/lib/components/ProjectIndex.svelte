@@ -6,6 +6,7 @@
 	import { t, locale } from 'svelte-i18n';
 	import { localizedText, firstSentence } from '#lib/utils/event-text.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
+	import { naturalSize } from '#lib/actions/natural-size.ts';
 	import { eventPhotosOf, projectStream } from '#lib/utils/event-photos.ts';
 	import { creditsOf, pageLang } from '#lib/utils/event-page.ts';
 	import { datesOf, placeOf, titleOf, yearOf } from '#lib/components/home/home.ts';
@@ -50,12 +51,9 @@
 					src={photo.url}
 					alt={mediaAlt(photo, $locale, titleOf(e, $locale))}
 					loading="lazy"
-					onload={i === 0
-						? (event) => {
-								const img = event.currentTarget as HTMLImageElement;
-								landscape[e.id] = img.naturalWidth > img.naturalHeight;
-							}
-						: undefined}
+					use:naturalSize={(width, height) => {
+						if (i === 0) landscape[e.id] = width > height;
+					}}
 					class="block w-full object-cover {wide ? 'aspect-[3/2]' : 'aspect-square'} transition-opacity group-hover:opacity-80"
 				/>
 				<span class="mt-1.5 block {label}">{pad(i + 1)} / {pad(total)}</span>
