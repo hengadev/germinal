@@ -257,10 +257,24 @@
     "endingLabel": "Les projets",
     "endingTitle": "Ce que nous avons fait ensemble.",
     "endingText": "Chaque projet réunit sa propre équipe.",
-    "basedIn": "Basé à",
-    "specialization": "Spécialisation",
-    "category": "Catégorie",
-    "gallery": "Galerie"
+    "page": {
+      "with": "avec {names}",
+      "and": "et",
+      "withGerminal": "Avec Germinal",
+      "upcomingCount": "{count, plural, one {# rendez-vous à venir} other {# rendez-vous à venir}}",
+      "upcoming": "À venir",
+      "past": "Déjà passés",
+      "photographs": "Photographies",
+      "photographsCount": "{count, plural, one {# photographie} other {# photographies}}",
+      "trade": "Métier",
+      "city": "Ville",
+      "specialities": "Spécialités",
+      "links": "Liens",
+      "website": "Site",
+      "askTitle": "Un projet avec {name} ?",
+      "nextTalent": "Talent suivant",
+      "seePage": "Voir sa page"
+    }
   },
   "spotlight": {
     "noEventTitle": "Aucun événement en vedette",

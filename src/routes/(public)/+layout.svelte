@@ -66,7 +66,7 @@
     <footer
         class="bg-foreground text-white pt-[72px] pb-8 {page.data.darkPage
             ? 'border-t border-white/20'
-            : page.data.project
+            : page.data.project || page.data.flushFooter
               ? ''
               : 'mt-12'}"
     >

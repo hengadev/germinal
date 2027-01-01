@@ -4,7 +4,8 @@
 	// booking state its own page shows, computed from the same schedule.
 	import { ArrowRight } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
-	import { formatSeatingDate, type EventTimeLocale } from '#lib/utils/event-time.ts';
+	import type { EventTimeLocale } from '#lib/utils/event-time.ts';
+	import { bookingStateOf as bookingStateTextOf, dateBlockOf } from '#lib/utils/programme.ts';
 	import { placeOf, subtitleOf, titleOf } from '#lib/components/home/home.ts';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { pageLang, priceLineOf, upcomingBookingOf, type PageDay } from '#lib/utils/event-page.ts';
@@ -14,41 +15,12 @@
 
 	const lang: EventTimeLocale = $derived(pageLang($locale));
 
-	/** « 26–27 » on one line, then « févr. 2027 » in small caps beneath (« 13 » for one day). */
-	function dateBlock(e: EventWithMedia) {
-		if (!e.startDate) return { days: '', month: '' };
-		const start = new Date(e.startDate);
-		const end = e.endDate ? new Date(e.endDate) : start;
-		const day = (d: Date) => formatSeatingDate(d, e.timeZone, lang, { day: 'numeric' });
-		const days = day(start) === day(end) ? day(start) : `${day(start)}–${day(end)}`;
-		return { days, month: formatSeatingDate(start, e.timeZone, lang, { month: 'short', year: 'numeric' }) };
-	}
-
-	/** « 1er avril » in French, on the Event's clock. */
-	function openingDayOf(e: EventWithMedia, opensAt: Date | string): string {
-		const date = formatSeatingDate(opensAt, e.timeZone, lang, { day: 'numeric', month: 'long' });
-		return lang === 'fr' ? date.replace(/^1 /, '1er ') : date;
-	}
+	/** « 26–27 » on one line, then « févr. 2027 » in small caps beneath. */
+	const dateBlock = (e: EventWithMedia) => dateBlockOf(e, lang);
 
 	/** The booking state the Event's page shows, or empty when there is none to show. */
 	function bookingStateOf(e: EventWithMedia): string {
-		const { summary, opensAt } = upcomingBookingOf(schedules[e.id] ?? []);
-		switch (summary) {
-			case 'open':
-				return $t('aVenir.bookingOpen');
-			case 'not-open':
-				return opensAt
-					? $t('booking.bookingOpensOn', { values: { date: openingDayOf(e, opensAt) } })
-					: $t('events.page.seating.opensSoon');
-			case 'waitlist':
-				return $t('aVenir.fullWaitlist');
-			case 'full':
-				return $t('events.page.seating.full');
-			case 'closed':
-				return $t('booking.bookingClosed');
-			default:
-				return '';
-		}
+		return bookingStateTextOf(upcomingBookingOf(schedules[e.id] ?? []), e, lang, $t);
 	}
 </script>
 

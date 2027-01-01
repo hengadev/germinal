@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { creditsByTalent, type CreditEvent } from '#lib/utils/talent-credits.ts';
+import { creditsByTalent, creditLine, withLine, type CreditEvent } from '#lib/utils/talent-credits.ts';
 
 const T1 = 'talent-1';
 const T2 = 'talent-2';
@@ -69,5 +69,43 @@ describe('creditsByTalent', () => {
 	it('reads broken JSON as no credits', () => {
 		const result = creditsByTalent([{ ...event('e', '2026-05-01T00:00:00Z'), collaborators: '{oops' }]);
 		expect(result).toEqual({});
+	});
+});
+
+describe('withLine and creditLine', () => {
+	// A translator double: the French sentences, for the keys the lines read.
+	const words = (id: string, options?: { values?: Record<string, string | number> }) => {
+		const v = options?.values ?? {};
+		switch (id) {
+			case 'talents.page.with':
+				return `avec ${v.names}`;
+			case 'talents.page.and':
+				return 'et';
+			case 'talents.andOthers':
+				return `et ${v.count} autre${v.count === 1 ? '' : 's'}`;
+			default:
+				return id;
+		}
+	};
+
+	it('is empty when the Talent is alone on the project', () => {
+		expect(withLine([], words)).toBe('');
+		expect(creditLine('Cuisine', [], words)).toBe('Cuisine');
+	});
+
+	it('joins up to three names with a final « et »', () => {
+		expect(withLine(['Paul Arnaud'], words)).toBe('avec Paul Arnaud');
+		expect(withLine(['Inès Morel', 'Paul Arnaud'], words)).toBe('avec Inès Morel et Paul Arnaud');
+		expect(withLine(['Inès Morel', 'Paul Arnaud', 'Antoine Lacaze'], words)).toBe(
+			'avec Inès Morel, Paul Arnaud et Antoine Lacaze'
+		);
+		expect(creditLine('Cuisine', ['Inès Morel', 'Paul Arnaud', 'Antoine Lacaze'], words)).toBe(
+			'Cuisine · avec Inès Morel, Paul Arnaud et Antoine Lacaze'
+		);
+	});
+
+	it('names three, then counts the rest', () => {
+		expect(withLine(['A', 'B', 'C', 'D'], words)).toBe('avec A, B, C et 1 autre');
+		expect(withLine(['A', 'B', 'C', 'D', 'E'], words)).toBe('avec A, B, C et 2 autres');
 	});
 });

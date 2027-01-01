@@ -104,3 +104,29 @@ export function creditsByTalent(events: readonly CreditEvent[]): Record<string, 
 	}
 	return byTalent;
 }
+
+/** The translator the credit lines read (svelte-i18n's `$t`, or a test double). */
+export type CreditWords = (id: string, options?: { values?: Record<string, string | number> }) => string;
+
+/**
+ * The other Collaborators of a project, as a sentence: « avec A, B et C »,
+ * then, past three names, « avec A, B, C et 2 autres ». Empty when alone.
+ */
+export function withLine(names: readonly string[], t: CreditWords): string {
+	if (names.length === 0) return '';
+	const shown = names.length > 3 ? names.slice(0, 3) : [...names];
+	const rest = names.length - shown.length;
+	const and = t('talents.page.and');
+	const list =
+		rest > 0
+			? `${shown.join(', ')} ${t('talents.andOthers', { values: { count: rest } })}`
+			: shown.length === 1
+				? shown[0]
+				: `${shown.slice(0, -1).join(', ')} ${and} ${shown[shown.length - 1]}`;
+	return t('talents.page.with', { values: { names: list } });
+}
+
+/** The role line of a project: « Cuisine · avec A, B et C ». */
+export function creditLine(role: string, others: readonly string[], t: CreditWords): string {
+	return [role.trim(), withLine(others, t)].filter(Boolean).join(' · ');
+}

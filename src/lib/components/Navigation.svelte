@@ -39,7 +39,7 @@
         if (e.coverVideo?.type === 'video' && e.coverVideo.url) return true;
         return e.coverMedia?.type === 'image' && !!e.coverMedia.url && e.coverShowsTitle !== true;
     });
-    const isHeroPage = $derived(page.url.pathname === '/' || fullBleedHero);
+    const isHeroPage = $derived(page.url.pathname === '/' || fullBleedHero || page.data.heroPage === true);
     const showScrolledState = $derived(!isHeroPage || scrolled);
     // A page on black (its data says darkPage: true) keeps a black bar with white text at every scroll.
     const dark = $derived(page.data.darkPage === true);
@@ -49,6 +49,12 @@
     function handleScroll() {
         if (!isHeroPage) {
             scrolled = false;
+            return;
+        }
+        // A page whose hero is a photograph (a Talent's page) turns white once that hero has scrolled away.
+        if (page.data.heroPage === true) {
+            const hero = document.querySelector<HTMLElement>('[data-hero]');
+            scrolled = window.scrollY > (hero?.offsetHeight ?? window.innerHeight) - 72;
             return;
         }
         scrolled = window.scrollY > window.innerHeight;
