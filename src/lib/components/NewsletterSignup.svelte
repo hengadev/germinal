@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { t, locale } from 'svelte-i18n';
-	import { ArrowRight } from '@lucide/svelte';
+
+	let { tone = 'ink' }: { tone?: 'ink' | 'outline' } = $props();
 
 	let email = $state('');
 	let consent = $state(false);
@@ -34,15 +35,32 @@
 			status = 'error';
 		}
 	}
+
+	const isInk = $derived(tone === 'ink');
 </script>
 
-{#if status === 'success'}
-	<p class="font-serif text-lg text-foreground">
-		{$t('newsletterSignup.success')}
+<div
+	class="w-full box-border p-6 sm:p-10 {isInk
+		? 'bg-foreground text-background'
+		: 'border border-white/25 text-white'}"
+>
+	<p class="text-xs font-medium tracking-[0.15em] uppercase">
+		{$t('newsletterSignup.label')}
 	</p>
-{:else}
-	<form onsubmit={submit} class="w-full max-w-xl mx-auto">
-		<div class="flex flex-col sm:flex-row gap-px border border-foreground bg-foreground">
+	<h2 class="mt-3.5 font-serif font-normal text-[30px] sm:text-[40px] leading-[1.08]">
+		{$t('newsletterSignup.title')}
+	</h2>
+	<p class="mt-3.5">
+		{$t('newsletterSignup.body')}
+	</p>
+
+	<div class="relative mt-[22px]">
+		<form
+			onsubmit={submit}
+			class="flex flex-wrap gap-3 {status === 'success' ? 'invisible' : ''}"
+			aria-hidden={status === 'success'}
+			inert={status === 'success'}
+		>
 			<label class="sr-only" for="newsletter-email">{$t('newsletterSignup.emailLabel')}</label>
 			<input
 				id="newsletter-email"
@@ -50,39 +68,48 @@
 				name="email"
 				required
 				autocomplete="email"
-				placeholder="{$t('newsletterSignup.emailPlaceholder')}"
+				placeholder={$t('newsletterSignup.emailPlaceholder')}
 				bind:value={email}
 				disabled={status === 'sending'}
-				class="flex-1 px-4 py-3 bg-background text-foreground text-base placeholder:text-muted-foreground focus:outline-none"
+				class="flex-[1_1_200px] min-w-0 h-12 box-border px-3.5 bg-transparent text-base placeholder:opacity-60 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
+					? 'border border-background/55 text-background'
+					: 'border border-white/55 text-white'}"
 			/>
 			<button
 				type="submit"
 				disabled={status === 'sending'}
-				class="px-6 py-3 bg-foreground text-background text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50"
+				class="h-12 px-[22px] text-base font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
+					? 'bg-background text-foreground'
+					: 'bg-white text-neutral-900'}"
 			>
 				{#if status === 'sending'}
 					{$t('newsletterSignup.sending')}
 				{:else}
 					{$t('newsletterSignup.submit')}
-					<ArrowRight class="w-4 h-4" />
 				{/if}
 			</button>
-		</div>
-		<label for="newsletter-consent" class="flex items-start gap-3 mt-4 cursor-pointer text-left">
-			<input
-				id="newsletter-consent"
-				type="checkbox"
-				bind:checked={consent}
-				class="mt-1 accent-foreground"
-			/>
-			<span class="text-sm text-muted-foreground leading-relaxed">
-				{$t('newsletterSignup.consent')}
-			</span>
-		</label>
-		{#if status === 'error'}
-			<p class="mt-3 text-sm text-foreground-alt" role="alert">
-				{$t('newsletterSignup.error')}
+			<label for="newsletter-consent" class="basis-full flex items-start gap-3 cursor-pointer text-left">
+				<input
+					id="newsletter-consent"
+					type="checkbox"
+					bind:checked={consent}
+					class="mt-1 accent-current focus:outline-2 focus:outline-offset-2 focus:outline-current"
+				/>
+				<span class="text-sm leading-relaxed opacity-70">
+					{$t('newsletterSignup.consent')}
+				</span>
+			</label>
+			<p class="basis-full min-h-6 text-sm" role="alert">
+				{#if status === 'error'}
+					{$t('newsletterSignup.error')}
+				{/if}
+			</p>
+		</form>
+
+		{#if status === 'success'}
+			<p class="absolute inset-0 flex items-center font-serif text-lg leading-snug" role="status">
+				{$t('newsletterSignup.success')}
 			</p>
 		{/if}
-	</form>
-{/if}
+	</div>
+</div>
