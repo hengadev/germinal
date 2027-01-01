@@ -247,7 +247,7 @@
 	</section>
 
 	{#if view.recap.length}
-		<section id="recit" class="scroll-mt-[128px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+		<section id="recit" class="scroll-mt-[168px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
 			<p class="mx-auto max-w-[21em] font-serif text-[1.5625rem] leading-[1.22] text-balance lg:text-[2.375rem]">{view.recap[0]}</p>
 			<span class="mx-auto my-9 block h-px w-10 bg-foreground" aria-hidden="true"></span>
 			{#each view.recap.slice(1) as paragraph, i (i)}
@@ -257,7 +257,7 @@
 	{/if}
 
 	{#if view.menus.length || view.drinks.length}
-		<section id="carte" class="scroll-mt-[128px] px-3 pt-14 lg:px-12 lg:pt-24">
+		<section id="carte" class="scroll-mt-[168px] px-3 pt-14 lg:px-12 lg:pt-24">
 			<ProjectCard
 				menus={view.menus}
 				drinks={view.drinks}
@@ -290,7 +290,7 @@
 	{/if}
 
 	{#if dealt.gallery.length}
-		<section id="photographies" class="scroll-mt-[128px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+		<section id="photographies" class="scroll-mt-[168px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
 			<h2 class="font-serif text-[2.75rem] leading-none lg:text-[60px]">{$t('events.project.photographs')}</h2>
 			<p class="mt-4 font-mono text-sm text-muted-foreground">{$t('events.project.photographsHint', { values: { n: photos.length } })}</p>
 			<div class="mt-9 flex flex-col gap-2">
