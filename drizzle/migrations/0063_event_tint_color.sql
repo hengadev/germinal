@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "tint_color" varchar(7);

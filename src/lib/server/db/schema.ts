@@ -223,6 +223,9 @@ export const events = pgTable('events', {
     // for its Portfolio project page, which leads with it.
     recapEn: text('recap_en'),
     recapFr: text('recap_fr'),
+    // Project tint (issue 085): a deep #rrggbb colour from the photos, the
+    // background of the project's band on the home page. Null = ink.
+    tintColor: varchar('tint_color', { length: 7 }),
     // Post-event Thank-you (issue 054): a message mailed the morning after
     // each Day to the Guests who came (see send-thank-you-emails). Off by
     // default; the message falls back to the other language when one is
