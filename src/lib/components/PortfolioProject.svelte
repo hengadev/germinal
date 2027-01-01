@@ -231,3 +231,5 @@
 		</span>
 	</a>
 {/if}
+
+<PhotoViewer {photos} bind:index={open} title={view.title} />
