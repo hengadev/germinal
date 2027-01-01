@@ -16,7 +16,7 @@
 	<div class="grid items-center gap-12 border-t border-foreground pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20 lg:pt-14">
 		<div>
 			<p class="font-mono text-[13px] font-medium tracking-[0.02em] text-foreground-alt">{label}</p>
-			<h2 class="mt-3.5 font-serif text-[44px] leading-none lg:text-[76px]">{title}</h2>
+			<h2 class="mt-3.5 font-serif text-[40px] leading-none lg:text-[76px]">{title}</h2>
 			{#if text}
 				<p class="mt-5 max-w-[26em] text-foreground-alt">{text}</p>
 			{/if}
