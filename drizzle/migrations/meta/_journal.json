@@ -442,6 +442,13 @@
       "when": 1793987167921,
       "tag": "0062_gift_cards_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798811637158,
+      "tag": "0063_event_tint_color",
+      "breakpoints": true
     }
   ]
 }

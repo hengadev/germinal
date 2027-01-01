@@ -10,6 +10,7 @@
 	import { eventPhotosOf, projectStream } from '#lib/utils/event-photos.ts';
 	import { creditsOf, paragraphsOf } from '#lib/utils/event-page.ts';
 	import { firstSentence, localizedText } from '#lib/utils/event-text.ts';
+	import { bandColours } from '#lib/utils/band-colours.ts';
 	import type { EventWithMedia } from '#lib/types/events.ts';
 	import { datesOf, placeOf, titleOf } from './home.ts';
 
@@ -20,6 +21,8 @@
 	const place = $derived(placeOf(project, $locale));
 	const number = $derived(String(index + 1).padStart(2, '0'));
 	const textLeft = $derived(index % 2 === 0);
+	// The band's colours follow its project's tint (issue 085).
+	const colours = $derived(bandColours(project.tintColor));
 
 	const recap = $derived(localizedText(project.recapEn, project.recapFr, $locale));
 	const firstParagraph = $derived(paragraphsOf(recap)[0] ?? '');
@@ -39,7 +42,7 @@
 <section
 	id={index === 0 ? 'projets' : undefined}
 	class="bg-[var(--band-bg)] py-20 text-[var(--band-text)] lg:py-30 {index === 0 ? 'mt-24 lg:mt-32' : ''}"
-	style="--band-bg: var(--color-foreground); --band-text: #fff; --band-rule: rgb(255 255 255 / 0.3);"
+	style="--band-bg: {colours.background}; --band-text: {colours.text}; --band-rule: {colours.rule};"
 	aria-labelledby="band-{project.id}-title"
 >
 	<div class="container mx-auto max-w-8xl px-4">
