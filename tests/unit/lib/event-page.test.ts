@@ -10,6 +10,8 @@ import {
 	bandDishesOf,
 	projectMenusOf,
 	seatingStateOf,
+	bookingSummaryOf,
+	upcomingBookingOf,
 	type PageDay,
 	type PageSeating,
 	type Translate,
@@ -343,5 +345,51 @@ describe('bandDishesOf', () => {
 		];
 		expect(bandDishesOf(menus)).toEqual(['A1', 'B1', 'C1', 'D1']);
 		expect(bandDishesOf(menus, 6)).toEqual(['A1', 'B1', 'C1', 'D1', 'A2', 'D2']);
+	});
+});
+
+describe('bookingSummaryOf', () => {
+	const one = (state: 'open' | 'limited' | 'waitlist' | 'full' | 'not-open' | 'closed' | 'unpriced' | 'past') => ({
+		state,
+		bookable: state === 'open' || state === 'limited',
+	});
+
+	it('is open as soon as one Seating is bookable', () => {
+		expect(bookingSummaryOf([one('full'), one('limited')])).toBe('open');
+	});
+
+	it('is not-open before a Booking Window, then waitlist, full, closed, unpriced', () => {
+		expect(bookingSummaryOf([one('closed'), one('not-open')])).toBe('not-open');
+		expect(bookingSummaryOf([one('full'), one('waitlist')])).toBe('waitlist');
+		expect(bookingSummaryOf([one('full'), one('full')])).toBe('full');
+		expect(bookingSummaryOf([one('closed'), one('closed')])).toBe('closed');
+		expect(bookingSummaryOf([one('unpriced')])).toBe('unpriced');
+	});
+
+	it('is past when every Seating is over', () => {
+		expect(bookingSummaryOf([one('past')])).toBe('past');
+		expect(bookingSummaryOf([])).toBe('past');
+	});
+});
+
+describe('upcomingBookingOf', () => {
+	const day = (sessions: PageSeating[]): PageDay => ({
+		date: '2027-03-12',
+		services: [
+			{ kind: 'dinner', menu: null, drinks: null, priceAmount: 8500, currency: 'EUR', sessions },
+		],
+	});
+
+	it('opens at the first not-open Seating, and summarises the schedule', () => {
+		const opensAt = '2027-03-01T09:00:00.000Z';
+		const result = upcomingBookingOf([
+			day([seating({ id: 'a', bookingRefusal: 'closed' }), seating({ id: 'b', bookingRefusal: 'not-open', bookingOpensAt: opensAt })]),
+		]);
+		expect(result).toEqual({ summary: 'not-open', opensAt });
+	});
+
+	it('has no opening date when nothing is to open, and is open when a Seating is bookable', () => {
+		expect(upcomingBookingOf([day([seating()])])).toEqual({ summary: 'open', opensAt: null });
+		expect(upcomingBookingOf([day([seating({ soldOut: true, availableCapacity: 0 })])])).toEqual({ summary: 'full', opensAt: null });
 	});
 });
