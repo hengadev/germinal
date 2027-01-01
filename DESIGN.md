@@ -168,7 +168,7 @@ The resting system is flat by default: no box-shadows, no rounded corners on int
 ### Cards (Event / Talent listings)
 - **Corner Style:** none — flat rectangular image with no radius.
 - **Background:** paper; no border, no shadow.
-- **Image treatment:** grayscale by default, transitions to full color on hover/focus (500ms) — this is the primary "liveliness" cue for browsing, replacing any card-lift or shadow interaction.
+- **Image treatment:** grayscale by default, transitions to full color on hover/focus (500ms) — this is the primary "liveliness" cue for browsing, replacing any card-lift or shadow interaction. This is the older listing treatment (home gallery, frieze, manifesto plates): the pages redrawn since (« À venir », Talents, a Talent's page, a project) show their photographs in full colour at rest, and new pages follow them.
 - **Divider:** a single 1px horizontal rule (`border-border-card` at ~40% opacity) between image and text block, standing in for a card boundary.
 - **Internal spacing:** text block sits 16–24px below the divider; title (medium weight body), location (small, muted), date (label style, uppercase, tracked).
 
@@ -192,6 +192,16 @@ Two 1px ink borders 10px apart (6px on phones) around centred content, 1040px wi
 
 ### « Projets » index
 A contact sheet on black, under the navigation's dark state. The title « Projets » very large, with the count and the span of years in mono. Per project: a header row under a white hairline (year in mono, title in display type, dates and place), ONE row of photographs in full colour (three at 3/2 for a landscape cover, four squares otherwise; on phones one large then two, or two by two; never more than four), each captioned « 01 / 13 » in mono, then the first sentence of the Recap in display italic, up to three credits and « Voir le projet → N photographies ». Upcoming Events keep a plain list above. The page closes on « Le vôtre » beside « La lettre » in its outlined tone.
+
+### « À venir », Talents and a Talent's page (white pages)
+White pages with very little black: the footer and the box « La lettre » are the only ink surfaces. Photographs are in full colour, never filtered to grayscale.
+
+- **A row read left to right:** both lists are one row per item under a black hairline (gray ones between rows), on a `280px 1fr 300px` grid: a large display figure at the left (the days of an Event and its month in small capitals; a Talent's trade and city), the name in display type with its italic line and a mono line of facts in the middle, a 3/2 photograph at the right. On phones: the figure on one line, the photograph, then the text. The whole row is one link, ending on « Découvrir → ».
+- **« À venir »:** the title very large, the count and the span of months in mono (« 3 rendez-vous · février – mai 2027 »). The mono line of a row gives the price in gray, then the booking state in ink, in the words of the Event's own page. With nothing to come: one sentence in display type, two links and « La lettre ».
+- **Talents:** the count of people and trades in mono, then the trades as a line of mono words that filter the rows (the chosen one underlined). The mono line of a row counts the Talent's projects and names up to three.
+- **Portrait:** a portrait slot shows a person. Without a portrait, the initials in display type on gray (light on a white page, a deeper gray under white text), never another picture.
+- **A Talent's page:** the portrait as a poster, edge to edge under the navigation (white logo and links over it, the usual bar once it has scrolled away), with the trade and city in small capitals, the name very large and the Talent's words in display italic. Then the biography set large beside a short list of facts, « Avec Germinal » (the Events to come with their booking state, then the past projects), the other photographs (each opens the viewer), the Double Frame « Un projet avec … ? », and the next Talent as a full band over their darkened portrait.
+- **Ending of a list:** a black hairline, then a mono label, one sentence in display type and a filled link, beside « La lettre » (`ClosingAside`).
 
 ### Home page
 Top to bottom:
