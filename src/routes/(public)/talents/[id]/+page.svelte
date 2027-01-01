@@ -130,7 +130,7 @@
                 {#if c.booking}
                     {@const state = bookingStateOf(c.booking, c, lang, $t)}
                     <span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:text-[13px]">
-                        {#if state}<span class="text-foreground">{state}</span> · {/if}<span class="text-foreground underline underline-offset-4 decoration-border-input-hover group-hover:decoration-foreground">{$t('home.discover')}</span> →
+                        {#if state}<span class="text-foreground">{state}</span>{' · '}{/if}<span class="whitespace-nowrap text-foreground"><span class="underline underline-offset-4 decoration-border-input-hover group-hover:decoration-foreground">{$t('home.discover')}</span> →</span>
                     </span>
                 {/if}
             </span>
@@ -162,13 +162,13 @@
     <section data-hero class="relative flex min-h-[540px] flex-col justify-end overflow-hidden bg-[#9a9a9a] text-white lg:min-h-[720px]">
         <Portrait src={portrait} name={name} tone="deep" class="absolute inset-0 h-full" />
         <div aria-hidden="true" class="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,.38),rgba(0,0,0,.08)_28%,rgba(0,0,0,.3)_62%,rgba(0,0,0,.66))]"></div>
-        <div class="relative mx-auto flex w-full max-w-[1280px] flex-wrap items-end justify-between gap-12 px-5 pb-12 lg:px-12 lg:pb-14">
-            <div class="min-w-0 flex-[7_1_0]">
+        <div class="relative mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-5 pt-32 pb-10 lg:flex-row lg:items-end lg:justify-between lg:gap-12 lg:px-12 lg:pb-14">
+            <div class="min-w-0 lg:flex-[7_1_0]">
                 <p class="mb-4 text-xs font-medium tracking-[0.15em] uppercase">{heroLine}</p>
                 <h1 class="font-serif text-[62px] leading-[0.9] lg:text-[148px]">{name}</h1>
             </div>
             {#if quote}
-                <p class="min-w-0 flex-[4_1_0] font-serif text-[21px] leading-[1.25] italic lg:text-[30px]">{quoted(quote, $locale)}</p>
+                <p class="min-w-0 font-serif text-[21px] leading-[1.25] italic lg:flex-[4_1_0] lg:text-[30px]">{quoted(quote, $locale)}</p>
             {/if}
         </div>
     </section>
@@ -267,7 +267,7 @@
     <a href="/talents/{data.next.id}" aria-label="{$t('talents.page.nextTalent')} : {nextName}" class="group relative mt-14 block overflow-hidden bg-[#9a9a9a] text-white lg:mt-30">
         <Portrait src={data.next.portraitUrl} name={nextName} tone="deep" class="absolute inset-0 h-full" />
         {#if data.next.portraitUrl}
-            <span aria-hidden="true" class="absolute inset-0 bg-black/45"></span>
+            <span aria-hidden="true" class="absolute inset-0 bg-black/60"></span>
         {/if}
         <span class="relative block px-5 pt-16 pb-[68px] text-center lg:px-12 lg:pt-28 lg:pb-[120px]">
             <span class="block text-xs font-medium tracking-[0.15em] text-white/85 uppercase">{$t('talents.page.nextTalent')}</span>

@@ -53,8 +53,7 @@
 					{/if}
 					<span class="mt-2.5 block text-foreground-alt">{placeOf(e, $locale)}</span>
 					<span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:text-[13px]">
-						{priceLineOf(schedules[e.id] ?? [], lang, $t)}{#if state}
-							· <span class="text-foreground">{state}</span>{/if}
+						{priceLineOf(schedules[e.id] ?? [], lang, $t)}{#if state}{' · '}<span class="text-foreground">{state}</span>{/if}
 					</span>
 					<span class="mt-4 inline-flex items-center gap-2 font-medium">
 						<span class="underline decoration-border-input-hover underline-offset-4 group-hover:decoration-foreground">{$t('home.discover')}</span>
