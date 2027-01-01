@@ -265,32 +265,34 @@
   },
   "contact": {
     "pageTitle": "Contact | Germinal",
-    "title": "Prenons contact.",
-    "description": "Nous sommes toujours à la recherche de nouveaux talents, collaborateurs et projets architecturaux. Contactez-nous pour entamer une conversation.",
-    "regarding": "De quoi s'agit-il ?",
-    "filters": {
-      "collaboration": "Collaboration",
-      "newProject": "Nouveau projet",
-      "joinRoster": "Rejoindre la liste",
-      "other": "Autre",
-      "privateEvent": "Privatisation"
-    },
+    "description": "Écrivez à Germinal : ce que vous voulez dire, à qui, et quand. Une première idée suffit.",
+    "title": "Écrivez-nous.",
+    "intro": "Nous partons de vous. Une première idée suffit.",
     "form": {
-      "name": "Nom",
-      "email": "Email",
-      "company": "Entreprise/Organisation (optionnel)",
-      "message": "Parlez-nous de votre projet...",
-      "send": "Envoyer le message",
-      "sending": "Envoi en cours...",
-      "occasion": "Occasion (optionnel)",
-      "preferredDates": "Dates souhaitées (optionnel)",
-      "guestCount": "Nombre d’invités (optionnel)",
-      "budget": "Budget (optionnel)"
+      "messageLabel": "Ce que vous voulez dire, à qui, et quand.",
+      "messagePlaceholder": "Un lancement, une collection, un anniversaire, un remerciement. Vos invités, la période, et un lieu si vous en avez déjà un.",
+      "name": "Votre nom",
+      "email": "Votre e-mail",
+      "company": "Votre maison ou votre marque",
+      "optional": "(facultatif)",
+      "send": "Envoyer →",
+      "sending": "Envoi…",
+      "thanks": "Merci. Nous vous répondons très vite.",
+      "errors": {
+        "required": "Ce champ est requis.",
+        "emailInvalid": "Adresse e-mail invalide.",
+        "messageShort": "Écrivez au moins 10 caractères.",
+        "tooLong": "Ce champ est trop long.",
+        "invalid": "Ce champ n’est pas valide.",
+        "tooMany": "Trop de messages envoyés. Réessayez dans quelques minutes.",
+        "failed": "Le message n’a pas pu être envoyé. Réessayez dans un instant.",
+        "checkFields": "Le message n’a pas été envoyé. Vérifiez les champs ci-dessus."
+      }
     },
-    "sidebar": {
-      "generalInquiries": "demandes générales",
-      "pressMedia": "presse & médias",
-      "followUs": "Suivez-nous"
+    "aside": {
+      "direct": "Directement",
+      "instagram": "Instagram, @Germinal.studio",
+      "location": "Germinal, Paris"
     }
   },
   "manifesto": {
