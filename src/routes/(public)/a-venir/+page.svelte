@@ -35,7 +35,7 @@
     </header>
 
     {#if data.events.length === 0}
-        <div class="mt-14 grid gap-12 border-t border-foreground pt-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-24 pb-28">
+        <div class="mt-12 grid gap-12 pb-24 lg:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-24 lg:pb-[120px]">
             <div>
                 <p class="font-serif text-[40px] leading-[1.12] lg:text-[52px]">{$t("aVenir.empty")}</p>
                 <p class="mt-5 max-w-[26em] text-foreground-alt">{$t("aVenir.emptyNote")}</p>
