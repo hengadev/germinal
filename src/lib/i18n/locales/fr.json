@@ -235,22 +235,25 @@
   "talents": {
     "pageTitle": "Talents | Germinal",
     "title": "Talents",
-    "description": "Une liste d'artistes, architectes et penseurs multidisciplinaires qui façonnent la culture contemporaine. Sélectionnez un profil pour voir leur portfolio.",
-    "view": "Vue :",
-    "loadMore": "Charger plus de talents",
-    "filters": {
-      "visualArts": "Arts visuels",
-      "design": "Design",
-      "culinary": "Culinaire"
-    },
-    "noTalents": "Aucun talent disponible pour le moment.",
+    "description": "Pour chaque projet, nous réunissons les bonnes personnes.",
+    "count": "{count, plural, one {# talent} other {# talents}}",
+    "trades": "{count, plural, one {# métier} other {# métiers}}",
+    "filterAll": "Tous",
+    "tradesLabel": "Métiers",
+    "projects": "{count, plural, one {# projet} other {# projets}}",
+    "andOthers": "{count, plural, one {et # autre} other {et # autres}}",
+    "portraitOf": "Portrait de {name}",
+    "emptyTitle": "Les présentations se préparent.",
+    "emptyText": "Nous présenterons ici celles et ceux avec qui nous faisons chaque projet. En attendant, leur travail se voit dans les projets.",
+    "seeProjects": "Voir les projets",
+    "writeUs": "Nous écrire",
+    "endingLabel": "Les projets",
+    "endingTitle": "Ce que nous avons fait ensemble.",
+    "endingText": "Chaque projet réunit sa propre équipe.",
     "basedIn": "Basé à",
     "specialization": "Spécialisation",
     "category": "Catégorie",
-    "gallery": "Galerie",
-    "filterAll": "Tout",
-    "viewDetails": "Voir les détails",
-    "noTalentsInCategory": "Aucun talent trouvé dans cette catégorie."
+    "gallery": "Galerie"
   },
   "spotlight": {
     "noEventTitle": "Aucun événement en vedette",
