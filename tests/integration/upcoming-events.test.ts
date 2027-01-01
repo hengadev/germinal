@@ -233,8 +233,11 @@ describe('the /a-venir loader and the menu link', () => {
 		const past = await seedEvent({ visibility: 'public', day: '2026-01-10' });
 		await seedSeating(past.id, new Date(Date.now() - 86_400_000).toISOString());
 
-		const data = (await (load as any)()) as { events: { id: string }[] };
+		const data = (await (load as any)({ locals: {} })) as { events: { id: string }[]; schedules: Record<string, unknown[]> };
 		expect(data.events.map((e: { id: string }) => e.id)).toEqual([sooner.id, later.id]);
+		// Each listed Event comes with its public schedule (issue 091), and no other.
+		expect(Object.keys(data.schedules).sort()).toEqual([sooner.id, later.id].sort());
+		expect(data.schedules[sooner.id].length).toBeGreaterThan(0);
 	});
 
 	it('the layout reports hasUpcomingEvents true then false', async () => {

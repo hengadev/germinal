@@ -12,10 +12,9 @@
 
     let { data }: { data: PageData } = $props();
 
+    // « 3 rendez-vous · février – mai 2027 »; the span is left out when no Event has a date.
     const count = $derived(
-        data.events.length === 1
-            ? $t("aVenir.countOne", { values: { span: spanOf(data.events, pageLang($locale)) } })
-            : $t("aVenir.countMany", { values: { count: data.events.length, span: spanOf(data.events, pageLang($locale)) } })
+        [$t("aVenir.count", { values: { count: data.events.length } }), spanOf(data.events, pageLang($locale))].filter(Boolean).join(" · ")
     );
 </script>
 
@@ -30,8 +29,8 @@
         <div class="max-w-[25em] pb-2.5">
             {#if data.events.length > 0}
                 <p class="font-mono text-xs font-medium tracking-[0.02em] text-foreground-alt lg:text-[13px]">{count}</p>
+                <p class="mt-2.5 text-foreground-alt">{$t("aVenir.intro")}</p>
             {/if}
-            <p class="mt-2.5 text-foreground-alt">{$t("aVenir.intro")}</p>
         </div>
     </header>
 
