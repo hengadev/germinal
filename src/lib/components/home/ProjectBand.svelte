@@ -38,7 +38,7 @@
 
 <section
 	id={index === 0 ? 'projets' : undefined}
-	class="bg-[var(--band-bg)] text-[var(--band-text)] py-24 lg:py-32"
+	class="bg-[var(--band-bg)] py-20 text-[var(--band-text)] lg:py-30 {index === 0 ? 'mt-24 lg:mt-32' : ''}"
 	style="--band-bg: var(--color-foreground); --band-text: #fff; --band-rule: rgb(255 255 255 / 0.3);"
 	aria-labelledby="band-{project.id}-title"
 >
@@ -48,7 +48,7 @@
 			{#if place}<span>{place}</span>{/if}
 		</div>
 
-		<div class="mt-12 flex flex-wrap items-end gap-8 lg:mt-14 lg:gap-16">
+		<div class="mt-10 flex flex-wrap gap-8 lg:mt-14 lg:gap-16 {textLeft ? 'items-end' : 'items-start'}">
 			<div class="min-w-0 flex-1 basis-full lg:basis-0 {textLeft ? 'lg:order-1 lg:flex-[5]' : 'lg:order-2 lg:flex-[5]'}">
 				<h2 id="band-{project.id}-title" class="font-serif text-[44px] leading-none font-normal lg:text-[88px]">{title}</h2>
 				{#if sentence.first}
@@ -70,7 +70,7 @@
 					</dl>
 				{/if}
 				{#if photoCount}
-					<a href="/events/{project.id}" class="mt-7 inline-block underline decoration-white/60 underline-offset-4 hover:decoration-white">
+					<a href="/events/{project.id}" class="mt-7 inline-block underline decoration-[var(--band-rule)] underline-offset-4 hover:decoration-current">
 						{$t('home.seePhotographs', { values: { n: photoCount } })} →
 					</a>
 				{/if}
