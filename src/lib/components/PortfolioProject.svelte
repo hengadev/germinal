@@ -8,8 +8,8 @@
 	import { page } from '$app/state';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
 	import { localizedText } from '#lib/utils/event-text.ts';
-	import { projectPage, type PageMedium } from '#lib/utils/event-page.ts';
-	import { projectStream } from '#lib/utils/event-photos.ts';
+	import { projectPage, projectParts, type PageMedium, type ProjectPart } from '#lib/utils/event-page.ts';
+	import { dealProjectPhotos, projectStream } from '#lib/utils/event-photos.ts';
 	import { datesOf } from '#lib/components/home/home.ts';
 	import type { EventWithMedia } from '#lib/types/events.ts';
 	import PhotoViewer from './PhotoViewer.svelte';
@@ -57,13 +57,70 @@
 	/** The full-screen viewer's photograph, if open. */
 	let open: number | null = $state(null);
 
-	// The first row holds five photographs, three when the cover is landscape;
-	// the rest follow in rows of four, or three for a landscape cover.
-	const firstRow = $derived(landscape ? 3 : 5);
+	// The photographs are dealt between the parts: a row before the Recap, a row
+	// after the card « La carte », and the closing part « Photographies ».
+	const hasCard = $derived(view.menus.length > 0 || view.drinks.length > 0);
+	const hasStory = $derived(view.recap.length > 0);
+	const dealt = $derived(dealProjectPhotos(photos.length, { landscape, card: hasCard }));
+	const firstPhotos = $derived(dealt.first.map((rank) => photos[rank]));
+	const afterPhotos = $derived(dealt.afterCard.map((rank) => photos[rank]));
+	const parts = $derived(projectParts({ recap: hasStory, card: hasCard, gallery: dealt.gallery.length > 0 }));
 	const ratio = $derived(landscape ? 'aspect-[3/2]' : 'aspect-[4/5]');
-	const firstPhotos = $derived(photos.slice(0, firstRow));
-	const restPhotos = $derived(photos.slice(firstRow));
 	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+
+	/** Width over height of each photograph once loaded; 4/5 until then. */
+	let ratios: Record<string, number> = $state({});
+	/** Photographs per row of the gallery: five, three, or two on a phone. */
+	let perRow = $state(5);
+	/** The part in view on « Sur cette page ». */
+	let activePart = $state('recit');
+
+	const partId: Record<ProjectPart, string> = { story: 'recit', menu: 'carte', photographs: 'photographies' };
+	const galleryRows = $derived.by(() => {
+		const rows: number[][] = [];
+		for (let i = 0; i < dealt.gallery.length; i += perRow) rows.push(dealt.gallery.slice(i, i + perRow));
+		return rows;
+	});
+
+	function partLabel(part: ProjectPart): string {
+		if (part === 'story') return $t('events.project.story');
+		return part === 'menu' ? $t('events.project.theMenu') : $t('events.project.photographs');
+	}
+
+	function ratioOf(id: string): number {
+		return ratios[id] ?? 0.8;
+	}
+
+	function onPhotoLoad(id: string, el: HTMLImageElement | HTMLVideoElement) {
+		const w = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
+		const h = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
+		if (w > 0 && h > 0) ratios[id] = w / h;
+	}
+
+	$effect(() => {
+		const sync = () => {
+			const w = window.innerWidth;
+			perRow = w >= 1024 ? 5 : w >= 640 ? 3 : 2;
+		};
+		sync();
+		window.addEventListener('resize', sync);
+		return () => window.removeEventListener('resize', sync);
+	});
+
+	$effect(() => {
+		if (parts.length !== 3) return;
+		const sections = parts
+			.map((p) => document.getElementById(partId[p]))
+			.filter((el): el is HTMLElement => el !== null);
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) if (entry.isIntersecting) activePart = entry.target.id;
+			},
+			{ rootMargin: '-130px 0px -60% 0px' }
+		);
+		sections.forEach((el) => observer.observe(el));
+		return () => observer.disconnect();
+	});
 
 	function onCoverLoad(e: Event) {
 		const img = e.currentTarget as HTMLImageElement | HTMLVideoElement;
@@ -166,7 +223,30 @@
 		</dl>
 	</section>
 
-	<div class="mx-auto max-w-[1280px] px-5 lg:px-12" aria-hidden="true"><div class="h-px bg-foreground"></div></div>
+	{#if parts.length === 3}
+		<nav aria-label={$t('events.project.onThisPage')} class="sticky top-[72px] z-40 bg-background">
+			<div class="mx-auto max-w-[1280px] px-5 lg:px-12">
+				<ol class="flex items-center justify-start gap-5 overflow-x-auto border-t border-foreground py-3.5 [scrollbar-width:none] lg:justify-center lg:gap-11">
+					{#each parts as part, i (part)}
+						{@const current = activePart === partId[part]}
+						<li class="shrink-0">
+							<a
+								href="#{partId[part]}"
+								aria-current={current ? 'true' : undefined}
+								class="flex items-baseline gap-2 whitespace-nowrap text-[15px] {current ? 'font-medium text-foreground' : 'text-muted-foreground'} hover:text-foreground"
+							>
+								<span class="font-mono text-xs">0{i + 1}</span>
+								<span>{partLabel(part)}</span>
+							</a>
+						</li>
+					{/each}
+				</ol>
+				<div class="border-b border-foreground/20" aria-hidden="true"></div>
+			</div>
+		</nav>
+	{:else}
+		<div class="mx-auto max-w-[1280px] px-5 lg:px-12" aria-hidden="true"><div class="h-px bg-foreground"></div></div>
+	{/if}
 
 	<section class="mx-auto max-w-[1280px] px-5 pt-8 lg:px-12">
 		<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}">
@@ -177,7 +257,7 @@
 	</section>
 
 	{#if view.recap.length}
-		<section class="mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+		<section id="recit" class="scroll-mt-[128px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
 			<p class="mx-auto max-w-[21em] font-serif text-[1.5625rem] leading-[1.22] text-balance lg:text-[2.375rem]">{view.recap[0]}</p>
 			<span class="mx-auto my-9 block h-px w-10 bg-foreground" aria-hidden="true"></span>
 			{#each view.recap.slice(1) as paragraph, i (i)}
@@ -187,7 +267,7 @@
 	{/if}
 
 	{#if view.menus.length || view.drinks.length}
-		<section class="px-3 pt-14 lg:px-12 lg:pt-24">
+		<section id="carte" class="scroll-mt-[128px] px-3 pt-14 lg:px-12 lg:pt-24">
 			<ProjectCard
 				menus={view.menus}
 				drinks={view.drinks}
@@ -196,11 +276,60 @@
 		</section>
 	{/if}
 
-	{#if restPhotos.length}
+	{#if afterPhotos.length}
 		<section class="mx-auto mt-14 max-w-[1280px] px-5 lg:mt-24 lg:px-12">
 			<div class="grid grid-cols-2 gap-2 {landscape ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}">
-				{#each restPhotos as photo, i (photo.id)}
-					{@render thumb(photo, firstRow + i, false)}
+				{#each afterPhotos as photo, i (photo.id)}
+					{@render thumb(photo, dealt.afterCard[i], false)}
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	{#if dealt.gallery.length}
+		<section id="photographies" class="scroll-mt-[128px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
+			<h2 class="font-serif text-[2.75rem] leading-none lg:text-[60px]">{$t('events.project.photographs')}</h2>
+			<p class="mt-4 font-mono text-sm text-muted-foreground">{$t('events.project.photographsHint', { values: { n: photos.length } })}</p>
+			<div class="mt-9 flex flex-col gap-2">
+				{#each galleryRows as row, r (r)}
+					<div class="flex gap-2">
+						{#each row as rank (photos[rank].id)}
+							{@const photo = photos[rank]}
+							{@const r2 = ratioOf(photo.id)}
+							<button
+								type="button"
+								onclick={() => (open = rank)}
+								aria-label={$t('events.page.viewer.open', { values: { index: rank + 1 } })}
+								class="relative block min-w-0 cursor-zoom-in overflow-hidden"
+								style="flex: {r2} 1 0%; aspect-ratio: {r2}"
+							>
+								{#if photo.type === 'video'}
+									<video
+										src={`${photo.url}#t=0.1`}
+										preload="metadata"
+										muted
+										playsinline
+										class="block h-full w-full object-cover"
+										aria-label={mediaAlt(photo, $locale, view.title)}
+										onloadedmetadata={(e) => onPhotoLoad(photo.id, e.currentTarget as HTMLVideoElement)}
+									></video>
+									<span class="absolute bottom-3 left-3 flex size-8 items-center justify-center bg-background/80 text-xs text-foreground" aria-hidden="true">▶</span>
+								{:else}
+									<img
+										src={photo.url}
+										alt={mediaAlt(photo, $locale, view.title)}
+										loading="lazy"
+										decoding="async"
+										class="block h-full w-full object-cover"
+										onload={(e) => onPhotoLoad(photo.id, e.currentTarget as HTMLImageElement)}
+									/>
+								{/if}
+							</button>
+						{/each}
+						{#if row.length < perRow}
+							<div aria-hidden="true" style="flex: {(perRow - row.length) * 0.8} 1 0%"></div>
+						{/if}
+					</div>
 				{/each}
 			</div>
 		</section>

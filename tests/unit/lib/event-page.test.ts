@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	creditsOf,
+	projectParts,
 	eventPage,
 	formatPrice,
 	paragraphsOf,
@@ -291,5 +292,16 @@ describe('menuCourseViews', () => {
 			'fr'
 		);
 		expect(views).toEqual([{ label: 'Plat', dishes: [{ name: 'Agneau', description: '', alternative: false, note: '' }] }]);
+	});
+});
+
+describe('projectParts', () => {
+	it('lists the parts the project has, in page order', () => {
+		expect(projectParts({ recap: true, card: true, gallery: true })).toEqual(['story', 'menu', 'photographs']);
+		expect(projectParts({ recap: true, card: false, gallery: true })).toEqual(['story', 'photographs']);
+	});
+
+	it('gives nothing for a project with no part', () => {
+		expect(projectParts({ recap: false, card: false, gallery: false })).toEqual([]);
 	});
 });
