@@ -37,11 +37,13 @@
 	}
 
 	const isInk = $derived(tone === 'ink');
+	// Two boxes may share a page (the preview): each needs its own ids.
+	const uid = $props.id();
 </script>
 
 <div
 	class="w-full box-border p-6 sm:p-10 {isInk
-		? 'bg-foreground text-background'
+		? 'bg-foreground text-white'
 		: 'border border-white/25 text-white'}"
 >
 	<p class="text-xs font-medium tracking-[0.15em] uppercase">
@@ -61,9 +63,9 @@
 			aria-hidden={status === 'success'}
 			inert={status === 'success'}
 		>
-			<label class="sr-only" for="newsletter-email">{$t('newsletterSignup.emailLabel')}</label>
+			<label class="sr-only" for="{uid}-email">{$t('newsletterSignup.emailLabel')}</label>
 			<input
-				id="newsletter-email"
+				id="{uid}-email"
 				type="email"
 				name="email"
 				required
@@ -72,15 +74,15 @@
 				bind:value={email}
 				disabled={status === 'sending'}
 				class="flex-[1_1_200px] min-w-0 h-12 box-border px-3.5 bg-transparent text-base placeholder:opacity-60 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
-					? 'border border-background/55 text-background'
+					? 'border border-white/55 text-white'
 					: 'border border-white/55 text-white'}"
 			/>
 			<button
 				type="submit"
 				disabled={status === 'sending'}
 				class="h-12 px-[22px] text-base font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
-					? 'bg-background text-foreground'
-					: 'bg-white text-neutral-900'}"
+					? 'bg-white text-foreground'
+					: 'bg-white text-foreground'}"
 			>
 				{#if status === 'sending'}
 					{$t('newsletterSignup.sending')}
@@ -88,9 +90,9 @@
 					{$t('newsletterSignup.submit')}
 				{/if}
 			</button>
-			<label for="newsletter-consent" class="basis-full flex items-start gap-3 cursor-pointer text-left">
+			<label for="{uid}-consent" class="basis-full flex items-start gap-3 cursor-pointer text-left">
 				<input
-					id="newsletter-consent"
+					id="{uid}-consent"
 					type="checkbox"
 					bind:checked={consent}
 					class="mt-1 accent-current focus:outline-2 focus:outline-offset-2 focus:outline-current"
@@ -99,7 +101,7 @@
 					{$t('newsletterSignup.consent')}
 				</span>
 			</label>
-			<p class="basis-full min-h-6 text-sm" role="alert">
+			<p class="basis-full min-h-[3.75rem] text-sm sm:min-h-10" role="alert">
 				{#if status === 'error'}
 					{$t('newsletterSignup.error')}
 				{/if}
