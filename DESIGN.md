@@ -137,11 +137,10 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 - **Headline** (400, 1.75–3rem, Gilda Display): section headings within a page (manifesto service titles, event page section titles).
 - **Body** (400, 1rem–1.25rem, line-height 1.6, Newsreader): running copy, capped at 65–75ch (`max-w-prose`). Primary body copy uses Ink Soft (#525252), not full ink — a deliberate softening for long reads.
 - **Label** (500, 0.625rem, letter-spacing 0.15em, uppercase, Newsreader): the "eyebrow" register — section labels, dates, category tags. Always uppercase, always widely tracked, always small. This is the one recurring structural device in the system; use it for genuine section labels, not as a decorative flourish on every block.
-- **Poster** (400, 1.65rem on phones / 3.4rem from `lg`, line-height 1.18 / 1.12, Gilda Display): the Manifesto's six sentences set as one running paragraph. Between Headline and Display on purpose: the whole poster has to fit one pinned screen, at every width.
 - **Mono/Data** (500, 0.875rem, Source Code Pro): prices, reservation codes, countdown timers, ticket tokens. Signals "this is a real, exact value," distinct from editorial prose.
 
 ### Named Rules
-**The Hair-Space Rule.** Gilda Display sets an apostrophe over the accent of the letter after it (« n’êtes »). Where Gilda sets running French at poster size, a hair space (U+200A) goes between them (`apostrophes()` in `#lib/components/manifesto/manifesto.ts`).
+**The Hair-Space Rule.** Gilda Display sets an apostrophe over the accent of the letter after it (« n’êtes »). Where Gilda sets French in a title, a hair space (U+200A) goes between them (`apostrophes()` in `#lib/components/manifesto/manifesto.ts`).
 
 **The One Serif Family Per Role Rule.** Display text is always Gilda Display; body and label text are always Newsreader. Never substitute a sans-serif into either role — the sans imports present in the codebase (Inter) are reserved for non-brand system chrome (e.g. install prompts) and must not leak into public-facing pages.
 
@@ -151,8 +150,6 @@ The resting system is flat by default: no box-shadows, no rounded corners on int
 
 ### Named Rules
 **The Flat-By-Default Rule.** No component may introduce a shadow or non-zero border-radius on public pages without a specific, stated reason (the ticket confirmation card's `rounded-xl`/`shadow-mini` is the one existing exception, justified by its receipt-like, physical-object framing — not a precedent for general use).
-
-**The Visible-Continuation Rule.** A section that pins under the navigation while scrolling drives it must show from its first screen that more follows: lines still to come in faint proof (ink at 12%), never one finished-looking slide replaced by the next. Each step stays set once read, the last step shows the whole, and it holds for one more step before scrolling away with the page. A visitor must never have to guess that scrolling does something. Text inside the staging is `aria-hidden`, with the same text for screen readers beside it, and nothing inside it takes keyboard focus.
 
 **The Threshold Rule.** Content behind a threshold flips to an inverted block: ink background (#171717), paper text, still flat, with padding of its own (16px+). Today the one trigger is a VIP-badged Seating, in the Event page's booking list; restrictive Admission Info (e.g. "Members only") will join it once the model can say an Event is restricted. Never invert open content for emphasis or decoration: the block's meaning depends on its rarity. Other Seating badges (featured, popular, best value) are not shown publicly; Limited reads as its status line ("Il reste 3 places"), not as a badge.
 
@@ -168,7 +165,7 @@ The resting system is flat by default: no box-shadows, no rounded corners on int
 ### Cards (Event / Talent listings)
 - **Corner Style:** none — flat rectangular image with no radius.
 - **Background:** paper; no border, no shadow.
-- **Image treatment:** photographs are in full colour at rest, everywhere: listings, the home gallery, the Talents frieze, the Manifeste plates. No grayscale filter, and no grayscale→colour hover. The one exception is the home page's hero photograph, kept in grayscale under its title. A listing comes alive through its type (an underline on the title) and its colour, never through card-lift, shadow or a filter.
+- **Image treatment:** photographs are in full colour at rest, everywhere: listings, the home gallery, the Talents frieze, the row under the Manifesto’s card. No grayscale filter, and no grayscale→colour hover. The one exception is the home page's hero photograph, kept in grayscale under its title. (The 1797 engraving at the head of the Manifesto is not a photograph: it is printed in black and white.) A listing comes alive through its type (an underline on the title) and its colour, never through card-lift, shadow or a filter.
 - **Divider:** a single 1px horizontal rule (`border-border-card` at ~40% opacity) between image and text block, standing in for a card boundary.
 - **Internal spacing:** text block sits 16–24px below the divider; title (medium weight body), location (small, muted), date (label style, uppercase, tracked).
 
@@ -214,12 +211,13 @@ Top to bottom:
 - **« Écrivez-nous. »** (below).
 
 ### Manifesto
-- **Poster:** the title and the intro, then the six sentences as one paragraph in the Poster style on a stage that pins under the navigation (see the Visible-Continuation Rule). Each scroll step (0.8 of the viewport) brings one sentence from proof to ink, opens a small photograph of a past project inside the line (after its first comma, or where the locale's `photoAfter` says), and shows its gloss beneath on the right; sentences already read step back to Ink Soft. The last step shows the poster complete with the signature.
-- **« Ce que nous faisons » — plates:** each discipline as a plate in a monograph: a large photograph (square from `lg`, in full colour) on one side, the name in display type set across its edge with `mix-blend-mode: difference` (ink on the paper, paper on the photograph), the tagline in italic, the description and four points between hairlines on the other. The plates alternate sides; each carries the anchor the home page links to.
-- **« Écrivez-nous. »** (below).
+One invitation card on black, under the navigation's dark state (`darkPage: true`, as « Projets »).
+- **The card:** white, 920px at most, in a Double Frame (a white margin, then an ink hairline), everything centred. At its head a detail of the 1797 engraving of the month Germinal (Tresca after Lafitte, Musée Carnavalet, CC0; 16:9 on desktop, 4:3 on a phone, black and white) and its caption in small italic. Then: the definition of the name in italic, the label « Manifeste », the title in display type (56px desktop, 31px phone), the studio's sentence, the motto « Notre style est de nous adapter. » in display italic (64px / 36px); an ink hairline; six points, each a display title (38px / 27px) over two or three lines in Ink Soft, a small drawn seed (a ground line, a seed under it, its shoot above) between two points; an ink hairline; « R.S.V.P. » in mono, the address in display type, « Ce que vous voulez dire, à qui, et quand : une première idée suffit. », the ink button « Nous parler de votre projet → » and the signature « Germinal, Paris » in display italic.
+- **Under the card:** four photographs of the projects in full colour (4:5; four across on desktop, two on a phone), dealt one project at a time, each a link to its project, with the projects named once in small gray italic; then « La lettre » in its outline tone, 920px wide.
+- No scroll-driven staging, and no list of services: the disciplines are on the home page.
 
 ### « Écrivez-nous. » (closing letter)
-Shared by the home page and the Manifesto. On the left: the title, « Nous partons de vous. Pour commencer, une première idée suffit : », three lines in display type between hairlines (« Ce que vous voulez dire. », « À qui. », « Quand. »), the ink « Nous parler de votre projet » button, the email address and the signature in italic. On the right: « La lettre » in its ink tone.
+The ending of the home page. On the left: the title, « Nous partons de vous. Pour commencer, une première idée suffit : », three lines in display type between hairlines (« Ce que vous voulez dire. », « À qui. », « Quand. »), the ink « Nous parler de votre projet » button, the email address and the signature in italic. On the right: « La lettre » in its ink tone.
 
 ### « La lettre » (newsletter box)
 A box: the label « La lettre », « Suivez nos actualités. » in display type, one sentence, the address field and a paper « S'inscrire » button on one line, the consent checkbox under it. Two tones: ink fill with paper text on a white page, a 25% white outline on a black page. Its error and thank-you sentences take a place kept for them: the box never changes height.
@@ -241,8 +239,8 @@ An inverted block (ink background, paper text, flat) around one item behind a th
 - **Icon:** GER / MI / NAL stacked in paper on an ink square, for the app, phone home screens and profile pictures. In browser tabs and bookmarks (16–32 px), where three lines can't be read, the capital G alone in the same lettering. The Staff app wears both as they are, like the public site; the Admin app adds its name under the first and a line under the G. `docs/brand/logo-explorations/src/icons.mjs` writes them all to `static/`.
 
 ### Navigation
-- **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included. A page on black (« Projets ») asks for the dark state through its page data (`darkPage: true`): an ink bar, paper logo and links, no border, at every scroll.
-- **Typography:** the logo, 24px tall (`h-6`); nav links in medium-weight body text; active link gets full ink weight (bold) rather than an underline or color accent.
+- **Style:** fixed header, transparent over the home page's hero imagery (white text/logo), crossfades to a solid paper background with a bottom border once scrolled; solid on every other page, the Event pages included. A page on black (« Projets », the Manifesto) asks for the dark state through its page data (`darkPage: true`): an ink bar, paper logo and links, no border, at every scroll.
+- **Typography:** the logo, 24px tall (`h-6`); nav links in medium-weight body text, in full ink on the white bar and full white over a photograph or on black (never gray: a muted link was too faint to read); the active link is bold rather than underlined or coloured; hover lowers the opacity. The language switch is plain mono type (« EN » / « FR », the language it switches to), without a frame or an icon.
 - **Mobile:** slide-in drawer; active item gets a filled `surface-hover` background block with rounded corners (`rounded-lg`) — the one place rounded corners are standard, scoped to the mobile drawer's list-item affordance.
 
 ### Footer
@@ -254,7 +252,6 @@ On ink, paper text: the logo, the tagline at 66%, the address and Instagram as u
 - **Do** keep the resting state flat: paper background, ink text, thin dividers, zero shadow, zero radius on primary buttons and cards.
 - **Do** show photographs in full colour at rest (only the home hero stays in grayscale); mark the hovered item of a listing with an underline on its title, rather than a filter, a shadow-lift or a scale-up.
 - **Do** cap body copy at 65–75ch and keep the display heading ceiling at 6rem, per the house type scale.
-- **Do** let a scroll-driven section show that more follows from its first screen (the Visible-Continuation Rule).
 - **Do** use Source Code Pro exclusively for real data values (prices, codes, timers) so its appearance itself signals "this number is exact."
 
 ### Don't:

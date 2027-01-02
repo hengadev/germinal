@@ -4,12 +4,13 @@ import type { PageServerLoad } from './$types';
 import type { EventWithMedia } from '#lib/types/events.ts';
 import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 
-const PHOTOS_LIMIT = 24;
+const PHOTOS_LIMIT = 4;
 
 /**
- * The manifesto shows what Germinal has made: the Event Photos of the
- * Portfolio projects, dealt one project at a time so that two photographs
- * of the same evening never follow each other while others remain.
+ * Under its card, the manifesto shows what Germinal has made: four Event
+ * Photos of the Portfolio projects, dealt one project at a time so that
+ * two photographs of the same project never follow each other while
+ * others remain. The page is on black (darkPage), as the list of projects.
  */
 export const load: PageServerLoad = async () => {
 	let projects: EventWithMedia[] = [];
@@ -41,5 +42,5 @@ export const load: PageServerLoad = async () => {
 	for (let round = 0; photos.length < PHOTOS_LIMIT && piles.some((pile) => pile.length > round); round++) {
 		for (const pile of piles) if (pile[round] && photos.length < PHOTOS_LIMIT) photos.push(pile[round]);
 	}
-	return { photos };
+	return { photos, darkPage: true };
 };

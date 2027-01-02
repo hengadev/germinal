@@ -1,14 +1,12 @@
-// What the Manifesto's parts share: the theses, the three disciplines,
-// and a photograph's caption.
+// What the Manifesto and the home page share: the manifesto's points, the
+// three disciplines, and a photograph's caption.
 import { localizedText } from '#lib/utils/event-text.ts';
 import type { ManifestoPhoto } from '#lib/types/manifesto.ts';
 
-export type ThesisKey = 'table' | 'authors' | 'place' | 'backstage' | 'guests' | 'once';
+/** The manifesto's points, in the order the card reads them. */
+export const MANIFESTO_POINTS = ['fromYou', 'classic', 'paths', 'places', 'detail', 'teams'] as const;
 
-/** The manifesto, strongest first. */
-export const THESES: ThesisKey[] = ['table', 'authors', 'place', 'guests', 'backstage', 'once'];
-
-/** The disciplines, with the anchors the home page links to. */
+/** The disciplines the home page lists. */
 export const DISCIPLINES = [
 	{ key: 'artDirection', anchor: 'art-direction' },
 	{ key: 'scenography', anchor: 'scenography' },
@@ -21,15 +19,22 @@ export function photoTitle(photo: ManifestoPhoto, locale: string | null | undefi
 	return localizedText(photo.titleEn, photo.titleFr, locale);
 }
 
+/** The projects a row of photographs shows, each named once, in the order they appear. */
+export function projectsShown(photos: ManifestoPhoto[], locale: string | null | undefined): { title: string; year: string }[] {
+	const seen = new Set<string>();
+	const projects: { title: string; year: string }[] = [];
+	for (const photo of photos) {
+		if (seen.has(photo.eventId)) continue;
+		seen.add(photo.eventId);
+		projects.push({ title: photoTitle(photo, locale), year: photo.year });
+	}
+	return projects;
+}
+
 /**
  * Gilda Display sets the apostrophe over the accent of the letter after it
  * (« n’êtes »): a hair space keeps them apart.
  */
 export function apostrophes(text: string): string {
 	return text.replace(/’(?=[àâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜ])/g, '’\u200A');
-}
-
-/** The photograph for the n-th item, cycling when there are fewer photographs. */
-export function photoAt(photos: ManifestoPhoto[], n: number): ManifestoPhoto | null {
-	return photos.length ? photos[n % photos.length] : null;
 }

@@ -350,38 +350,46 @@
   "manifesto": {
     "pageTitle": "Manifeste | Germinal",
     "metaDescription": "Germinal est un studio culturel à Paris. Dîners, expositions et ateliers avec des chefs, des artisans et des artistes. Voici ce à quoi nous tenons.",
-    "title": "Une table, un lieu, un soir.",
-    "intro": "Germinal est un studio culturel installé à Paris depuis 2026. Nous faisons des dîners, des expositions et des ateliers avec des chefs, des artisans et des artistes. Voici ce à quoi nous tenons.",
-    "signature": "Germinal, Paris, depuis 2026",
-    "theses": {
-      "table": {
-        "statement": "Nous mettons une table, pas une salle.",
-        "body": "Les couverts sont posés pour qu’on se parle d’un bout à l’autre."
+    "card": {
+      "engravingAlt": "Gravure de 1797 : une jeune femme de profil tient deux tourterelles, près d’un jeune arbre en pot.",
+      "engravingCaption": "« Germinal », gravure de Salvatore Tresca d’après Louis Lafitte, vers 1797. Musée Carnavalet, Paris. Détail.",
+      "definition": "Germinal, n. m. Le premier mois du printemps dans le calendrier républicain, et un roman d’Émile Zola : ce qui a été semé sort de terre.",
+      "label": "Manifeste",
+      "title": "Germinal a le plaisir de vous présenter sa façon de faire.",
+      "lead": "Germinal imagine et produit des événements : des dîners, des lancements, des expositions, des ateliers. Les nôtres, et ceux que des maisons et des marques nous confient.",
+      "motto": "Notre style est de nous adapter.",
+      "points": {
+        "fromYou": {
+          "title": "Nous partons de vous.",
+          "body": "Ce que vous voulez dire, à qui, et ce que vos invités doivent en garder. Chaque projet est construit sur mesure à partir de là, et nous cherchons ce qui le sortira de l’ordinaire."
+        },
+        "classic": {
+          "title": "Le grand classique, ou le contre-pied.",
+          "body": "S’il faut un grand dîner, avec la verrerie et l’argenterie, nous savons le faire. S’il faut au contraire surprendre, nous savons le proposer, et dire pourquoi."
+        },
+        "paths": {
+          "title": "Des parcours de vie très différents.",
+          "body": "Nous y avons gagné une ouverture et une écoute qui nous permettent de nous mettre à la place de chaque client, et de regarder son projet sous plusieurs angles."
+        },
+        "places": {
+          "title": "Des lieux qui s’ouvrent rarement.",
+          "body": "Nous en proposons toujours plusieurs. Avec eux, les personnes et les objets qui vont avec le projet : la cheffe, l’artisan, le mobilier, la vaisselle, et ce que nous faisons fabriquer pour l’occasion."
+        },
+        "detail": {
+          "title": "Le sur-mesure est dans le détail.",
+          "body": "Nous pensons à ce que vos invités vont vivre, de la porte d’entrée au moment de repartir, pour une tablée comme pour une grande réception."
+        },
+        "teams": {
+          "title": "Vos invités, accueillis comme les nôtres.",
+          "body": "Nos équipes sont expérimentées, précises, attentives à chacun. Vous profitez du moment ; nous veillons au reste."
+        }
       },
-      "authors": {
-        "statement": "Chaque soirée a ses auteurs.",
-        "body": "Une cheffe, un céramiste, une musicienne. Nous les invitons à faire ce qu’ils font, à leur façon, et leur nom est sur le projet."
-      },
-      "place": {
-        "statement": "Le lieu passe avant le décor.",
-        "body": "Un atelier, un jardin, une cave. Nous partons de ce qui est là, les murs, la lumière, le bruit de la rue, et nous ajoutons le moins possible."
-      },
-      "backstage": {
-        "statement": "Le travail ne doit pas se voir.",
-        "body": "La lumière, la vaisselle, le temps entre deux plats : tout est réglé à l’avance, pour que personne n’y pense une fois à table."
-      },
-      "guests": {
-        "statement": "Vous n’êtes pas un public.",
-        "body": "On ne vient pas regarder : on s’assoit, on mange, on parle à son voisin. La soirée se fait à table, avec ceux qui sont là."
-      },
-      "once": {
-        "statement": "Ce qui a eu lieu reste ici.",
-        "photoAfter": 5,
-        "body": "Les photos de chaque soirée sont gardées ici, dans nos projets. Puis nous passons à la suivante."
-      }
+      "rsvp": "R.S.V.P.",
+      "rsvpBody": "Ce que vous voulez dire, à qui, et quand : une première idée suffit.",
+      "signature": "Germinal, Paris",
+      "photosLabel": "Photographies des projets"
     },
-    "servicesTitle": "Ce que nous faisons",
-    "servicesIntro": "Nous produisons nos propres soirées, et nous en imaginons pour d’autres. Trois métiers, du premier croquis à la dernière bougie.",
+    "signature": "Germinal, Paris, depuis 2026",
     "artDirection": {
       "title": "Direction artistique",
       "tagline": "Une idée, tenue jusqu’au bout.",

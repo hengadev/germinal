@@ -350,38 +350,46 @@
   "manifesto": {
     "pageTitle": "Manifesto | Germinal",
     "metaDescription": "Germinal is a cultural studio in Paris. Dinners, exhibitions and workshops with chefs, craftspeople and artists. This is what we hold to.",
-    "title": "One table, one place, one night.",
-    "intro": "Germinal is a cultural studio, in Paris since 2026. We make dinners, exhibitions and workshops with chefs, craftspeople and artists. This is what we hold to.",
-    "signature": "Germinal, Paris, since 2026",
-    "theses": {
-      "table": {
-        "statement": "We set a table, not a room.",
-        "body": "The places are laid so that people talk from one end to the other."
+    "card": {
+      "engravingAlt": "Engraving of 1797: a young woman in profile holds two turtle doves, beside a young tree in a pot.",
+      "engravingCaption": "“Germinal”, engraving by Salvatore Tresca after Louis Lafitte, about 1797. Musée Carnavalet, Paris. Detail.",
+      "definition": "Germinal, noun. The first month of spring in the French Republican calendar, and a novel by Émile Zola: what was sown comes up.",
+      "label": "Manifesto",
+      "title": "Germinal is pleased to present its way of working.",
+      "lead": "Germinal imagines and produces events: dinners, launches, exhibitions, workshops. Our own, and those that houses and brands entrust to us.",
+      "motto": "Our style is to adapt.",
+      "points": {
+        "fromYou": {
+          "title": "We start from you.",
+          "body": "What you want to say, to whom, and what your guests should take away. Each project is built to measure from there, and we look for what will lift it out of the ordinary."
+        },
+        "classic": {
+          "title": "The great classic, or the opposite tack.",
+          "body": "If it calls for a grand dinner, with the glassware and the silver, we know how to do it. If it calls for a surprise instead, we know how to propose it, and say why."
+        },
+        "paths": {
+          "title": "Very different walks of life.",
+          "body": "They have given us an openness and an ear that let us put ourselves in each client’s place, and look at their project from several angles."
+        },
+        "places": {
+          "title": "Places that rarely open.",
+          "body": "We always propose several. With them, the people and the objects that go with the project: the chef, the craftsperson, the furniture, the tableware, and what we have made for the occasion."
+        },
+        "detail": {
+          "title": "Made to measure is in the detail.",
+          "body": "We think about what your guests will live through, from the front door to the moment they leave, for one table as for a large reception."
+        },
+        "teams": {
+          "title": "Your guests, welcomed as our own.",
+          "body": "Our teams are experienced, precise, attentive to everyone. You enjoy the moment; we see to the rest."
+        }
       },
-      "authors": {
-        "statement": "Every evening has its authors.",
-        "body": "A chef, a ceramicist, a musician. We invite them to do what they do, their way, and their name is on the project."
-      },
-      "place": {
-        "statement": "The place comes before the set.",
-        "body": "A workshop, a garden, a cellar. We start from what is there, the walls, the light, the noise of the street, and add as little as we can."
-      },
-      "backstage": {
-        "statement": "The work should not show.",
-        "body": "The light, the plates, the time between two courses: everything is settled beforehand, so that nobody gives it a thought once seated."
-      },
-      "guests": {
-        "statement": "You are not an audience.",
-        "body": "Nobody comes to watch: you sit down, eat, talk to the person next to you. The evening happens at the table, with whoever is there."
-      },
-      "once": {
-        "statement": "What happened stays here.",
-        "photoAfter": 2,
-        "body": "The photographs of every evening are kept here, among our projects. Then we move on to the next."
-      }
+      "rsvp": "R.S.V.P.",
+      "rsvpBody": "What you want to say, to whom, and when: a first idea is enough.",
+      "signature": "Germinal, Paris",
+      "photosLabel": "Photographs of the projects"
     },
-    "servicesTitle": "What we do",
-    "servicesIntro": "We produce our own evenings, and we make them for others too. Three crafts, from the first sketch to the last candle.",
+    "signature": "Germinal, Paris, since 2026",
     "artDirection": {
       "title": "Art direction",
       "tagline": "One idea, carried all the way.",
