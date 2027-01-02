@@ -126,7 +126,7 @@
 {/if}
 
 <!-- The studio, always second. -->
-<section class="mx-auto grid w-full max-w-[1280px] px-5 lg:px-12 gap-8 pt-32 lg:grid-cols-12 lg:gap-12 lg:pt-48" aria-labelledby="studio-title">
+<section class="mx-auto grid w-full max-w-[1280px] px-5 lg:px-12 gap-8 pt-24 lg:grid-cols-12 lg:gap-12 lg:pt-32" aria-labelledby="studio-title">
 	<div class="flex flex-wrap items-baseline justify-between gap-3 lg:col-span-12">
 		<h2 id="studio-title" class="text-xs font-medium tracking-[0.15em] uppercase">{$t('home.studioLabel')}</h2>
 		<a href="/manifesto" class="text-foreground-alt underline decoration-border-input-hover underline-offset-4 hover:text-foreground hover:decoration-foreground">
