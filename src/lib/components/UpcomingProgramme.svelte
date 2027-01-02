@@ -35,7 +35,7 @@
 			>
 				<span class="flex items-baseline gap-3 lg:block">
 					<span class="block font-serif text-[44px] leading-[0.9] whitespace-nowrap lg:text-[84px]">{d.days}</span>
-					<span class="block text-xs font-medium tracking-[0.15em] text-muted-foreground uppercase lg:mt-3.5">{d.month}</span>
+					<span class="block text-xs font-medium tracking-[0.15em] text-[#767676] uppercase lg:mt-3.5">{d.month}</span>
 				</span>
 				{#if e.coverMedia && e.coverMedia.type !== 'video'}
 					<img
@@ -52,7 +52,7 @@
 						<span class="mt-2.5 block font-serif text-2xl italic text-foreground-alt">{subtitleOf(e, $locale)}</span>
 					{/if}
 					<span class="mt-2.5 block text-foreground-alt">{placeOf(e, $locale)}</span>
-					<span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:text-[13px]">
+					<span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-[#767676] lg:text-[13px]">
 						{priceLineOf(schedules[e.id] ?? [], lang, $t)}{#if state}{' · '}<span class="text-foreground">{state}</span>{/if}
 					</span>
 					<span class="mt-4 inline-flex items-center gap-2 font-medium">

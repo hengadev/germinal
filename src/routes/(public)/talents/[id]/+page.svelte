@@ -20,7 +20,7 @@
 
     let { data }: { data: PageData } = $props();
 
-    const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+    const label = 'text-xs font-medium uppercase tracking-[0.15em] text-[#767676]';
     const lang = $derived(pageLang($locale));
     const words: CreditWords = (id, options) => $t(id, options);
 
@@ -122,14 +122,14 @@
         <a href="/events/{c.eventId}" class="group grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-5 py-[18px] lg:grid-cols-[280px_minmax(0,1fr)_180px] lg:gap-x-10 lg:py-6">
             <span class="flex flex-col">
                 <span class="block font-serif text-[26px] leading-[0.95] whitespace-nowrap lg:text-[44px]">{d.days}</span>
-                <span class="mt-2.5 block text-xs font-medium tracking-[0.15em] text-muted-foreground uppercase">{d.month}</span>
+                <span class="mt-2.5 block text-xs font-medium tracking-[0.15em] text-[#767676] uppercase">{d.month}</span>
             </span>
             <span class="min-w-0">
                 <span class="block font-serif text-[28px] leading-[1.05] lg:text-[44px]">{title}</span>
                 <span class="mt-1.5 block text-foreground-alt">{creditLine(localizedText(c.roleEn, c.role, $locale), c.others, words)}</span>
                 {#if c.booking}
                     {@const state = bookingStateOf(c.booking, c, lang, $t)}
-                    <span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:text-[13px]">
+                    <span class="mt-2.5 block font-mono text-xs font-medium tracking-[0.02em] text-[#767676] lg:text-[13px]">
                         {#if state}<span class="text-foreground">{state}</span>{' · '}{/if}<span class="whitespace-nowrap text-foreground"><span class="underline underline-offset-4 decoration-border-input-hover group-hover:decoration-foreground">{$t('home.discover')}</span> →</span>
                     </span>
                 {/if}
@@ -145,7 +145,7 @@
     {@const title = localizedText(c.titleEn, c.titleFr, $locale)}
     <li class="border-t border-border-card">
         <a href="/events/{c.eventId}" class="group grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-5 py-[18px] lg:grid-cols-[280px_minmax(0,1fr)_180px] lg:gap-x-10 lg:py-6">
-            <span class="font-mono text-[13px] tracking-[0.02em] text-muted-foreground">{monthOf(c.startDate, c.timeZone)}</span>
+            <span class="font-mono text-[13px] tracking-[0.02em] text-[#767676]">{monthOf(c.startDate, c.timeZone)}</span>
             <span class="min-w-0">
                 <span class="block font-serif text-[28px] leading-[1.05] lg:text-[44px]">{title}</span>
                 <span class="mt-1.5 block text-foreground-alt">{creditLine(localizedText(c.roleEn, c.role, $locale), c.others, words)}</span>
@@ -209,7 +209,7 @@
         <section class="mx-auto w-full max-w-[1280px] px-5 pt-20 lg:px-12 lg:pt-[104px]" aria-labelledby="with-germinal">
             <div class="flex flex-wrap items-baseline justify-between gap-3 border-b border-foreground pb-6">
                 <h2 id="with-germinal" class="font-serif text-[36px] leading-[1.05] lg:text-[60px]">{$t('talents.page.withGerminal')}</h2>
-                <p class="font-mono text-[13px] font-medium tracking-[0.02em] text-muted-foreground">{countsLine}</p>
+                <p class="font-mono text-[13px] font-medium tracking-[0.02em] text-[#767676]">{countsLine}</p>
             </div>
             {#if upcoming.length > 0}
                 <p class="mt-10 mb-3.5 {label}">{$t('talents.page.upcoming')}</p>
@@ -235,7 +235,7 @@
         <section class="mx-auto w-full max-w-[1280px] px-5 pt-20 lg:px-12 lg:pt-[104px]" aria-labelledby="talent-photographs">
             <div class="mb-7 flex flex-wrap items-baseline justify-between gap-3 border-b border-foreground pb-6">
                 <h2 id="talent-photographs" class="font-serif text-[36px] leading-[1.05] lg:text-[60px]">{$t('talents.page.photographs')}</h2>
-                <p class="font-mono text-[13px] font-medium tracking-[0.02em] text-muted-foreground">{$t('talents.page.photographsCount', { values: { count: photographs.length } })}</p>
+                <p class="font-mono text-[13px] font-medium tracking-[0.02em] text-[#767676]">{$t('talents.page.photographsCount', { values: { count: photographs.length } })}</p>
             </div>
             <ul class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {#each photographs as photo, i (photo.id)}

@@ -68,7 +68,7 @@
 	const closingPhotos = $derived(dealt.closing.map((rank) => photos[rank]));
 	const parts = $derived(projectParts({ recap: hasStory, card: hasCard, gallery: dealt.gallery.length > 0 }));
 	const ratio = $derived(landscape ? 'aspect-[3/2]' : 'aspect-[4/5]');
-	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground';
+	const label = 'text-xs font-medium uppercase tracking-[0.15em] text-[#767676]';
 
 	/** Width over height of each photograph once loaded; 4/5 until then. */
 	let ratios: Record<string, number> = $state({});
@@ -223,7 +223,7 @@
 							<a
 								href="#{partId[part]}"
 								aria-current={current ? 'true' : undefined}
-								class="flex items-baseline gap-2 whitespace-nowrap text-[15px] {current ? 'font-medium text-foreground' : 'text-muted-foreground'} hover:text-foreground"
+								class="flex items-baseline gap-2 whitespace-nowrap text-[15px] {current ? 'font-medium text-foreground' : 'text-[#767676]'} hover:text-foreground"
 							>
 								<span class="font-mono text-xs">0{i + 1}</span>
 								<span>{partLabel(part)}</span>
@@ -292,7 +292,7 @@
 	{#if dealt.gallery.length}
 		<section id="photographies" class="scroll-mt-[168px] mx-auto mt-14 max-w-[1280px] px-5 text-center lg:mt-24 lg:px-12">
 			<h2 class="font-serif text-[2.75rem] leading-none lg:text-[60px]">{$t('events.project.photographs')}</h2>
-			<p class="mt-4 font-mono text-sm text-muted-foreground">{$t('events.project.photographsHint', { values: { n: photos.length } })}</p>
+			<p class="mt-4 font-mono text-sm text-[#767676]">{$t('events.project.photographsHint', { values: { n: photos.length } })}</p>
 			<div class="mt-9 flex flex-col gap-2">
 				{#each galleryRows as row, r (r)}
 					<div class="flex items-start gap-2">

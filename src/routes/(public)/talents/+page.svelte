@@ -83,14 +83,14 @@
                     type="button"
                     aria-pressed={selected === null}
                     onclick={() => (selected = null)}
-                    class="cursor-pointer underline-offset-[6px] {selected === null ? 'underline' : 'text-muted-foreground'}"
+                    class="cursor-pointer underline-offset-[6px] {selected === null ? 'underline' : 'text-[#767676]'}"
                 >{$t("talents.filterAll")}</button>
                 {#each trades as trade (trade.id)}
                     <button
                         type="button"
                         aria-pressed={selected === trade.id}
                         onclick={() => (selected = trade.id)}
-                        class="cursor-pointer underline-offset-[6px] {selected === trade.id ? 'underline' : 'text-muted-foreground'}"
+                        class="cursor-pointer underline-offset-[6px] {selected === trade.id ? 'underline' : 'text-[#767676]'}"
                     >{tradeName(trade)}</button>
                 {/each}
             </nav>
@@ -108,7 +108,7 @@
                         <div class="order-1 flex items-baseline justify-between gap-3 lg:block">
                             <span class="block font-serif text-[28px] leading-none lg:text-[44px]">{tradeOf(talent)}</span>
                             {#if talent.city}
-                                <span class="block text-xs font-medium tracking-[0.15em] text-muted-foreground uppercase lg:mt-3.5">{talent.city}</span>
+                                <span class="block text-xs font-medium tracking-[0.15em] text-[#767676] uppercase lg:mt-3.5">{talent.city}</span>
                             {/if}
                         </div>
 
@@ -118,7 +118,7 @@
                                 <p class="mt-1.5 font-serif text-[19px] leading-[1.3] text-foreground-alt italic lg:mt-2.5 lg:text-2xl">{quoted(quote, $locale)}</p>
                             {/if}
                             {#if credits.length > 0}
-                                <p class="mt-2.5 font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:mt-3.5 lg:text-[13px]">
+                                <p class="mt-2.5 font-mono text-xs font-medium tracking-[0.02em] text-[#767676] lg:mt-3.5 lg:text-[13px]">
                                     <span class="text-foreground">{$t("talents.projects", { values: { count: credits.length } })}</span>
                                     · {projectTitles(credits)}
                                 </p>

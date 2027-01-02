@@ -94,7 +94,7 @@
                     required
                     placeholder={$t("contact.form.messagePlaceholder")}
                     value={getFormDataValue("message")}
-                    class="mt-3 md:mt-4 block w-full box-border border border-foreground rounded-none p-4 h-[232px] resize-none bg-transparent text-foreground text-base md:text-lg leading-relaxed focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground placeholder:text-muted-foreground"
+                    class="mt-3 md:mt-4 block w-full box-border border border-foreground rounded-none p-4 h-[232px] resize-none bg-transparent text-foreground text-base md:text-lg leading-relaxed focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground placeholder:text-[#767676]"
                 ></textarea>
             </label>
             <p class="min-h-5 text-sm text-destructive">{getFieldError("message")}</p>
@@ -117,7 +117,7 @@
                 <div class="md:col-span-2">
                     <label for="company" class="block text-sm md:text-[15px] font-medium text-foreground">
                         {$t("contact.form.company")}
-                        <span class="font-normal text-muted-foreground">{$t("contact.form.optional")}</span>
+                        <span class="font-normal text-[#767676]">{$t("contact.form.optional")}</span>
                     </label>
                     <input type="text" id="company" name="company" value={getFormDataValue("company")} class={fieldClass} />
                     <p class="min-h-5 text-sm text-destructive">{getFieldError("company")}</p>
@@ -148,7 +148,7 @@
         </form>
 
         <aside class="border-t border-foreground pt-5 md:pt-6" use:reveal={{ preset: "fade-up", delay: 200 }}>
-            <p class="uppercase text-muted-foreground text-xs font-medium tracking-[0.15em]">
+            <p class="uppercase text-[#767676] text-xs font-medium tracking-[0.15em]">
                 {$t("contact.aside.direct")}
             </p>
             <p class="mt-3 font-serif text-[26px] xl:text-[30px] leading-tight text-foreground [overflow-wrap:anywhere]">
@@ -159,7 +159,7 @@
                     {$t("contact.aside.instagram")}
                 </a>
             </p>
-            <p class="mt-4 italic text-muted-foreground">{$t("contact.aside.location")}</p>
+            <p class="mt-4 italic text-foreground-alt">{$t("contact.aside.location")}</p>
         </aside>
     </div>
 </div>

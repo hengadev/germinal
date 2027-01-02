@@ -33,7 +33,7 @@
 			>
 				<span class="row-span-2 lg:row-span-1">
 					<span class="block font-serif text-4xl leading-none whitespace-nowrap lg:text-6xl">{d.days}</span>
-					<span class="mt-2 block text-xxs font-medium tracking-[0.15em] text-muted-foreground uppercase">{d.month}</span>
+					<span class="mt-2 block text-xxs font-medium tracking-[0.15em] text-[#767676] uppercase">{d.month}</span>
 				</span>
 				<span>
 					<span class="block font-serif text-3xl leading-tight lg:text-5xl">{titleOf(e, $locale)}</span>
