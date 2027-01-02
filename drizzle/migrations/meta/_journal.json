@@ -491,6 +491,13 @@
       "when": 1798642682040,
       "tag": "0069_event_already_held",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798849320788,
+      "tag": "0070_event_tint_color",
+      "breakpoints": true
     }
   ]
 }

@@ -48,6 +48,8 @@
 	// ---- Recap -------------------------------------------------------------
 	let recapFr = $state(event?.recapFr ?? '');
 	let recapEn = $state(event?.recapEn ?? '');
+	// The project tint (issue 085): '' when removed, saved with the Recap.
+	let tintColor = $state(event?.tintColor ?? '');
 
 	// The English may have been generated from the French on save: it is
 	// taken back, unless edited since the save started (issue 018).
@@ -125,6 +127,7 @@
 	export function restoreRecap() {
 		recapFr = event?.recapFr ?? '';
 		recapEn = event?.recapEn ?? '';
+		tintColor = event?.tintColor ?? '';
 	}
 
 	/** Back to the saved Event Photos (« Annuler », issue 020). Uploads and
@@ -183,6 +186,35 @@
 					<p class="text-xs text-muted-foreground mt-2">Si une langue est vide, l’autre est affichée.</p>
 				</div>
 			</EnglishVersion>
+
+			<div>
+				<span class="block text-sm font-medium text-foreground-alt mb-2">Teinte du projet</span>
+				<div class="flex flex-wrap items-center gap-3">
+					<input
+						type="color"
+						aria-label="Teinte du projet"
+						value={tintColor || '#171717'}
+						oninput={(event) => (tintColor = event.currentTarget.value)}
+						class="h-10 w-14 cursor-pointer border border-border-input bg-background p-1"
+					/>
+					<span class="font-mono text-sm text-foreground">{tintColor || 'Aucune'}</span>
+					<button
+						type="button"
+						onclick={(click) => {
+							tintColor = '';
+							reportChange(click.currentTarget.form);
+						}}
+						disabled={!tintColor}
+						class="text-sm underline underline-offset-2 disabled:opacity-40 disabled:no-underline"
+					>
+						Retirer la teinte
+					</button>
+				</div>
+				<input type="hidden" name="tintColor" value={tintColor} />
+				<p class="text-xs text-muted-foreground mt-2">
+					Une couleur profonde tirée des photos. Elle sert de fond à la bande du projet sur la page d’accueil.
+				</p>
+			</div>
 
 			<!-- Hidden on a Draft, which saves itself (issue 018). -->
 			<div data-editor-save class="flex pt-4 border-t border-border-card">

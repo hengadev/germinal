@@ -2,11 +2,12 @@
     import Navigation from "#lib/components/Navigation.svelte";
     import CookieConsentBanner from "#lib/components/CookieConsentBanner.svelte";
     import type { LayoutData } from "./$types";
-    import Instagram from "#lib/components/icons/Instagram.svelte";
+    import Logo from "#lib/components/Logo.svelte";
     import { t } from 'svelte-i18n';
     import { onMount } from 'svelte';
     import { browser } from '$app/env';
     import { refreshAll, onNavigate } from '$app/navigation';
+    import { page } from '$app/state';
 
     let { data, children }: { data: LayoutData; children: any } = $props();
 
@@ -63,99 +64,99 @@
         {@render children()}
     </main>
 
-    <footer class="bg-foreground text-white/80 pt-16 pb-8 mt-12">
-        <div class="container mx-auto px-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr] gap-12 pb-12 border-b border-white/10">
-                <div class="flex flex-col gap-4">
-                    <a href="/" class="text-xl font-medium font-serif uppercase text-white w-fit">
-                        Germinal
-                    </a>
-                    <p class="text-white/40 text-sm max-w-xs leading-relaxed">
+    <!-- A page that ends on a dark band (a project, a page on black) meets
+         the footer without a white gap; a page on black gets a hairline. -->
+    <footer
+        class="bg-foreground text-white pt-[72px] pb-8 {page.data.darkPage
+            ? 'border-t border-white/20'
+            : page.data.project || page.data.flushFooter
+              ? ''
+              : 'mt-12'}"
+    >
+        <div class="mx-auto max-w-[1280px] px-5 lg:px-12">
+            <div class="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-9 lg:gap-16">
+                <div class="flex flex-col items-start gap-3">
+                    <Logo class="block h-8 w-auto" />
+                    <p class="mt-2 max-w-[22em] text-[18px] leading-relaxed text-white/[0.66]">
                         {$t('footer.tagline')}
                     </p>
-                    <div class="mt-2 flex flex-col gap-1.5">
-                        <p class="uppercase text-white/30 text-[10px] tracking-widest">
-                            {$t('footer.contactLabel')}
-                        </p>
-                        <a
-                            href="mailto:contact@germinalstudio.co"
-                            class="text-white/60 hover:text-white text-sm transition-colors w-fit"
-                        >
-                            contact@germinalstudio.co
-                        </a>
-                    </div>
                     <a
-                        class="mt-2 flex items-center gap-2 text-white/60 hover:text-white text-sm transition-colors w-fit"
+                        href="mailto:contact@germinalstudio.co"
+                        class="mt-2 text-[18px] underline underline-offset-4 hover:opacity-70 transition-opacity"
+                    >
+                        contact@germinalstudio.co
+                    </a>
+                    <a
+                        class="text-[18px] underline underline-offset-4 hover:opacity-70 transition-opacity"
                         target="_blank"
                         href="https://www.instagram.com/Germinal.studio/"
                         rel="noopener noreferrer"
                     >
-                        <Instagram class="w-3.5 h-3.5" />
-                        <span>@Germinal.studio</span>
+                        {$t('footer.instagramLabel')}
                     </a>
                 </div>
 
-                <div class="flex flex-col gap-4">
-                    <p class="uppercase text-white/30 text-[10px] tracking-widest">
+                <div class="flex flex-col gap-3">
+                    <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-white/[0.66]">
                         {$t('footer.explore')}
                     </p>
                     <nav class="flex flex-col gap-3">
-                        <a href="/manifesto" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/manifesto" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('nav.manifesto')}
                         </a>
                         {#if data.hasUpcomingEvents}
-                            <a href="/a-venir" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                            <a href="/a-venir" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                                 {$t('nav.upcoming')}
                             </a>
                         {/if}
-                        <a href="/events" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/events" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('nav.events')}
                         </a>
                         {#if data.hasPublishedTalents}
-                            <a href="/talents" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                            <a href="/talents" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                                 {$t('nav.talents')}
                             </a>
                         {/if}
-                        <a href="/contact" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/contact" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('nav.contact')}
                         </a>
                         <!-- Tickets are sold only for upcoming Events: « Retrouver mon
                              billet » follows « À venir ». -->
                         {#if data.hasUpcomingEvents}
-                            <a href="/find-ticket" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                            <a href="/find-ticket" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                                 {$t('nav.findTicket')}
                             </a>
                         {/if}
                         {#if data.giftCardsOnSale}
-                            <a href="/carte-cadeau" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                            <a href="/carte-cadeau" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                                 {$t('nav.giftCard')}
                             </a>
                         {/if}
                     </nav>
                 </div>
 
-                <div class="flex flex-col gap-4">
-                    <p class="uppercase text-white/30 text-[10px] tracking-widest">
+                <div class="flex flex-col gap-3">
+                    <p class="text-[12px] font-medium uppercase tracking-[0.15em] text-white/[0.66]">
                         {$t('footer.legal')}
                     </p>
                     <nav class="flex flex-col gap-3">
-                        <a href="/legal/privacy" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/legal/privacy" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('footer.privacyPolicy')}
                         </a>
-                        <a href="/legal/terms" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/legal/terms" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('footer.termsOfSale')}
                         </a>
-                        <a href="/legal/mentions" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/legal/mentions" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('footer.mentionsLegales')}
                         </a>
-                        <a href="/faq" class="text-white/60 hover:text-white text-sm transition-colors w-fit">
+                        <a href="/faq" class="text-[18px] hover:opacity-70 transition-opacity w-fit">
                             {$t('footer.faq')}
                         </a>
                     </nav>
                 </div>
             </div>
 
-            <div class="pt-6 text-white/30 text-xs">
+            <div class="mt-14 border-t border-white/20 pt-5 text-[14px] text-white/[0.66]">
                 <p>&copy; {new Date().getFullYear()} Germinal. {$t('footer.allRightsReserved')}</p>
             </div>
         </div>

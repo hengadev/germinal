@@ -29,3 +29,17 @@ describe('contactSubmissionSchema guest count', () => {
 		expect(contactSubmissionSchema.safeParse({ ...base, guestCount: '0' }).success).toBe(false);
 	});
 });
+
+describe('contactSubmissionSchema name', () => {
+	it('accepts accented and hyphenated names', () => {
+		for (const name of ['Éloïse Lefèvre', 'José-María', 'Nguyễn Thị', "O’Brien", 'Anne-Sophie de La Tour']) {
+			expect(contactSubmissionSchema.safeParse({ ...base, name }).success).toBe(true);
+		}
+	});
+
+	it('still refuses digits and symbols', () => {
+		for (const name of ['R2D2', 'Camille <script>', 'a@b']) {
+			expect(contactSubmissionSchema.safeParse({ ...base, name }).success).toBe(false);
+		}
+	});
+});

@@ -25,3 +25,16 @@ export function localizedText(
 export function adminEventTitle(event: { titleEn?: string | null; titleFr?: string | null }): string {
 	return event.titleFr?.trim() || event.titleEn?.trim() || UNTITLED_EVENT;
 }
+
+/**
+ * A paragraph's first sentence: up to and including the first « . », « ! »
+ * or « ? » followed by a space or the end, and the rest. A paragraph with no
+ * such mark is all first sentence.
+ */
+export function firstSentence(paragraph: string): { first: string; rest: string } {
+	const text = (paragraph ?? '').trim();
+	const end = /[.!?](?=\s|$)/.exec(text);
+	if (!end) return { first: text, rest: '' };
+	const cut = end.index + 1;
+	return { first: text.slice(0, cut), rest: text.slice(cut).trim() };
+}

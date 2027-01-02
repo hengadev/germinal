@@ -596,6 +596,20 @@ const editorActions: Actions = {
 			fields = { ...fields, ...thankYou };
 		}
 
+		// The project tint (issue 085), saved with the Recap: empty removes
+		// it, a #rrggbb value is stored lowercased, anything else is refused
+		// before anything is saved.
+		const tintRaw = formData.get('tintColor');
+		const tintFields: { tintColor: string | null } | undefined = typeof tintRaw === 'string' ? { tintColor: null } : undefined;
+		if (typeof tintRaw === 'string') {
+			const tint = tintRaw.trim();
+			if (tint !== '' && !/^#[0-9a-fA-F]{6}$/.test(tint)) {
+				return fail(400, { error: 'La teinte doit être une couleur au format #rrggbb.', fields: ['tintColor'] });
+			}
+			tintFields!.tintColor = tint === '' ? null : tint.toLowerCase();
+			fields = { ...fields, ...tintFields };
+		}
+
 		// Visibility, Spotlight and Portfolio are no longer posted here: they
 		// belong to the « Publication » control and its own action below
 		// (ADR 0010), so saving this tab can never publish the Event. The

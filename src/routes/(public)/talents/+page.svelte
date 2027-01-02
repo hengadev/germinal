@@ -1,256 +1,150 @@
 <script lang="ts">
-    import TalentCard from "#lib/components/TalentCard.svelte";
     import type { PageData } from "./$types";
     import type { TalentWithMedia } from "#lib/types/talents.ts";
-    import { Grid2x2, LayoutList, ArrowDown, ArrowRight, Loader2 } from "@lucide/svelte";
-    import { t, locale } from 'svelte-i18n';
-    import { mediaAlt } from '#lib/utils/media-alt.ts';
-    import { reveal } from '#lib/actions/reveal.ts';
-
-    const VIEW_MODE = {
-        GRID: "grid",
-        LIST: "list",
-    } as const;
+    import type { TalentCredit } from "#lib/utils/talent-credits.ts";
+    import { t, locale } from "svelte-i18n";
+    import Portrait from "#lib/components/Portrait.svelte";
+    import ClosingAside from "#lib/components/ClosingAside.svelte";
+    import NewsletterSignup from "#lib/components/NewsletterSignup.svelte";
+    import { nameOf, roleOf, quoteOf, quoted } from "#lib/components/home/home.ts";
+    import { localizedText } from "#lib/utils/event-text.ts";
 
     let { data }: { data: PageData } = $props();
-    let filters = $derived(data.categories || []);
 
-    let viewMode: "grid" | "list" = $state(VIEW_MODE.GRID);
-    let selectedCategoryId = $state<string | null>(null);
+    const talents = $derived(data.talents as TalentWithMedia[]);
 
-    // Helper function to get localized category display name
-    function getCategoryDisplayName(category: typeof filters[number]): string {
-        return $locale === 'en' ? category.displayNameEn : category.displayNameFr;
-    }
-
-    // Pagination state
-    let allTalents: TalentWithMedia[] = $state(data.talents as TalentWithMedia[]);
-    let currentPage = $state(1);
-    let isLoading = $state(false);
-    let hasMore = $state(data.pagination?.hasNextPage ?? false);
-    let error = $state<string | null>(null);
-
-    // Filtered talents based on selected category
-    let filteredTalents = $derived(
-        selectedCategoryId
-            ? allTalents.filter(t => t.categoryId === selectedCategoryId)
-            : allTalents
-    );
-
-    // Compute button class strings to avoid Safari iOS reactive state issues
-    function getFilterButtonClass(isSelected: boolean): string {
-        const base = "px-4 py-2 rounded-full text-sm font-medium transition-colors";
-        if (isSelected) {
-            return `${base} bg-foreground text-white`;
+    // The trades: the distinct categories of the published Talents, in their order.
+    const trades = $derived.by(() => {
+        const seen = new Map<string, NonNullable<TalentWithMedia["category"]>>();
+        for (const talent of talents) {
+            if (talent.category && !seen.has(talent.category.id)) seen.set(talent.category.id, talent.category);
         }
-        return `${base} bg-transparent text-muted-foreground border border-foreground-alt hover:border-foreground cursor-pointer`;
+        return [...seen.values()];
+    });
+
+    let selected = $state<string | null>(null);
+    const shown = $derived(selected ? talents.filter((talent) => talent.categoryId === selected) : talents);
+
+    function tradeName(category: { displayNameEn: string; displayNameFr: string }): string {
+        return localizedText(category.displayNameEn, category.displayNameFr, $locale);
     }
 
-    function getViewModeButtonClass(isActive: boolean): string {
-        return `cursor-pointer p-1 ${isActive ? 'text-foreground' : 'text-muted-foreground'}`;
+    function tradeOf(talent: TalentWithMedia): string {
+        return talent.category ? tradeName(talent.category) : roleOf(talent, $locale);
     }
 
-    async function loadMoreTalents() {
-        if (isLoading || !hasMore) return;
+    function creditsOf(talentId: string): TalentCredit[] {
+        return data.credits[talentId] ?? [];
+    }
 
-        isLoading = true;
-        error = null;
-
-        try {
-            const nextPage = currentPage + 1;
-            const response = await fetch(`/api/talents?page=${nextPage}&limit=6`);
-
-            if (!response.ok) throw new Error('Failed to load more talents');
-
-            const result = await response.json();
-
-            allTalents = [...allTalents, ...result.data];
-            currentPage = nextPage;
-            hasMore = result.pagination.hasNextPage;
-        } catch (err) {
-            error = err instanceof Error ? err.message : 'Failed to load talents';
-        } finally {
-            isLoading = false;
-        }
+    // Up to three titles, then « et N autres ».
+    function projectTitles(credits: TalentCredit[]): string {
+        const titles = credits.map((credit) => localizedText(credit.titleEn, credit.titleFr, $locale));
+        const names = titles.slice(0, 3).join(", ");
+        const rest = titles.length - Math.min(3, titles.length);
+        return rest > 0 ? `${names} ${$t("talents.andOthers", { values: { count: rest } })}` : names;
     }
 </script>
 
 <svelte:head>
-    <title>{$t('talents.pageTitle')}</title>
-    <meta name="description" content={$t('talents.description')} />
+    <title>{$t("talents.pageTitle")}</title>
+    <meta name="description" content={$t("talents.description")} />
 </svelte:head>
 
-<div class="container mx-auto px-4 py-32">
-    <div class="mb-16 grid gap-4" use:reveal={{ preset: 'fade-down' }}>
-        <h1 class="text-4xl font-serif">{$t('talents.title')}</h1>
-        <p class="text-muted-foreground max-w-2xl">
-            {$t('talents.description')}
-        </p>
+{#if talents.length === 0}
+    <div class="mx-auto w-full max-w-[1280px] px-5 pt-[112px] pb-24 lg:px-12 lg:pt-[136px] lg:pb-[120px]">
+        <h1 class="font-serif text-[60px] leading-[0.92] lg:text-[136px]">{$t("talents.title")}</h1>
+        <div class="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-24">
+            <div>
+                <p class="font-serif text-[40px] leading-[1.12] lg:text-[52px]">{$t("talents.emptyTitle")}</p>
+                <p class="mt-5 max-w-[26em] text-foreground-alt">{$t("talents.emptyText")}</p>
+                <div class="mt-8 flex flex-wrap items-center gap-6">
+                    <a href="/events" class="bg-foreground px-6 py-3.5 font-medium text-white transition-colors hover:bg-foreground-alt">{$t("talents.seeProjects")} →</a>
+                    <a href="/contact" class="font-medium underline underline-offset-4">{$t("talents.writeUs")}</a>
+                </div>
+            </div>
+            <NewsletterSignup tone="ink" />
+        </div>
+    </div>
+{:else}
+    <div class="mx-auto w-full max-w-[1280px] px-5 pt-[112px] lg:px-12 lg:pt-[136px]">
+        <header class="flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-7 lg:pb-14">
+            <h1 class="font-serif text-[60px] leading-[0.92] lg:text-[136px]">{$t("talents.title")}</h1>
+            <div class="max-w-[25em] lg:pb-2.5">
+                <p class="font-mono text-xs font-medium tracking-[0.02em] text-foreground-alt lg:text-[13px]">
+                    {$t("talents.count", { values: { count: talents.length } })}{#if trades.length >= 2}{" · "}{$t("talents.trades", { values: { count: trades.length } })}{/if}
+                </p>
+                <p class="mt-1.5 text-foreground-alt lg:mt-2.5">{$t("talents.description")}</p>
+            </div>
+        </header>
+
+        {#if trades.length >= 2}
+            <nav aria-label={$t("talents.tradesLabel")} class="flex flex-wrap gap-x-8 gap-y-2.5 pb-7 font-mono text-xs font-medium tracking-[0.02em] lg:pb-7 lg:text-[13px]">
+                <button
+                    type="button"
+                    aria-pressed={selected === null}
+                    onclick={() => (selected = null)}
+                    class="cursor-pointer underline-offset-[6px] {selected === null ? 'underline' : 'text-muted-foreground'}"
+                >{$t("talents.filterAll")}</button>
+                {#each trades as trade (trade.id)}
+                    <button
+                        type="button"
+                        aria-pressed={selected === trade.id}
+                        onclick={() => (selected = trade.id)}
+                        class="cursor-pointer underline-offset-[6px] {selected === trade.id ? 'underline' : 'text-muted-foreground'}"
+                    >{tradeName(trade)}</button>
+                {/each}
+            </nav>
+        {/if}
+
+        <ol class="border-b border-foreground/20">
+            {#each shown as talent (talent.id)}
+                {@const credits = creditsOf(talent.id)}
+                {@const quote = quoteOf(talent, $locale)}
+                <li class="border-t border-foreground/20 first:border-foreground">
+                    <a
+                        href="/talents/{talent.id}"
+                        class="grid grid-cols-1 items-start gap-3.5 py-6 pb-7 no-underline lg:grid-cols-[280px_minmax(0,1fr)_300px] lg:items-center lg:gap-x-10 lg:gap-y-0 lg:py-10"
+                    >
+                        <div class="order-1 flex items-baseline justify-between gap-3 lg:block">
+                            <span class="block font-serif text-[28px] leading-none lg:text-[44px]">{tradeOf(talent)}</span>
+                            {#if talent.city}
+                                <span class="block text-xs font-medium tracking-[0.15em] text-muted-foreground uppercase lg:mt-3.5">{talent.city}</span>
+                            {/if}
+                        </div>
+
+                        <div class="order-3 lg:order-2">
+                            <h2 class="font-serif text-[34px] leading-[1.02] lg:text-[60px]">{nameOf(talent)}</h2>
+                            {#if quote}
+                                <p class="mt-1.5 font-serif text-[19px] leading-[1.3] text-foreground-alt italic lg:mt-2.5 lg:text-2xl">{quoted(quote, $locale)}</p>
+                            {/if}
+                            {#if credits.length > 0}
+                                <p class="mt-2.5 font-mono text-xs font-medium tracking-[0.02em] text-muted-foreground lg:mt-3.5 lg:text-[13px]">
+                                    <span class="text-foreground">{$t("talents.projects", { values: { count: credits.length } })}</span>
+                                    · {projectTitles(credits)}
+                                </p>
+                            {/if}
+                            <p class="mt-3.5 font-medium lg:mt-[18px]">
+                                <span class="underline underline-offset-4">{$t("home.discover")}</span> →
+                            </p>
+                        </div>
+
+                        <Portrait
+                            class="order-2 aspect-[3/2] lg:order-3"
+                            src={talent.profileMedia?.type === "image" ? talent.profileMedia.url : null}
+                            name={nameOf(talent)}
+                        />
+                    </a>
+                </li>
+            {/each}
+        </ol>
     </div>
 
-    {#if filters.length > 1}
-        <div
-            class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-16"
-            use:reveal={{ preset: 'fade-in', delay: 100 }}
-        >
-            <div class="flex flex-wrap items-center gap-3">
-                <button
-                    onclick={() => (selectedCategoryId = null)}
-                    class={getFilterButtonClass(selectedCategoryId === null)}
-                >
-                    {$t('talents.filterAll')}
-                </button>
-                {#each filters as filter}
-                    <button
-                        onclick={() => (selectedCategoryId = filter.id)}
-                        class={getFilterButtonClass(selectedCategoryId === filter.id)}
-                    >
-                        {getCategoryDisplayName(filter)}
-                    </button>
-                {/each}
-            </div>
-            <div
-                class="hidden md:flex items-center gap-4 justify-start md:justify-end"
-            >
-                <p class="text-sm">{$t('talents.view')}</p>
-                <button
-                    type="button"
-                    onclick={() => (viewMode = VIEW_MODE.GRID)}
-                    class={getViewModeButtonClass(viewMode === VIEW_MODE.GRID)}
-                >
-                    <Grid2x2 />
-                </button>
-                <button
-                    type="button"
-                    onclick={() => (viewMode = VIEW_MODE.LIST)}
-                    class={getViewModeButtonClass(viewMode === VIEW_MODE.LIST)}
-                >
-                    <LayoutList />
-                </button>
-            </div>
-        </div>
-    {:else}
-        <div
-            class="flex justify-end mb-16"
-            use:reveal={{ preset: 'fade-in', delay: 100 }}
-        >
-            <div class="hidden md:flex items-center gap-4">
-                <p class="text-sm">{$t('talents.view')}</p>
-                <button
-                    type="button"
-                    onclick={() => (viewMode = VIEW_MODE.GRID)}
-                    class={getViewModeButtonClass(viewMode === VIEW_MODE.GRID)}
-                >
-                    <Grid2x2 />
-                </button>
-                <button
-                    type="button"
-                    onclick={() => (viewMode = VIEW_MODE.LIST)}
-                    class={getViewModeButtonClass(viewMode === VIEW_MODE.LIST)}
-                >
-                    <LayoutList />
-                </button>
-            </div>
-        </div>
-    {/if}
-
-    {#if filteredTalents.length === 0}
-        <p class="text-muted-foreground">
-            {selectedCategoryId ? $t('talents.noTalentsInCategory') : $t('talents.noTalents')}
-        </p>
-    {:else if viewMode === VIEW_MODE.GRID}
-        <div
-            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-10 gap-x-6"
-        >
-            {#each filteredTalents as talent, index}
-                <div
-                    use:reveal={{
-                        preset: "fade-up",
-                        delay: Math.min(index * 60, 300),
-                    }}
-                >
-                    <TalentCard {talent} />
-                </div>
-            {/each}
-        </div>
-    {:else}
-        <div class="flex flex-col gap-6">
-            {#each filteredTalents as talent, index}
-                <a
-                    href="/talents/{talent.id}"
-                    use:reveal={{
-                        preset: "fade-up",
-                        delay: Math.min(index * 60, 300),
-                    }}
-                    class="flex flex-col sm:flex-row gap-6 bg-white p-4 hover:shadow-popover transition-shadow group"
-                >
-                    {#if talent.profileMedia}
-                        <div
-                            class="sm:w-48 sm:flex-shrink-0 aspect-[3/4] sm:aspect-auto overflow-hidden rounded"
-                        >
-                            <img
-                                src={talent.profileMedia.url}
-                                alt={mediaAlt(talent.profileMedia, $locale, `${talent.firstName} ${talent.lastName}`)}
-                                class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-500"
-                            />
-                        </div>
-                    {:else}
-                        <div
-                            class="sm:w-48 sm:flex-shrink-0 aspect-[3/4] bg-surface-hover flex items-center justify-center rounded"
-                        >
-                            <span class="text-muted-foreground text-4xl"></span>
-                        </div>
-                    {/if}
-                    <div class="flex flex-col justify-between flex-1">
-                        <div>
-                            <h3 class="text-xl font-medium mb-2">
-                                {talent.firstName} {talent.lastName}
-                            </h3>
-                            <p class="text-muted-foreground text-sm line-clamp-2 mb-4">
-                                {talent.roleEn}
-                            </p>
-                            <p class="text-muted-foreground text-sm line-clamp-3">
-                                {talent.bioEn}
-                            </p>
-                            <p class="text-muted-foreground text-sm mt-2">
-                                {talent.city}, {talent.country}
-                            </p>
-                        </div>
-                        <div
-                            class="w-full border border-border-card/20 mt-4"
-                        ></div>
-                        <div class="mt-4 flex items-center gap-4">
-                            <span class="text-sm text-muted-foreground"
-                                >{$t('talents.viewDetails')}</span
-                            >
-                            <ArrowRight size={16} />
-                        </div>
-                    </div>
-                </a>
-            {/each}
-        </div>
-    {/if}
-
-    {#if error}
-        <div class="flex justify-center items-center mt-8">
-            <p class="text-red-500">{error}</p>
-        </div>
-    {/if}
-
-    {#if hasMore}
-        <div class="flex justify-center items-center mt-16">
-            <button
-                onclick={loadMoreTalents}
-                disabled={isLoading}
-                class="flex items-center gap-3 text-muted-foreground px-6 py-3 rounded-none border border-border-input disabled:opacity-50"
-            >
-                {#if isLoading}
-                    <Loader2 size={16} class="animate-spin" />
-                {:else}
-                    <p>{$t('talents.loadMore')}</p>
-                    <ArrowDown size={16} />
-                {/if}
-            </button>
-        </div>
-    {/if}
-</div>
+    <ClosingAside
+        label={$t("talents.endingLabel")}
+        title={$t("talents.endingTitle")}
+        text={$t("talents.endingText")}
+        href="/events"
+        cta={$t("talents.seeProjects")}
+    />
+{/if}

@@ -230,6 +230,38 @@ function seatingStatus(t: Translate, state: SeatingState, s: PageSeating, zone: 
 	}
 }
 
+/** What the Event's booking comes to, from its Seatings' states (the announcement's summary). */
+export function bookingSummaryOf(seatings: { state: SeatingState; bookable: boolean }[]): BookingSummary {
+	const upcoming = seatings.filter((s) => s.state !== 'past');
+	const firstNotOpen = upcoming.find((s) => s.state === 'not-open');
+	return seatings.some((s) => s.bookable)
+		? 'open'
+		: firstNotOpen
+			? 'not-open'
+			: upcoming.some((s) => s.state === 'waitlist')
+				? 'waitlist'
+				: upcoming.length === 0
+					? 'past'
+					: upcoming.every((s) => s.state === 'full')
+						? 'full'
+						: upcoming.every((s) => s.state === 'closed')
+							? 'closed'
+							: 'unpriced';
+}
+
+/** The booking summary of a whole schedule, and when its first Seating not yet open opens for booking. */
+export function upcomingBookingOf(schedule: PageDay[]): { summary: BookingSummary; opensAt: Date | string | null } {
+	const seatings = schedule
+		.flatMap((day) => day.services)
+		.flatMap((service) => service.sessions)
+		.map((s) => {
+			const state = seatingStateOf(s);
+			return { state, bookable: state === 'open' || state === 'limited', opensAt: s.bookingOpensAt ?? null };
+		});
+	const notOpen = seatings.find((s) => s.state === 'not-open');
+	return { summary: bookingSummaryOf(seatings), opensAt: notOpen?.opensAt ?? null };
+}
+
 /** The announcement: Days → Services → Seatings and what they add up to. */
 export function eventPage(event: Localized, schedule: PageDay[], locale: string | null | undefined, t: Translate) {
 	const lang = pageLang(locale);
@@ -314,19 +346,7 @@ export function eventPage(event: Localized, schedule: PageDay[], locale: string 
 
 	const upcoming = seatings.filter((s) => s.state !== 'past');
 	const firstNotOpen = upcoming.find((s) => s.state === 'not-open');
-	const summary: BookingSummary = seatings.some((s) => s.bookable)
-		? 'open'
-		: firstNotOpen
-			? 'not-open'
-			: upcoming.some((s) => s.state === 'waitlist')
-				? 'waitlist'
-				: upcoming.length === 0
-					? 'past'
-					: upcoming.every((s) => s.state === 'full')
-						? 'full'
-						: upcoming.every((s) => s.state === 'closed')
-							? 'closed'
-							: 'unpriced';
+	const summary = bookingSummaryOf(seatings);
 	const summaryLabel = {
 		open: t('events.page.book'),
 		'not-open': firstNotOpen?.status ?? '',
@@ -603,6 +623,23 @@ export function projectMenusOf(
 		}));
 }
 
+/** The dishes a project's band lists (issue 086): the first dish of each
+ * course of its Menus in order, then the second dishes, and so on, up to
+ * `max` names. Only the names; empty names are skipped. */
+export function bandDishesOf(menus: { courses: { dishes: { name: string }[] }[] }[], max = 4): string[] {
+	const rounds = Math.max(0, ...menus.flatMap((menu) => menu.courses.map((course) => course.dishes.length)));
+	const names: string[] = [];
+	for (let round = 0; round < rounds && names.length < max; round++) {
+		for (const menu of menus) {
+			for (const course of menu.courses) {
+				const name = course.dishes[round]?.name?.trim();
+				if (name && names.length < max) names.push(name);
+			}
+		}
+	}
+	return names;
+}
+
 /** The distinct Drinks cards a project's Services offered (issue 087), in
  * the order of their first Service — like `projectMenusOf`. */
 export function projectDrinksOf(
@@ -649,4 +686,15 @@ export function projectPage(
 		curator: text(lang, project, 'curator'),
 		credits: creditsOf(project.collaborators as string | null, lang),
 	};
+}
+
+/** The parts of a project's page that « Sur cette page » lists (issue 089). */
+export type ProjectPart = 'story' | 'menu' | 'photographs';
+
+export function projectParts({ recap, card, gallery }: { recap: boolean; card: boolean; gallery: boolean }): ProjectPart[] {
+	const parts: ProjectPart[] = [];
+	if (recap) parts.push('story');
+	if (card) parts.push('menu');
+	if (gallery) parts.push('photographs');
+	return parts;
 }

@@ -39,12 +39,22 @@
         if (e.coverVideo?.type === 'video' && e.coverVideo.url) return true;
         return e.coverMedia?.type === 'image' && !!e.coverMedia.url && e.coverShowsTitle !== true;
     });
-    const isHeroPage = $derived(page.url.pathname === '/' || fullBleedHero);
+    const isHeroPage = $derived(page.url.pathname === '/' || fullBleedHero || page.data.heroPage === true);
     const showScrolledState = $derived(!isHeroPage || scrolled);
+    // A page on black (its data says darkPage: true) keeps a black bar with white text at every scroll.
+    const dark = $derived(page.data.darkPage === true);
+    // Ink text only on the white bar; on a dark page the text stays white.
+    const inkText = $derived(showScrolledState && !dark);
 
     function handleScroll() {
         if (!isHeroPage) {
             scrolled = false;
+            return;
+        }
+        // A page whose hero is a photograph (a Talent's page) turns white once that hero has scrolled away.
+        if (page.data.heroPage === true) {
+            const hero = document.querySelector<HTMLElement>('[data-hero]');
+            scrolled = window.scrollY > (hero?.offsetHeight ?? window.innerHeight) - 72;
             return;
         }
         scrolled = window.scrollY > window.innerHeight;
@@ -104,9 +114,11 @@
 
 
 <div
-    class="print:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:py-4 xl:px-12 border transition-colors duration-300 {showScrolledState
-        ? `bg-white border-border-card`
-        : `bg-transparent border-transparent`}"
+    class="print:hidden fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:py-4 xl:px-12 border transition-colors duration-300 {dark
+        ? `bg-foreground border-transparent`
+        : showScrolledState
+          ? `bg-white border-border-card`
+          : `bg-transparent border-transparent`}"
 >
     <button
         onclick={() => (isMobileMenuOpen = true)}
@@ -116,13 +128,13 @@
     >
         <Menu
             size={24}
-            class={showScrolledState ? "text-foreground" : "text-white"}
+            class={inkText ? "text-foreground" : "text-white"}
         />
     </button>
 
     <a
         href="/"
-        class="flex items-center transition-colors duration-300 {showScrolledState
+        class="flex items-center transition-colors duration-300 {inkText
             ? `text-foreground`
             : `text-white`} xl:justify-self-start"
     >
@@ -135,12 +147,12 @@
                 <li>
                     <a
                         href={item.href}
-                        class="font-medium transition-colors {showScrolledState
+                        class="font-medium transition-colors {inkText
                             ? `text-muted-foreground hover:text-foreground`
                             : `text-white/80 hover:text-white`} {isActive(
                             item.href,
                         )
-                            ? showScrolledState
+                            ? inkText
                                 ? `text-foreground`
                                 : `text-white`
                             : ``} {isActive(item.href) ? `font-bold` : ``}"
@@ -153,7 +165,7 @@
     </nav>
 
     <div class="flex justify-end gap-4 items-center hidden xl:flex">
-        <LanguageSwitcher scrolled={showScrolledState} />
+        <LanguageSwitcher scrolled={inkText} />
             <!-- NOTE: that will be implemented later when we have the payment part set -->
             <!-- <div class="flex justify-end"> -->
             <!--     <a -->

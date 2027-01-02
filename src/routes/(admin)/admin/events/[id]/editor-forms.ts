@@ -236,6 +236,8 @@ export interface EditorEvent {
 	/** The Recap (issue 045), for the Portfolio project page. */
 	recapEn?: string | null;
 	recapFr?: string | null;
+	/** The project tint (issue 085): #rrggbb, or null for none. */
+	tintColor?: string | null;
 	/** Visuals and Event Photos alike (issue 045); each tab reads its own. */
 	media?: import('#lib/types/media.ts').Media[] | null;
 	visibility: 'draft' | 'private' | 'public';

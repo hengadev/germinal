@@ -2,13 +2,17 @@ import { describe, it, expect } from 'vitest';
 import {
 	creditsOf,
 	timingsOf,
+	projectParts,
 	eventPage,
 	formatPrice,
 	paragraphsOf,
 	priceLineOf,
 	menuCourseViews,
+	bandDishesOf,
 	projectMenusOf,
 	seatingStateOf,
+	bookingSummaryOf,
+	upcomingBookingOf,
 	type PageDay,
 	type PageSeating,
 	type Translate,
@@ -312,5 +316,101 @@ describe('menuCourseViews', () => {
 			'fr'
 		);
 		expect(views).toEqual([{ label: 'Plat', dishes: [{ name: 'Agneau', description: '', alternative: false, note: '' }] }]);
+	});
+});
+
+describe('projectParts', () => {
+	it('lists the parts the project has, in page order', () => {
+		expect(projectParts({ recap: true, card: true, gallery: true })).toEqual(['story', 'menu', 'photographs']);
+		expect(projectParts({ recap: true, card: false, gallery: true })).toEqual(['story', 'photographs']);
+	});
+
+	it('gives nothing for a project with no part', () => {
+		expect(projectParts({ recap: false, card: false, gallery: false })).toEqual([]);
+	});
+});
+
+describe('bandDishesOf', () => {
+	const course = (...names: string[]) => ({ dishes: names.map((name) => ({ name })) });
+
+	it('lists nothing without a Menu', () => {
+		expect(bandDishesOf([])).toEqual([]);
+	});
+
+	it('takes the first dish of each course, then the second ones', () => {
+		const menus = [{ courses: [course('Soupe', 'Salade'), course('Tarte', 'Risotto')] }];
+		expect(bandDishesOf(menus)).toEqual(['Soupe', 'Tarte', 'Salade', 'Risotto']);
+	});
+
+	it('takes one dish per course of a one-course menu, up to four', () => {
+		expect(bandDishesOf([{ courses: [course('Pain', 'Beurre', 'Sel')] }])).toEqual(['Pain', 'Beurre', 'Sel']);
+		expect(bandDishesOf([{ courses: [course('A', 'B', 'C', 'D', 'E')] }])).toEqual(['A', 'B', 'C', 'D']);
+	});
+
+	it('goes through several courses in order and stops at four', () => {
+		const menus = [{ courses: [course('Entrée'), course('Plat'), course('Dessert')] }];
+		expect(bandDishesOf(menus)).toEqual(['Entrée', 'Plat', 'Dessert']);
+		const long = [{ courses: [course('E1', 'E2'), course('P1'), course('D1'), course('F1')] }];
+		expect(bandDishesOf(long)).toEqual(['E1', 'P1', 'D1', 'F1']);
+	});
+
+	it('continues into the second menu after the first one', () => {
+		const menus = [{ courses: [course('Entrée')] }, { courses: [course('Poisson', 'Viande')] }];
+		expect(bandDishesOf(menus)).toEqual(['Entrée', 'Poisson', 'Viande']);
+	});
+
+	it('keeps the menus in order over two menus of several courses', () => {
+		const menus = [
+			{ courses: [course('A1', 'A2'), course('B1')] },
+			{ courses: [course('C1'), course('D1', 'D2')] }
+		];
+		expect(bandDishesOf(menus)).toEqual(['A1', 'B1', 'C1', 'D1']);
+		expect(bandDishesOf(menus, 6)).toEqual(['A1', 'B1', 'C1', 'D1', 'A2', 'D2']);
+	});
+});
+
+describe('bookingSummaryOf', () => {
+	const one = (state: 'open' | 'limited' | 'waitlist' | 'full' | 'not-open' | 'closed' | 'unpriced' | 'past') => ({
+		state,
+		bookable: state === 'open' || state === 'limited',
+	});
+
+	it('is open as soon as one Seating is bookable', () => {
+		expect(bookingSummaryOf([one('full'), one('limited')])).toBe('open');
+	});
+
+	it('is not-open before a Booking Window, then waitlist, full, closed, unpriced', () => {
+		expect(bookingSummaryOf([one('closed'), one('not-open')])).toBe('not-open');
+		expect(bookingSummaryOf([one('full'), one('waitlist')])).toBe('waitlist');
+		expect(bookingSummaryOf([one('full'), one('full')])).toBe('full');
+		expect(bookingSummaryOf([one('closed'), one('closed')])).toBe('closed');
+		expect(bookingSummaryOf([one('unpriced')])).toBe('unpriced');
+	});
+
+	it('is past when every Seating is over', () => {
+		expect(bookingSummaryOf([one('past')])).toBe('past');
+		expect(bookingSummaryOf([])).toBe('past');
+	});
+});
+
+describe('upcomingBookingOf', () => {
+	const day = (sessions: PageSeating[]): PageDay => ({
+		date: '2027-03-12',
+		services: [
+			{ kind: 'dinner', menu: null, drinks: null, priceAmount: 8500, currency: 'EUR', sessions },
+		],
+	});
+
+	it('opens at the first not-open Seating, and summarises the schedule', () => {
+		const opensAt = '2027-03-01T09:00:00.000Z';
+		const result = upcomingBookingOf([
+			day([seating({ id: 'a', bookingRefusal: 'closed' }), seating({ id: 'b', bookingRefusal: 'not-open', bookingOpensAt: opensAt })]),
+		]);
+		expect(result).toEqual({ summary: 'not-open', opensAt });
+	});
+
+	it('has no opening date when nothing is to open, and is open when a Seating is bookable', () => {
+		expect(upcomingBookingOf([day([seating()])])).toEqual({ summary: 'open', opensAt: null });
+		expect(upcomingBookingOf([day([seating({ soldOut: true, availableCapacity: 0 })])])).toEqual({ summary: 'full', opensAt: null });
 	});
 });

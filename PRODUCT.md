@@ -44,6 +44,8 @@ Not a generic ticketing/events platform: no thumbnail card grids, no marketplace
 - Show, don't badge: taste is demonstrated through editorial writing and imagery (manifesto's art direction/scenography sections), not through trust badges or metric callouts.
 - Scarcity is structural, not decorative: capacity limits and the single-Spotlight rule are real constraints (Sessions always have capacity; only one Spotlight at a time) — let the design reflect genuine intimacy rather than manufacturing urgency with countdown-timer tropes.
 - One voice across the funnel: the same restrained, serif-led editorial register that carries the manifesto should carry through discovery, booking, and confirmation (tickets) — a guest shouldn't feel like they've left the magazine and entered a checkout app.
+- Colour comes from the projects: the site's own surfaces stay black, white and gray so that very different projects (a classic dinner, an event around a fabric) sit side by side without clashing; each project brings its photographs and one deep tint.
+- Start from the client: the site asks a prospective client for what they want to say, to whom and when — never for a venue or a date, which the studio often proposes itself. No wording assumes an evening: events also happen in the daytime.
 - Practice what you preach: since the site itself is the primary proof of curatorial taste, its own execution (typography, spacing, motion) is not decoration — it is the argument.
 
 ## Accessibility & Inclusion

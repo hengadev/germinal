@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	dealProjectPhotos,
 	eventPhotoCover,
 	eventPhotosOf,
 	isEventPhoto,
@@ -92,5 +93,47 @@ describe('project videos (issue 084)', () => {
 		expect(projectStream(null, [photoC, videoA]).map((m) => m.id)).toEqual(['m1', 'p3']);
 		// No videos: unchanged.
 		expect(projectStream(photoD, [photoC, photoD]).map((m) => m.id)).toEqual(['p4', 'p3']);
+	});
+});
+
+describe('dealProjectPhotos', () => {
+	it('deals five, then four, then the rest to the gallery', () => {
+		const rows = dealProjectPhotos(30, { landscape: false });
+		expect(rows.first).toEqual([0, 1, 2, 3, 4]);
+		expect(rows.second).toEqual([5, 6, 7, 8]);
+		expect(rows.closing).toEqual([]);
+		expect(rows.gallery).toHaveLength(21);
+		expect(rows.gallery[0]).toBe(9);
+		expect(rows.gallery.at(-1)).toBe(29);
+	});
+
+	it('deals three and three for a landscape cover', () => {
+		const rows = dealProjectPhotos(20, { landscape: true });
+		expect(rows.first).toEqual([0, 1, 2]);
+		expect(rows.second).toEqual([3, 4, 5]);
+		expect(rows.gallery).toHaveLength(14);
+	});
+
+	it('sets what is left as one more row when it fits in one', () => {
+		// Thirteen photographs: five, four and four, no gallery.
+		expect(dealProjectPhotos(13, { landscape: false })).toEqual({
+			first: [0, 1, 2, 3, 4],
+			second: [5, 6, 7, 8],
+			closing: [9, 10, 11, 12],
+			gallery: [],
+		});
+		// Six landscape ones: three and three.
+		expect(dealProjectPhotos(6, { landscape: true })).toEqual({ first: [0, 1, 2], second: [3, 4, 5], closing: [], gallery: [] });
+	});
+
+	it('opens the gallery from one photograph more than a row', () => {
+		const rows = dealProjectPhotos(14, { landscape: false });
+		expect(rows.closing).toEqual([]);
+		expect(rows.gallery).toEqual([9, 10, 11, 12, 13]);
+	});
+
+	it('deals what there is when there are few', () => {
+		expect(dealProjectPhotos(3, { landscape: false })).toEqual({ first: [0, 1, 2], second: [], closing: [], gallery: [] });
+		expect(dealProjectPhotos(0, { landscape: false })).toEqual({ first: [], second: [], closing: [], gallery: [] });
 	});
 });

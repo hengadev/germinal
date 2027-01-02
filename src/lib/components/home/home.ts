@@ -53,7 +53,8 @@ export function quoteOf(talent: TalentWithMedia, locale: string | null | undefin
 	return localizedText(talent.quoteEn, talent.quoteFr, locale);
 }
 
-/** A Talent's words in the language's quotation marks. */
+/** A Talent's words in the language's quotation marks; the French marks
+ * hold to the words by non-breaking spaces, so « » never ends up alone on a line. */
 export function quoted(text: string, locale: string | null | undefined): string {
-	return langOf(locale) === 'en' ? `“${text}”` : `« ${text} »`;
+	return langOf(locale) === 'en' ? `“${text}”` : `«\u00a0${text}\u00a0»`;
 }

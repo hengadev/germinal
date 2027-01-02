@@ -1,31 +1,29 @@
 <script lang="ts">
-	// « Écrivez-nous. », the ending of the Manifesto and the home page:
-	// the old « Un lieu, une idée, une date ? », spelled out. It says what
-	// we need to begin — three things, none of them certain — and then how
-	// to send them.
+	// « Écrivez-nous. », the ending of the Manifesto and the home page: three
+	// things we need to begin, none of them certain, then how to send them,
+	// and the newsletter's box beside them.
 	import { ArrowRight } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
+	import NewsletterSignup from '#lib/components/NewsletterSignup.svelte';
 
-	const ITEMS = ['place', 'date', 'idea'] as const;
+	const ITEMS = ['say', 'who', 'when'] as const;
 </script>
 
-<section class="container mx-auto max-w-8xl px-4 py-32 lg:py-48" aria-labelledby="closing-title">
-	<div class="grid gap-10 lg:grid-cols-12 lg:gap-12">
-		<div class="lg:col-span-5">
-			<h2 id="closing-title" class="font-serif text-4xl leading-tight lg:text-6xl">{$t('manifesto.closingLetter.title')}</h2>
-			<p class="mt-6 max-w-sm text-lg leading-relaxed text-foreground-alt">{$t('manifesto.closingLetter.body')}</p>
-		</div>
-		<div class="lg:col-span-6 lg:col-start-7">
-			<ul class="border-b border-border-card">
+<section class="mx-auto w-full max-w-[1280px] px-5 lg:px-12 pt-24 pb-20 lg:pt-32 lg:pb-24" aria-labelledby="closing-title">
+	<div class="grid gap-16 lg:grid-cols-12 lg:gap-24">
+		<div class="lg:col-span-7">
+			<h2 id="closing-title" class="font-serif text-5xl leading-none lg:text-[76px]">{$t('manifesto.closingLetter.title')}</h2>
+			<p class="mt-6 max-w-sm text-lg leading-relaxed text-foreground-alt lg:text-xl">{$t('manifesto.closingLetter.body')}</p>
+			<ul class="mt-7 border-b border-border-card">
 				{#each ITEMS as item (item)}
-					<li class="border-t border-border-card py-5 font-serif text-2xl first:border-t-0 first:pt-0 lg:py-6 lg:text-3xl">
+					<li class="border-t border-border-card py-4 font-serif text-[30px] leading-tight">
 						{$t(`manifesto.closingLetter.${item}`)}
 					</li>
 				{/each}
 			</ul>
 			<div class="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
 				<a
-					href="/contact?subject=new_project"
+					href="/contact"
 					class="group inline-flex items-center gap-3 self-start bg-foreground px-6 py-3.5 text-white transition-colors hover:bg-foreground-alt"
 				>
 					{$t('manifesto.newProjectCta')}
@@ -39,6 +37,9 @@
 				</p>
 			</div>
 			<p class="mt-16 font-serif text-lg text-foreground-alt italic">{$t('manifesto.signature')}</p>
+		</div>
+		<div class="lg:col-span-5 lg:pt-3">
+			<NewsletterSignup tone="ink" />
 		</div>
 	</div>
 </section>
