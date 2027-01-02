@@ -95,7 +95,7 @@ This system explicitly rejects two things named in PRODUCT.md: the generic ticke
 **Key Characteristics:**
 - Near-monochrome surfaces (ink / paper / grays) with two functional accents (amber, crimson) held in reserve; colour comes from the projects: their photographs in full colour, and one deep tint per project on the home page (see the Project-Colour Rule)
 - Serif-forward typography pairing a display serif (headlines) with a text serif (body) — no grotesque/geometric sans anywhere in the core voice
-- Flat by default: no shadows, no rounded corners, depth conveyed by whitespace and a single grayscale→color image treatment on hover
+- Flat by default: no shadows, no rounded corners, depth conveyed by whitespace; photographs in full colour at rest
 
 ## 2. Colors
 
@@ -147,7 +147,7 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 
 ## 4. Elevation
 
-The resting system is flat by default: no box-shadows, no rounded corners on interactive elements, no card chrome. Structure is conveyed through whitespace, thin 1px dividers (`border-border-card` at 10% opacity), and — for imagery — a grayscale-to-full-color transition on hover, which is the system's only "reveal" gesture at rest. The Manifesto's poster is the one place scrolling itself composes the page (see Components).
+The resting system is flat by default: no box-shadows, no rounded corners on interactive elements, no card chrome. Structure is conveyed through whitespace, thin 1px dividers (`border-border-card` at 10% opacity); imagery is in full colour at rest, with no filter and no reveal on hover. The Manifesto's poster is the one place scrolling itself composes the page (see Components).
 
 ### Named Rules
 **The Flat-By-Default Rule.** No component may introduce a shadow or non-zero border-radius on public pages without a specific, stated reason (the ticket confirmation card's `rounded-xl`/`shadow-mini` is the one existing exception, justified by its receipt-like, physical-object framing — not a precedent for general use).
@@ -168,13 +168,13 @@ The resting system is flat by default: no box-shadows, no rounded corners on int
 ### Cards (Event / Talent listings)
 - **Corner Style:** none — flat rectangular image with no radius.
 - **Background:** paper; no border, no shadow.
-- **Image treatment:** grayscale by default, transitions to full color on hover/focus (500ms) — this is the primary "liveliness" cue for browsing, replacing any card-lift or shadow interaction. This is the older listing treatment (home gallery, frieze, manifesto plates): the pages redrawn since (« À venir », Talents, a Talent's page, a project) show their photographs in full colour at rest, and new pages follow them.
+- **Image treatment:** photographs are in full colour at rest, everywhere: listings, the home gallery, the Talents frieze, the Manifeste plates. No grayscale filter, and no grayscale→colour hover. The one exception is the home page's hero photograph, kept in grayscale under its title. A listing comes alive through its type (an underline on the title) and its colour, never through card-lift, shadow or a filter.
 - **Divider:** a single 1px horizontal rule (`border-border-card` at ~40% opacity) between image and text block, standing in for a card boundary.
 - **Internal spacing:** text block sits 16–24px below the divider; title (medium weight body), location (small, muted), date (label style, uppercase, tracked).
 
 ### Event page (announcement and Portfolio project)
 - **Layout — the photographs are the page:** on desktop a still left column (4–5 of 12 columns, its own scroll when it runs long) holds the title, dates and venue, the price and « Réserver », the text and credits, the Menus and the booking list; the photographs stream down the right at full width and their own proportions, each with a small mono count (« 03 / 16 »). On phones: the head, the photographs, then the rest, with a fixed « Réserver » bar at the bottom while booking is open.
-- **Photographs:** full colour (grayscale is a listing treatment), no crop. Any photograph opens a full-screen viewer on paper: count, title, caption from its alt text, ← / → and swipe, Escape to close.
+- **Photographs:** full colour, no crop. Any photograph opens a full-screen viewer on paper: count, title, caption from its alt text, ← / → and swipe, Escape to close.
 - **Booking list:** Days in display type, each Service's price once (mono), the Deposit note under it, then Seatings as flat rows separated by hairlines, in time order: time (mono), optional title, the status in italic (« 9 places », « Il reste 3 places », « Complet — liste d'attente ouverte »), and the action. A VIP Seating is a Threshold Block. What is paid when, the Refund Policy and the dietary question close the list in small muted text.
 - **Project page:** its own page, not this layout: see below.
 
@@ -215,7 +215,7 @@ Top to bottom:
 
 ### Manifesto
 - **Poster:** the title and the intro, then the six sentences as one paragraph in the Poster style on a stage that pins under the navigation (see the Visible-Continuation Rule). Each scroll step (0.8 of the viewport) brings one sentence from proof to ink, opens a small photograph of a past project inside the line (after its first comma, or where the locale's `photoAfter` says), and shows its gloss beneath on the right; sentences already read step back to Ink Soft. The last step shows the poster complete with the signature.
-- **« Ce que nous faisons » — plates:** each discipline as a plate in a monograph: a large photograph (square from `lg`, grayscale until hovered) on one side, the name in display type set across its edge with `mix-blend-mode: difference` (ink on the paper, paper on the photograph), the tagline in italic, the description and four points between hairlines on the other. The plates alternate sides; each carries the anchor the home page links to.
+- **« Ce que nous faisons » — plates:** each discipline as a plate in a monograph: a large photograph (square from `lg`, in full colour) on one side, the name in display type set across its edge with `mix-blend-mode: difference` (ink on the paper, paper on the photograph), the tagline in italic, the description and four points between hairlines on the other. The plates alternate sides; each carries the anchor the home page links to.
 - **« Écrivez-nous. »** (below).
 
 ### « Écrivez-nous. » (closing letter)
@@ -252,7 +252,7 @@ On ink, paper text: the logo, the tagline at 66%, the address and Instagram as u
 
 ### Do:
 - **Do** keep the resting state flat: paper background, ink text, thin dividers, zero shadow, zero radius on primary buttons and cards.
-- **Do** use the grayscale→color image hover as the primary "alive" moment in listings, rather than introducing shadow-lift or scale-up hover effects.
+- **Do** show photographs in full colour at rest (only the home hero stays in grayscale); mark the hovered item of a listing with an underline on its title, rather than a filter, a shadow-lift or a scale-up.
 - **Do** cap body copy at 65–75ch and keep the display heading ceiling at 6rem, per the house type scale.
 - **Do** let a scroll-driven section show that more follows from its first screen (the Visible-Continuation Rule).
 - **Do** use Source Code Pro exclusively for real data values (prices, codes, timers) so its appearance itself signals "this number is exact."

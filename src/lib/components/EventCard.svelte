@@ -34,7 +34,7 @@
                 <img
                     src={event.coverMedia.url}
                     alt={mediaAlt(event.coverMedia, $locale, title)}
-                    class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-500"
+                    class="w-full h-full object-cover"
                 />
             {:else}
                 <video

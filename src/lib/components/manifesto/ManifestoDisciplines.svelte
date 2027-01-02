@@ -36,7 +36,7 @@
 						<img
 							src={photo.url}
 							alt={mediaAlt(photo, $locale, photoTitle(photo, $locale))}
-							class="aspect-[4/3] w-full object-cover lg:aspect-square lg:grayscale lg:transition-[filter] lg:duration-700 lg:group-hover:grayscale-0"
+							class="aspect-[4/3] w-full object-cover lg:aspect-square"
 						/>
 						<span class="mt-3 block text-sm text-foreground-alt italic transition-colors group-hover:text-foreground {flip ? 'lg:text-right' : ''}">
 							{$t('manifesto.photoOf', { values: { title: photoTitle(photo, $locale), year: photo.year } })}

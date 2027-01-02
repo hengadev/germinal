@@ -92,15 +92,12 @@
 	.panel {
 		transition: flex 700ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
+	/* In full colour, open or not: only the scale tells the open panel. */
 	.photo {
-		filter: grayscale(0.6);
 		scale: 1.04;
-		transition:
-			filter 700ms cubic-bezier(0.16, 1, 0.3, 1),
-			scale 1200ms cubic-bezier(0.16, 1, 0.3, 1);
+		transition: scale 1200ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
 	.photo.is-open {
-		filter: none;
 		scale: 1;
 	}
 	@media (prefers-reduced-motion: reduce) {

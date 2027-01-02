@@ -24,13 +24,13 @@
 					<img
 						src={talent.profileMedia.url}
 						alt={mediaAlt(talent.profileMedia, $locale, nameOf(talent))}
-						class="aspect-[3/4] w-full object-cover transition-[filter] duration-500 lg:aspect-auto {HEIGHTS[i % HEIGHTS.length]} {i === current
-							? ''
-							: 'lg:grayscale'}"
+						class="aspect-[3/4] w-full object-cover lg:aspect-auto {HEIGHTS[i % HEIGHTS.length]}"
 						loading="lazy"
 					/>
 				{/if}
-				<span class="mt-4 block font-serif text-xl leading-tight group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 lg:text-2xl">{nameOf(talent)}</span>
+				<span class="mt-4 block font-serif text-xl leading-tight group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4 lg:text-2xl {i === current
+					? 'lg:underline lg:decoration-1 lg:underline-offset-4'
+					: ''}">{nameOf(talent)}</span>
 				<span class="mt-1 block text-foreground-alt italic">{roleOf(talent, $locale)}</span>
 			</a>
 		</li>
