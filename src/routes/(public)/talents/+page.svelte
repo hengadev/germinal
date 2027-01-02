@@ -13,13 +13,11 @@
 
     const talents = $derived(data.talents as TalentWithMedia[]);
 
-    // The trades: the distinct categories of the published Talents, in their order.
+    // The trades: the published categories that hold a Talent, in the
+    // order the Admin gave them.
     const trades = $derived.by(() => {
-        const seen = new Map<string, NonNullable<TalentWithMedia["category"]>>();
-        for (const talent of talents) {
-            if (talent.category && !seen.has(talent.category.id)) seen.set(talent.category.id, talent.category);
-        }
-        return [...seen.values()];
+        const held = new Set(talents.map((talent) => talent.categoryId));
+        return data.categories.filter((category) => held.has(category.id));
     });
 
     let selected = $state<string | null>(null);
@@ -30,7 +28,8 @@
     }
 
     function tradeOf(talent: TalentWithMedia): string {
-        return talent.category ? tradeName(talent.category) : roleOf(talent, $locale);
+        const trade = trades.find((category) => category.id === talent.categoryId);
+        return trade ? tradeName(trade) : roleOf(talent, $locale);
     }
 
     function creditsOf(talentId: string): TalentCredit[] {
