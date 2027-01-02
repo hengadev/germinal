@@ -352,35 +352,35 @@
     "card": {
       "engravingAlt": "Engraving of 1797: a young woman in profile holds two turtle doves, beside a young tree in a pot.",
       "engravingCaption": "“Germinal”, engraving by Salvatore Tresca after Louis Lafitte, about 1797. Musée Carnavalet, Paris. Detail.",
-      "definition": "Germinal, noun. The first month of spring in the French Republican calendar, and a novel by Émile Zola: what was sown comes up.",
+      "definition": "Germinal, noun. First month of spring in the French Republican calendar; a novel by Émile Zola, 1885. The time when what was sown begins to rise.",
       "label": "Manifesto",
-      "title": "Germinal is pleased to present its way of working.",
-      "lead": "Germinal imagines and produces events: dinners, launches, exhibitions, workshops. Our own, and those that houses and brands entrust to us.",
-      "motto": "Our style is to adapt.",
+      "title": "The art of hosting, by Germinal.",
+      "lead": "A cultural studio based in Paris, Germinal imagines and produces dinners, launches, exhibitions and workshops: its own gatherings, and those entrusted to it by houses and brands.",
+      "motto": "The same standard, in every form.",
       "points": {
         "fromYou": {
-          "title": "We start from you.",
-          "body": "What you want to say, to whom, and what your guests should take away. Each project is built to measure from there, and we look for what will lift it out of the ordinary."
+          "title": "Your intention first.",
+          "body": "A message to carry, an audience to welcome, a memory to leave: we take the time to understand them. Then comes a proposal [[designed to measure]], conceived to [[remain singular]]."
         },
         "classic": {
-          "title": "The great classic, or the opposite tack.",
-          "body": "If it calls for a grand dinner, with the glassware and the silver, we know how to do it. If it calls for a surprise instead, we know how to propose it, and say why."
+          "title": "Perfectly in tune.",
+          "body": "Every world has its codes, every circumstance its tone. We immerse ourselves in them to deliver [[their truest expression]]."
         },
         "paths": {
-          "title": "Very different walks of life.",
-          "body": "They have given us an openness and an ear that let us put ourselves in each client’s place, and look at their project from several angles."
+          "title": "Many perspectives.",
+          "body": "Our paths are varied; they have sharpened our [[sense of listening]]. We [[take up each client’s point of view]] and consider their request from every angle."
         },
         "places": {
-          "title": "Places that rarely open.",
-          "body": "We always propose several. With them, the people and the objects that go with the project: the chef, the craftsperson, the furniture, the tableware, and what we have made for the occasion."
+          "title": "Rare places.",
+          "body": "For each event, [[several addresses]] are presented to you, some of which seldom open their doors. There we gather [[the talents and the pieces]] that give it substance: chefs, craftspeople, furniture, tableware, [[creations made for the occasion]]."
         },
         "detail": {
-          "title": "Made to measure is in the detail.",
-          "body": "We think about what your guests will live through, from the front door to the moment they leave, for one table as for a large reception."
+          "title": "Care in the detail.",
+          "body": "Your guests’ journey is set [[from arrival to departure]], with constant precision, from the intimate circle to the grand reception."
         },
         "teams": {
-          "title": "Your guests, welcomed as our own.",
-          "body": "Our teams are experienced, precise, attentive to everyone. You enjoy the moment; we see to the rest."
+          "title": "Your guests are ours.",
+          "body": "Our teams, [[experienced and rigorous]], give each person their full attention. You enjoy the moment to the full; [[we see to everything else]]."
         }
       },
       "rsvp": "R.S.V.P.",

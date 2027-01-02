@@ -352,35 +352,35 @@
     "card": {
       "engravingAlt": "Gravure de 1797 : une jeune femme de profil tient deux tourterelles, près d’un jeune arbre en pot.",
       "engravingCaption": "« Germinal », gravure de Salvatore Tresca d’après Louis Lafitte, vers 1797. Musée Carnavalet, Paris. Détail.",
-      "definition": "Germinal, n. m. Le premier mois du printemps dans le calendrier républicain, et un roman d’Émile Zola : ce qui a été semé sort de terre.",
+      "definition": "Germinal, n. m. Premier mois du printemps dans le calendrier républicain ; roman d’Émile Zola, 1885. Le temps où ce qui a été semé commence à lever.",
       "label": "Manifeste",
-      "title": "Germinal a le plaisir de vous présenter sa façon de faire.",
-      "lead": "Germinal imagine et produit des événements : des dîners, des lancements, des expositions, des ateliers. Les nôtres, et ceux que des maisons et des marques nous confient.",
-      "motto": "Notre style est de nous adapter.",
+      "title": "L’art de recevoir, selon Germinal.",
+      "lead": "Studio culturel établi à Paris, Germinal imagine et produit des dîners, des lancements, des expositions et des ateliers : ses propres rendez-vous, et ceux que des maisons et des marques lui confient.",
+      "motto": "La même exigence, sous toutes les formes.",
       "points": {
         "fromYou": {
-          "title": "Nous partons de vous.",
-          "body": "Ce que vous voulez dire, à qui, et ce que vos invités doivent en garder. Chaque projet est construit sur mesure à partir de là, et nous cherchons ce qui le sortira de l’ordinaire."
+          "title": "Votre intention d’abord.",
+          "body": "Un message à porter, un public à accueillir, un souvenir à laisser : nous prenons le temps de les comprendre. Vient ensuite une proposition [[conçue sur mesure]], pensée pour [[demeurer singulière]]."
         },
         "classic": {
-          "title": "Le grand classique, ou le contre-pied.",
-          "body": "S’il faut un grand dîner, avec la verrerie et l’argenterie, nous savons le faire. S’il faut au contraire surprendre, nous savons le proposer, et dire pourquoi."
+          "title": "Savoir s’accorder.",
+          "body": "Tout univers a ses codes, toute circonstance son ton. Nous nous en imprégnons pour en livrer [[l’expression la plus juste]]."
         },
         "paths": {
-          "title": "Des parcours de vie très différents.",
-          "body": "Nous y avons gagné une ouverture et une écoute qui nous permettent de nous mettre à la place de chaque client, et de regarder son projet sous plusieurs angles."
+          "title": "Des regards multiples.",
+          "body": "Nos itinéraires sont divers ; ils ont aiguisé notre [[sens de l’écoute]]. Nous [[épousons le point de vue de chaque client]] et envisageons sa demande sous tous ses angles."
         },
         "places": {
-          "title": "Des lieux qui s’ouvrent rarement.",
-          "body": "Nous en proposons toujours plusieurs. Avec eux, les personnes et les objets qui vont avec le projet : la cheffe, l’artisan, le mobilier, la vaisselle, et ce que nous faisons fabriquer pour l’occasion."
+          "title": "Des lieux rares.",
+          "body": "À chaque événement, [[plusieurs adresses]] vous sont présentées, dont certaines ouvrent rarement leurs portes. Nous y réunissons [[les talents et les pièces]] qui lui donnent corps : chefs, artisans, mobilier, arts de la table, [[créations réalisées pour l’occasion]]."
         },
         "detail": {
-          "title": "Le sur-mesure est dans le détail.",
-          "body": "Nous pensons à ce que vos invités vont vivre, de la porte d’entrée au moment de repartir, pour une tablée comme pour une grande réception."
+          "title": "Le soin du détail.",
+          "body": "Le parcours de vos convives est réglé [[de l’arrivée au départ]], avec une précision constante, du cercle intime à la grande réception."
         },
         "teams": {
-          "title": "Vos invités, accueillis comme les nôtres.",
-          "body": "Nos équipes sont expérimentées, précises, attentives à chacun. Vous profitez du moment ; nous veillons au reste."
+          "title": "Vos invités sont les nôtres.",
+          "body": "Nos équipes, [[expérimentées et rigoureuses]], portent à chacun une attention entière. Vous profitez pleinement du moment ; [[nous veillons à tout le reste]]."
         }
       },
       "rsvp": "R.S.V.P.",

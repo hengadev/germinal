@@ -1,12 +1,14 @@
 <script lang="ts">
-	// The manifesto as one invitation card on black: a detail of the 1797
-	// engraving of the month Germinal at its head, what the name means, then
-	// the studio's way of working in six points and how to answer. Under the
-	// card, four photographs of the projects and the newsletter's box.
+	// The manifesto as one invitation card on white, in a double frame: a
+	// detail of the 1797 engraving of the month Germinal at its head, what the
+	// name means, then the studio's way of working in six numbered lines (the
+	// title at the left, its text at the right, the key words in ink) and how
+	// to answer. Under the card, four photographs of the projects and the
+	// newsletter's line.
 	import { t, locale } from 'svelte-i18n';
 	import NewsletterSignup from '#lib/components/NewsletterSignup.svelte';
 	import { mediaAlt } from '#lib/utils/media-alt.ts';
-	import { MANIFESTO_POINTS, apostrophes, photoTitle, projectsShown } from '#lib/components/manifesto/manifesto.ts';
+	import { MANIFESTO_POINTS, apostrophes, emphasisOf, photoTitle, projectsShown } from '#lib/components/manifesto/manifesto.ts';
 
 	let { data } = $props();
 
@@ -22,9 +24,9 @@
 	<meta name="description" content={$t('manifesto.metaDescription')} />
 </svelte:head>
 
-<div class="bg-foreground pt-[72px] text-white">
+<div class="pt-[72px]">
 	<section class="px-3 pt-3 pb-11 lg:px-12 lg:pt-10 lg:pb-20">
-		<article class="mx-auto max-w-[920px] bg-white p-[7px] text-foreground lg:p-3.5">
+		<article class="mx-auto max-w-[920px] border border-foreground p-1.5 lg:p-2.5">
 			<div class="border border-foreground text-center">
 				<figure class="m-0">
 					<img
@@ -39,48 +41,40 @@
 					</figcaption>
 				</figure>
 
-				<div class="px-5 pt-[22px] pb-10 lg:px-[88px] lg:pt-9 lg:pb-20">
+				<div class="px-5 pt-[22px] pb-10 lg:px-14 lg:pt-9 lg:pb-20">
 					<p class="mx-auto max-w-[30em] text-[15px] leading-normal text-foreground-alt italic lg:text-[17px]">
 						{$t('manifesto.card.definition')}
 					</p>
 
 					<p class="mt-[26px] text-xs font-medium tracking-[0.15em] text-[#767676] uppercase lg:mt-11">{$t('manifesto.card.label')}</p>
-					<h1 class="mx-auto mt-3 max-w-[13em] font-serif text-[31px] leading-[1.08] font-normal lg:mt-5 lg:text-[56px]">
+					<h1 class="mx-auto mt-3 max-w-[16em] font-serif text-[30px] leading-[1.08] font-normal text-balance lg:mt-5 lg:text-[56px]">
 						{apostrophes($t('manifesto.card.title'))}
 					</h1>
 					<p class="mx-auto mt-[18px] max-w-[31em] leading-[1.6] lg:mt-7 lg:text-xl">{$t('manifesto.card.lead')}</p>
-					<p class="mx-auto mt-7 max-w-[11em] font-serif text-4xl leading-[1.04] italic lg:mt-11 lg:text-[64px]">
+					<p class="mx-auto mt-7 max-w-[13em] font-serif text-[30px] leading-[1.06] text-balance italic lg:mt-11 lg:text-[56px]">
 						{apostrophes($t('manifesto.card.motto'))}
 					</p>
 
 					<div class="my-7 h-px w-full bg-foreground lg:my-11"></div>
 
-					{#each MANIFESTO_POINTS as point, i (point)}
-						{#if i > 0}
-							<!-- A seed under the ground line, its shoot above: the name, drawn. -->
-							<div class="my-6 lg:my-[34px]">
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									viewBox="0 0 120 92"
-									aria-hidden="true"
-									class="mx-auto block h-[30px] w-auto"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
+					<!-- Read down the left column for the six points, across a line for one of them. -->
+					<ol class="m-0 grid list-none gap-[26px] p-0 text-left lg:gap-[38px]">
+						{#each MANIFESTO_POINTS as point, i (point)}
+							<li class="grid gap-1.5 lg:grid-cols-[36px_minmax(0,5fr)_minmax(0,6fr)] lg:items-baseline lg:gap-x-7 lg:gap-y-0">
+								<span class="font-mono text-xs font-medium tracking-[0.02em] text-[#767676] lg:text-[13px]" aria-hidden="true"
+									>{String(i + 1).padStart(2, '0')}</span
 								>
-									<line x1="4" y1="58" x2="116" y2="58" />
-									<path d="M60 73 V36 C60 18 71 9 86 9" />
-									<circle cx="60" cy="80" r="7" fill="currentColor" stroke="none" />
-								</svg>
-							</div>
-						{/if}
-						<h2 class="mx-auto max-w-[14em] font-serif text-[27px] leading-[1.1] font-normal lg:text-[38px]">
-							{apostrophes($t(`manifesto.card.points.${point}.title`))}
-						</h2>
-						<p class="mx-auto mt-2.5 max-w-[29em] leading-[1.55] text-foreground-alt lg:mt-3.5 lg:text-lg">
-							{$t(`manifesto.card.points.${point}.body`)}
-						</p>
-					{/each}
+								<h2 class="m-0 font-serif text-[27px] leading-[1.1] font-normal text-balance lg:text-[32px] lg:leading-[1.12]">
+									{apostrophes($t(`manifesto.card.points.${point}.title`))}
+								</h2>
+								<p class="mt-0.5 mb-0 leading-[1.55] text-[#767676] lg:mt-0 lg:text-[17px]">
+									{#each emphasisOf($t(`manifesto.card.points.${point}.body`)) as part, n (n)}{#if part.strong}<span
+												class="font-medium text-foreground">{part.text}</span
+											>{:else}{part.text}{/if}{/each}
+								</p>
+							</li>
+						{/each}
+					</ol>
 
 					<div class="my-7 h-px w-full bg-foreground lg:my-11"></div>
 
@@ -118,13 +112,21 @@
 					</a>
 				{/each}
 			</div>
-			<p class="mt-3 text-sm text-[#a3a3a3] italic">{credits}</p>
+			<p class="mt-3 text-sm text-[#767676] italic">{credits}</p>
 		</section>
 	{/if}
 
-	<section class="px-3 py-12 lg:px-12 lg:py-24">
-		<div class="mx-auto max-w-[920px]">
-			<NewsletterSignup tone="outline" />
+	<!-- « La lettre » as one line between two hairlines, as at the end of the list of projects. -->
+	<section class="mx-auto w-full max-w-[1280px] px-5 pt-9 pb-14 lg:px-12 lg:pt-[72px] lg:pb-28">
+		<div
+			class="grid gap-2.5 border-y border-foreground py-[22px] lg:grid-cols-[96px_minmax(0,1fr)_auto] lg:items-center lg:gap-x-8 lg:py-[34px]"
+		>
+			<span class="font-mono text-xs font-medium tracking-[0.02em] text-[#767676] lg:text-[13px]">{$t('newsletterSignup.label')}</span>
+			<div>
+				<p class="m-0 font-serif text-[30px] leading-[1.05] text-[#767676] lg:text-[52px]">{$t('newsletterSignup.title')}</p>
+				<p class="mt-2.5 mb-0 max-w-[30em] text-foreground-alt">{$t('newsletterSignup.body')}</p>
+			</div>
+			<div class="mt-1.5 lg:mt-0 lg:w-[400px]"><NewsletterSignup tone="plain" /></div>
 		</div>
 	</section>
 </div>

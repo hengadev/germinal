@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { projectsShown } from '../../../src/lib/components/manifesto/manifesto';
+import { emphasisOf, projectsShown } from '../../../src/lib/components/manifesto/manifesto';
 import type { ManifestoPhoto } from '../../../src/lib/types/manifesto';
 
 function photo(id: string, eventId: string, titleFr: string, titleEn: string | null, year: string): ManifestoPhoto {
@@ -27,5 +27,28 @@ describe('projectsShown', () => {
 
 	it('names nothing without photographs', () => {
 		expect(projectsShown([], 'fr')).toEqual([]);
+	});
+});
+
+describe('emphasisOf', () => {
+	it('cuts a text at its key words', () => {
+		expect(emphasisOf('Nous en proposons [[toujours plusieurs]]. Avec eux, [[les personnes]].')).toEqual([
+			{ text: 'Nous en proposons ', strong: false },
+			{ text: 'toujours plusieurs', strong: true },
+			{ text: '. Avec eux, ', strong: false },
+			{ text: 'les personnes', strong: true },
+			{ text: '.', strong: false },
+		]);
+	});
+
+	it('keeps a text without key words whole', () => {
+		expect(emphasisOf('Une première idée suffit.')).toEqual([{ text: 'Une première idée suffit.', strong: false }]);
+	});
+
+	it('starts on a key word when the text does', () => {
+		expect(emphasisOf('[[Toujours]] plusieurs.')).toEqual([
+			{ text: 'Toujours', strong: true },
+			{ text: ' plusieurs.', strong: false },
+		]);
 	});
 });

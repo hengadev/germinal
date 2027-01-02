@@ -38,3 +38,15 @@ export function projectsShown(photos: ManifestoPhoto[], locale: string | null | 
 export function apostrophes(text: string): string {
 	return text.replace(/’(?=[àâäéèêëîïôöùûüÀÂÄÉÈÊËÎÏÔÖÙÛÜ])/g, '’\u200A');
 }
+
+/**
+ * A text cut at its key words, which the locale sets between [[ and ]]: the
+ * manifesto prints them in ink inside gray text, so that a point reads at a
+ * glance.
+ */
+export function emphasisOf(text: string): { text: string; strong: boolean }[] {
+	return text
+		.split(/\[\[(.*?)\]\]/)
+		.map((part, i) => ({ text: part, strong: i % 2 === 1 }))
+		.filter((part) => part.text !== '');
+}
