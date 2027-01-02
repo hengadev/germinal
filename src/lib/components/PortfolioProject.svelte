@@ -342,7 +342,7 @@
 			<div class="border border-foreground px-[18px] pt-[34px] pb-10 text-center lg:px-16 lg:pt-16 lg:pb-[72px]">
 				<p class={label}>{$t('events.project.yours')}</p>
 				<h2 class="mx-auto mt-4 max-w-[12em] font-serif text-[34px] leading-[1.02] text-balance lg:text-[64px]">{$t('events.project.yoursText')}</h2>
-				<p class="mx-auto mt-4 max-w-[26em] text-muted-foreground">{$t('events.project.yoursHint')}</p>
+				<p class="mx-auto mt-4 max-w-[26em] text-foreground-alt">{$t('events.project.yoursHint')}</p>
 				<a href="/contact" class="mt-7 inline-flex min-h-11 items-center bg-foreground px-6 py-3.5 font-medium text-white transition-opacity hover:opacity-85">{$t('manifesto.newProjectCta')} →</a>
 			</div>
 		</div>
