@@ -80,7 +80,7 @@
       "seeProject": "See the project",
       "photographs": "{count} photographs",
       "yours": "Yours",
-      "yoursTitle": "What you want to say, to whom, and when."
+      "yoursTitle": "Entrust us with your intention."
     },
     "lunch": "Lunch",
     "dinner": "Dinner",
@@ -108,8 +108,8 @@
       "place": "Place",
       "theMenu": "The menu",
       "yours": "Yours",
-      "yoursText": "What you want to say, to whom, and when.",
-      "yoursHint": "A first idea is enough to write to us.",
+      "yoursText": "Entrust us with your intention.",
+      "yoursHint": "A first idea is enough to begin the conversation.",
       "seeProject": "See the project"
     },
     "page": {
@@ -316,11 +316,11 @@
   },
   "contact": {
     "pageTitle": "Contact | Germinal",
-    "description": "Write to Germinal: what you want to say, to whom, and when. A first idea is enough.",
+    "description": "Write to Germinal: entrust us with your intention. A first idea is enough to begin the conversation.",
     "title": "Write to us.",
-    "intro": "We start from you. A first idea is enough.",
+    "intro": "A first idea is enough to begin the conversation.",
     "form": {
-      "messageLabel": "What you want to say, to whom, and when.",
+      "messageLabel": "Your intention, your guests, your date.",
       "messagePlaceholder": "A launch, a collection, an anniversary, a thank-you. Your guests, the period, and a venue if you already have one.",
       "name": "Your name",
       "email": "Your e-mail",
@@ -384,7 +384,7 @@
         }
       },
       "rsvp": "R.S.V.P.",
-      "rsvpBody": "What you want to say, to whom, and when: a first idea is enough.",
+      "rsvpBody": "A first idea is enough to begin the conversation.",
       "signature": "Germinal, Paris",
       "photosLabel": "Photographs of the projects"
     },
@@ -420,10 +420,10 @@
     "newProjectCta": "Tell us about your project",
     "closingLetter": {
       "title": "Write to us.",
-      "body": "We start from you. To begin, a first idea is enough:",
-      "say": "What you want to say.",
-      "who": "To whom.",
-      "when": "When.",
+      "body": "A first idea is enough to begin the conversation:",
+      "say": "An intention.",
+      "who": "Your guests.",
+      "when": "A date.",
       "orWrite": "or write directly to"
     }
   },

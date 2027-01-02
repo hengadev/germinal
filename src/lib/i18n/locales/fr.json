@@ -80,7 +80,7 @@
       "seeProject": "Voir le projet",
       "photographs": "{count} photographies",
       "yours": "Le vôtre",
-      "yoursTitle": "Ce que vous voulez dire, à qui, et quand."
+      "yoursTitle": "Confiez-nous votre intention."
     },
     "lunch": "Déjeuner",
     "dinner": "Dîner",
@@ -108,8 +108,8 @@
       "place": "Lieu",
       "theMenu": "La carte",
       "yours": "Le vôtre",
-      "yoursText": "Ce que vous voulez dire, à qui, et quand.",
-      "yoursHint": "Une première idée suffit pour nous écrire.",
+      "yoursText": "Confiez-nous votre intention.",
+      "yoursHint": "Une première idée suffit pour engager la conversation.",
       "seeProject": "Voir le projet"
     },
     "page": {
@@ -316,11 +316,11 @@
   },
   "contact": {
     "pageTitle": "Contact | Germinal",
-    "description": "Écrivez à Germinal : ce que vous voulez dire, à qui, et quand. Une première idée suffit.",
+    "description": "Écrivez à Germinal : confiez-nous votre intention. Une première idée suffit pour engager la conversation.",
     "title": "Écrivez-nous.",
-    "intro": "Nous partons de vous. Une première idée suffit.",
+    "intro": "Une première idée suffit pour engager la conversation.",
     "form": {
-      "messageLabel": "Ce que vous voulez dire, à qui, et quand.",
+      "messageLabel": "Votre intention, vos invités, votre date.",
       "messagePlaceholder": "Un lancement, une collection, un anniversaire, un remerciement. Vos invités, la période, et un lieu si vous en avez déjà un.",
       "name": "Votre nom",
       "email": "Votre e-mail",
@@ -384,7 +384,7 @@
         }
       },
       "rsvp": "R.S.V.P.",
-      "rsvpBody": "Ce que vous voulez dire, à qui, et quand : une première idée suffit.",
+      "rsvpBody": "Une première idée suffit pour engager la conversation.",
       "signature": "Germinal, Paris",
       "photosLabel": "Photographies des projets"
     },
@@ -420,10 +420,10 @@
     "newProjectCta": "Nous parler de votre projet",
     "closingLetter": {
       "title": "Écrivez-nous.",
-      "body": "Nous partons de vous. Pour commencer, une première idée suffit :",
-      "say": "Ce que vous voulez dire.",
-      "who": "À qui.",
-      "when": "Quand.",
+      "body": "Une première idée suffit pour engager la conversation :",
+      "say": "Une intention.",
+      "who": "Des invités.",
+      "when": "Une date.",
       "orWrite": "ou directement à"
     }
   },
