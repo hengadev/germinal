@@ -1,6 +1,5 @@
 <script lang="ts">
     import { locale } from "svelte-i18n";
-    import { Globe } from "@lucide/svelte";
 
     type Props = {
         scrolled?: boolean;
@@ -20,13 +19,14 @@
     }
 </script>
 
+<!-- The language to switch to, as plain mono type: ink on a white bar, white on a photograph or on black. -->
 <button
     onclick={switchLanguage}
-    class="flex items-center gap-2 px-3 py-2 rounded-lg border transition-colors {scrolled
-        ? 'border-border-input hover:border-border-input-hover text-foreground-alt hover:text-foreground'
-        : 'border-white/30 text-white/80 hover:text-white hover:border-white'}"
+    class="flex min-h-11 items-center px-2 font-mono text-[13px] font-medium tracking-[0.02em] uppercase transition-opacity hover:opacity-70 {scrolled
+        ? 'text-foreground'
+        : 'text-white'}"
     title="Switch language / Changer de langue"
+    aria-label={currentLocale === "en" ? "Passer en français" : "Switch to English"}
 >
-    <Globe size={16} />
-    <span class="font-mono uppercase text-[13px] font-medium">{currentLocale === "en" ? "FR" : "EN"}</span>
+    {currentLocale === "en" ? "FR" : "EN"}
 </button>

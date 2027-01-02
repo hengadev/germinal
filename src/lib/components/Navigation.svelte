@@ -147,15 +147,10 @@
                 <li>
                     <a
                         href={item.href}
-                        class="font-medium transition-colors {inkText
-                            ? `text-muted-foreground hover:text-foreground`
-                            : `text-white/80 hover:text-white`} {isActive(
-                            item.href,
-                        )
-                            ? inkText
-                                ? `text-foreground`
-                                : `text-white`
-                            : ``} {isActive(item.href) ? `font-bold` : ``}"
+                        aria-current={isActive(item.href) ? "page" : undefined}
+                        class="transition-opacity hover:opacity-70 {inkText
+                            ? `text-foreground`
+                            : `text-white`} {isActive(item.href) ? `font-bold` : `font-medium`}"
                     >
                         {item.label}
                     </a>
@@ -203,7 +198,7 @@
                                 item.href,
                             )
                                 ? 'bg-surface-hover text-foreground font-semibold'
-                                : 'text-muted-foreground hover:bg-surface hover:text-foreground'}"
+                                : 'text-foreground hover:bg-surface'}"
                         >
                             {item.label}
                         </a>
