@@ -18,7 +18,7 @@ export const load: PageServerLoad = async () => {
             events: MOCK_EVENTS.filter((e) => isListed(e) && !e.isSpotlight)
                 .slice(0, PROJECTS_LIMIT)
                 .map((e) => withProjectCover(withoutPracticalInfo(e))) as unknown as EventWithMedia[],
-            darkPage: true,
+            flushFooter: true,
         };
     }
 
@@ -31,6 +31,6 @@ export const load: PageServerLoad = async () => {
 
     return {
         events: result.data as EventWithMedia[],
-        darkPage: true,
+        flushFooter: true,
     };
 };

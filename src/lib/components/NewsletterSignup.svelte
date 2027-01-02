@@ -2,7 +2,9 @@
 	import { page } from '$app/state';
 	import { t, locale } from 'svelte-i18n';
 
-	let { tone = 'ink' }: { tone?: 'ink' | 'outline' } = $props();
+	// ink: a black box; outline: a framed box on a black page; plain: the form
+	// alone, in ink on a white page, for a row that carries its own title.
+	let { tone = 'ink' }: { tone?: 'ink' | 'outline' | 'plain' } = $props();
 
 	let email = $state('');
 	let consent = $state(false);
@@ -37,26 +39,31 @@
 	}
 
 	const isInk = $derived(tone === 'ink');
+	const isPlain = $derived(tone === 'plain');
 	// Two boxes may share a page (the preview): each needs its own ids.
 	const uid = $props.id();
 </script>
 
 <div
-	class="w-full box-border p-6 sm:p-10 {isInk
-		? 'bg-foreground text-white'
-		: 'border border-white/25 text-white'}"
+	class="w-full box-border {isPlain
+		? 'text-foreground'
+		: isInk
+			? 'p-6 sm:p-10 bg-foreground text-white'
+			: 'p-6 sm:p-10 border border-white/25 text-white'}"
 >
-	<p class="text-xs font-medium tracking-[0.15em] uppercase">
-		{$t('newsletterSignup.label')}
-	</p>
-	<h2 class="mt-3.5 font-serif font-normal text-[30px] sm:text-[40px] leading-[1.08]">
-		{$t('newsletterSignup.title')}
-	</h2>
-	<p class="mt-3.5">
-		{$t('newsletterSignup.body')}
-	</p>
+	{#if !isPlain}
+		<p class="text-xs font-medium tracking-[0.15em] uppercase">
+			{$t('newsletterSignup.label')}
+		</p>
+		<h2 class="mt-3.5 font-serif font-normal text-[30px] sm:text-[40px] leading-[1.08]">
+			{$t('newsletterSignup.title')}
+		</h2>
+		<p class="mt-3.5">
+			{$t('newsletterSignup.body')}
+		</p>
+	{/if}
 
-	<div class="relative mt-[22px]">
+	<div class="relative {isPlain ? '' : 'mt-[22px]'}">
 		<form
 			onsubmit={submit}
 			class="flex flex-wrap gap-3 {status === 'success' ? 'invisible' : ''}"
@@ -73,15 +80,15 @@
 				placeholder={$t('newsletterSignup.emailPlaceholder')}
 				bind:value={email}
 				disabled={status === 'sending'}
-				class="flex-[1_1_200px] min-w-0 h-12 box-border px-3.5 bg-transparent text-base placeholder:opacity-60 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
-					? 'border border-white/55 text-white'
+				class="flex-[1_1_200px] min-w-0 h-12 box-border px-3.5 bg-transparent text-base placeholder:opacity-60 focus:outline-2 focus:outline-offset-2 focus:outline-current {isPlain
+					? 'border border-foreground/45 text-foreground'
 					: 'border border-white/55 text-white'}"
 			/>
 			<button
 				type="submit"
 				disabled={status === 'sending'}
-				class="h-12 px-[22px] text-base font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50 focus:outline-2 focus:outline-offset-2 focus:outline-current {isInk
-					? 'bg-white text-foreground'
+				class="h-12 px-[22px] text-base font-medium cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50 focus:outline-2 focus:outline-offset-2 focus:outline-current {isPlain
+					? 'bg-foreground text-white'
 					: 'bg-white text-foreground'}"
 			>
 				{#if status === 'sending'}

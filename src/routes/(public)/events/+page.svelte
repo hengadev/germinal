@@ -27,6 +27,7 @@
         projects.length === 1 ? $t("events.index.countOne") : $t("events.index.countMany", { values: { count: projects.length } })
     );
     const intro = $derived(firstSentence($t("events.description")).first);
+    const mono = "font-mono text-xs font-medium tracking-[0.02em] text-[#767676] md:text-[13px]";
 </script>
 
 <svelte:head>
@@ -34,37 +35,41 @@
     <meta name="description" content={$t("events.description")} />
 </svelte:head>
 
-<div class="bg-foreground pt-[72px] text-white">
-    <div class="mx-auto max-w-[1280px] px-5 pt-10 pb-0 md:px-12 md:pt-16">
-        <header class="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
-            <h1 class="m-0 font-serif text-[64px] leading-[0.92] font-normal md:text-[136px]">{$t("events.title")}</h1>
-            <div class="max-w-[25em] pb-2.5">
+<div class="pt-[72px]">
+    <header class="mx-auto w-full max-w-[1280px] px-5 py-7 md:px-12 md:pt-16 md:pb-14">
+        <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5">
+            <h1 class="m-0 font-serif text-[68px] leading-[0.92] font-normal md:text-[136px]">{$t("events.title")}</h1>
+            <div class="md:max-w-[25em] md:pb-2.5">
                 {#if projects.length}
-                    <p class="m-0 font-mono text-[13px] font-medium tracking-[0.02em] text-white/65">{count} · {span}</p>
+                    <p class="m-0 {mono}">{count} · {span}</p>
                 {/if}
-                <p class="mt-2.5 text-white/65">{intro}</p>
+                <p class="mt-2.5 mb-0 text-foreground-alt">{intro}</p>
             </div>
-        </header>
-
-        <div class="mt-14">
-            {#if data.events.length === 0}
-                <p class="text-white">{$t("events.noEvents")}</p>
-            {:else}
-                <ProjectIndex events={data.events} />
-            {/if}
         </div>
+    </header>
 
-        <section class="mt-8 grid gap-10 border-t border-white pt-14 pb-20 md:mt-14 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-center md:gap-20 md:pb-28">
-            <div>
-                <p class="m-0 font-mono text-[13px] font-medium tracking-[0.02em] text-white/65">{$t("events.index.yours")}</p>
-                <h2 class="mt-3.5 mb-0 font-serif text-[48px] leading-none font-normal md:text-[76px]">{$t("events.index.yoursTitle")}</h2>
-                <p class="mt-5 max-w-[26em] text-white/65">{$t("events.index.firstIdea")}</p>
+    <section class="mx-auto w-full max-w-[1280px] px-5 pb-16 md:px-12 md:pb-[120px]">
+        {#if data.events.length === 0}
+            <p class="mb-10">{$t("events.noEvents")}</p>
+        {:else}
+            <ProjectIndex events={data.events} />
+        {/if}
+
+        <!-- The register's last two lines: the newsletter, then the reader's own project. -->
+        <div class="border-b border-foreground">
+            <div class="grid gap-2.5 border-t border-foreground py-[22px] md:grid-cols-[96px_minmax(0,1fr)_auto] md:items-center md:gap-x-8 md:py-[34px]">
+                <span class={mono}>{$t("newsletterSignup.label")}</span>
+                <p class="m-0 font-serif text-[30px] leading-[1.05] text-balance text-[#767676] md:text-[52px]">{$t("newsletterSignup.title")}</p>
+                <div class="md:w-[400px]"><NewsletterSignup tone="plain" /></div>
+            </div>
+            <div class="grid gap-2.5 border-t border-foreground py-[22px] md:grid-cols-[96px_minmax(0,1fr)_auto] md:items-center md:gap-x-8 md:py-[34px]">
+                <span class={mono}>{$t("events.index.yours")}</span>
+                <p class="m-0 font-serif text-[30px] leading-[1.05] text-balance text-[#767676] md:text-[52px]">{$t("events.index.yoursTitle")}</p>
                 <a
                     href="/contact"
-                    class="mt-7 inline-block bg-white px-6 py-3.5 font-medium text-foreground no-underline"
+                    class="inline-flex min-h-11 items-center justify-self-start bg-foreground px-6 py-3.5 font-medium text-white no-underline transition-opacity hover:opacity-80 md:justify-self-end"
                 >{$t("manifesto.newProjectCta")} →</a>
             </div>
-            <NewsletterSignup tone="outline" />
-        </section>
-    </div>
+        </div>
+    </section>
 </div>
