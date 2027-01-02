@@ -25,7 +25,7 @@
 		{src}
 		alt={$t('talents.portraitOf', { values: { name } })}
 		loading="lazy"
-		class="w-full object-cover {className}"
+		class="w-full object-cover object-[50%_25%] {className}"
 	/>
 {:else}
 	<div
