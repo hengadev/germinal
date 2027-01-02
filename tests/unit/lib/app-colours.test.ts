@@ -83,8 +83,10 @@ describe.each(Object.entries(THEMES))('the texts of the two apps, %s theme', (_t
 });
 
 describe('the public site', () => {
-	it('keeps its own greys: only the rules of the two apps darken them', () => {
-		expect(declared(':root')['--muted-foreground']).toBe('hsla(0 0% 9% / 0.4)');
+	it('has a grey of its own for small texts, which reads on white; the two apps set theirs', () => {
+		const grey = declared(':root')['--muted-foreground'];
+		expect(grey).toBe('hsl(0 0% 46%)');
+		expect(contrast(parse(grey), parse(declared(':root')['--background']))).toBeGreaterThanOrEqual(4.5);
 		expect(CSS.match(/[^{}\n]*::placeholder[^{}]*\{/g)!.map((s) => s.trim())).toEqual([
 			'.back-office ::placeholder {'
 		]);

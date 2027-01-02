@@ -107,7 +107,7 @@ Almost monochrome: ink and paper carry the entire resting-state palette, with gr
 
 ### Secondary
 - **Ink Soft** (#525252): secondary/alt body text (`--foreground-alt`) and the button hover state for primary actions — a controlled step down from full ink, never a light gray.
-- **Label Gray** (#767676): the lightest text allowed on white: small labels, mono facts, placeholders, a link that is not the current one. Sentences use Ink Soft or ink. Never `text-muted-foreground` (ink at 40%) on the public pages: it was too faint to read.
+- **Label Gray** (#767676, `--muted-foreground` on the public site): the lightest text allowed on white: small labels, mono facts, placeholders, a link that is not the current one. Sentences use Ink Soft or ink. It was ink at 40% until January 2027, too faint to read; Admin and Staff set their own value under `.back-office`.
 
 ### Tertiary (functional accents, used sparingly)
 - **Amber** (#f59e0b): the `--tertiary` token. Reserved for a single functional signal — e.g. a countdown/urgency moment (checkout timer) — never used decoratively across sections. Outside the pages it has one other meaning: an amber icon is staging's (`docs/brand/logo/README.md`).
